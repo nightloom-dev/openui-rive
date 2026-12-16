@@ -5,6 +5,7 @@ import { charts } from './charts';
 import { content } from './content';
 import { BarChart, Col, Series, TabItem, Table, Tabs } from './data';
 import { Form, FormControl, Input, Select, SelectItem } from './forms';
+import { fixtureRegistry } from './fixtures';
 import { forms2 } from './forms2';
 import { Card, CardHeader, Stack } from './layout';
 import { layout3 } from './layout3';
@@ -24,3 +25,7 @@ export const registry: Record<string, ComponentFn> = {
 
 export const renderElement = (el: El, ctx: Ctx, components: Record<string, ComponentFn> = registry): VNode =>
   render(el, ctx, components);
+
+export { fixtureRegistry };
+/** Реестр по спеке библиотеки: у фикстур `id: "fixtures"`, у openuiLibrary id нет. */
+export const registryFor = (spec: object): Record<string, ComponentFn> => ((spec as { id?: string }).id === 'fixtures' ? fixtureRegistry : registry);
