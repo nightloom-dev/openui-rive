@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { sceneProblems } from '../../src/contracts/index';
 import { registry, renderElement } from '../../src/modules/core/components/index';
+import { layoutScene, stubKit } from '../../src/modules/core/layout/index';
+import { createRuntime, type LibrarySpec } from '../../src/modules/core/runtime/index';
+import spec from '../../spec/openui-library.json';
 import type { Ctx, El, VNode } from '../../src/modules/core/types';
 import { el, fakeCtx } from './fake-ctx';
 
@@ -8,6 +12,11 @@ const kids = (n: VNode) => n.children ?? [];
 function prims(n: VNode, path = ''): Record<string, string> {
   const p = [path, n.id].filter(Boolean).join('/');
   return Object.assign(n.primitive ? { [p]: n.primitive } : {}, ...kids(n).map((c) => prims(c, p)));
+}
+/** Узлы с primitive: путь — цепочка owner/id от корня. */
+function flat(n: VNode, path: string[] = []): [string, VNode][] {
+  const p = [...path, n.owner ?? '', n.id].filter(Boolean);
+  return [...(n.primitive ? [[p.join('/'), n] as [string, VNode]] : []), ...kids(n).flatMap((c) => flat(c, p))];
 }
 const items = [el('SelectItem', { value: 'a', label: 'Alpha' }, 'i1'), el('SelectItem', { value: 'b', label: 'Beta' }, 'i2')];
 
@@ -57,7 +66,7 @@ describe('Select', () => {
     kids(n)[0]!.on!.click!();
     const open = renderElement(e, ctx);
     expect(kids(open)[0]!.props).toMatchObject({ label: 'Pick', open: true });
-    expect(prims(open)).toEqual({ select: 'Select', item0: 'MenuItem', item1: 'MenuItem' });
+    expect(prims(open)).toEqual({ select: 'Select', 'i:i1': 'MenuItem', 'i:i2': 'MenuItem' });
     expect(kids(open).slice(1).map((c) => [c.role, c.props])).toEqual([['button', { label: 'Alpha', selected: false }], ['button', { label: 'Beta', selected: false }]]);
     kids(open)[0]!.on!.click!();
     expect(kids(renderElement(e, ctx))).toHaveLength(1);
@@ -92,6 +101,42 @@ describe('Select', () => {
     const n = renderElement(items[0]!, fakeCtx().ctx);
     expect(n).toMatchObject({ primitive: 'MenuItem', props: { label: 'Alpha', selected: false } });
     expect(n.on).toBeUndefined();
+  });
+});
+
+describe('Select: стрим со ссылками вперёд (AC-4)', () => {
+  const src = 'root = Select("s", [a, b, c, d], "Pick")\nd = SelectItem("4", "Delta")\nb = SelectItem("2", "Beta")\nc = SelectItem("3", "Gamma")\na = SelectItem("1", "Alpha")\n';
+  it('путь пункта не исчезает, не меняет примитив и не меняет подпись; сцена годна', () => {
+    const rt = createRuntime({ spec: spec as unknown as LibrarySpec, onAction() {} });
+    const { ctx, locals } = fakeCtx({ streaming: true });
+    locals.set('root/open', true);
+    let prev: [string, VNode][] = [];
+    for (let i = 1; i <= src.length; i++) {
+      const { root } = rt.draw(src.slice(0, i), true);
+      if (!root) continue;
+      const tree = renderElement(root, ctx);
+      const cur = new Map(flat(tree));
+      for (const [k, n] of prev) {
+        expect(cur.get(k)?.primitive, `${k} @${i}`).toBe(n.primitive);
+        if (n.primitive === 'MenuItem') expect(cur.get(k)!.props!.label, `${k} @${i}`).toSatisfy((l: string) => l.startsWith(n.props!.label as string));
+      }
+      expect(sceneProblems(layoutScene(tree, 400, stubKit()).scene), `@${i}`).toEqual([]);
+      prev = [...cur];
+    }
+    expect(prev.filter(([, n]) => n.primitive === 'MenuItem').map(([k]) => k).sort()).toEqual(['root/i:a', 'root/i:b', 'root/i:c', 'root/i:d']);
+    rt.dispose();
+  });
+});
+
+describe('Select: повтор пункта', () => {
+  it('суффикс по счёту появлений: пункт-ссылка вперёд перед повтором не меняет его путь', () => {
+    const { ctx, locals } = fakeCtx();
+    locals.set('sel/open', true);
+    const [a, x] = [el('SelectItem', { value: 'a', label: 'A' }, 'a'), el('SelectItem', { value: 'x', label: 'X' }, 'x')];
+    const paths = (list: unknown[]) => Object.keys(prims(renderElement(el('Select', { name: 's', items: list }, 'sel'), ctx)));
+    const before = paths([a, a]), after = paths([x, a, a]);
+    expect(before).toEqual(['select', 'i:a', 'i:a~2']);
+    for (const p of before) expect(after).toContain(p);
   });
 });
 

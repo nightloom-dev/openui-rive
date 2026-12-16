@@ -54,6 +54,19 @@ describe('LineChart / AreaChart', () => {
     expect(prims(n, 'Divider')).toHaveLength(1);
     expect(walk(n).filter((w) => w.node.text).map((w) => w.node.text!.text)).toEqual(labels5);
   });
+  it('отрицательные значения: базовая линия min(0, min), точки внутри области, порядок по высоте, нулевая линия между ними', () => {
+    const get = lay(el('LineChart', { labels: ['a', 'b', 'c', 'd'], series: [ser(-4, 0, 2, 4)] }, 'lc'));
+    const dots = get('Dot');
+    const y = dots.map((d) => cx(d)[1]!);
+    expect(y[0]! > y[1]! && y[1]! > y[2]! && y[2]! > y[3]!).toBe(true); // выше значение — выше точка (меньше y)
+    const by = Object.fromEntries(walk(draw(el('LineChart', { labels: ['a', 'b', 'c', 'd'], series: [ser(-4, 0, 2, 4)] }, 'lc'))).map((w) => [w.path, w.node]));
+    expect(by['lc/plot/dot/s-4_0_2_4/0']!.at![1]).toBe(1); // минимум — на нижнем краю, не прижат к 0
+    expect(by['lc/plot/dot/s-4_0_2_4/1']!.at![1]).toBe(0.5); // нулевая линия — между отрицательным и положительным
+    expect(by['lc/plot/dot/s-4_0_2_4/3']!.at![1]).toBe(0);
+    // только положительные — как раньше (минимум 0 внизу)
+    const pos = Object.fromEntries(walk(draw(el('LineChart', { labels: ['a', 'b'], series: [ser(0, 5)] }, 'lc'))).map((w) => [w.path, w.node]));
+    expect([pos['lc/plot/dot/s0_5/0']!.at![1], pos['lc/plot/dot/s0_5/1']!.at![1]]).toEqual([1, 0]);
+  });
   it('раскладка: конец отрезка i = центр Dot i+1, Dot внутри области графика', () => {
     const get = lay(e());
     const segs = get('Segment'), dots = get('Dot');
@@ -315,6 +328,19 @@ describe('графики после раскладки', () => {
     const before = at([s2]), after = at([s1, s2]);
     for (const [k, v] of before) expect(after.get(k)).toBe(v);
     expect([...after.keys()].some((k) => k.endsWith('/bars/sy'))).toBe(true);
+  });
+  it('повтор серии/набора: суффикс по счёту появлений, ссылка вперёд перед повтором не меняет путь второго', () => {
+    const [a, x] = [ser(1, 2), ser(7, 8)];
+    const keys = (name: string, props: object) => (primitive: string) => prims(draw(el(name, { labels: ['p', 'q'], ...props }, 'c')), primitive).map((w) => w.path);
+    for (const [name, primitive] of [['LineChart', 'Dot'], ['RadarChart', 'Dot'], ['HorizontalBarChart', 'Bar']] as const) {
+      const [before, after] = [keys(name, { series: [a, a] })(primitive), keys(name, { series: [x, a, a] })(primitive)];
+      expect(before.some((p) => p.includes('~2')), name).toBe(true);
+      for (const p of before) expect(after, `${name} ${p}`).toContain(p);
+    }
+    const [pa, px] = [el('Point', { x: 1, y: 2 }, 'pa'), el('Point', { x: 3, y: 4 }, 'px')];
+    const sc = (pts: El[]) => prims(draw(el('ScatterChart', { datasets: [el('ScatterSeries', { points: pts }, 'ss')] }, 'c')), 'Dot').map((w) => w.path);
+    expect(sc([pa, pa])).toEqual(['c/plot/dot/ss/pa', 'c/plot/dot/ss/pa~2']);
+    for (const p of sc([pa, pa])) expect(sc([px, pa, pa])).toContain(p);
   });
   it('Pie/Radial не вылезают за карточку на узкой ширине', () => {
     for (const name of ['PieChart', 'RadialChart']) {

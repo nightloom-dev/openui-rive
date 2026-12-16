@@ -1,23 +1,19 @@
 import type { ComponentFn, El, VNode } from '../types';
-import { column, row, str, textLeaf } from './render';
-
-export const asArray = (v: unknown): unknown[] => (Array.isArray(v) ? v : v === undefined ? [] : [v]);
-export const elsOf = (v: unknown, typeName: string): El[] =>
-  asArray(v).filter((x): x is El => typeof x === 'object' && x !== null && (x as El).typeName === typeName);
-const cell = (id: string, style: string, text: string): VNode => ({ ...textLeaf(id, style, text), style: { grow: 1, w: 0 } });
-export const divider = (id: string): VNode =>
-  ({ id, primitive: 'Divider', props: { tone: 'neutral' }, style: { h: '1px' } });
+import { asArray, cell, column, divider, elsOf, keysOf, row, str } from './render';
 
 export const Tabs: ComponentFn = (el, ctx) => {
   const items = elsOf(el.props.items, 'TabItem');
-  // индекс, не value: value вкладки может быть ещё недописан; вкладки, которой нет в стриме, соответствует первая
-  const [stored, set] = ctx.local(el, 'active', 0);
-  const active = items[stored] ?? items[0];
+  // ключ вкладки (componentId), не индекс и не value: value может быть ещё недописан, индекс сдвигается при разрешении ссылки;
+  // ключа нет среди вкладок (ещё не в стриме) — активна первая
+  const keys = keysOf(items);
+  const [stored, set] = ctx.local(el, 'active', '');
+  const at = Math.max(0, keys.indexOf(stored));
+  const active = items[at];
   const tabs = items.map((it, i): VNode => {
     const label = str(it.props.trigger);
     return {
-      id: String(i), primitive: 'Tab', props: { label, active: it === active }, role: 'tab', label,
-      text: { style: 'Tab', text: label }, style: { pad: [1, 2] }, on: { click: () => set(i) },
+      id: keys[i]!, primitive: 'Tab', props: { label, active: i === at }, role: 'tab', label,
+      text: { style: 'Tab', text: label }, style: { pad: [1, 2] }, on: { click: () => set(keys[i]!) },
     };
   });
   return column('', [row('tabs', tabs), column('content', active ? ctx.children(active, 'content') : [])]);
@@ -30,15 +26,16 @@ export const Table: ComponentFn = (el) => {
   const data = cols.map((c) => asArray(c.props.data));
   // ponytail: числа и строки одинаково слева; upgrade — выравнивание по Col.type
   const text = (v: unknown) => (typeof v === 'string' ? v : typeof v === 'number' || typeof v === 'boolean' ? String(v) : '');
+  const keys = keysOf(cols);
   const rows = Math.max(0, ...data.map((d) => d.length));
   const body: VNode[] = [];
   for (let r = 0; r < rows; r++) {
-    body.push(row(`r${r}`, data.map((d, j) => cell(String(j), 'body', text(d[r])))));
+    body.push(row(`r${r}`, data.map((d, j) => cell(keys[j]!, 'body', text(d[r])))));
     if (r < rows - 1) body.push(divider(`d${r}`));
   }
   return {
     id: '', primitive: 'Surface', props: { variant: 'card', tone: 'neutral' }, style: { dir: 'column', gap: 1, pad: 2 },
-    children: [row('head', cols.map((c, j) => cell(String(j), 'label', str(c.props.label)))), divider('sep'), ...body],
+    children: [row('head', cols.map((c, j) => cell(keys[j]!, 'label', str(c.props.label)))), divider('sep'), ...body],
   };
 };
 
@@ -54,9 +51,6 @@ export const norm = (v: number, max: number) => (max > 0 ? v / max : 0);
 export const labelsOf = (v: unknown) => asArray(v).map((l) => (typeof l === 'string' || typeof l === 'number' ? String(l) : ''));
 /** Значения серий (Series.values); отрицательные и нечисловые → 0. */
 export const valuesOf = (s: El) => asArray(s.props.values).map(num);
-export const seriesOf = (el: El) => elsOf(el.props.series, 'Series').map(valuesOf);
-/** Ключ элемента-серии для id узлов: componentId не сдвигается, когда ссылка вперёд разрешается (AC-4); индекс — запасной. */
-export const keyOf = (e: El, i: number) => e.componentId ?? String(i);
 export const chartHeight = (v: unknown) => (typeof v === 'number' && v > 0 && Number.isFinite(v) ? v : 25);
 export const card = (children: VNode[]): VNode =>
   ({ id: '', primitive: 'Surface', props: { variant: 'card', tone: 'neutral' }, style: { dir: 'column', gap: 1, pad: 2 }, children });
@@ -67,7 +61,9 @@ export const axisAndLabels = (labels: string[]): VNode[] =>
 // ponytail: variant stacked рисуется как grouped, xLabel/yLabel не рисуются; upgrade — стопка и подписи осей
 export const BarChart: ComponentFn = (el) => {
   const labels = labelsOf(el.props.labels);
-  const series = seriesOf(el);
+  const sers = elsOf(el.props.series, 'Series');
+  const keys = keysOf(sers);
+  const series = sers.map(valuesOf);
   // ponytail: отрицательные значения → 0, столбцы вниз не рисуем
   const max = Math.max(0, ...series.flat());
   const h = chartHeight(el.props.height);
@@ -76,7 +72,9 @@ export const BarChart: ComponentFn = (el) => {
     children: series.map((vals, j): VNode => {
       const value = norm(vals[i] ?? 0, max);
       return {
-        id: String(j), primitive: 'Bar', props: { value, tone: toneOf(j), horizontal: false },
+        id: keys[j]!, primitive: 'Bar',
+        // ponytail: tone по позиции в текущем списке, не по ключу: состояния для «первого появления» нет; при ссылке вперёд цвет может сдвинуться
+        props: { value, tone: toneOf(j), horizontal: false },
         style: { grow: 1, h: `${value * 100}%` },
       };
     }),

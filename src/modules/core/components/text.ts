@@ -1,6 +1,6 @@
 import { lexer, type Token, type Tokens } from 'marked';
 import type { ComponentFn, VNode } from '../types';
-import { column, look, str, textLeaf } from './render';
+import { column, divider, look, str, textLeaf } from './render';
 
 const SIZE: Record<string, string> = { small: 'caption', default: 'body', large: 'h3', 'small-heavy': 'label', 'large-heavy': 'h3' };
 type Tok = Tokens.Generic;
@@ -38,7 +38,7 @@ function blocks(md: string, para: string, streaming: boolean): VNode[] {
       if (!(streaming && !(t as Tokens.List).ordered && /^[•\s]*$/.test(text))) out.push(textLeaf(id, para, text));
     } else if (t.type === 'hr') {
       if (!(streaming && t === tokens[tokens.length - 1] && !t.raw.endsWith('\n'))) {
-        out.push({ id, primitive: 'Divider', props: { tone: 'neutral' }, style: { h: '1px' } });
+        out.push(divider(id));
       }
     }
     // ponytail: таблица и прочее — сырой текст блока; upgrade — Table из примитивов
