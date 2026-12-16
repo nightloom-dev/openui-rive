@@ -1,0 +1,77 @@
+$open = false
+$plan = "pro"
+$note = ""
+$pressed = "nothing pressed yet"
+$page = "Page 1"
+$agree = {}
+$level = [40]
+root = Stack([hero, tabs, faq, demoModal], "column", "m")
+hero = Card([CardHeader("Northwind Analytics", "Product dashboard, Q4 2026"), TextContent("Every OpenUI component in one program. Pick a tab to browse the library.", "large"), heroRow])
+heroRow = Stack([Tag("live", ic, "md", "success"), Tag("v1.0", ic, "sm", "info"), Button("Open dialog", @Set($open, true), "primary")], "row", "s", "start", null, true)
+ic = Icon("star", "general")
+faq = Accordion([ac1, ac2])
+ac1 = AccordionItem("a1", "How is usage billed?", [TextContent("Per seat, per month. Annual plans get two months free.")])
+ac2 = AccordionItem("a2", "Can I export my data?", [TextContent("Yes, CSV and JSON exports are available on every plan."), Buttons([Button("Export CSV", @ToAssistant("export csv"))])])
+tabs = Tabs([tOverview, tText, tCharts, tForms, tLayout, tCards])
+
+tOverview = TabItem("overview", "Overview", [ovHead, ovMetrics, ovMd, ovCallout, ovTextCallout, ovCode, ovSep, ovTags, ovEntities, ovAction])
+ovHead = InlineHeader("Key metrics", "Last 30 days")
+ovMetrics = OverviewCardBlock([om1, om2, om3], "grid", true)
+om1 = OverviewCardItem("m1", Text("text", "Revenue", "monthly", "text", "md"), MetricIndicatorInline("$128K", "vs last month", {direction: "up", value: 12}))
+om2 = OverviewCardItem("m2", IconText(ic, "info", "m", "Active users", "weekly", true, "horizontal"), MetricIndicatorInline("9,412", "vs last week", {direction: "up", value: 4}))
+om3 = OverviewCardItem("m3", ImageText(logo, "Logo", "Churn", "quarterly", false, "horizontal", 24), MetricIndicatorWithStrikethrough("2.1%", "target 3%", "3.4%", {direction: "down", value: 38}))
+logo = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 9'%3E%3Crect width='16' height='9' fill='%2306c'/%3E%3C/svg%3E"
+ovMd = MarkDownRenderer("## Release notes\n\nThe **new** billing engine is live.\n\n- Faster invoices\n- Multi-currency support", "card")
+ovCallout = Callout("info", "Maintenance window", "Sunday 02:00-03:00 UTC, the API stays read-only.", true)
+ovTextCallout = TextCallout("warning", "Quota", "You have used 82% of the monthly request quota.")
+ovCode = CodeBlock("typescript", "const total = orders.reduce((s, o) => s + o.amount, 0);")
+ovSep = Separator("horizontal", true)
+ovTags = TagBlock(["billing", "analytics", "beta", "eu-west"], "md")
+ovEntities = EntityList([{left: "Pro plan", right: "$49", rightVariant: "number"}, {left: "Seats", right: "12", rightVariant: "number"}, {left: "Region", right: "EU"}], "default", {left: "Item", right: "Value"}, {left: "Total", right: "$588"})
+ovAction = IconButton("Star", ic, @ToAssistant("Star this dashboard"), "secondary", "medium", "circle")
+
+tText = TabItem("text", "Text", [
+  CardHeader("Typography", "Headings, body and lists"),
+  TextContent("Revenue grew steadily across all regions.", "default"),
+  MarkDownRenderer("# Heading one\n\n## Heading two\n\n### Heading three\n\nBody paragraph with `inline` code.\n\n```\nlet x = 1\n```", "sunk"),
+  Stack([Label("Caption label"), ImageTextLarge("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 9'%3E%3Crect width='16' height='9' fill='%2306c'/%3E%3C/svg%3E", "Large", "Featured story", "Editor pick", true)], "column", "s"),
+  ImageGallery([{src: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 9'%3E%3Crect width='16' height='9' fill='%2306c'/%3E%3C/svg%3E", alt: "One", details: "First slide"}, {src: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 9'%3E%3Crect width='16' height='9' fill='%2306c'/%3E%3C/svg%3E", alt: "Two", details: "Second slide"}]),
+  ListBlock([ListItem("Create workspace", "Name your team", {src: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 9'%3E%3Crect width='16' height='9' fill='%2306c'/%3E%3C/svg%3E", alt: "ws"}, "Open", @ToAssistant("open workspace")), ListItem("Invite teammates", "Up to 25 seats"), ListItem("Connect data", "Postgres, BigQuery, CSV")], "number", "default"),
+  Steps([StepsItem("Sign up", "Create an account"), StepsItem("Import", "Upload your first dataset"), StepsItem("Share", "Publish the dashboard")])
+])
+
+tCharts = TabItem("charts", "Charts", [
+  BarChart(["Jan", "Feb", "Mar", "Apr"], [Series("Revenue", [12, 18, 15, 24]), Series("Cost", [8, 10, 11, 14])], "grouped", "Month", "k$"),
+  LineChart(["Mon", "Tue", "Wed", "Thu", "Fri"], [Series("Visits", [120, 180, 150, 210, 260]), Series("Signups", [20, 35, 30, 48, 61])], "natural", "Day", "Count"),
+  AreaChart(["Q1", "Q2", "Q3", "Q4"], [Series("MRR", [40, 55, 72, 96])], "linear", "Quarter", "k$"),
+  RadarChart(["Speed", "Quality", "Price", "Support", "Docs"], [Series("Us", [8, 7, 6, 9, 7]), Series("Rival", [6, 8, 7, 5, 6])]),
+  HorizontalBarChart(["Search", "Social", "Email", "Direct"], [Series("Share", [45, 25, 18, 12])], "grouped", "Share", "Channel"),
+  PieChart(["Pro", "Team", "Free"], [52, 31, 17], "donut", "circular"),
+  RadialChart(["Done", "Doing", "Todo"], [60, 25, 15]),
+  Stack([SingleStackedBarChart(["Mobile", "Web", "API"], [50, 35, 15]), Slice("Mobile", 50), Slice("Web", 35), Slice("API", 15)], "column", "s"),
+  ScatterChart([ScatterSeries("Plans", [Point(1, 12, 4), Point(2, 18, 6), Point(3, 9, 3)]), ScatterSeries("Trials", [Point(1, 5), Point(2, 8), Point(4, 14)])], "Seats", "Revenue"),
+  Table([Col("Region", ["EU", "US", "APAC"]), Col("Orders", [1240, 2310, 870], "number"), Col("Growth", ["+4%", "+9%", "+12%"], "string")]),
+  EditableTable("budget", [{type: "text", key: "team", header: "Team"}, {type: "number", key: "amount", header: "Budget"}], [{id: "r1", values: ["Design", 12000]}, {id: "r2", values: ["Platform", 34000]}])
+])
+
+tForms = TabItem("forms", "Forms", [
+  Form("signup", Buttons([Button("Create account", @ToAssistant("Create account", "signup"), "primary"), Button("Reset", @Set($note, ""), "secondary")], "row"), [FormControl("Full name", Input("name", "Ada Lovelace", "text", {required: true, minLength: 2}), "As on your ID"), FormControl("Email", Input("email", "ada@example.com", "email", {required: true, email: true}, $note)), FormControl("Plan", Select("plan", [SelectItem("free", "Free"), SelectItem("pro", "Pro"), SelectItem("team", "Team")], "Choose a plan", null, $plan, "medium")), FormControl("About you", TextArea("bio", "Tell us about your team", 3)), FormControl("Start date", DatePicker("start", "single")), FormControl("Volume", Slider("volume", "discrete", 0, 100, 10, [40], "Seats", null, $level)), FormControl("Agreements", CheckBoxGroup("terms", [CheckBoxItem("Terms of service", "Required to continue", "tos"), CheckBoxItem("Newsletter", "Monthly product news", "news", true)], null, $agree)), FormControl("Billing", RadioGroup("billing", [RadioItem("Monthly", "Pay as you go", "m"), RadioItem("Yearly", "Two months free", "y")], "y")), FormControl("Notifications", SwitchGroup("notify", [SwitchItem("Email", "Product updates", "email", true), SwitchItem("SMS", "Security alerts", "sms")], "card")), FormControl("Topics", Chips("topics", "multiple", [ChipItem("bi", "BI", Icon("star", "general")), ChipItem("ml", "ML"), ChipItem("etl", "ETL", null, true)])), FormControl("Deployment", OptionCards("deploy", "single", [OptionCard("cloud", "Cloud", "Hosted by us", Icon("star", "general")), OptionCard("self", "Self-hosted", "Your servers")]))]),
+  Buttons([Button("Docs", @OpenUrl("https://example.com/docs"), "tertiary"), Button("Delete", @Set($pressed, "Delete pressed"), "secondary", "destructive", "small"), Button("Tiny", @Set($pressed, "Tiny pressed"), "tertiary", "normal", "extra-small"), Button("Large", @Set($pressed, "Large pressed"), "primary", "normal", "large")], "column"),
+  TextContent($pressed)
+])
+
+tLayout = TabItem("layout", "Layout", [
+  InlineHeader("Layout containers", "Accordion, carousel and nested stacks"),
+  Carousel([[TextContent("Slide one: welcome")], [TextContent("Slide two: features"), TagBlock(["fast", "small"], "sm")], [CardHeader("Slide three", "Get started")]], "card"),
+  Buttons([Button("Previous", @Set($page, "Page 1"), "secondary"), Button("Next", @Set($page, "Page 2"), "primary")], "row"),
+  TextContent($page)
+])
+
+tCards = TabItem("cards", "Cards", [
+  SnippetCardBlock([SnippetCardItem("s1", IconText(Icon("star", "general"), "info", "m", "Starred", "12 items", true, "horizontal"), BoldText("number", "1200", "total", "text", "lg")), SnippetCardItem("s2", ImageText("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 9'%3E%3Crect width='16' height='9' fill='%2306c'/%3E%3C/svg%3E", "Cover", "Reports", "weekly", false, "vertical", 40), Text("text", "Updated", "today", "text", "sm"))], "grid", true, @ToAssistant("open snippet"), 2),
+  ContextCardBlock([ContextCardItem("c1", "Quarterly review", "Numbers are ready for the board.", "gray"), ContextCardItem("c2", Tag("new", Icon("star", "general"), "sm", "info"), "Fresh onboarding checklist.")], "grid", true),
+  CompositeCardBlock([CompositeCardItem("p1", IconText(Icon("star", "general"), "neutral", "m", "Pro plan", "per seat"), [Text("number", "49", "per month"), MetricIndicatorWithStrikethrough("$49", "save 20%", "$61", {direction: "down", value: 20}), TagBlock(["popular"], "sm")], {price: BoldText("text", "$49"), button: Button("Buy", @ToAssistant("Buy Pro"))}), CompositeCardItem("p2", ImageText("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 9'%3E%3Crect width='16' height='9' fill='%2306c'/%3E%3C/svg%3E", "Team", "Team plan"), [BoldText("number", "99", "per month"), EntityList([{left: "Seats", right: "25"}], "small")])], "carousel", false),
+  VisualCardBlock([VisualCardItem(BoldText("text", "Dashboards", "Build in minutes", "text", "lg"), "v1", null, Tag("hot", Icon("star", "general"), "sm", "warning"), null), VisualCardItem(BoldText("number", "7", "new templates"), "v2")], "grid", true)
+])
+
+demoModal = Modal("Welcome", $open, [TextContent("Thanks for trying the gallery."), Image("Welcome picture", logo), ImageBlock(logo, "Hero banner"), Buttons([Button("Close", @Set($open, false), "primary")])], "md")
