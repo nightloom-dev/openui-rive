@@ -1,6 +1,6 @@
-// Sandbox v0 (SPEC §7.3): plain HTML around the stage canvas. Runs on fake Core + JSON replays, no key needed.
+// Sandbox (SPEC §7.3): plain HTML around the stage canvas. Replays feed OpenUI Lang into the real Core, no key needed.
 import type { Core } from '../src/contracts';
-import { createFakeCore } from './fake-core';
+import { createCore } from '../src/index';
 import { createPlayer, replayDuration, SPEEDS } from './player';
 import { replays } from './replays';
 import { createCanvasRenderer, themes } from './render2d';
@@ -60,8 +60,28 @@ function play() {
   unsub();
   const r = replays.find((x) => x.name === replaySel.value)!;
   const speed = Number(speedSel.value);
-  core = createFakeCore(r.frames, { ghosts: !strict.checked, errors: r.errors });
-  unsub = core.onChange(draw);
+  core = createCore({ ghosts: !strict.checked });
+  const c = core;
+  c.onHostAction((a) => console.info('host action', a));
+  // Core's onChange is synchronous: coalesce into one layout per frame.
+  let queued = false;
+  const stopChange = c.onChange(() => {
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(() => { queued = false; draw(); });
+  });
+  unsub = stopChange;
+  stage.onclick = (e) => {
+    const b = stage.getBoundingClientRect();
+    const hit = renderer.hit(e.clientX - b.left, e.clientY - b.top);
+    if (!hit) return;
+    c.dispatch({ type: 'focus', key: hit.key });
+    if (hit.role === 'button' || hit.role === 'tab' || hit.role === 'select') c.dispatch({ type: 'click', key: hit.key });
+    else if (hit.role === 'input') {
+      const value = window.prompt('Value', String(hit.props.text ?? ''));
+      if (value !== null) c.dispatch({ type: 'input', key: hit.key, value, caret: value.length });
+    }
+  };
   source.textContent = '';
   delete source.dataset.ended;
   errors.replaceChildren();

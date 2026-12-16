@@ -1,41 +1,33 @@
-// Replays for the sandbox: source chunks with timings plus the fake-Core frames they map to.
-// Real recorded LLM streams (playground/streams/*.jsonl) replace these once Core exists.
-import { scenes, streamFrames } from '../src/contracts/fixtures';
-import type { CoreError, Scene } from '../src/contracts';
-
+// Replays for the sandbox: OpenUI Lang source chunks with timings, pushed into the real Core.
+// Real recorded LLM streams (playground/streams/*.jsonl) replace these later.
 export interface Replay {
   name: string;
   /** `text` is pushed to Core `at` ms after the start (at speed x1). */
   chunks: { at: number; text: string }[];
-  frames: Scene[];
-  errors?: CoreError[];
 }
 
-const single = (name: string, text: string, scene: Scene, errors?: CoreError[]): Replay => ({
+const timed = (name: string, parts: string[], step: number): Replay => ({
   name,
-  chunks: [{ at: 0, text }],
-  frames: [scene],
-  errors,
+  chunks: parts.map((text, i) => ({ at: i * step, text })),
 });
+const single = (name: string, text: string): Replay => timed(name, [text], 0);
+
+const items = Array.from({ length: 100 }, (_, i) => `TextContent("Item ${i + 1}")`).join(', ');
 
 export const replays: Replay[] = [
-  {
-    name: 'stream-ghosts',
-    chunks: [
-      'root = Surface([header, kpis, chart])\n',
-      'header = Text("Q4 revenue", "h1")\n',
-      'kpis = Row([Number(1240), Number(86)])\n',
-      'chart = BarChart(data)\n',
-    ].map((text, i) => ({ at: i * 400, text })),
-    frames: streamFrames,
-  },
-  single('form', 'root = Surface([name, volume])\nname = Input("Name")\nvolume = Slider(0, 100)\n', scenes.form),
-  single('chart', 'root = Surface([chart])\nchart = BarChart(data)\n', scenes.chart),
-  single('nodes-300', 'root = Surface(items)\n', scenes.nodes300),
-  {
-    name: 'with-errors',
-    chunks: ['root = Surface([x])\n', 'x = Unknown()\n', 'y = Text("done")\n'].map((text, i) => ({ at: i * 1000, text })),
-    frames: [scenes.form, scenes.form, scenes.form],
-    errors: [{ code: 'unknown-component', statementId: 'x', message: 'Unknown component "Unknown"' }],
-  },
+  // forward references: header/kpis/chart are used before they are defined (ghosts when enabled)
+  timed('stream-ghosts', [
+    'root = Stack([header, kpis, chart])\n',
+    'header = CardHeader("Q4 revenue", "by region")\n',
+    'kpis = Table([Col("Region", ["EU", "US"]), Col("Revenue", [1240, 860], "number")])\n',
+    'chart = BarChart(["EU", "US"], [Series("Revenue", [1240, 860])])\n',
+  ], 400),
+  single('form', 'root = Stack([Form("signup", Buttons([Button("Send", @ToAssistant("send"))]), [FormControl("Name", Input("name", "Your name", "text")), FormControl("Plan", Select("plan", [SelectItem("free", "Free"), SelectItem("pro", "Pro")], "Pick one"))])])\n'),
+  single('chart', 'root = Stack([Card([CardHeader("Sales"), BarChart(["Q1", "Q2", "Q3"], [Series("2026", [10, 20, 15])])])])\n'),
+  single('nodes-300', `root = Stack([${items}])\n`),
+  timed('with-errors', [
+    'root = Stack([x, y])\n',
+    'x = Unknown()\n',
+    'y = TextContent("done")\n',
+  ], 1000),
 ];

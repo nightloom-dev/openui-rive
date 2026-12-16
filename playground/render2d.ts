@@ -8,13 +8,23 @@ export const themes: Theme[] = [
   { name: 'dark', bg: '#14161c', fg: '#eceef3', box: '#2a2e3a', accent: '#7aa2ff' },
 ];
 
-export interface SceneRenderer { render(scene: Scene, theme: Theme): void }
+export interface SceneRenderer {
+  render(scene: Scene, theme: Theme): void;
+  /** Topmost interactive node under a scene-space point. */
+  hit(x: number, y: number): SceneNode | undefined;
+}
 
 const text = (n: SceneNode) => String(n.label ?? n.props.text ?? n.props.value ?? n.props.label ?? '');
 
 export function createCanvasRenderer(canvas: HTMLCanvasElement): SceneRenderer {
+  let last: Scene | undefined;
   return {
+    hit(x, y) {
+      const hits = (last?.nodes ?? []).filter((n) => n.role && x >= n.rect.x && x <= n.rect.x + n.rect.w && y >= n.rect.y && y <= n.rect.y + n.rect.h);
+      return hits.sort((a, b) => a.z - b.z).at(-1);
+    },
     render(scene, theme) {
+      last = scene;
       const dpr = window.devicePixelRatio || 1;
       canvas.width = scene.width * dpr;
       canvas.height = scene.height * dpr;
