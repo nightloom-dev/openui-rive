@@ -50,14 +50,31 @@ describe('drawScene', () => {
     expect(calls.find((c) => c[0] === 'rotate')![1]).toBe(seg.rotate);
     expect(names.indexOf('translate')).toBeLessThan(names.indexOf('rotate'));
     expect(names.indexOf('rotate')).toBeLessThan(names.indexOf('strokeRect'));
+    const { w, h } = seg.rect;
+    expect(calls.find((c) => c[0] === 'strokeRect')!.slice(1)).toEqual([-w / 2, -h / 2, w, h]);
   });
 
   it('clip: обрезка в координатах сцены до translate; главный текст из props', () => {
     const clip = { x: 1, y: 2, w: 3, h: 4 };
     const calls = draw({ width: 1, height: 1, nodes: [{ key: 'k', primitive: 'Text', rect: { x: 10, y: 10, w: 5, h: 5 }, z: 0, clip, props: { text: 'hi' } }] });
     const names = calls.map((c) => c[0]);
+    expect(names).toContain('clip');
     expect(calls.find((c) => c[0] === 'rect')!.slice(1)).toEqual([1, 2, 3, 4]);
+    expect(names.indexOf('save')).toBeLessThan(names.indexOf('rect'));
+    expect(names.indexOf('rect')).toBeLessThan(names.indexOf('clip'));
     expect(names.indexOf('clip')).toBeLessThan(names.indexOf('translate'));
     expect(calls.some((c) => c[0] === 'fillText' && c[1] === 'hi')).toBe(true);
+  });
+
+  it.each([['label'], ['value']])('главный текст из props.%s', (prop) => {
+    const calls = draw({ width: 1, height: 1, nodes: [{ key: 'k', primitive: 'Text', rect: { x: 0, y: 0, w: 5, h: 5 }, z: 0, props: { [prop]: 'main' } }] });
+    expect(calls.some((c) => c[0] === 'fillText' && c[1] === 'main')).toBe(true);
+  });
+
+  it('не меняет порядок scene.nodes', () => {
+    const scene = { ...scenes.chart, nodes: [...scenes.chart.nodes].reverse() };
+    const before = scene.nodes.map((n) => n.key);
+    draw(scene);
+    expect(scene.nodes.map((n) => n.key)).toEqual(before);
   });
 });

@@ -1,7 +1,7 @@
 import { PRIMITIVES } from '../../contracts';
-import type { Scene } from '../../contracts';
+import type { Primitive, Scene } from '../../contracts';
 
-const color = (primitive: string) => `hsl(${(PRIMITIVES.indexOf(primitive as never) * 47) % 360} 70% 45%)`;
+const color = (primitive: Primitive) => `hsl(${(PRIMITIVES.indexOf(primitive) * 47) % 360} 70% 45%)`;
 
 /** Рисует ровно то, что в сцене: контур rect, подпись «primitive key» и главный текст props. */
 export function drawScene(ctx: CanvasRenderingContext2D, scene: Scene): void {
