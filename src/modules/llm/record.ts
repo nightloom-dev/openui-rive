@@ -9,8 +9,8 @@ import { SCENARIOS, systemPrompt, userPrompt } from './scenarios.ts';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 
-// probe.jsonl stays a hand-written mock until a live key exists; scenarios use the real system prompt (scenarios.ts).
-export const PROBE_PROMPT = 'Write a short Q4 revenue summary: a heading, two numbers with labels, and one sentence of commentary.';
+// The probe sends the same system prompt as the scenarios (scenarios.ts) with a short OpenUI Lang request.
+export const PROBE_PROMPT = 'A short Q4 revenue summary: a heading, two KPI cards (total revenue, growth) with labels, and one sentence of commentary.';
 
 /** Key from the environment, else from `.env` text (`KEY=v`, `export KEY=v`, quotes and trailing `# comment` allowed). Never logged. */
 export function readApiKey(env: Record<string, string | undefined>, dotenv?: string): string | undefined {
@@ -55,9 +55,9 @@ export async function main(argv: string[], env: Record<string, string | undefine
     provider = anthropicProvider(key);
   }
   const model = flag('--model') ?? env.LLM_MODEL ?? DEFAULT_MODEL;
+  const system = systemPrompt();
   if (!probe) {
     const dir = flag('--dir') ?? resolve(ROOT, 'playground/streams');
-    const system = systemPrompt();
     for (const s of wanted) {
       let base: string | undefined;
       if (s.basedOn) {
@@ -70,7 +70,7 @@ export async function main(argv: string[], env: Record<string, string | undefine
     }
     return 0;
   }
-  return recordTo(provider, { model, prompt: PROBE_PROMPT }, flag('--out') ?? 'playground/streams/probe.jsonl');
+  return recordTo(provider, { model, system, prompt: PROBE_PROMPT }, flag('--out') ?? 'playground/streams/probe.jsonl');
 }
 
 async function recordTo(provider: LlmProvider, req: { model: string; system?: string; prompt: string }, out: string): Promise<number> {
