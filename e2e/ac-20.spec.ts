@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-// AC-20: sandbox works without a key. Runs real Core on OpenUI Lang replays; the temporary Canvas2D renderer stands in for the Rive host.
+// AC-20: sandbox works without a key. Runs real Core on OpenUI Lang replays (recorded streams and fixtures).
 const duration = (page: import('@playwright/test').Page) =>
   page.getByTestId('duration').innerText().then(Number);
 
@@ -47,7 +47,8 @@ test('AC-20: no requests to LLM providers', async ({ page }) => {
   page.on('request', (r) => { if (!r.url().startsWith('http://localhost')) external.push(r.url()); });
   await page.goto('/');
   await page.getByTestId('play-button').click();
-  await expect(page.getByTestId('source')).toHaveAttribute('data-ended', '1');
+  // the default replay is the recorded q4-revenue: 7.3 s at x1
+  await expect(page.getByTestId('source')).toHaveAttribute('data-ended', '1', { timeout: 15_000 });
   expect(external).toEqual([]);
 });
 
