@@ -14,6 +14,7 @@
     "conformance": "vitest run tests/conformance",
     "bench": "BENCH=1 vitest run bench",
     "kit-lint": "node kits/kit-lint.ts",
+    "kitgen": "node kits/kitgen/build.ts",
     "record": "node scripts/record.ts",
     "gen-spec": "bash spec/gen-spec.sh"
   },

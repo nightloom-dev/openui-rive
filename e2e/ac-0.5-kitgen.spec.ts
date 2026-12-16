@@ -1,5 +1,8 @@
 import { expect, test } from '@playwright/test';
 
+const IDLE = '#3b6cf6';
+const HOVER = '#e8590c';
+
 // AC-0.5 (spike openui_rive-ejy.11): playground/probe/gen/button.riv is written by kits/kitgen, not by the editor.
 // It loads in @rive-app/webgl2-advanced, draws, and its Layouts, data binds, view models (local and global Tokens),
 // state machine transitions on VM values and pointer listeners all change the frame.
@@ -37,19 +40,26 @@ test('AC-0.5 kitgen: generated Button.riv loads, draws and reacts to its view mo
     viewModel: 'ButtonVM',
     vmProperties: [
       { name: 'hover', type: 'boolean' },
+      { name: 'pressed', type: 'boolean' },
+      { name: 'focused', type: 'boolean' },
+      { name: 'disabled', type: 'boolean' },
       { name: 'label', type: 'string' },
       { name: 'variant', type: 'enumType', enumName: 'ButtonVariant' },
       { name: 'enter', type: 'trigger' },
+      { name: 'exit', type: 'trigger' },
     ],
     enums: [{ name: 'ButtonVariant', values: ['primary', 'secondary', 'tertiary', 'danger'] }],
     globals: ['Tokens'],
     tokens: 12,
   });
-  // 200x60 rounded rect on a 400x120 canvas.
+  // 200x60 rounded rect on a 400x120 canvas, idle color (kits/kitgen/button.ts IDLE, HOVER).
   expect(r.first.painted).toBeGreaterThan(11_000);
   expect(r.first.painted).toBeLessThan(12_000);
-  // VM boolean -> SM transition -> another color, and back.
-  expect(r.hover.hash).not.toBe(r.first.hash);
+  expect(r.first.edge).toBe(IDLE);
+  // VM boolean -> SM transition -> the hover color over the same area, and back.
+  expect(r.hover.edge).toBe(HOVER);
+  expect(r.hover.painted).toBe(r.first.painted);
+  expect(r.unhover.edge).toBe(IDLE);
   expect(r.unhover.hash).toBe(r.first.hash);
   expect(r.variant).toBe('danger');
   // Fit.layout: the artboard takes the host rect and the layout fills it.
@@ -62,8 +72,10 @@ test('AC-0.5 kitgen: generated Button.riv loads, draws and reacts to its view mo
   expect(r.entered.hash).toBe(r.big.hash);
   // Pointer listeners on the background write `hover` to the VM.
   expect(r.hoverIn).toBe(true);
-  expect(r.pointerIn.hash).not.toBe(r.big.hash);
+  expect(r.pointerIn.edge).toBe(HOVER);
+  expect(r.pointerIn.painted).toBe(r.big.painted);
   expect(r.hoverOut).toBe(false);
+  expect(r.pointerOut.edge).toBe(IDLE);
   expect(r.pointerOut.hash).toBe(r.big.hash);
   // `label` is bound to the text run.
   expect(r.label.hash).not.toBe(r.big.hash);

@@ -1,14 +1,24 @@
 // Binary .riv writer. Format and keys: rive-runtime d729d2a3 (pinned by @rive-app/webgl2-advanced 2.60.0):
 // include/rive/runtime_header.hpp, src/importers/runtime_object_reader.cpp, include/rive/generated/**/*_base.hpp.
 // File = "RIVE", varuint major, varuint minor, varuint fileId, property ToC (varuint keys, 0, 2-bit field types),
-// then objects: varuint typeKey, (varuint propertyKey, value)*, 0. Ids are varuint indices (artboard objects
-// from 0 = the artboard, view models and assets in file order).
+// then objects: varuint typeKey, (varuint propertyKey, value)*, 0.
+// `defs` is checked against the headers by check-keys.ts (README.md).
+
+import type { Manifest } from '../kit-lint.ts';
 
 export const FORMAT = { major: 7, minor: 6 } as const;
 
 type Field = 'uint' | 'double' | 'string' | 'bytes' | 'bool' | 'color';
 type Value = number | string | boolean | Uint8Array;
-type Defs = Record<string, { type: number; props: Record<string, readonly [number, Field]> }>;
+/**
+ * Id spaces. An object with `id` takes the next index of that space; objects with `resets` start those spaces at 0
+ * first. `slot` is the artboard object list (File::readObjects, claimsArtboardSlot): the artboard is 0, then every
+ * Component and KeyFrameInterpolator after it. Ids written into the file (parentId, styleId, animationId, ...)
+ * are these indices.
+ */
+type Space = 'slot' | 'asset' | 'enum' | 'enumValue' | 'viewModel' | 'vmProperty' | 'animation' | 'state';
+type Def = { type: number; props: Record<string, readonly [number, Field]>; id?: Space; resets?: readonly Space[];
+  vmType?: string };
 
 const component = { name: [4, 'string'], parentId: [5, 'uint'] } as const;
 const node = { ...component, x: [13, 'double'], y: [14, 'double'], rotation: [15, 'double'],
@@ -16,65 +26,80 @@ const node = { ...component, x: [13, 'double'], y: [14, 'double'], rotation: [15
 const layoutComponent = { ...node, clip: [196, 'bool'], width: [7, 'double'], height: [8, 'double'],
   styleId: [494, 'uint'] } as const;
 const vmComponent = { name: [557, 'string'] } as const;
+const vmValue = { viewModelPropertyId: [554, 'uint'] } as const;
 const dataBind = { propertyKey: [586, 'uint'], flags: [587, 'uint'], sourcePathIds: [588, 'bytes'] } as const;
 const animation = { name: [55, 'string'] } as const;
+// interpolationType: 0 hold, 1 linear, 2 cubic through interpolatorId (a KeyFrameInterpolator's slot).
+const keyFrame = { frame: [67, 'uint'], interpolationType: [68, 'uint'], interpolatorId: [69, 'uint'] } as const;
+const slot = 'slot' as const;
+const vmProperty = 'vmProperty' as const;
+const state = 'state' as const;
 
 export const defs = {
   Backboard: { type: 23, props: {} },
+  FontAsset: { type: 141, props: { name: [203, 'string'], assetId: [204, 'uint'] }, id: 'asset' },
+  FileAssetContents: { type: 106, props: { bytes: [212, 'bytes'] } },
+  DataEnumCustom: { type: 438, props: { name: [572, 'string'] }, id: 'enum', resets: ['enumValue'] },
+  DataEnumValue: { type: 445, props: { key: [578, 'string'] }, id: 'enumValue' },
+  // View models go before the artboards.
+  // viewModelType 2 = global (view_model_type.hpp).
+  ViewModel: { type: 435, props: { ...vmComponent, viewModelType: [981, 'uint'] }, id: 'viewModel',
+    resets: [vmProperty] },
+  ViewModelPropertyBoolean: { type: 448, props: vmComponent, id: vmProperty, vmType: 'boolean' },
+  ViewModelPropertyString: { type: 443, props: vmComponent, id: vmProperty, vmType: 'string' },
+  ViewModelPropertyNumber: { type: 431, props: vmComponent, id: vmProperty, vmType: 'number' },
+  ViewModelPropertyTrigger: { type: 502, props: vmComponent, id: vmProperty, vmType: 'trigger' },
+  ViewModelPropertyEnumCustom: { type: 439, props: { ...vmComponent, enumId: [574, 'uint'] }, id: vmProperty,
+    vmType: 'enum' },
+  // Instances are Components: inside an artboard they would take its slots, so they too go before the artboards.
+  ViewModelInstance: { type: 437, props: { ...component, viewModelId: [566, 'uint'] }, id: slot },
+  ViewModelInstanceBoolean: { type: 449, props: { ...vmValue, propertyValue: [593, 'bool'] }, id: slot },
+  ViewModelInstanceString: { type: 433, props: { ...vmValue, propertyValue: [561, 'string'] }, id: slot },
+  ViewModelInstanceNumber: { type: 442, props: { ...vmValue, propertyValue: [575, 'double'] }, id: slot },
+  ViewModelInstanceTrigger: { type: 501, props: vmValue, id: slot },
+  ViewModelInstanceEnum: { type: 432, props: { ...vmValue, propertyValue: [560, 'uint'] }, id: slot },
+
   Artboard: { type: 1, props: { ...layoutComponent, originX: [11, 'double'], originY: [12, 'double'],
-    defaultStateMachineId: [236, 'uint'], viewModelId: [583, 'uint'] } },
-  LayoutComponent: { type: 409, props: layoutComponent },
+    defaultStateMachineId: [236, 'uint'], viewModelId: [583, 'uint'] }, id: slot, resets: [slot, 'animation'] },
+  LayoutComponent: { type: 409, props: layoutComponent, id: slot },
   // Units (Yoga): 1 points, 2 percent, 3 auto. Scale types: 0 fixed, 1 fill, 2 hug. Alignment: 4 center (layout_enums.hpp).
   LayoutComponentStyle: { type: 420, props: { ...component, flexDirectionValue: [598, 'uint'],
-    layoutAlignmentType: [632, 'uint'], paddingLeft: [512, 'double'], paddingRight: [513, 'double'], paddingTop: [514, 'double'],
-    paddingBottom: [515, 'double'], gapHorizontal: [498, 'double'], widthUnitsValue: [607, 'uint'],
-    heightUnitsValue: [608, 'uint'], layoutWidthScaleType: [655, 'uint'], layoutHeightScaleType: [656, 'uint'],
-    linkCornerRadius: [639, 'bool'], cornerRadiusTL: [640, 'double'], cornerRadiusTR: [641, 'double'],
-    cornerRadiusBL: [642, 'double'], cornerRadiusBR: [643, 'double'] } },
-  Shape: { type: 3, props: node },
-  Rectangle: { type: 7, props: { ...node, width: [20, 'double'], height: [21, 'double'],
-    originX: [123, 'double'], originY: [124, 'double'], linkCornerRadius: [164, 'bool'],
-    cornerRadiusTL: [31, 'double'] } },
-  Fill: { type: 20, props: component },
-  SolidColor: { type: 18, props: { ...component, colorValue: [37, 'color'] } },
+    layoutAlignmentType: [632, 'uint'], paddingLeft: [512, 'double'], paddingRight: [513, 'double'],
+    paddingTop: [514, 'double'], paddingBottom: [515, 'double'], gapHorizontal: [498, 'double'],
+    widthUnitsValue: [607, 'uint'], heightUnitsValue: [608, 'uint'], layoutWidthScaleType: [655, 'uint'],
+    layoutHeightScaleType: [656, 'uint'], linkCornerRadius: [639, 'bool'], cornerRadiusTL: [640, 'double'],
+    cornerRadiusTR: [641, 'double'], cornerRadiusBL: [642, 'double'], cornerRadiusBR: [643, 'double'] }, id: slot },
+  Fill: { type: 20, props: component, id: slot },
+  SolidColor: { type: 18, props: { ...component, colorValue: [37, 'color'] }, id: slot },
+  // align: 0 left, 1 right, 2 center. verticalAlign: 0 top, 1 bottom, 2 middle (text_engine.hpp).
   Text: { type: 134, props: { ...node, alignValue: [281, 'uint'], sizingValue: [284, 'uint'],
-    overflowValue: [287, 'uint'], width: [285, 'double'], height: [286, 'double'], verticalAlignValue: [685, 'uint'] } },
-  TextStylePaint: { type: 137, props: { ...component, fontSize: [274, 'double'], fontAssetId: [279, 'uint'] } },
-  TextValueRun: { type: 135, props: { ...component, styleId: [272, 'uint'], text: [268, 'string'] } },
-  FontAsset: { type: 141, props: { name: [203, 'string'], assetId: [204, 'uint'] } },
-  FileAssetContents: { type: 106, props: { bytes: [212, 'bytes'] } },
-  DataEnumCustom: { type: 438, props: { name: [572, 'string'] } },
-  DataEnumValue: { type: 445, props: { key: [578, 'string'] } },
-  // viewModelType 2 = global (view_model_type.hpp).
-  ViewModel: { type: 435, props: { ...vmComponent, viewModelType: [981, 'uint'] } },
-  ViewModelPropertyBoolean: { type: 448, props: vmComponent },
-  ViewModelPropertyString: { type: 443, props: vmComponent },
-  ViewModelPropertyNumber: { type: 431, props: vmComponent },
-  ViewModelPropertyTrigger: { type: 502, props: vmComponent },
-  ViewModelPropertyEnumCustom: { type: 439, props: { ...vmComponent, enumId: [574, 'uint'] } },
-  ViewModelInstance: { type: 437, props: { ...component, viewModelId: [566, 'uint'] } },
-  ViewModelInstanceBoolean: { type: 449, props: { viewModelPropertyId: [554, 'uint'], propertyValue: [593, 'bool'] } },
-  ViewModelInstanceString: { type: 433, props: { viewModelPropertyId: [554, 'uint'], propertyValue: [561, 'string'] } },
-  ViewModelInstanceNumber: { type: 442, props: { viewModelPropertyId: [554, 'uint'], propertyValue: [575, 'double'] } },
-  ViewModelInstanceTrigger: { type: 501, props: { viewModelPropertyId: [554, 'uint'] } },
-  ViewModelInstanceEnum: { type: 432, props: { viewModelPropertyId: [554, 'uint'], propertyValue: [560, 'uint'] } },
-  // Binds the object written right before it. Flags 0 = source (view model) to target.
+    overflowValue: [287, 'uint'], width: [285, 'double'], height: [286, 'double'],
+    verticalAlignValue: [685, 'uint'] }, id: slot },
+  // lineHeight in px; -1 (default) derives it from the font.
+  TextStylePaint: { type: 137, props: { ...component, fontSize: [274, 'double'], lineHeight: [370, 'double'],
+    fontAssetId: [279, 'uint'] }, id: slot },
+  TextValueRun: { type: 135, props: { ...component, styleId: [272, 'uint'], text: [268, 'string'] }, id: slot },
+  // Binds the object written right before it. Flags 0 = source (view model) to target, 1 = target to source.
   DataBindContext: { type: 447, props: dataBind },
   BindablePropertyBoolean: { type: 472, props: { propertyValue: [634, 'bool'] } },
-  BindablePropertyTrigger: { type: 503, props: {} },
+  BindablePropertyTrigger: { type: 503, props: { propertyValue: [686, 'uint'] } },
+
   LinearAnimation: { type: 31, props: { ...animation, fps: [56, 'uint'], duration: [57, 'uint'],
-    loopValue: [59, 'uint'] } },
+    loopValue: [59, 'uint'] }, id: 'animation' },
   KeyedObject: { type: 25, props: { objectId: [51, 'uint'] } },
   KeyedProperty: { type: 26, props: { propertyKey: [53, 'uint'] } },
-  KeyFrameColor: { type: 37, props: { frame: [67, 'uint'], interpolationType: [68, 'uint'], value: [88, 'color'] } },
-  KeyFrameDouble: { type: 30, props: { frame: [67, 'uint'], interpolationType: [68, 'uint'], value: [70, 'double'] } },
+  KeyFrameColor: { type: 37, props: { ...keyFrame, value: [88, 'color'] } },
+  KeyFrameDouble: { type: 30, props: { ...keyFrame, value: [70, 'double'] } },
+  CubicEaseInterpolator: { type: 28, props: { x1: [63, 'double'], y1: [64, 'double'], x2: [65, 'double'],
+    y2: [66, 'double'] }, id: slot },
+
   StateMachine: { type: 53, props: animation },
-  StateMachineLayer: { type: 57, props: { name: [138, 'string'] } },
-  EntryState: { type: 63, props: {} },
-  AnyState: { type: 62, props: {} },
-  ExitState: { type: 64, props: {} },
-  AnimationState: { type: 61, props: { animationId: [149, 'uint'] } },
-  // Flags: 4 enable exit time, 8 exit time is a percentage.
+  StateMachineLayer: { type: 57, props: { name: [138, 'string'] }, resets: [state] },
+  EntryState: { type: 63, props: {}, id: state },
+  AnyState: { type: 62, props: {}, id: state },
+  ExitState: { type: 64, props: {}, id: state },
+  AnimationState: { type: 61, props: { animationId: [149, 'uint'] }, id: state },
+  // Follows its source state. Flags: 4 enable exit time, 8 exit time is a percentage.
   StateTransition: { type: 65, props: { stateToId: [151, 'uint'], flags: [152, 'uint'], duration: [158, 'uint'],
     exitTime: [160, 'uint'] } },
   // Op 0 equal. Then two comparators (left, right) follow it.
@@ -83,19 +108,41 @@ export const defs = {
   TransitionPropertyViewModelComparator: { type: 479, props: {} },
   TransitionValueBooleanComparator: { type: 481, props: { value: [647, 'bool'] } },
   // With a trigger on the left: true once per fire.
-  TransitionValueTriggerComparator: { type: 505, props: {} },
+  TransitionValueTriggerComparator: { type: 505, props: { value: [689, 'uint'] } },
   // listenerTypeValue: 0 enter, 1 exit, 2 down, 3 up (listener_type.hpp). Actions follow it.
   StateMachineListenerSingle: { type: 114, props: { name: [138, 'string'], targetId: [224, 'uint'],
     listenerTypeValue: [225, 'uint'] } },
-  // Writes the BindableProperty written before it to the view model through its to-source bind (flags 1).
+  // Writes the BindableProperty written before it to the view model through its to-source bind.
   ListenerViewModelChange: { type: 487, props: {} },
-} as const satisfies Defs;
+} as const satisfies Record<string, Def>;
 
-type Kind = keyof typeof defs;
-export type RivObject = { [K in Kind]: { kind: K; props: { [P in keyof (typeof defs)[K]['props']]?: Value } } }[Kind];
+export type Kind = keyof typeof defs;
+type Props<K extends Kind> = { [P in keyof (typeof defs)[K]['props']]?: Value };
+export type RivObject = { [K in Kind]: { kind: K; props: Props<K> } }[Kind];
 
-export function obj<K extends Kind>(kind: K, props: { [P in keyof (typeof defs)[K]['props']]?: Value } = {}) {
-  return { kind, props } as RivObject;
+/** Objects of one file in stream order; `add` returns the object's id in its space (-1 if it has none). */
+export class RivFile {
+  readonly objects: RivObject[] = [];
+  private next = new Map<Space, number>();
+
+  add<K extends Kind>(kind: K, props: Props<K> = {}): number {
+    const def: Def = defs[kind];
+    for (const s of def.resets ?? []) this.next.set(s, 0);
+    this.objects.push({ kind, props } as RivObject);
+    if (!def.id) return -1;
+    const id = this.next.get(def.id) ?? 0;
+    this.next.set(def.id, id + 1);
+    return id;
+  }
+
+  /** The id the next object of `space` will get (for forward references such as styleId). */
+  peek(space: Space): number {
+    return this.next.get(space) ?? 0;
+  }
+
+  bytes(fileId = 0): Uint8Array {
+    return encodeRiv(this.objects, fileId);
+  }
 }
 
 class Bytes {
@@ -136,7 +183,7 @@ function writeValue(w: Bytes, field: Field, v: Value) {
   }
 }
 
-/** varuint-packed id list: the value of DataBindContext.sourcePathIds. */
+/** varuint-packed id list: the value of DataBindContext.sourcePathIds, [view model, property]. */
 export function path(...ids: number[]): Uint8Array {
   const w = new Bytes();
   ids.forEach((id) => w.varuint(id));
@@ -151,7 +198,7 @@ export function encodeRiv(objects: RivObject[], fileId = 0): Uint8Array {
   w.varuint(fileId);
   w.varuint(0); // empty property ToC: every key written here is known to the runtime
   for (const o of objects) {
-    const def = defs[o.kind] as Defs[string];
+    const def: Def = defs[o.kind];
     w.varuint(def.type);
     for (const [name, v] of Object.entries(o.props as Record<string, Value | undefined>)) {
       if (v === undefined) continue;
@@ -163,4 +210,24 @@ export function encodeRiv(objects: RivObject[], fileId = 0): Uint8Array {
     w.varuint(0);
   }
   return w.out();
+}
+
+/** The kit-lint manifest (kits/kit-lint.ts) read back from the objects: what the file really holds. */
+export function manifest(file: RivFile): Manifest {
+  const vms: { name: string; global: boolean; props: Record<string, string> }[] = [];
+  const out: Manifest = { artboards: {} };
+  let artboard: Manifest['artboards'][string] | undefined;
+  for (const o of file.objects) {
+    const def: Def = defs[o.kind];
+    const p = o.props as Record<string, Value | undefined>;
+    if (o.kind === 'ViewModel') vms.push({ name: String(p.name), global: p.viewModelType === 2, props: {} });
+    else if (def.vmType) vms.at(-1)!.props[String(p.name)] = def.vmType;
+    else if (o.kind === 'Artboard') {
+      const vm = typeof p.viewModelId === 'number' ? vms[p.viewModelId] : undefined;
+      artboard = out.artboards[String(p.name)] = vm ? { vm: vm.name, props: vm.props } : {};
+    } else if (o.kind === 'StateMachine' && artboard && !artboard.sm) artboard.sm = String(p.name);
+  }
+  const tokens = vms.find((vm) => vm.global && vm.name === 'Tokens');
+  if (tokens) out.tokens = tokens.props;
+  return out;
 }
