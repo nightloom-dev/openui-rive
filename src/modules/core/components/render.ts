@@ -1,4 +1,4 @@
-import type { ComponentFn, Ctx, El, VNode } from '../types';
+import type { ComponentFn, Ctx, El, Len, VNode } from '../types';
 
 /** Строка из пропса; на неполных данных стрима — пустая. */
 export const str = (v: unknown): string => (typeof v === 'string' ? v : '');
@@ -10,6 +10,10 @@ export const look = <T>(table: Record<string, T>, key: unknown): T | undefined =
 /** Лист Text; `props.text` нужен сцене, `text` — измерению. */
 export const textLeaf = (id: string, style: string, text: string): VNode =>
   ({ id, primitive: 'Text', props: { text, style, tone: 'neutral' }, text: { style, text } });
+
+/** Контейнер раскладки без примитива. */
+export const column = (id: string, children: VNode[], gap: Len = 1): VNode => ({ id, style: { dir: 'column', gap }, children });
+export const row = (id: string, children: VNode[], gap: Len = 1): VNode => ({ id, style: { dir: 'row', gap }, children });
 
 const fallback = (name: string): VNode =>
   ({ id: '', primitive: 'Fallback', props: { text: name }, text: { style: 'Fallback', text: name } });
