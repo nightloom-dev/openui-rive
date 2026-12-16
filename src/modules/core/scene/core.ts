@@ -1,5 +1,5 @@
 // Склейка: текст -> runtime -> components -> layout -> Scene; dispatch, фокус, ошибки после end().
-import { isElementNode, mergeStatements, resolveStateField, type ActionEvent } from '@openuidev/lang-core';
+import { mergeStatements, resolveStateField, type ActionEvent } from '@openuidev/lang-core';
 import type { RendererView } from '@openuidev/lang-core/runtime';
 import spec from '../../../../spec/openui-library.json';
 import type { Core, CoreError, CreateCore, Kit, Scene } from '../../../contracts/index';
@@ -7,6 +7,7 @@ import { renderElement } from '../components/index';
 import { layoutScene, stubKit } from '../layout/index';
 import { createRuntime, type LibrarySpec, type Runtime } from '../runtime/index';
 import type { Ctx, El, Handlers } from '../types';
+import { childrenOf, finishPlan, ghostPlan, type GhostPlan } from './ghosts';
 
 // Исключение подписчика — ошибка хоста: не мешает остальным и не попадает в ошибки программы.
 const safe = <A extends unknown[]>(cbs: Set<(...a: A) => void>, ...args: A) => {
@@ -31,6 +32,7 @@ export const createCore: CreateCore = (opts = {}) => {
   let patch = '';
   let ended = false;
   let focused: string | null = null;
+  let sticky = new Set<string>(); // имена призраков прошлого кадра: держатся, пока ссылка не отрисуется
   let kit: Kit = stubKit();
   let dirty = true;
   let drawing = false; // подписка runtime во время перерисовки не должна ни грязнить, ни звать onChange
@@ -53,16 +55,14 @@ export const createCore: CreateCore = (opts = {}) => {
     locals.clear();
     cache = null; // обработчики старой программы после reset недоступны
     focused = null;
+    sticky = new Set();
   };
 
-  const makeCtx = (view: RendererView, streaming: boolean, formName?: string): Ctx => {
+  const makeCtx = (view: RendererView, streaming: boolean, formName?: string, plan?: GhostPlan): Ctx => {
     const ctx: Ctx = {
       streaming,
       formName,
-      children: (el, prop) => {
-        const v = el.props[prop];
-        return (Array.isArray(v) ? v : [v]).filter(isElementNode).map((c, i) => ({ ...renderElement(c as El, ctx), id: String(i) }));
-      },
+      children: (el, prop) => childrenOf(plan, el, prop, (c) => renderElement(c, ctx)),
       action: (el, prop, label) => {
         const plan = el.props[prop];
         if (plan === undefined) return undefined;
@@ -83,7 +83,7 @@ export const createCore: CreateCore = (opts = {}) => {
         const key = `${el.componentId}:${name}`;
         return [(locals.has(key) ? locals.get(key) : initial) as T, (v: T) => { locals.set(key, v); changed(); }];
       },
-      within: (name) => makeCtx(view, streaming, name),
+      within: (name) => makeCtx(view, streaming, name, plan),
     };
     return ctx;
   };
@@ -94,7 +94,11 @@ export const createCore: CreateCore = (opts = {}) => {
     drawing = true;
     try {
       const { root, view } = rt.draw(text, !ended);
-      const vnode = root && renderElement(root, makeCtx(view, !ended));
+      const plan = opts.ghosts !== false && !ended ? ghostPlan(text, rt.parseResult()?.meta.unresolved ?? [], sticky, library.schema) : undefined;
+      const top = root && renderElement(root, makeCtx(view, !ended, undefined, plan));
+      const extra = plan ? finishPlan(plan, root) : [];
+      sticky = plan?.seen ?? new Set();
+      const vnode = top && extra.length ? { ...top, children: [...(top.children ?? []), ...extra] } : top;
       cache = { ...layoutScene(vnode, w, kit), width: w, kit };
       dirty = false;
     } finally {
