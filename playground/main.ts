@@ -2,7 +2,7 @@
 // the Rive host (src/modules/web) draws the scene with a kit from loadKit, the 2D debug renderer is a toggle.
 import type { Core, Scene } from '../src/contracts';
 import { createCore } from '../src/index';
-import { createHost, loadKit, type Host, type KitMetrics, type LoadedKit } from '../src/modules/web';
+import { createHost, createMirror, loadKit, type Host, type KitMetrics, type LoadedKit } from '../src/modules/web';
 import { createPlayer, replayDuration, SPEEDS } from './player';
 import { getRive } from './probe/rive.ts';
 import { replays } from './replays';
@@ -70,9 +70,17 @@ const player = createPlayer(
   },
 );
 
+// DOM mirror (AC-18): sits over whichever canvas is shown; `core` changes with every replay, so it is read at call time.
+const mirrorBox = el('div', 'mirror-box', (d) => { d.style.position = 'absolute'; });
+document.body.append(mirrorBox);
+const mirror = createMirror(mirrorBox, { dispatch: (e) => core?.dispatch(e), focusedKey: () => core?.focusedKey() ?? null });
+
 const draw = () => {
   if (!core) return;
   scene = core.layout(SCENE_WIDTH);
+  const shown = host ? riveStage : stage;
+  Object.assign(mirrorBox.style, { left: `${shown.offsetLeft}px`, top: `${shown.offsetTop}px` });
+  mirror.setScene(scene);
   nodeCount.textContent = String(scene.nodes.length);
   if (host) host.setScene(scene);
   else renderer.render(scene, themes.find((t) => t.name === themeSel.value) ?? themes[0]!);
@@ -102,7 +110,7 @@ function play() {
   const c = core;
   void rive.then((k) => k && c.setKit(k.kit.kit)); // text measure of the kit; before the first chunk once Rive is up
   // A new stream: keys of the old one leave (play `exit`), none is reused for a node of the new one.
-  if (scene) host?.setScene({ ...scene, nodes: [] });
+  if (scene) { host?.setScene({ ...scene, nodes: [] }); mirror.setScene({ ...scene, nodes: [] }); }
   c.onHostAction((a) => console.info('host action', a));
   // Core's onChange is synchronous: coalesce into one layout per frame.
   let queued = false;

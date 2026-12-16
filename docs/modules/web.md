@@ -8,7 +8,7 @@
 ## Purpose
 
 Draws Core scenes with Rive on one WebGL2 canvas (SPEC §6). Done: the host (`host/`), the kit loader (`kit/`).
-Next: input and DOM mirror (`input/`).
+Next: input (`input/`). Done: DOM mirror (`mirror/`).
 
 ## Public API
 
@@ -27,6 +27,8 @@ Next: input and DOM mirror (`input/`).
 - `Host.frame(dt)`: advance by `dt` seconds and draw. The host's own rAF loop calls it; tests call it directly.
 - `Host.stats()`: `instances`, `exiting`, `created` (grows only with new keys), `drawn` (last frame), `scrollY`.
 - `Host.destroy()`.
+- `createMirror(container, { dispatch, focusedKey }): Mirror` (`mirror/`): `setScene(scene)`, `syncFocus()`, `destroy()`.
+  `dispatch` / `focusedKey` are the Core's. See "DOM mirror".
 
 ## Behaviour
 
@@ -40,6 +42,22 @@ Next: input and DOM mirror (`input/`).
 - Scroll: wheel and touch move `scrollY` only while the scene can move that way: when it fits, or at the top/bottom edge, the page scrolls on.
   The offset is snapped to device px, so scrolling never changes a snapped size. Contract v0 has no per-container
   scroll offset: containers clip, the viewport scrolls.
+
+## DOM mirror
+
+- An invisible layer (`opacity: 0`, `pointer-events: none`, `data-testid="dom-mirror"`) inside `container`, which the
+  caller positions over the canvas. One element per node with a `role`, in scene order, at the node's rect, keyed by
+  `data-key`. Built on `diffScene`: kept keys keep their element (only attributes change); a key that loses its role or
+  leaves the scene loses its element at once (no exit animation).
+- `mirror/aria.ts` (`ariaOf`): button, tab (`aria-selected`), toggle (`checkbox`/`radio`/`switch` by `kind`,
+  `aria-checked`), slider (`aria-valuenow`, 0..1), select (`combobox`), input (`<input>`, `textbox`), `aria-disabled`.
+  `aria-label` = `node.label`, else `props.label`, else `props.text`. `MenuItem` is `role: 'button'` in the scene and an
+  `option` (`aria-selected`) here.
+- Input: DOM focus -> `focus` (not when Core already focuses that key), blur -> `blur`, click (a `<button>`'s own
+  Enter/Space; the option's keydown) -> `click`, arrows move focus (slider: `change` +-0.05), typing in the `<input>`
+  -> `input`. `focusedKey()` moves DOM focus after every `setScene`.
+- Not done: rotation of the element (a turned node keeps its axis-aligned rect), exit animations, scroll offset of the
+  host (the mirror follows scene coordinates).
 
 ## Depends on
 
