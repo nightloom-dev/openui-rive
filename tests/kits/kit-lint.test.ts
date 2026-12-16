@@ -1,4 +1,8 @@
-import { readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { PRIMITIVES } from '../../src/contracts/index.ts';
 import { describe, expect, it } from 'vitest';
 import { isFullKit, lintManifest, parseKitMd, TOKEN_FIELDS, type Manifest } from '../../kits/kit-lint.ts';
 
@@ -18,6 +22,7 @@ function fullManifest(): Manifest {
 describe('KIT.md', () => {
   it('lists all 21 primitives with SPEC 4.3 props', () => {
     expect(Object.keys(contract)).toHaveLength(21);
+    expect(Object.keys(contract).sort()).toEqual([...PRIMITIVES].sort());
     expect(contract.Surface?.props).toEqual({ variant: 'enum', tone: 'enum' });
     expect(contract.Button?.interactive).toBe(true);
     expect(contract.Surface?.interactive).toBe(false);
@@ -61,6 +66,32 @@ describe('lintManifest', () => {
     const errors = lintManifest(m, contract, true);
     expect(errors).toContain('artboard Number: property value must be number, found string');
     expect(errors).toContain('Tokens: missing number field radius');
+  });
+});
+
+it('treats an unknown artboard as an error, but allows Backdrop and Overlay', () => {
+  const m = fullManifest();
+  m.artboards.Gizmo = { vm: 'GizmoVM', sm: 'SM', props: {} };
+  m.artboards.Backdrop = {};
+  m.artboards.Overlay = {};
+  m.artboards.Card = {}; // a real OpenUI library component
+  expect(lintManifest(m, contract, false)).toEqual(['unknown artboard Gizmo (not a primitive or an OpenUI library component)']);
+});
+
+describe('CLI', () => {
+  // A copy of kits/ in a directory with a space and non-ASCII characters (URL.pathname would percent-encode both).
+  const dir = join(mkdtempSync(join(tmpdir(), 'kit lint ')), 'kits é');
+  mkdirSync(dir);
+  for (const f of ['kit-lint.ts', 'KIT.md']) copyFileSync(new URL(`../../kits/${f}`, import.meta.url), join(dir, f));
+  writeFileSync(join(dir, 'retro.riv'), '');
+  writeFileSync(join(dir, 'retro.manifest.json'), '{ not json');
+  const run = () => spawnSync('node', [join(dir, 'kit-lint.ts')], { encoding: 'utf8' });
+
+  it('finds kits in a path with spaces and non-ASCII, and reports invalid JSON without a stack trace', () => {
+    const r = run();
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain('retro.riv: invalid JSON');
+    expect(r.stderr).not.toMatch(/SyntaxError|\n\s+at /);
   });
 });
 
