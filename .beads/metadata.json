@@ -4,7 +4,6 @@
   "dolt_mode": "server",
   "dolt_server_host": "longhaul-vps",
   "dolt_server_port": 3306,
-  "dolt_server_user": "naezo",
   "dolt_database": "openui_rive",
   "project_id": "aaa66a17-7334-443e-a750-4ea3ada8ee75"
 }
