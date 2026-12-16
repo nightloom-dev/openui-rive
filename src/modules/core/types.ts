@@ -45,11 +45,11 @@ export interface VNode {
   on?: Handlers;
   children?: VNode[];
   /**
-   * Отрезок между точками в долях rect родителя (0..1), вне потока: раскладка считает rect (длина × `style.h`)
+   * Отрезок между точками в долях content-box родителя (rect минус padding, 0..1), вне потока: раскладка считает rect (длина × `style.h`)
    * с центром в середине отрезка и `rotate`. Для Segment.
    */
   line?: [x1: number, y1: number, x2: number, y2: number];
-  /** Центр узла в долях rect родителя (0..1), вне потока; размер — `style.w`/`style.h`. Для Dot и подписей графика. */
+  /** Центр узла в долях content-box родителя (0..1), вне потока; размер — `style.w`/`style.h`, у подписи с `text` — из measure. Для Dot и подписей графика. */
   at?: [x: number, y: number];
   /** Поверх всей сцены: позиция от корня, а не от родителя, z выше остальных, clip предков не действует. Для Modal. */
   overlay?: boolean;
