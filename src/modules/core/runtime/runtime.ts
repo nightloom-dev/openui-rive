@@ -38,6 +38,10 @@ export function createRuntime({ spec, tools, functions, onAction }: RuntimeOptio
   let last: ReturnType<typeof rt.render> | null = null;
   return {
     draw(text, streaming) {
+      // Оборванный escape (`\`, `\u00e`) ломает JSON.parse строки в токенизаторе lang-core, и вся строка уходит сырой: ключи
+      // Markdown-блоков пропадают (AC-4). Нечётное число слэшей в хвосте — последний начинает недописанный escape: срезаем.
+      const m = streaming ? /(\\+)(u[0-9a-fA-F]{0,3})?$/.exec(text) : null;
+      if (m && m[1]!.length % 2) text = text.slice(0, m.index + m[1]!.length - 1);
       rt.render(text, streaming);
       if (mounted) rt.commit();
       else {
