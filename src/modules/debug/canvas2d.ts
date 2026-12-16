@@ -1,0 +1,29 @@
+import { PRIMITIVES } from '../../contracts';
+import type { Scene } from '../../contracts';
+
+const color = (primitive: string) => `hsl(${(PRIMITIVES.indexOf(primitive as never) * 47) % 360} 70% 45%)`;
+
+/** Рисует ровно то, что в сцене: контур rect, подпись «primitive key» и главный текст props. */
+export function drawScene(ctx: CanvasRenderingContext2D, scene: Scene): void {
+  ctx.clearRect(0, 0, scene.width, scene.height);
+  ctx.font = '10px monospace';
+  ctx.textBaseline = 'top';
+  // sort стабилен: при равном z остаётся порядок в nodes
+  for (const n of [...scene.nodes].sort((a, b) => a.z - b.z)) {
+    const { x, y, w, h } = n.rect;
+    ctx.save();
+    if (n.clip) {
+      ctx.beginPath();
+      ctx.rect(n.clip.x, n.clip.y, n.clip.w, n.clip.h);
+      ctx.clip();
+    }
+    ctx.translate(x + w / 2, y + h / 2);
+    if (n.rotate) ctx.rotate(n.rotate);
+    ctx.strokeStyle = ctx.fillStyle = color(n.primitive);
+    ctx.strokeRect(-w / 2, -h / 2, w, h);
+    ctx.fillText(`${n.primitive} ${n.key}`, -w / 2 + 2, -h / 2 + 2);
+    const main = n.props.text ?? n.props.label ?? n.props.value;
+    if (main !== undefined) ctx.fillText(String(main), -w / 2 + 2, -h / 2 + 14);
+    ctx.restore();
+  }
+}

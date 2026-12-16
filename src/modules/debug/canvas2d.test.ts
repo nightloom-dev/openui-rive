@@ -1,0 +1,63 @@
+import { describe, expect, it } from 'vitest';
+import type { Scene } from '../../contracts';
+import { scenes, streamFrames } from '../../contracts/fixtures';
+import { drawScene } from './canvas2d';
+
+type Call = [string, ...unknown[]];
+
+/** Заглушка холста: записывает вызовы методов и присваивания стилей. */
+function recorder() {
+  const calls: Call[] = [];
+  const ctx = new Proxy({} as Record<string, unknown>, {
+    get: (_, name: string) => (...args: unknown[]) => void calls.push([name, ...args]),
+    set: (_, name: string, v) => (calls.push(['set:' + name, v]), true),
+  }) as unknown as CanvasRenderingContext2D;
+  return { ctx, calls };
+}
+
+const draw = (scene: Scene) => {
+  const r = recorder();
+  drawScene(r.ctx, scene);
+  return r.calls;
+};
+
+describe('drawScene', () => {
+  const all: [string, Scene][] = [
+    ...Object.entries(scenes),
+    ...streamFrames.map((s, i): [string, Scene] => [`stream ${i}`, s]),
+  ];
+
+  it.each(all)('%s: рисует каждый узел, save/restore сбалансированы', (_, scene) => {
+    const calls = draw(scene);
+    const n = (name: string) => calls.filter((c) => c[0] === name).length;
+    expect(n('strokeRect')).toBe(scene.nodes.length);
+    expect(n('save')).toBe(scene.nodes.length);
+    expect(n('restore')).toBe(n('save'));
+  });
+
+  it('порядок по z, при равенстве — порядок в nodes', () => {
+    const node = (key: string, z: number) => ({ key, primitive: 'Surface' as const, rect: { x: 0, y: 0, w: 5, h: 5 }, z, props: {} });
+    const calls = draw({ width: 9, height: 9, nodes: [node('a', 1), node('b', 0), node('c', 1)] });
+    const keys = calls.filter((c) => c[0] === 'fillText').map((c) => String(c[1]).split(' ')[1]);
+    expect(keys).toEqual(['b', 'a', 'c']);
+  });
+
+  it('Segment: поворот вокруг центра rect внутри save/restore', () => {
+    const seg = scenes.chart.nodes.find((n) => n.primitive === 'Segment' && n.rotate)!;
+    const calls = draw({ width: 1, height: 1, nodes: [seg] });
+    const names = calls.map((c) => c[0]);
+    expect(calls.find((c) => c[0] === 'translate')!.slice(1)).toEqual([seg.rect.x + seg.rect.w / 2, seg.rect.y + seg.rect.h / 2]);
+    expect(calls.find((c) => c[0] === 'rotate')![1]).toBe(seg.rotate);
+    expect(names.indexOf('translate')).toBeLessThan(names.indexOf('rotate'));
+    expect(names.indexOf('rotate')).toBeLessThan(names.indexOf('strokeRect'));
+  });
+
+  it('clip: обрезка в координатах сцены до translate; главный текст из props', () => {
+    const clip = { x: 1, y: 2, w: 3, h: 4 };
+    const calls = draw({ width: 1, height: 1, nodes: [{ key: 'k', primitive: 'Text', rect: { x: 10, y: 10, w: 5, h: 5 }, z: 0, clip, props: { text: 'hi' } }] });
+    const names = calls.map((c) => c[0]);
+    expect(calls.find((c) => c[0] === 'rect')!.slice(1)).toEqual([1, 2, 3, 4]);
+    expect(names.indexOf('clip')).toBeLessThan(names.indexOf('translate'));
+    expect(calls.some((c) => c[0] === 'fillText' && c[1] === 'hi')).toBe(true);
+  });
+});
