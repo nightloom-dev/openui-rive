@@ -14,3 +14,8 @@ __pycache__/
 .beads-credential-key
 .beads/proxieddb/
 *.gate.lock*
+
+# Ключи (LLM и др.) — только локально, репо публичное
+.env
+.env.*
+!.env.example

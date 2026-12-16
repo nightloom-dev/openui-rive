@@ -1,7 +1,3 @@
-# ТЗ: openui_rive
-
-> Меняет только человек.
-
 # SPEC: openui-rive
 
 > Сведённое ТЗ. Исходники — `docs/spec/sources/`: `TZ.md` (технический источник правды), `IDEA.md`
