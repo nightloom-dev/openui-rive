@@ -12,3 +12,5 @@ vite ADR-0003
 @openuidev/lang-core ADR-0005
 yoga-layout ADR-0005
 marked ADR-0005
+@rive-app/webgl2-advanced ADR-0004
+@anthropic-ai/sdk ADR-0010
