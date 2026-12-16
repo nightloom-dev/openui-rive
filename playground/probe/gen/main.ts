@@ -3,7 +3,9 @@ import RiveCanvas from '@rive-app/webgl2-advanced';
 import wasmUrl from '@rive-app/webgl2-advanced/rive.wasm?url';
 import rivUrl from './button.riv?url';
 
-type Frame = { painted: number; hash: number };
+/** painted: non-transparent pixels; edge: '#rrggbb' at EDGE, inside the background's left edge at both sizes. */
+type Frame = { painted: number; hash: number; edge: string };
+const EDGE = { x: 102, y: 60 };
 
 const canvas = document.querySelector<HTMLCanvasElement>('#stage')!;
 
@@ -50,7 +52,9 @@ async function main() {
       if (px[i + 3]! > 0) painted++;
       hash = Math.imul(hash ^ (px[i]! | (px[i + 1]! << 8) | (px[i + 2]! << 16)), 16777619) >>> 0;
     }
-    return { painted, hash };
+    const e = 4 * (EDGE.y * copy.width + EDGE.x);
+    const edge = `#${[px[e]!, px[e + 1]!, px[e + 2]!].map((c) => c.toString(16).padStart(2, '0')).join('')}`;
+    return { painted, hash, edge };
   }
   const settle = () => step(60);
 
