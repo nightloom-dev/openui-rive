@@ -49,7 +49,7 @@ function applyStyle(n: YNode, s: VStyle, space: number): void {
 
 function intersect(a: Rect, b: Rect): Rect {
   const x = Math.max(a.x, b.x), y = Math.max(a.y, b.y);
-  return { x, y, w: Math.max(0, Math.min(a.x + a.w, b.x + b.w) - x), h: Math.max(0, Math.min(a.y + a.h, b.y + b.h) - y) };
+  return { x: r2(x), y: r2(y), w: r2(Math.max(0, Math.min(a.x + a.w, b.x + b.w) - x)), h: r2(Math.max(0, Math.min(a.y + a.h, b.y + b.h) - y)) };
 }
 
 /** VNode → Yoga → плоская Scene + обработчики по ключу (SPEC §5.4). */
@@ -59,10 +59,12 @@ export function layoutScene(root: VNode | null, width: number, kit: Kit): { scen
   if (!root) return { scene: { width, height: 0, nodes }, handlers };
 
   const cache = new Map<string, { width: number; height: number }>();
+  const created: YNode[] = [];
   const build = (v: VNode): YNode => {
     const n = Yoga.Node.create(config);
+    created.push(n);
     if (v.style) applyStyle(n, v.style, kit.tokens.space);
-    if (v.text) {
+    if (v.text && !v.children?.length) { // measure только у листьев: Yoga падает на узле с measure и детьми
       const { style, text } = v.text;
       n.setMeasureFunc((w, wm) => {
         const maxW = wm === MeasureMode.Undefined ? Infinity : w;
@@ -76,20 +78,22 @@ export function layoutScene(root: VNode | null, width: number, kit: Kit): { scen
     return n;
   };
 
-  const yroot = build(root);
   try {
+    const yroot = build(root);
     yroot.setWidth(width);
     yroot.calculateLayout(width, undefined);
 
-    const seen = new Map<string, number>();
+    const counts = new Map<string, number>();
+    const seen = new Set<string>();
     const walk = (v: VNode, y: YNode, ox: number, oy: number, prefix: string, z: number, clip?: Rect): void => {
       const x = ox + y.getComputedLeft(), yy = oy + y.getComputedTop();
       const w = y.getComputedWidth(), h = y.getComputedHeight();
-      prefix = v.owner ?? (v.id ? `${prefix}/${v.id}` : prefix);
+      prefix = v.owner || (v.id ? `${prefix}/${v.id}` : prefix);
       if (v.primitive) {
-        const n = (seen.get(prefix) ?? 0) + 1;
-        seen.set(prefix, n);
-        const key = n === 1 ? prefix : `${prefix}#${n}`;
+        let n = counts.get(prefix) ?? 0, key: string;
+        do { n++; key = n === 1 ? prefix : `${prefix}#${n}`; } while (seen.has(key));
+        counts.set(prefix, n);
+        seen.add(key);
         const node: SceneNode = { key, primitive: v.primitive, rect: { x: r2(x), y: r2(yy), w: r2(w), h: r2(h) }, z, props: v.props ?? {} };
         if (clip) node.clip = clip;
         if (v.role) node.role = v.role;
@@ -106,6 +110,6 @@ export function layoutScene(root: VNode | null, width: number, kit: Kit): { scen
     walk(root, yroot, 0, 0, 'root', 0);
     return { scene: { width, height: r2(yroot.getComputedHeight()), nodes }, handlers };
   } finally {
-    yroot.freeRecursive();
+    for (const n of created) n.free();
   }
 }
