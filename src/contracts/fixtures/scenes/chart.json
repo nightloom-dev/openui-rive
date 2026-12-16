@@ -10,7 +10,7 @@
     {"key":"kpi","primitive":"Surface","rect":{"x":24,"y":124,"w":200,"h":88},"z":1,"props":{"variant":"inset","tone":"neutral"}},
     {"key":"kpi/label","primitive":"Text","rect":{"x":40,"y":136,"w":168,"h":16},"z":2,"props":{"text":"Total","style":"caption","tone":"neutral"}},
     {"key":"kpi/value","primitive":"Number","rect":{"x":40,"y":156,"w":120,"h":40},"z":2,"props":{"value":128.4,"prefix":"$","suffix":"k","decimals":1}},
-    {"key":"kpi/tag","primitive":"Tag","rect":{"x":160,"y":164,"w":52,"h":24},"z":2,"props":{"label":"+12%","tone":"success"}},
+    {"key":"kpi/tag","primitive":"Tag","rect":{"x":160,"y":164,"w":52,"h":24},"z":2,"props":{"label":"+12%","tone":"positive"}},
     {"key":"bars","primitive":"Surface","rect":{"x":24,"y":232,"w":420,"h":256},"z":1,"props":{"variant":"card","tone":"neutral"}},
     {"key":"bars/bar/0","primitive":"Bar","rect":{"x":48,"y":385,"w":44,"h":63},"z":2,"props":{"value":0.35,"tone":"neutral","horizontal":false}},
     {"key":"bars/x/0","primitive":"Text","rect":{"x":44,"y":458,"w":52,"h":16},"z":2,"props":{"text":"Jul","style":"caption","tone":"neutral"}},

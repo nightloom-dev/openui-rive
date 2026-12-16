@@ -9,7 +9,7 @@
     {"key":"nameInput","primitive":"Input","rect":{"x":24,"y":128,"w":432,"h":40},"z":1,"role":"input","label":"Name","props":{"text":"Ada","placeholder":"Your name","caret":3,"invalid":false,"multiline":false}},
     {"key":"emailField/label","primitive":"Text","rect":{"x":24,"y":180,"w":432,"h":18},"z":1,"props":{"text":"Email","style":"label","tone":"neutral"}},
     {"key":"emailInput","primitive":"Input","rect":{"x":24,"y":204,"w":432,"h":40},"z":1,"role":"input","label":"Email","props":{"text":"ada@","placeholder":"you@example.com","caret":4,"invalid":true,"multiline":false}},
-    {"key":"emailField/error","primitive":"Text","rect":{"x":24,"y":248,"w":432,"h":16},"z":1,"props":{"text":"Enter a valid email","style":"caption","tone":"danger"}},
+    {"key":"emailField/error","primitive":"Text","rect":{"x":24,"y":248,"w":432,"h":16},"z":1,"props":{"text":"Enter a valid email","style":"caption","tone":"negative"}},
     {"key":"volumeField/label","primitive":"Text","rect":{"x":24,"y":276,"w":432,"h":18},"z":1,"props":{"text":"Volume","style":"label","tone":"neutral"}},
     {"key":"volumeSlider","primitive":"Slider","rect":{"x":24,"y":300,"w":432,"h":32},"z":1,"role":"slider","label":"Volume","props":{"value":0.4,"label":"Volume"}},
     {"key":"planField/label","primitive":"Text","rect":{"x":24,"y":344,"w":432,"h":18},"z":1,"props":{"text":"Plan","style":"label","tone":"neutral"}},
