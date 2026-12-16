@@ -37,7 +37,7 @@ Next: input and DOM mirror (`input/`).
 - Clip: `SceneNode.clip` in scene px, drawn through `saveClipRect`/`restoreClipRect` of `WebGL2Renderer` (present in
   runtime 2.60.0, missing from its `.d.ts`; the host declares them). A node outside its clip or the viewport is not
   drawn.
-- Scroll: wheel and touch move `scrollY` only when the scene is taller than the viewport (else the page scrolls).
+- Scroll: wheel and touch move `scrollY` only while the scene can move that way: when it fits, or at the top/bottom edge, the page scrolls on.
   The offset is snapped to device px, so scrolling never changes a snapped size. Contract v0 has no per-container
   scroll offset: containers clip, the viewport scrolls.
 

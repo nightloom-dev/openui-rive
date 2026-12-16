@@ -192,21 +192,21 @@ export function createHost(
   const scrollBy = (dy: number) => {
     scrollY = Math.min(Math.max(0, scrollY + dy), maxScroll);
   };
-  // Wheel and touch scroll the scene only when it is taller than the viewport; otherwise the page scrolls.
-  const onWheel = (e: WheelEvent) => {
-    if (!maxScroll) return;
+  // Wheel and touch scroll the scene only while it can move that way; at an edge (or when it fits) the page scrolls on.
+  const take = (e: Event, dy: number) => {
+    if (dy < 0 ? scrollY <= 0 : dy === 0 || scrollY >= maxScroll) return;
     e.preventDefault();
-    scrollBy(e.deltaY * [1, 16, viewH][e.deltaMode]!); // pixels, lines, pages
+    scrollBy(dy);
   };
+  const onWheel = (e: WheelEvent) => take(e, e.deltaY * [1, 16, viewH][e.deltaMode]!); // pixels, lines, pages
   let touchY = 0;
   const onTouchStart = (e: TouchEvent) => {
     touchY = e.touches[0]!.clientY;
   };
   const onTouchMove = (e: TouchEvent) => {
-    if (!maxScroll) return;
-    e.preventDefault();
-    scrollBy(touchY - e.touches[0]!.clientY);
-    touchY = e.touches[0]!.clientY;
+    const y = e.touches[0]!.clientY;
+    take(e, touchY - y);
+    touchY = y;
   };
   canvas.addEventListener('wheel', onWheel, { passive: false });
   canvas.addEventListener('touchstart', onTouchStart, { passive: true });

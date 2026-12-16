@@ -39,12 +39,47 @@ test.describe('AC-19 scroll, DPR, clip', () => {
     expect(await page.evaluate(() => window.hostPage.then((p) => p.canvas.height))).toBe(200);
     expect(top).toMatchObject({ scrollY: 0, drawn: 4, px: [[140 * 8, 0], [140 * 6, 0]] }); // n0 at the top
 
+    await page.evaluate(() => { document.body.style.minHeight = '3000px'; }); // the page can scroll: only preventDefault keeps it still
     await page.mouse.move(100, 100);
     await page.mouse.wheel(0, 325);
     await expect.poll(() => page.evaluate(() => window.hostPage.then((p) => p.host.stats().scrollY))).toBe(325);
     // viewport = scene 325..525: n6 (its last 15 px) .. n10; rows 17..23 = scene 342..348, the gap after n6
     expect(await look(page, boxes)).toMatchObject({ drawn: 5, px: [[0, 140 * 8], [0, 0]] });
-    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+    expect(await page.evaluate(() => window.scrollY)).toBe(0); // the scene took the wheel, the page did not move
+
+    // at the bottom edge the scene lets go: the page scrolls on
+    await page.mouse.wheel(0, 2000);
+    await expect.poll(() => page.evaluate(() => window.hostPage.then((p) => p.host.stats().scrollY))).toBe(800);
+    await page.mouse.wheel(0, 300);
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+    expect(await page.evaluate(() => window.hostPage.then((p) => p.host.stats().scrollY))).toBe(800);
+    expect(errors).toEqual([]);
+  });
+
+  test('long replay (nodes-300) through Core: 300 rows scroll, only the visible ones are drawn', async ({ page }) => {
+    const errors = await open(page, '?height=300');
+    const r = await page.evaluate(() => window.hostPage.then((p) => {
+      const core = p.createCore();
+      core.push(p.replays.find((x) => x.name === 'nodes-300')!.chunks.map((c) => c.text).join(''));
+      core.end();
+      const scene = core.layout(400);
+      p.host.setScene({ ...scene, nodes: scene.nodes.map((n) => ({ ...n, primitive: 'Button' as const })) });
+      p.host.frame(1 / 60);
+      const rects = scene.nodes.map((n) => n.rect);
+      const visible = (top: number) => rects.filter((q) => q.y < top + 300 && q.y + q.h > top).length;
+      const first = { drawn: p.host.stats().drawn, expected: visible(0) };
+      p.canvas.dispatchEvent(Object.assign(new Event('wheel', { cancelable: true }), { deltaY: 1500, deltaMode: 0 }));
+      p.host.frame(1 / 60);
+      const s = p.host.stats();
+      return { nodes: scene.nodes.length, height: scene.height, first, scrolled: { drawn: s.drawn, expected: visible(s.scrollY), scrollY: s.scrollY } };
+    }));
+    expect(r.nodes).toBeGreaterThanOrEqual(300);
+    expect(r.height).toBeGreaterThan(1500);
+    expect(r.first.drawn).toBe(r.first.expected);
+    expect(r.first.drawn).toBeLessThan(40); // not all 300
+    expect(r.scrolled.scrollY).toBe(1500);
+    expect(r.scrolled.drawn).toBe(r.scrolled.expected);
+    expect(r.scrolled.drawn).toBeGreaterThan(0);
     expect(errors).toEqual([]);
   });
 
