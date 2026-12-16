@@ -44,3 +44,9 @@
 - Не импортируй DOM и другие модули. Кит приходит через `Core.setKit`, до него — заглушка токенов и `measure`.
 - `spec/openui-library.json` меняется только через `npm run gen-spec` (`spec/gen-spec.sh`).
 - Ключ узла — `statementId/путь внутри компонента`, стабилен между чанками (SPEC §5.5).
+- Реестр компонентов сборный: задача по группе компонентов правит только свой файл (`components/{forms2,charts,content,
+  layout3,cards}.ts`), `components/index.ts` не трогает.
+- Стрим: `lang-core` отдаёт недописанные значения (строки enum, числа, массивы). Enum — через белый список (`look`),
+  путь узла с primitive не исчезает и не меняет primitive при дописывании (AC-4) — проверяй посимвольным стримом через
+  `createRuntime().draw(prefix, true)` (образец `tests/core/components-stream.test.ts`).
+- Оборванную escape-последовательность в конце текста стрима срезает `runtime.draw` (A-13) — в компонентах это не нужно.
