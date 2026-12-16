@@ -7,6 +7,7 @@ import { createPlayer, replayDuration, SPEEDS } from './player';
 import { getRive } from './probe/rive.ts';
 import { replays } from './replays';
 import { createCanvasRenderer, hit, themes } from './render2d';
+import { createOverlay } from './overlay';
 // The sandbox kit. Once K1 is on main: '../kits/editorial-wip.riv?url' and '../kits/editorial-wip.metrics.json'.
 import kitUrl from './probe/gen/button.riv?url';
 import kitMetrics from './probe/gen/button.metrics.json';
@@ -75,9 +76,11 @@ const mirrorBox = el('div', 'mirror-box', (d) => { d.style.position = 'absolute'
 document.body.append(mirrorBox);
 const mirror = createMirror(mirrorBox, { dispatch: (e) => core?.dispatch(e), focusedKey: () => core?.focusedKey() ?? null });
 
+const overlay = createOverlay();
 const draw = () => {
   if (!core) return;
   scene = core.layout(SCENE_WIDTH);
+  overlay.scene(scene);
   const shown = host ? riveStage : stage;
   Object.assign(mirrorBox.style, { left: `${shown.offsetLeft}px`, top: `${shown.offsetTop}px` });
   mirror.setScene(scene);
@@ -114,7 +117,9 @@ function play() {
   c.onHostAction((a) => console.info('host action', a));
   // Core's onChange is synchronous: coalesce into one layout per frame.
   let queued = false;
+  overlay.reset();
   unsub = c.onChange(() => {
+    overlay.chunk();
     if (queued) return;
     queued = true;
     requestAnimationFrame(() => { queued = false; draw(); });
