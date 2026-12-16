@@ -1,8 +1,13 @@
 import type { ComponentFn, Ctx, El, VNode } from '../types';
 import { Button, Buttons } from './buttons';
+import { cards } from './cards';
+import { charts } from './charts';
+import { content } from './content';
 import { BarChart, Col, Series, TabItem, Table, Tabs } from './data';
 import { Form, FormControl, Input, Select, SelectItem } from './forms';
+import { forms2 } from './forms2';
 import { Card, CardHeader, Stack } from './layout';
+import { layout3 } from './layout3';
 import { renderElement as render } from './render';
 import { MarkDownRenderer, TextContent } from './text';
 
@@ -13,6 +18,8 @@ export const registry: Record<string, ComponentFn> = {
   Form, FormControl,
   Input,
   Select, SelectItem,
+  // Группы T2/T3: каждая задача заполняет свой файл, этот список не меняется (нет конфликтов слияния).
+  ...forms2, ...charts, ...content, ...layout3, ...cards,
 };
 
 export const renderElement = (el: El, ctx: Ctx, components: Record<string, ComponentFn> = registry): VNode =>
