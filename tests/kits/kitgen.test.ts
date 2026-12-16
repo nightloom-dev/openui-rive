@@ -102,6 +102,39 @@ describe('kitgen id check', () => {
   });
 });
 
+describe('kitgen converter check', () => {
+  // A number VM prop printed by a group [interpolator, to-string] into a text run, the to-string's decimals bound.
+  const file = (runKey: number, decimalsFrom: number) => {
+    const f = new RivFile();
+    f.add('Backboard');
+    const vm = f.add('ViewModel', { name: 'NumberVM' });
+    const value = f.add('ViewModelPropertyNumber', { name: 'value' });
+    f.add('ViewModelPropertyString', { name: 'label' });
+    const ease = f.add('DataConverterInterpolator', { duration: 1 });
+    const digits = f.add('DataConverterToString', { flags: 1 });
+    f.add('DataBindContext', { propertyKey: 765, sourcePathIds: path(vm, decimalsFrom) }); // decimals ← a number
+    const group = f.add('DataConverterGroup');
+    f.add('DataConverterGroupItem', { converterId: ease });
+    f.add('DataConverterGroupItem', { converterId: digits });
+    const ab = f.add('Artboard', { name: 'Number', viewModelId: vm });
+    const text = f.add('Text', { parentId: ab });
+    f.add('TextValueRun', { parentId: text });
+    f.add('DataBindContext', { propertyKey: runKey, converterId: group, sourcePathIds: path(vm, value) });
+    return f;
+  };
+
+  it('lets a string converter print a number into a text run, nothing else', () => {
+    expect(file(268, 0).check()).toEqual([]); // text ← value through the group
+    expect(file(274, 1).check()).toEqual([
+      'object 6 DataBindContext: binds DataConverterToString uint to ViewModelPropertyString at [0, 1]',
+      'object 13 DataBindContext: TextValueRun has no property 274',
+    ]);
+    const f = file(268, 0);
+    Object.assign(f.objects.at(-1)!.props, { converterId: 0 }); // the interpolator: number in, number out
+    expect(f.check()).toEqual(['object 13 DataBindContext: binds TextValueRun string to ViewModelPropertyNumber at [0, 0]']);
+  });
+});
+
 describe('kitgen enum range check', () => {
   // Enum Tone (2 values), a VM with an enum prop, its instance value, and an SM condition comparing that prop.
   const file = (instanceValue: number, compared: number) => {
@@ -222,18 +255,19 @@ describe('kitgen output', () => {
     expect(lintManifest(buttonKit(readFileSync(FONT)).manifest, contract, false)).toEqual([]);
   });
 
-  it('Editorial K1+K2: the 17 simple and interactive primitives and Tokens pass kit-lint, metrics cover their text styles', () => {
+  it('Editorial: all 21 primitives and Tokens pass kit-lint in full mode, metrics cover their text styles', () => {
     const contract = parseKitMd(readFileSync(new URL('../../kits/KIT.md', import.meta.url), 'utf8'));
     const kit = editorialKit(readFileSync(FONT));
     const interactive = ['Button', 'Input', 'Toggle', 'Slider', 'Select', 'MenuItem', 'Tab'];
     expect(Object.keys(kit.manifest.artboards)).toEqual(['Surface', 'Text', 'Divider', 'Tag', 'Progress', 'Bar', 'Dot',
-      'Segment', 'Scrim', 'Fallback', ...interactive]);
-    // kit-lint demands hover, pressed, focused and disabled on the interactive ones.
-    expect(lintManifest(kit.manifest, contract, false)).toEqual([]);
+      'Segment', 'Scrim', 'Fallback', ...interactive, 'Number', 'Arc', 'Ghost', 'Image']);
+    expect(Object.keys(kit.manifest.artboards).sort()).toEqual(Object.keys(contract).sort());
+    // Full mode: every artboard, hover/pressed/focused/disabled on the interactive ones, Image.src an image, Tokens.
+    expect(lintManifest(kit.manifest, contract, true)).toEqual([]);
     expect(interactive.filter((name) => contract[name]?.interactive)).toEqual(interactive);
     expect(Object.keys(kit.manifest.tokens ?? {})).toEqual(TOKEN_FIELDS);
     expect(Object.keys(kit.metrics.styles)).toEqual(['h1', 'h2', 'h3', 'body', 'caption', 'label', 'code', 'Tag',
-      'Fallback', ...interactive]);
+      'Fallback', 'Number', ...interactive]);
   });
 
   it('metrics carry the font advances and the text styles the kit draws with', () => {

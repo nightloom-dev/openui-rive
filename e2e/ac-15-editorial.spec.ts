@@ -3,13 +3,14 @@ import { expect, test, type Page } from '@playwright/test';
 import { parseKitMd, TOKEN_FIELDS } from '../kits/kit-lint.ts';
 import type { Metrics } from '../kits/kitgen/metrics.ts';
 
-// AC-15 (K1 openui_rive-l9z.20, K2 openui_rive-l9z.21): kits/editorial-wip.riv, written by kits/kitgen, holds the 10
-// simple and the 7 interactive primitives with the view models of KIT.md. In @rive-app/webgl2-advanced each artboard
+// AC-15 (K1 openui_rive-l9z.20, K2 openui_rive-l9z.21, K3 openui_rive-l9z.22): kits/editorial.riv, written by
+// kits/kitgen, holds all 21 primitives with the view models of KIT.md. In @rive-app/webgl2-advanced each artboard
 // draws at the rect the host sets, changes its frame when a VM prop changes, fades in on `enter` and out on `exit`;
 // the interactive ones also draw hover, pressed, focused and disabled, and their pointer listeners set hover and
-// pressed through the state machine.
+// pressed through the state machine. Number counts up to a new value, Arc draws start..end of a ring of its
+// thickness, Ghost pulses for ever in the shape of its kind, Image draws the VM image over a placeholder.
 const kit = parseKitMd(readFileSync(new URL('../kits/KIT.md', import.meta.url), 'utf8'));
-const metrics = JSON.parse(readFileSync(new URL('../kits/editorial-wip.metrics.json', import.meta.url), 'utf8')) as Metrics;
+const metrics = JSON.parse(readFileSync(new URL('../kits/editorial.metrics.json', import.meta.url), 'utf8')) as Metrics;
 
 // [artboard, rect w, h, prop, new value]
 const CASES: [string, number, number, string, string | number | boolean][] = [
@@ -30,7 +31,15 @@ const CASES: [string, number, number, string, string | number | boolean][] = [
   ['Select', 200, 40, 'open', true],
   ['MenuItem', 200, 36, 'selected', true],
   ['Tab', 96, 40, 'active', true],
+  ['Number', 160, 48, 'value', 42],
+  ['Arc', 88, 88, 'tone', 'accent'],
+  ['Ghost', 240, 24, 'kind', 'line'],
+  ['Image', 240, 160, 'src', 'PICTURE'],
 ];
+/** A 2:1 picture, red left half, blue right half (the kit page draws and decodes it). */
+const PICTURE = { w: 64, h: 32, left: '#ff0000', right: '#0000ff' };
+/** Ghost pulses for ever: its frames are compared by painted area and box, not by hash. */
+const PULSING = ['Ghost'];
 const STATES = ['hover', 'pressed', 'focused', 'disabled'];
 // [artboard, rect w, h, changes]: every KIT.md prop but Input.caret (own test) and every enum value, then the states.
 const INTERACTIVE: [string, number, number, [string, string | number | boolean][]][] = [
@@ -83,27 +92,31 @@ test('AC-15 kitgen: the Editorial file holds the KIT.md view models, enums and T
 
 test('AC-15 kitgen: each Editorial artboard draws, reacts to a VM prop, enters and exits', async ({ page }) => {
   const errors = await load(page);
-  const r = await page.evaluate(async (cases) => {
+  const r = await page.evaluate(async ([cases, picture]) => {
     const k = await window.kit;
-    return cases.map(([name, w, h, prop, value]) => {
+    const out = [];
+    for (const [name, w, h, prop, value] of cases) {
       const a = k.open(name, w, h);
       const first = a.settle();
-      const changed = a.set(prop, value);
+      const changed = value === 'PICTURE' ? await a.image(prop, picture) : a.set(prop, value);
       const entering = a.fire('enter', 6);
       const entered = a.settle();
       a.fire('exit', 1);
-      return { first, changed, entering, entered, exited: a.settle() };
-    });
-  }, CASES);
+      out.push({ first, changed, entering, entered, exited: a.settle() });
+    }
+    return out;
+  }, [CASES, PICTURE] as const);
   expect(errors).toEqual([]);
+  expect(CASES.map(([name]) => name).sort()).toEqual(Object.keys(kit).sort());
   r.forEach((f, i) => {
     const [name, w, h] = CASES[i]!;
+    const look = (x: typeof f.first) => (PULSING.includes(name) ? [x.painted, x.box] : x.hash);
     expect(f.first.painted, name).toBeGreaterThan(0);
     // Never more than the rect plus a 1 px antialiased edge (the Fit.layout rect is the host's).
     expect(f.first.painted, name).toBeLessThanOrEqual((w + 2) * (h + 2));
-    expect(f.changed.hash, name).not.toBe(f.first.hash);
+    expect(look(f.changed), name).not.toEqual(look(f.first));
     expect(f.entering.hash, name).not.toBe(f.changed.hash);
-    expect(f.entered.hash, name).toBe(f.changed.hash);
+    expect(look(f.entered), name).toEqual(look(f.changed));
     expect(f.exited.painted, name).toBe(0);
   });
 });
@@ -261,4 +274,163 @@ test('AC-15 kitgen: a pointer over each interactive artboard sets hover and pres
     expect(f.up.hash, f.name).toBe(f.vmHover.hash);
     expect(f.out.hash, f.name).toBe(f.idle.hash);
   }
+});
+
+// [artboard, rect w, h, changes]: every KIT.md prop and enum value of the K3 primitives but Image.src (own test).
+const SPECIAL: [string, number, number, [string, string | number][]][] = [
+  ['Number', 160, 48, [['value', 42], ['prefix', '$'], ['suffix', '%'], ['decimals', 2]]],
+  ['Arc', 88, 88, [['start', 0.25], ['end', 0.5], ['thickness', 1], ['tone', 'accent'], ['tone', 'positive'],
+    ['tone', 'negative'], ['tone', 'warning']]],
+  ['Ghost', 240, 48, [['kind', 'line'], ['kind', 'chart']]],
+];
+
+test('AC-15 kitgen: every VM prop of Number, Arc and Ghost changes its frame, the default comes back', async ({ page }) => {
+  for (const [name, , , changes] of SPECIAL) {
+    expect(new Set(changes.map(([prop]) => prop)), name).toEqual(new Set(Object.keys(kit[name]!.props)));
+  }
+  expect(SPECIAL[2]![3].map(([, v]) => v)).toEqual(kit.Ghost!.enums.kind!.slice(1));
+  const errors = await load(page);
+  const r = await page.evaluate(async (cases) => {
+    const k = await window.kit;
+    return cases.map(([name, w, h, changes]) => {
+      const a = k.open(name, w, h);
+      const idle = a.settle();
+      return changes.map(([prop, value]) => {
+        const before = a.get(prop);
+        const changed = a.set(prop, value);
+        const back = a.set(prop, before);
+        return { name, prop: `${name}.${prop}=${value}`, idle, changed, back };
+      });
+    }).flat();
+  }, SPECIAL);
+  expect(errors).toEqual([]);
+  for (const c of r) {
+    const look = (x: typeof c.idle) => (PULSING.includes(c.name) ? [x.painted, x.box] : x.hash);
+    expect(look(c.changed), c.prop).not.toEqual(look(c.idle));
+    expect(look(c.back), c.prop).toEqual(look(c.idle));
+  }
+});
+
+test('AC-15 kitgen: Number counts up to a new value, then holds it; decimals widen it', async ({ page }) => {
+  const errors = await load(page);
+  const r = await page.evaluate(async () => {
+    const k = await window.kit;
+    const n = k.open('Number', 160, 48);
+    const zero = n.settle();
+    const early = n.set('value', 1000, 6);
+    const later = n.step(6);
+    const done = n.settle();
+    const held = n.settle();
+    const decimals = n.set('decimals', 2);
+    return { zero, early, later, done, held, decimals };
+  });
+  expect(errors).toEqual([]);
+  // Mid count the frame keeps changing, and shows fewer digits than 1000; then it stops on 1000.
+  expect(new Set([r.zero.hash, r.early.hash, r.later.hash, r.done.hash]).size).toBe(4);
+  expect(r.early.box.w).toBeLessThan(r.done.box.w);
+  expect(r.held.hash).toBe(r.done.hash);
+  // "1000.00": same left edge, wider.
+  expect(r.decimals.box.x).toBe(r.done.box.x);
+  expect(r.decimals.box.w).toBeGreaterThan(r.done.box.w);
+});
+
+test('AC-15 kitgen: Arc paints start..end clockwise from 12 o\'clock, thickness of the radius, in the largest centered circle', async ({ page }) => {
+  const errors = await load(page);
+  const r = await page.evaluate(async () => {
+    const k = await window.kit;
+    const a = k.open('Arc', 200, 200); // canvas 400 × 200: the circle is centered at (200, 100), R = 100
+    a.set('thickness', 0.35);
+    const quarter = a.set('end', 0.25);
+    const half = a.set('end', 0.5);
+    const full = a.set('end', 1);
+    a.set('end', 0.5);
+    const second = a.set('start', 0.25);
+    a.set('start', 0);
+    a.set('end', 0.25);
+    const thin = a.set('thickness', 0.1);
+    const pie = a.set('thickness', 1);
+    // One rect, three sectors of a pie (scene fixture chart.json): they tile the disc.
+    const sectors = [[0, 0.55], [0.55, 0.85], [0.85, 1]].map(([start, end]) => {
+      const s = k.open('Arc', 200, 200);
+      s.set('thickness', 1);
+      s.set('start', start!);
+      return s.set('end', end!).painted;
+    });
+    const wide = k.open('Arc', 300, 120).settle();
+    const tall = k.open('Arc', 80, 180).settle();
+    return { quarter, half, full, second, thin, pie, sectors, wide, tall };
+  });
+  expect(errors).toEqual([]);
+  // Painted area follows start..end and thickness: the area of that part of the ring, plus at most its 1 px
+  // antialiased outline (two arcs and two radial edges). R = 100, the hole 100 (1 - thickness).
+  const parts: [keyof typeof r, number, number][] = [['quarter', 0.35, 0.25], ['half', 0.35, 0.5], ['full', 0.35, 1],
+    ['second', 0.35, 0.25], ['thin', 0.1, 0.25], ['pie', 1, 0.25]];
+  for (const [part, t, turn] of parts) {
+    const hole = 100 * (1 - t);
+    const area = Math.PI * (100 ** 2 - hole ** 2) * turn;
+    const outline = 2 * Math.PI * (100 + hole) * turn + 2 * (100 - hole);
+    const { painted } = r[part] as { painted: number };
+    expect(painted, part).toBeGreaterThanOrEqual(area);
+    expect(painted, part).toBeLessThanOrEqual(area + outline);
+  }
+  // 0..0.25 is the top right quadrant, 0..0.5 the right half, 0.25..0.5 the bottom right quadrant (±1 px of edge).
+  expect(r.quarter.box).toEqual({ x: 199, y: 0, w: 101, h: 101 });
+  expect(r.half.box).toEqual({ x: 199, y: 0, w: 101, h: 200 });
+  expect(r.full.box).toEqual({ x: 100, y: 0, w: 200, h: 200 });
+  expect(r.second.box).toEqual({ x: 199, y: 99, w: 101, h: 101 });
+  expect(r.sectors.reduce((a, b) => a + b) / (Math.PI * 100 ** 2)).toBeCloseTo(1, 1);
+  // A rect that is not square: the circle is its shorter side, centered.
+  expect(r.wide.box).toEqual({ x: 140, y: 40, w: 120, h: 120 });
+  expect(r.tall.box).toEqual({ x: 160, y: 60, w: 80, h: 80 });
+});
+
+test('AC-15 kitgen: Ghost pulses in the shape of its kind', async ({ page }) => {
+  const errors = await load(page);
+  const r = await page.evaluate(async () => {
+    const k = await window.kit;
+    const g = k.open('Ghost', 240, 48);
+    const pulse = [g.settle(), g.step(15), g.step(15), g.step(15)];
+    const line = g.set('kind', 'line');
+    const chart = g.set('kind', 'chart');
+    const block = g.set('kind', 'block');
+    return { pulse, line, chart, block };
+  });
+  expect(errors).toEqual([]);
+  // The pulse changes the colors only, frame after frame.
+  expect(new Set(r.pulse.map((f) => f.hash)).size).toBe(r.pulse.length);
+  for (const f of r.pulse) expect([f.painted, f.box]).toEqual([r.pulse[0]!.painted, r.pulse[0]!.box]);
+  // block fills the rect (240 × 48 at (80, 76)); line is a full width bar, centered; chart bars stand on the bottom.
+  expect(r.block.box).toEqual({ x: 80, y: 76, w: 240, h: 48 });
+  expect(r.line.box.w).toBe(240);
+  expect(r.line.box.h).toBeLessThan(48);
+  expect(r.line.box.y + r.line.box.h / 2).toBeCloseTo(100, 0);
+  expect(r.chart.box.y + r.chart.box.h).toBe(124);
+  expect(r.chart.box.h).toBeLessThan(48);
+  expect(new Set([r.block.painted, r.line.painted, r.chart.painted]).size).toBe(3);
+});
+
+test('AC-15 kitgen: Image covers its rect with the VM image, clipped to the corners; cleared shows the placeholder', async ({ page }) => {
+  const errors = await load(page);
+  const r = await page.evaluate(async (picture) => {
+    const k = await window.kit;
+    const i = k.open('Image', 240, 160); // at (80, 20) on the 400 × 200 canvas
+    const empty = i.settle();
+    const placeholder = i.pixel(200, 100);
+    const shown = await i.image('src', picture);
+    // Left and right of the middle, and near the top edge, where `contain` would leave the placeholder.
+    const px = [i.pixel(140, 100), i.pixel(260, 100), i.pixel(140, 22), i.pixel(80, 20)];
+    const cleared = await i.image('src', null);
+    return { empty, placeholder, shown, px, cleared };
+  }, PICTURE);
+  expect(errors).toEqual([]);
+  expect(r.shown.hash).not.toBe(r.empty.hash);
+  expect(r.shown.box).toEqual(r.empty.box);
+  expect(r.shown.painted).toBe(r.empty.painted); // rounded corners clip the image as they do the placeholder
+  const [left, right, top, corner] = r.px;
+  expect(left).toEqual([255, 0, 0, 255]);
+  expect(right).toEqual([0, 0, 255, 255]);
+  expect(top).toEqual([255, 0, 0, 255]);
+  expect(corner![3]).toBe(0);
+  expect(r.placeholder.slice(0, 3)).not.toEqual([255, 0, 0]);
+  expect(r.cleared.hash).toBe(r.empty.hash);
 });

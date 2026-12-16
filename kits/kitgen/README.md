@@ -27,14 +27,19 @@ silently draw nothing (`RivFile.check`, `refs` in `defs`).
 - `riv.ts`: binary writer, the table of objects and keys (`defs`), id numbering (`RivFile`), manifest.
 - `metrics.ts`: reads advances from the TrueType font.
 - `button.ts`: the probe kit (`playground/probe/gen/button.*`, e2e `ac-0.5-kitgen`).
-- `editorial.ts`: the base Editorial kit. View models, props and enum values come from the KIT.md table; the look
-  (colors, type scale, Tokens defaults) is its constants. Until all 21 primitives are in (K3) it writes
-  `kits/editorial-wip.*`, which kit-lint checks in partial mode; K3 renames it to `kits/editorial.riv` (full mode).
+- `editorial.ts`: the base Editorial kit, `kits/editorial.*` with all 21 primitives (kit-lint full mode). View models,
+  props and enum values come from the KIT.md table; the look (colors, type scale, Tokens defaults) is its constants.
   Page `playground/probe/gen/kit.html`, e2e `ac-15-editorial`.
   Interactive primitives (K2): pointer enter/exit/down/up listeners on the artboard write the VM booleans `hover` and
   `pressed` (SPEC §6.2 main path), and SM layers switch the look on those booleans, so a host that writes them itself
   (fallback) gets the same frames. `focused` draws a ring at the artboard edge, 3 px around the body; `disabled` dims
   the body. `Input.caret` (a character index) is placed at index × a mean advance, not at the real glyph edge.
+  K3: `Number` prints `value` through a file level converter group (ease over 0.6 s, then to-string with `decimals`
+  bound on it), so a new value counts up. `Arc` draws a trim path (start..end, clockwise from 12 o'clock) of a band
+  stroked 256 px wide around a hole of 1 - `thickness` of the circle, clipped by the circle (the largest square of
+  the rect); a ring thicker than 256 px (a pie over 512 px across) misses its outer edge. `Ghost` switches its
+  `kind` with Yoga `display: none` and pulses its colors in a looping layer. `Image` binds the VM image to an Image
+  (fit cover) over a placeholder panel; the host sets it with `ViewModelInstanceAssetImage.value(decoded image)`.
 - `build.ts`: the kit list and the `kitgen` entry.
 - `check-keys.ts`: checks `defs` against rive-runtime's `include/rive/generated/**/*_base.hpp`.
 

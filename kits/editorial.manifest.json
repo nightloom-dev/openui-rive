@@ -197,6 +197,48 @@
         "exit": "trigger"
       },
       "sm": "SM"
+    },
+    "Number": {
+      "vm": "NumberVM",
+      "props": {
+        "value": "number",
+        "prefix": "string",
+        "suffix": "string",
+        "decimals": "number",
+        "enter": "trigger",
+        "exit": "trigger"
+      },
+      "sm": "SM"
+    },
+    "Arc": {
+      "vm": "ArcVM",
+      "props": {
+        "start": "number",
+        "end": "number",
+        "tone": "enum",
+        "thickness": "number",
+        "enter": "trigger",
+        "exit": "trigger"
+      },
+      "sm": "SM"
+    },
+    "Ghost": {
+      "vm": "GhostVM",
+      "props": {
+        "kind": "enum",
+        "enter": "trigger",
+        "exit": "trigger"
+      },
+      "sm": "SM"
+    },
+    "Image": {
+      "vm": "ImageVM",
+      "props": {
+        "src": "image",
+        "enter": "trigger",
+        "exit": "trigger"
+      },
+      "sm": "SM"
     }
   },
   "tokens": {

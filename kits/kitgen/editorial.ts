@@ -1,7 +1,6 @@
-// Editorial kit: KIT.md primitives on Rive Layouts. View models, their props and enum values are read from the
-// KIT.md table (parseKitMd), so names cannot drift from the contract; the look is the constants below.
-// K1 has the 10 simple primitives, K2 the 7 interactive ones, so the file is kits/editorial-wip.riv (kit-lint partial
-// mode) until K3 renames it to kits/editorial.riv with all 21.
+// Editorial kit (kits/editorial.riv): the 21 KIT.md primitives on Rive Layouts. View models, their props and enum
+// values are read from the KIT.md table (parseKitMd), so names cannot drift from the contract; the look is the
+// constants below.
 import { readFileSync } from 'node:fs';
 import { parseKitMd, TOKEN_FIELDS } from '../kit-lint.ts';
 import type { KitOutput } from './button.ts';
@@ -15,6 +14,7 @@ export const TEXT_STYLES: Record<string, TextStyle> = {
 };
 /** Text runs of primitives other than Text, for Kit.measure(primitive). */
 const RUN_STYLES: Record<string, TextStyle> = { Tag: { size: 12, lineHeight: 16 }, Fallback: { size: 12, lineHeight: 16 },
+  Number: TEXT_STYLES.h1!,
   ...Object.fromEntries(['Button', 'Input', 'Toggle', 'Slider', 'Select', 'MenuItem', 'Tab'].map((n) => [n, TEXT_STYLES.label!])) };
 const TOKENS: Record<string, number> = { space: 8, radius: 6, textScale: 1, springStiffness: 170, springDamping: 26,
   enterStagger: 30 };
@@ -60,8 +60,17 @@ const DEFAULTS: Record<string, Record<string, string | number>> = {
   Text: { text: 'Text', style: 'body' }, Tag: { label: 'Tag' }, Progress: { value: 0.5 }, Bar: { value: 1 },
   Fallback: { text: 'Unknown' }, Button: { label: 'Button' }, Input: { placeholder: 'Placeholder' },
   Toggle: { label: 'Toggle' }, Slider: { label: 'Slider', value: 0.5 }, Select: { label: 'Select' },
-  MenuItem: { label: 'Menu item' }, Tab: { label: 'Tab' },
+  MenuItem: { label: 'Menu item' }, Tab: { label: 'Tab' }, Arc: { end: 0.75, thickness: 0.35 },
 };
+/** Ghost pulse: the bars go from GHOST to GHOST_HI and back every PULSE frames. */
+const GHOST = 0xffe3e1dc;
+const GHOST_HI = 0xfff2f0ec;
+const PULSE = 90;
+const COUNT_UP = 0.6; // s, Number counting to a new value
+// Stroke width of the Arc band: it reaches from the hole to past the circle, where the clip cuts it.
+// ponytail: a ring thicker than BAND px (a pie over 512 px across) misses its outer edge; a wider band leaves
+// pinholes near the center of a pie (SwiftShader, 384 px and up), so a bigger Arc needs another construction.
+const BAND = 256;
 
 const K = {
   color: defs.SolidColor.props.colorValue[0], thickness: defs.Stroke.props.thickness[0],
@@ -75,6 +84,7 @@ const K = {
   string: defs.BindablePropertyString.props.propertyValue[0], frac: defs.LayoutComponent.props.fractionalWidth[0],
   align: defs.LayoutComponentStyle.props.layoutAlignmentType[0], vAlign: defs.Text.props.verticalAlignValue[0],
   wrap: defs.Text.props.wrapValue[0], overflow: defs.Text.props.overflowValue[0],
+  display: defs.LayoutComponentStyle.props.displayValue[0],
 } as const;
 const CORNERS = ['cornerRadiusTL', 'cornerRadiusTR', 'cornerRadiusBR', 'cornerRadiusBL'] as const;
 // Layout enums (layout_enums.hpp): scale type 1 fill, 2 hug; units 2 percent; alignment 3 center left, 6 bottom left.
@@ -101,9 +111,9 @@ type Cond = { prop: string; is: number | boolean | string; not?: boolean };
 /** What the SM drives on one artboard: `root` fades on enter/exit, `switches` map an enum or boolean prop's value to
  * keys, `layers` are switch layers with their own [state name, conditions, keys], `enter` replaces the plain fade-in
  * with variants picked by conditions (Bar grows along its axis). Pointer listeners on `listen` write hover and
- * pressed to the VM (KIT.md interactive artboards). */
+ * pressed to the VM (KIT.md interactive artboards). `loop` tracks play for ever in a layer of their own. */
 type Look = { root: number; switches?: Record<string, (value: string) => Key[]>;
-  layers?: Record<string, [string, Cond[], Key[]][]>; enter?: [Cond[], Track[]][]; listen?: number };
+  layers?: Record<string, [string, Cond[], Key[]][]>; enter?: [Cond[], Track[]][]; listen?: number; loop?: Track[] };
 
 export function editorialKit(font: Uint8Array): KitOutput {
   const kit = parseKitMd(readFileSync(new URL('../KIT.md', import.meta.url), 'utf8'));
@@ -124,10 +134,12 @@ export function editorialKit(font: Uint8Array): KitOutput {
   const sample = Array.from('the quick brown fox jumps over the lazy dog', (ch) => metrics.advances[ch]!);
   const caretX = f.add('DataConverterOperationValue', { operationType: 2,
     operationValue: (sample.reduce((a, b) => a + b) / sample.length) * RUN_STYLES.Input!.size / metrics.unitsPerEm });
+  // Arc: the hole is 1 - thickness of the circle, in percent (thickness 1: no hole, a pie).
+  const holeSize = unit(100, 0);
 
   // Enums, view models and their default instances come before the artboards.
   const names = ['Surface', 'Text', 'Divider', 'Tag', 'Progress', 'Bar', 'Dot', 'Segment', 'Scrim', 'Fallback',
-    'Button', 'Input', 'Toggle', 'Slider', 'Select', 'MenuItem', 'Tab'];
+    'Button', 'Input', 'Toggle', 'Slider', 'Select', 'MenuItem', 'Tab', 'Number', 'Arc', 'Ghost', 'Image'];
   const spec = (name: string) => kit[name] ?? fail(`KIT.md has no ${name}`);
   const enumName = (name: string, prop: string) => (prop === 'tone' ? 'Tone' : name + prop[0]!.toUpperCase() + prop.slice(1));
   const enums = new Map<string, number>();
@@ -154,6 +166,16 @@ export function editorialKit(font: Uint8Array): KitOutput {
   }
   const tokensVm = f.add('ViewModel', { name: 'Tokens', viewModelType: 2 });
   const T = Object.fromEntries(TOKEN_FIELDS.map((name) => [name, f.add('ViewModelPropertyNumber', { name })]));
+  // Number: the value eases to each new one over COUNT_UP s (file level ease, the first interpolator of the file),
+  // then prints with Number.decimals places (bound on the converter).
+  const numberVm = vms.get('Number')!;
+  f.add('CubicEaseInterpolator', { x1: 0.2, y1: 0, x2: 0, y2: 1 });
+  const ease = f.add('DataConverterInterpolator', { duration: COUNT_UP, interpolatorId: 0 });
+  const digits = f.add('DataConverterToString', { flags: 1 });
+  f.add('DataBindContext', { propertyKey: defs.DataConverterToString.props.decimals[0],
+    sourcePathIds: path(numberVm.id, numberVm.P.decimals!) });
+  const countUp = f.add('DataConverterGroup');
+  for (const converterId of [ease, digits]) f.add('DataConverterGroupItem', { converterId });
   for (const [name, { id, P, types }] of vms) {
     f.add('ViewModelInstance', { name: 'Default', viewModelId: id });
     for (const [prop, type] of Object.entries(types)) {
@@ -163,6 +185,7 @@ export function editorialKit(font: Uint8Array): KitOutput {
       else if (type === 'number') f.add('ViewModelInstanceNumber', { viewModelPropertyId, propertyValue: Number(d ?? 0) });
       else if (type === 'boolean') f.add('ViewModelInstanceBoolean', { viewModelPropertyId, propertyValue: false });
       else if (type === 'trigger') f.add('ViewModelInstanceTrigger', { viewModelPropertyId });
+      else if (type === 'image') f.add('ViewModelInstanceAssetImage', { viewModelPropertyId });
       else {
         const index = Math.max(0, spec(name).enums[prop]!.indexOf(String(d)));
         f.add('ViewModelInstanceEnum', { viewModelPropertyId, propertyValue: index });
@@ -213,9 +236,10 @@ export function editorialKit(font: Uint8Array): KitOutput {
   };
   const centered = { alignValue: 2, verticalAlignValue: 2 };
   const middle = { verticalAlignValue: 2 };
-  /** Padding of `n` px on `sides`, with its units: without them the runtime ignores it. */
-  const pad = (n: number, sides = ['Left', 'Right', 'Top', 'Bottom']) =>
-    Object.fromEntries(sides.flatMap((side) => [[`padding${side}`, n], [`padding${side}UnitsValue`, 1]]));
+  /** Padding (or `margin`) of `n` px on `sides`, with its units: without them the runtime ignores it. */
+  const pad = (n: number, sides = ['Left', 'Right', 'Top', 'Bottom'], what = 'padding') =>
+    Object.fromEntries(sides.flatMap((side) => [[`${what}${side}`, n], [`${what}${side}UnitsValue`, 1]]));
+  const margin = (n: number) => pad(n, undefined, 'margin');
   /** Left and right padding of the last layout = Tokens.space. */
   const padX = () => {
     token(K.padLeft, 'space');
@@ -470,6 +494,81 @@ export function editorialKit(font: Uint8Array): KitOutput {
       return interactive(c, { ...v, active: (on) => [[t.color, K.color, 'color', on === 'true' ? INK : MUTED],
         [indicator, K.color, 'color', on === 'true' ? FOCUS : clear(FOCUS)]] });
     },
+    // prefix, the value and suffix are runs of one line; the value run counts up through the countUp converter.
+    Number: () => {
+      const ab = artboard('Number', ...SIZES.Number!);
+      const root = layout('number', ab, FILL);
+      const box = f.add('Text', { name: 'value', parentId: root, ...middle, wrapValue: 1 });
+      run(box, RUN_STYLES.Number!, INK, 'prefix');
+      run(box, RUN_STYLES.Number!, INK, undefined, '0');
+      f.add('DataBindContext', { propertyKey: K.text, converterId: countUp, sourcePathIds: path(vm.id, vm.P.value!) });
+      run(box, RUN_STYLES.Number!, INK, 'suffix');
+      return { root };
+    },
+    // The circle is the largest square of the rect, which clips to its round shape. Inside it the hole (1 - thickness
+    // of its size, centered) carries a band BAND/2 px wider on each side, stroked BAND wide: the stroke covers from
+    // the hole's edge outwards and the clip cuts it at the circle. The trim path draws start..end of the band,
+    // clockwise from 12 o'clock, so its ends are radial: Arcs of one rect tile a pie or a ring.
+    Arc: () => {
+      const ab = artboard('Arc', ...SIZES.Arc!, { layoutAlignmentType: 4 });
+      // A square fills its parent's main axis, takes the same size across (aspect ratio 1, auto cross size, so it
+      // stays centered) and stops at 100 % of it: in the row it is w × w when w <= h, else w × h, and the circle in
+      // the column inside makes that h × h.
+      const AUTO = 3;
+      const square = layout('square', ab, { layoutWidthScaleType: 1, heightUnitsValue: AUTO, aspectRatio: 1,
+        maxHeight: 100, maxHeightUnitsValue: 2, flexDirectionValue: 0, layoutAlignmentType: 4 });
+      const circle = layout('circle', square, { layoutHeightScaleType: 1, widthUnitsValue: AUTO, aspectRatio: 1,
+        maxWidth: 100, maxWidthUnitsValue: 2, layoutAlignmentType: 4, cornerRadiusTL: PILL }, { clip: true });
+      const hole = f.add('LayoutComponent', { name: 'hole', parentId: circle, styleId: f.peek('slot') + 1 });
+      for (const key of [K.width, K.height]) {
+        f.add('DataBindContext', { propertyKey: key, converterId: holeSize, sourcePathIds: path(vm.id, vm.P.thickness!) });
+      }
+      f.add('LayoutComponentStyle', { parentId: hole, widthUnitsValue: 2, heightUnitsValue: 2 });
+      const band = layout('band', hole, { ...FILL, cornerRadiusTL: PILL, ...margin(-BAND / 2) });
+      const s = stroke(band, mark('neutral'), BAND);
+      // The path of a round layout starts at 9 o'clock; offset 0.25 turns 0 to 12 o'clock.
+      f.add('TrimPath', { parentId: s.stroke, end: Number(DEFAULTS.Arc!.end), offset: 0.25, modeValue: 1 });
+      for (const prop of ['start', 'end'] as const) {
+        f.add('DataBindContext', { propertyKey: defs.TrimPath.props[prop][0], converterId: clamped,
+          sourcePathIds: path(vm.id, vm.P[prop]!) });
+      }
+      return { root: circle, switches: { tone: (t) => [[s.color, K.color, 'color', mark(t)]] } };
+    },
+    // A placeholder while a reference streams in: `block` one rounded box, `line` a bar of text, `chart` bars of
+    // several heights. The kinds not shown are `display: none`; the bars pulse between GHOST and GHOST_HI.
+    Ghost: () => {
+      const ab = artboard('Ghost', ...SIZES.Ghost!);
+      const root = layout('ghost', ab, FILL);
+      const bars: number[] = [];
+      const bar = (parentId: number, style = {}, props = {}) => {
+        const id = layout('bar', parentId, { cornerRadiusTL: TOKENS.radius, ...style }, props);
+        token(K.radius, 'radius');
+        bars.push(fill(id, GHOST));
+      };
+      const block = layout('block', root, FILL);
+      bar(block, FILL);
+      const line = layout('line', root, { ...FILL, layoutAlignmentType: 3, displayValue: 1 });
+      bar(line, { widthUnitsValue: 2, heightUnitsValue: 2 }, { width: 100, height: 60 });
+      const chart = layout('chart', root, { ...FILL, layoutAlignmentType: 6, gapHorizontal: SPACE,
+        gapHorizontalUnitsValue: 1, displayValue: 1 });
+      for (const height of [45, 70, 55, 90, 65]) bar(chart, { layoutWidthScaleType: 1, heightUnitsValue: 2 }, { height });
+      const kinds: Record<string, number> = { block, line, chart };
+      return { root, switches: { kind: (k) => Object.entries(kinds).map(([kind, id]): Key =>
+        [id + 1, K.display, 'uint', kind === k ? 0 : 1]) },
+      loop: bars.map((object) => ({ object, key: K.color, field: 'color' as const,
+        frames: [[0, GHOST], [PULSE / 2, GHOST_HI], [PULSE, GHOST]] })) };
+    },
+    // The placeholder panel shows until the host sets `src`; the image covers the rect (cropped, centered) and is
+    // clipped to its rounded corners.
+    Image: () => {
+      const ab = artboard('Image', ...SIZES.Image!);
+      const root = layout('image', ab, { ...FILL, cornerRadiusTL: TOKENS.radius }, { clip: true });
+      token(K.radius, 'radius');
+      fill(root, SURFACES.inset!.bg);
+      f.add('Image', { name: 'src', parentId: root, originX: 0, originY: 0, fit: 2 });
+      f.add('DataBindContext', { propertyKey: defs.Image.props.assetId[0], sourcePathIds: path(vm.id, vm.P.src!) });
+      return { root };
+    },
   };
 
   for (const name of names) {
@@ -485,11 +584,13 @@ export function editorialKit(font: Uint8Array): KitOutput {
 const SIZES: Record<string, [number, number]> = {
   Surface: [240, 160], Text: [240, 24], Divider: [240, 1], Tag: [56, 24], Progress: [240, 6], Bar: [24, 120],
   Dot: [10, 10], Segment: [120, 2], Scrim: [240, 160], Fallback: [240, 40], Button: [120, 40], Input: [240, 40],
-  Toggle: [160, 28], Slider: [240, 48], Select: [200, 40], MenuItem: [200, 36], Tab: [96, 40],
+  Toggle: [160, 28], Slider: [240, 48], Select: [200, 40], MenuItem: [200, 36], Tab: [96, 40], Number: [120, 40],
+  Arc: [88, 88], Ghost: [240, 24], Image: [240, 160],
 };
 const PROPERTY: Record<string, 'ViewModelPropertyString' | 'ViewModelPropertyNumber' | 'ViewModelPropertyBoolean'
-  | 'ViewModelPropertyTrigger'> = { string: 'ViewModelPropertyString', number: 'ViewModelPropertyNumber',
-  boolean: 'ViewModelPropertyBoolean', trigger: 'ViewModelPropertyTrigger' };
+  | 'ViewModelPropertyTrigger' | 'ViewModelPropertyAssetImage'> = { string: 'ViewModelPropertyString',
+  number: 'ViewModelPropertyNumber', boolean: 'ViewModelPropertyBoolean', trigger: 'ViewModelPropertyTrigger',
+  image: 'ViewModelPropertyAssetImage' };
 
 function fail(msg: string): never {
   throw new Error(msg);
@@ -497,12 +598,13 @@ function fail(msg: string): never {
 
 /**
  * Animations, then the SM: layer `life` fades `root` in on `enter` (or plays the look's enter variants) and out on
- * `exit`; one layer per switch prop jumps to the state of the prop's current value (any-state transitions).
+ * `exit`; `loop` plays the look's loop; one layer per switch prop jumps to the state of the prop's current value
+ * (any-state transitions).
  */
 function stateMachine(f: RivFile, vm: { id: number; P: Record<string, number>; types: Record<string, string> },
   look: Look, ease: number, enums: Record<string, string[]>) {
-  const animation = (name: string, frames: number, tracks: Track[]) => {
-    const id = f.add('LinearAnimation', { name, fps: FPS, duration: frames });
+  const animation = (name: string, frames: number, tracks: Track[], loop = false) => {
+    const id = f.add('LinearAnimation', { name, fps: FPS, duration: frames, loopValue: loop ? 1 : undefined });
     for (const t of tracks) {
       f.add('KeyedObject', { objectId: t.object });
       f.add('KeyedProperty', { propertyKey: t.key });
@@ -525,6 +627,10 @@ function stateMachine(f: RivFile, vm: { id: number; P: Record<string, number>; t
     when: [{ prop: 'enter', is: 'fired' }, ...when], then: 0 }));
   life.push({ anim: animation('exit', 12, [opacity([0, 1], [12, 0])]), when: [{ prop: 'exit', is: 'fired' }] });
   layers.push(['life', life]);
+  if (look.loop) {
+    const frames = Math.max(...look.loop.flatMap((t) => t.frames.map(([frame]) => frame)));
+    layers.push(['loop', [{ anim: animation('loop', frames, look.loop, true) }]]);
+  }
   const switches = Object.entries(look.switches ?? {}).map(([prop, keys]): [string, [string, Cond[], Key[]][]] =>
     [prop, (enums[prop] ?? ['false', 'true']).map((v, i) =>
       [v, [{ prop, is: vm.types[prop] === 'boolean' ? v === 'true' : i }], keys(v)])]);
@@ -554,7 +660,7 @@ function stateMachine(f: RivFile, vm: { id: number; P: Record<string, number>; t
   for (const [name, states] of layers) {
     f.add('StateMachineLayer', { name });
     f.add('EntryState');
-    if (name === 'life') f.add('StateTransition', { stateToId: 3 });
+    if (!states[0]!.when) f.add('StateTransition', { stateToId: 3 }); // a layer that starts playing at once
     f.add('AnyState');
     states.forEach((s, i) => {
       if (!s.when) return;
