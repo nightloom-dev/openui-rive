@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { createCore } from '../../src/index';
 import { createPlayer, replayDuration } from '../../playground/player';
@@ -21,6 +22,15 @@ test('every replay builds a non-empty scene in real Core', () => {
     vi.advanceTimersByTime(replayDuration(r, 1));
     expect(core.layout(720).nodes.length, r.name).toBeGreaterThan(0);
   }
+});
+
+test('recorded streams come first, q4-revenue on top, timed from the first chunk; the patch stream is left out', () => {
+  const names = replays.map((r) => r.name);
+  expect(names.slice(0, 3)).toEqual(['q4-revenue', 'charts-heavy', 'probe']);
+  expect(names).toContain('with-errors');
+  expect(names).not.toContain('q4-revenue-weekly');
+  const lines = readFileSync('playground/streams/q4-revenue.jsonl', 'utf8').trim().split('\n').map((l) => JSON.parse(l) as { t: number; chunk: string });
+  expect(replays[0]!.chunks).toEqual(lines.map((l) => ({ at: l.t - lines[0]!.t, text: l.chunk })));
 });
 
 test('with-errors: error only after end, from core.errors()', () => {

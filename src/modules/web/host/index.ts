@@ -1,26 +1,26 @@
 // Host (SPEC §6.1): one WebGL2 canvas, own rAF loop, artboard instances pooled by SceneNode.key; rects spring and
 // snap to device px, clip, viewport scroll with culling.
-import type { Artboard, File, Renderer, RiveCanvas, StateMachineInstance, ViewModelInstance } from '@rive-app/webgl2-advanced';
+import type { Artboard, Renderer, RiveCanvas, StateMachineInstance, ViewModelInstance } from '@rive-app/webgl2-advanced';
 import type { Rect, Scene, SceneNode } from '../../../contracts';
+import type { LoadedKit } from '../kit/index';
 import { diffScene, nodeMatrix, overlaps, snap, turnedBounds } from './diff';
-import { stepSpring, type SpringTokens } from './spring';
+import { stepSpring } from './spring';
 
 export interface HostOptions {
-  /** Rive runtime (`@rive-app/webgl2-advanced`, ADR-0004) and the kit file loaded with it. */
+  /** Rive runtime (`@rive-app/webgl2-advanced`, ADR-0004) and a kit loaded with it by `loadKit`: artboards come
+   *  from `kit.resolve(primitive)`, the rect spring from `kit.kit.tokens`. The host does not dispose the kit. */
   rive: RiveCanvas;
-  file: File;
+  kit: LoadedKit;
   /** Device px per CSS px. Default: `window.devicePixelRatio`, read every frame. */
   dpr?: number;
   /** How long a node that left the scene plays `exit` before its instance is removed. Default 300. */
   exitMs?: number;
   /** Viewport height in CSS px; a taller scene scrolls by wheel and touch. Default: the scene height (no scroll). */
   height?: number;
-  /** Rect spring of kept keys: `Kit.tokens`. Default 170 / 26, the kit stub's and kitgen's values. */
-  tokens?: SpringTokens;
 }
 
 export interface HostStats {
-  /** Live instances: one per scene node whose primitive (or `Fallback`) has an artboard in the kit. */
+  /** Live instances: one per scene node that `kit.resolve` finds an artboard for. */
   instances: number;
   /** Instances of removed keys still playing `exit`. */
   exiting: number;
@@ -59,21 +59,14 @@ interface ClipRect {
   restoreClipRect(): void;
 }
 
-const DEFAULT_TOKENS: SpringTokens = { springStiffness: 170, springDamping: 26 };
-
 export function createHost(
   canvas: HTMLCanvasElement,
-  { rive, file, dpr: fixedDpr, exitMs = 300, height, tokens = DEFAULT_TOKENS }: HostOptions,
+  { rive, kit, dpr: fixedDpr, exitMs = 300, height }: HostOptions,
 ): Host {
   const renderer = rive.makeRenderer(canvas) as Renderer & ClipRect;
   const m = new rive.Mat2D();
-  const artboards = new Set<string>();
-  for (let i = 0; i < file.artboardCount(); i++) {
-    const ab = file.artboardByIndex(i);
-    artboards.add(ab.name);
-    ab.delete();
-  }
-  const types = new Map<string, Map<string, string>>(); // per artboard name
+  const { tokens } = kit.kit;
+  const types = new Map<string, Map<string, string>>(); // per artboard name: one source per name in a kit (resolve)
   const pool = new Map<string, Inst>();
   let exiting: { inst: Inst; until: number }[] = [];
   let nodes = new Map<string, SceneNode>();
@@ -91,7 +84,7 @@ export function createHost(
     order = [...(scene?.nodes ?? []).flatMap((n) => pool.get(n.key) ?? []), ...exiting.map((e) => e.inst)].sort((a, b) => a.node.z - b.node.z);
   };
 
-  // A kit may lack a primitive or a property (KIT.md): skip silently, draw `Fallback` if the kit has it.
+  // A kit may lack a property (KIT.md): skip it silently.
   function writeProps({ vmi, types: t }: Inst, props: SceneNode['props']) {
     if (!vmi) return;
     for (const [k, v] of Object.entries(props)) {
@@ -109,9 +102,11 @@ export function createHost(
     return has;
   };
 
+  // A kit may lack a primitive (KIT.md): `resolve` picks active, base, then `Fallback`; null skips the node.
   function spawn(node: SceneNode) {
-    const name = artboards.has(node.primitive) ? node.primitive : artboards.has('Fallback') ? 'Fallback' : null;
-    if (!name) return;
+    const pick = kit.resolve(node.primitive);
+    if (!pick) return;
+    const { file, artboard: name } = pick;
     const ab = file.artboardByName(name);
     // KIT.md: one state machine `SM` per artboard; files without it get their first one.
     const smCount = ab.stateMachineCount();
