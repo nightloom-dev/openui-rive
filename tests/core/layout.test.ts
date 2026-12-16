@@ -1,5 +1,5 @@
 import Yoga from 'yoga-layout';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { sceneProblems } from '../../src/contracts/index';
 import { layoutScene, stubKit } from '../../src/modules/core/layout/index';
 import type { SceneNode } from '../../src/contracts/index';
@@ -15,6 +15,8 @@ const box = (id: string, style: VNode['style'], extra: Partial<VNode> = {}): VNo
 const rects = (root: VNode, width = 400) => run(root, width).scene.nodes.map((n) => n.rect);
 
 describe('layoutScene', () => {
+  afterEach(() => { vi.restoreAllMocks(); });
+
   it('пустой root', () => {
     expect(run(null, 300).scene).toEqual({ width: 300, height: 0, nodes: [] });
   });
@@ -190,10 +192,96 @@ describe('layoutScene', () => {
     expect(run(box('', { w: 10, h: 1 }), 300).scene.nodes[0]!.rect.w).toBe(300);
   });
 
-  it('вложенный clip без дробного шума', () => {
-    const { scene } = run(box('', undefined, { children: [box('c', { w: '33.3333%', h: 1 }, { clip: true, children: [box('d', { h: 1 }, { clip: true, children: [box('e', { h: 1 })] })] })] }));
-    const e = scene.nodes[3]!.clip!;
-    for (const v of Object.values(e)) expect(Math.round(v * 100) / 100).toBe(v);
+  it('вложенный clip: пересечение округляется (r2 в intersect)', () => {
+    const { scene } = run(box('', { h: '0.6px' }, { clip: true, children: [
+      box('c', { absolute: { top: '0.2px', left: 0, right: 0 }, h: 1 }, { clip: true, children: [box('d', { h: 1 })] }),
+    ] }));
+    expect(scene.nodes[2]!.clip).toEqual({ x: 0, y: 0.2, w: 400, h: 0.4 });
+  });
+
+  describe('line / at / overlay', () => {
+    const parent = (children: VNode[], style: VNode['style'] = { w: '200px', h: '100px' }) => box('', style, { children });
+    const seg = (line: VNode['line'], style?: VNode['style']): VNode => ({ id: 's', primitive: 'Segment', line, style });
+    const find = (scene: { nodes: SceneNode[] }, key: string) => scene.nodes.find((n) => n.key === key)!;
+
+    it('line (0,1)->(1,0) в 200x100: длина, центр, rotate', () => {
+      const n = find(run(parent([seg([0, 1, 1, 0])]), 200).scene, 'root/s');
+      expect(n.rect.w).toBeCloseTo(223.61, 2);
+      expect(n.rect.h).toBe(2);
+      expect(n.rect.x + n.rect.w / 2).toBeCloseTo(100, 1);
+      expect(n.rect.y + n.rect.h / 2).toBeCloseTo(50, 2);
+      expect(n.rotate).toBe(-0.46);
+    });
+
+    it('горизонтальный, вертикальный, нулевой отрезок; style.h', () => {
+      const { scene } = run(parent([seg([0, 0.5, 1, 0.5], { h: '4px' }), seg([0.5, 0, 0.5, 1]), seg([0.25, 0.25, 0.25, 0.25])].map((v, i) => ({ ...v, id: `s${i}` }))), 200);
+      const [h, v, z] = ['s0', 's1', 's2'].map((k) => find(scene, `root/${k}`));
+      expect(h!.rect).toEqual({ x: 0, y: 48, w: 200, h: 4 });
+      expect(h!.rotate).toBe(0);
+      expect(v!.rect.w).toBe(100);
+      expect(v!.rect.x + 50).toBe(100);
+      expect(v!.rect.y + 1).toBe(50);
+      expect(v!.rotate).toBeCloseTo(Math.PI / 2, 2);
+      expect(z!.rect.w).toBe(0);
+      expect(z!.rotate).toBe(0);
+    });
+
+    it('доли от родителя (не корня), от content-box с padding; вне потока не сдвигает соседей', () => {
+      const inner = box('in', { pad: 1, w: '100px', h: '100px' }, { children: [seg([0, 0, 1, 0]), box('after', { h: '10px' })] });
+      const { scene } = run(parent([{ id: 'sp', style: { h: '30px' } }, inner]), 200);
+      expect(find(scene, 'root/in/s').rect).toEqual({ x: 8, y: 37, w: 84, h: 2 });
+      expect(find(scene, 'root/in/after').rect.y).toBe(38);
+    });
+
+    it('at: центр в точке, размер по умолчанию 1 единица, style.w/h, дети внутри', () => {
+      const dot = (at: VNode['at'], style?: VNode['style'], children?: VNode[]): VNode => ({ id: 'd', primitive: 'Dot', at, style, children });
+      const a = find(run(parent([dot([0.5, 0.25])]), 200).scene, 'root/d');
+      expect(a.rect).toEqual({ x: 96, y: 21, w: 8, h: 8 });
+      const b = run(parent([dot([1, 1], { w: '10px', h: '20px' }, [box('k', { absolute: true })])]), 200).scene;
+      expect(find(b, 'root/d').rect).toEqual({ x: 195, y: 90, w: 10, h: 20 });
+      expect(find(b, 'root/d/k').rect).toEqual({ x: 195, y: 90, w: 10, h: 20 });
+      expect(find(b, 'root/d').rotate).toBeUndefined();
+    });
+
+    it('NaN в координатах: узел пропущен, ключи остальных не сдвинуты', () => {
+      const { scene } = run(parent([seg([0, 0, NaN, 1]), { id: 'd', primitive: 'Dot', at: [0.5, Infinity] }, box('ok', { h: 1 })]), 200);
+      expect(scene.nodes.map((n) => n.key)).toEqual(['root', 'root/ok']);
+    });
+
+    it('ключи и обработчики у line/at/overlay как у прочих; порядок nodes — порядок обхода', () => {
+      const on = { click() {} };
+      const { scene, handlers } = run(parent([
+        { id: 'm', primitive: 'Surface', overlay: true, on },
+        { id: 'm', primitive: 'Surface', at: [0.5, 0.5], on: { click() {} } },
+        box('z', undefined),
+      ]), 200);
+      expect(scene.nodes.map((n) => n.key)).toEqual(['root', 'root/m', 'root/m#2', 'root/z']);
+      expect(handlers.get('root/m')).toBe(on);
+      expect(handlers.has('root/m#2')).toBe(true);
+    });
+
+    it('overlay: rect от корня сцены, z выше всех, clip предка не применяется, свой clip работает', () => {
+      const modal = box('m', undefined, { overlay: true, children: [
+        box('body', { w: '50px', h: '20px', pad: 0 }, { clip: true, children: [box('t', { h: '30px' })] }),
+      ] });
+      const clipped = box('c', { w: '80px', h: '40px', pad: 1 }, { clip: true, children: [modal, box('plain', { h: '10px' })] });
+      const { scene } = run(parent([{ id: 'sp', style: { h: '30px' } }, clipped]), 200);
+      const m = find(scene, 'root/c/m'), body = find(scene, 'root/c/m/body'), t = find(scene, 'root/c/m/body/t');
+      expect(m.rect).toEqual({ x: 0, y: 0, w: 200, h: 100 });
+      expect(m.clip).toBeUndefined();
+      expect(m.z).toBeGreaterThan(Math.max(...scene.nodes.filter((n) => !n.key.startsWith('root/c/m')).map((n) => n.z)));
+      expect(body.z).toBe(m.z + 1);
+      expect(t.z).toBe(m.z + 2);
+      expect(body.clip).toBeUndefined();
+      expect(t.clip).toEqual(body.rect);
+      expect(find(scene, 'root/c/plain').clip).toEqual(find(scene, 'root/c').rect);
+      expect(scene.nodes.map((n) => n.key).indexOf('root/c/m')).toBeLessThan(scene.nodes.map((n) => n.key).indexOf('root/c/plain'));
+    });
+
+    it('overlay со style.absolute: позиция от корня сцены', () => {
+      const { scene } = run(parent([box('c', { pad: 3, w: '50px', h: '50px' }, { children: [box('m', { absolute: { top: '7px', left: '9px' }, w: '10px', h: '10px' }, { overlay: true })] })]), 200);
+      expect(find(scene, 'root/c/m').rect).toEqual({ x: 9, y: 7, w: 10, h: 10 });
+    });
   });
 });
 

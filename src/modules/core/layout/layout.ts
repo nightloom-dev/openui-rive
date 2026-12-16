@@ -10,6 +10,8 @@ config.setPointScaleFactor(0);
 const ALIGN = { start: Align.FlexStart, center: Align.Center, end: Align.FlexEnd, stretch: Align.Stretch };
 const JUSTIFY = { start: Justify.FlexStart, center: Justify.Center, end: Justify.FlexEnd, between: Justify.SpaceBetween };
 const r2 = (v: number) => Math.round(v * 100) / 100;
+const OVERLAY_Z = 1000;
+const detached = (v: VNode) => !!(v.overlay || v.line || v.at);
 
 function toLen(v: Len, space: number): number | `${number}%` {
   if (typeof v === 'number') return v * space;
@@ -60,9 +62,11 @@ export function layoutScene(root: VNode | null, width: number, kit: Kit): { scen
 
   const cache = new Map<string, { width: number; height: number }>();
   const created: YNode[] = [];
+  const ys = new Map<VNode, YNode>();
   const build = (v: VNode): YNode => {
     const n = Yoga.Node.create(config);
     created.push(n);
+    ys.set(v, n);
     if (v.style) applyStyle(n, v.style, kit.tokens.space);
     if (v.text && !v.children?.length) { // measure только у листьев: Yoga падает на узле с measure и детьми
       const { style, text } = v.text;
@@ -74,7 +78,8 @@ export function layoutScene(root: VNode | null, width: number, kit: Kit): { scen
         return m;
       });
     }
-    v.children?.forEach((c, i) => n.insertChild(build(c), i));
+    // line/at/overlay вне потока: их Yoga-узлы строятся в walk, когда известен родитель
+    v.children?.filter((c) => !detached(c)).forEach((c, i) => n.insertChild(build(c), i));
     return n;
   };
 
@@ -83,9 +88,15 @@ export function layoutScene(root: VNode | null, width: number, kit: Kit): { scen
     yroot.setWidth(width);
     yroot.calculateLayout(width, undefined);
 
+    const sceneH = yroot.getComputedHeight();
     const counts = new Map<string, number>();
     const seen = new Set<string>();
-    const walk = (v: VNode, y: YNode, ox: number, oy: number, prefix: string, z: number, clip?: Rect): void => {
+    const len = (l: Len | undefined, base: number, dflt: number) => {
+      if (l === undefined) return dflt;
+      const t = toLen(l, kit.tokens.space);
+      return typeof t === 'number' ? t : (parseFloat(t) / 100) * base;
+    };
+    const walk = (v: VNode, y: YNode, ox: number, oy: number, prefix: string, z: number, clip?: Rect, rotate?: number): void => {
       const x = ox + y.getComputedLeft(), yy = oy + y.getComputedTop();
       const w = y.getComputedWidth(), h = y.getComputedHeight();
       prefix = v.owner || (v.id ? `${prefix}/${v.id}` : prefix);
@@ -96,6 +107,7 @@ export function layoutScene(root: VNode | null, width: number, kit: Kit): { scen
         seen.add(key);
         const node: SceneNode = { key, primitive: v.primitive, rect: { x: r2(x), y: r2(yy), w: r2(w), h: r2(h) }, z, props: v.props ?? {} };
         if (clip) node.clip = clip;
+        if (rotate !== undefined) node.rotate = r2(rotate);
         if (v.role) node.role = v.role;
         if (v.label !== undefined) node.label = v.label;
         nodes.push(node);
@@ -105,7 +117,45 @@ export function layoutScene(root: VNode | null, width: number, kit: Kit): { scen
         const own = { x: r2(x), y: r2(yy), w: r2(w), h: r2(h) };
         clip = clip ? intersect(clip, own) : own;
       }
-      v.children?.forEach((c, i) => walk(c, y.getChild(i), x, yy, prefix, v.primitive ? z + 1 : z, clip));
+      const cz = v.primitive ? z + 1 : z;
+      // content-box: rect без padding; от него считаются доли line/at
+      const pl = y.getComputedPadding(Edge.Left), pt = y.getComputedPadding(Edge.Top);
+      const cb = { x: x + pl, y: yy + pt, w: w - pl - y.getComputedPadding(Edge.Right), h: h - pt - y.getComputedPadding(Edge.Bottom) };
+      v.children?.forEach((c) => {
+        if (c.overlay) {
+          const wrap = Yoga.Node.create(config);
+          created.push(wrap);
+          wrap.setWidth(width);
+          wrap.setHeight(sceneH);
+          const oc = { ...c, style: { ...c.style, absolute: c.style?.absolute ?? true } };
+          const yc = build(oc);
+          wrap.insertChild(yc, 0);
+          wrap.calculateLayout(width, sceneH);
+          walk(oc, yc, 0, 0, prefix, OVERLAY_Z);
+        } else if (c.line || c.at) {
+          const sp = kit.tokens.space;
+          let cw: number, ch: number, cx: number, cy: number, rot: number | undefined;
+          if (c.line) {
+            const [x1, y1, x2, y2] = c.line.map((f, i) => (i % 2 ? cb.y + f * cb.h : cb.x + f * cb.w)) as [number, number, number, number];
+            if (![x1, y1, x2, y2].every(Number.isFinite)) return;
+            const dx = x2 - x1, dy = y2 - y1;
+            cw = Math.hypot(dx, dy);
+            ch = len(c.style?.h ?? '2px', cb.h, 2);
+            cx = (x1 + x2) / 2 - cw / 2; cy = (y1 + y2) / 2 - ch / 2;
+            rot = cw === 0 ? 0 : Math.atan2(dy, dx);
+          } else {
+            const [fx, fy] = c.at!;
+            if (![fx, fy].every(Number.isFinite)) return;
+            cw = len(c.style?.w, cb.w, sp); ch = len(c.style?.h, cb.h, sp);
+            cx = cb.x + fx * cb.w - cw / 2; cy = cb.y + fy * cb.h - ch / 2;
+          }
+          const dc = { ...c, style: { ...c.style, absolute: undefined, grow: undefined } };
+          const yc = build(dc);
+          yc.setWidth(cw); yc.setHeight(ch);
+          yc.calculateLayout(cw, ch);
+          walk(dc, yc, cx, cy, prefix, cz, clip, rot);
+        } else walk(c, ys.get(c)!, x, yy, prefix, cz, clip);
+      });
     };
     walk(root, yroot, 0, 0, 'root', 0);
     return { scene: { width, height: r2(yroot.getComputedHeight()), nodes }, handlers };
