@@ -13,7 +13,7 @@
     "e2e": "playwright test",
     "conformance": "vitest run tests/conformance",
     "bench": "BENCH=1 vitest run bench",
-    "kit-lint": "node scripts/kit-lint.ts",
+    "kit-lint": "node kits/kit-lint.ts",
     "record": "node scripts/record.ts",
     "gen-spec": "bash spec/gen-spec.sh"
   },
