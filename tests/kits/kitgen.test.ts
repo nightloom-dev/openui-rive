@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { lintManifest, parseKitMd, TOKEN_FIELDS } from '../../kits/kit-lint.ts';
 import { buttonKit } from '../../kits/kitgen/button.ts';
 import { FONT, kitFiles } from '../../kits/kitgen/build.ts';
-import { editorialKit } from '../../kits/kitgen/editorial.ts';
+import { EDITORIAL, editorialKit, themeKit } from '../../kits/kitgen/editorial.ts';
+import { THEMES } from '../../kits/kitgen/themes.ts';
 import { checkDefs, type Class } from '../../kits/kitgen/check-keys.ts';
 import { defs, encodeRiv, manifest, path, RivFile } from '../../kits/kitgen/riv.ts';
 
@@ -268,6 +269,23 @@ describe('kitgen output', () => {
     expect(Object.keys(kit.manifest.tokens ?? {})).toEqual(TOKEN_FIELDS);
     expect(Object.keys(kit.metrics.styles)).toEqual(['h1', 'h2', 'h3', 'body', 'caption', 'label', 'code', 'Tag',
       'Fallback', 'Number', ...interactive]);
+  });
+
+  it('themes 2–4: all 21 primitives and Tokens pass kit-lint in full mode, Tokens and type of their own', () => {
+    const contract = parseKitMd(readFileSync(new URL('../../kits/KIT.md', import.meta.url), 'utf8'));
+    const font = readFileSync(FONT);
+    const editorial = editorialKit(font);
+    expect(Object.keys(THEMES)).toEqual(['arcade', 'blueprint', 'hud']);
+    for (const [name, theme] of Object.entries(THEMES)) {
+      const kit = themeKit(theme, font);
+      expect(lintManifest(kit.manifest, contract, true), name).toEqual([]);
+      expect(kit.manifest, name).toEqual(editorial.manifest); // same names and props as the base kit
+      expect(Object.keys(theme.tokens), name).toEqual(TOKEN_FIELDS);
+      expect(theme.tokens, name).not.toEqual(EDITORIAL.tokens);
+      // measure() reads the theme's own type scale: same styles as Editorial, other sizes.
+      expect(Object.keys(kit.metrics.styles), name).toEqual(Object.keys(editorial.metrics.styles));
+      expect(kit.metrics.styles.body, name).not.toEqual(editorial.metrics.styles.body);
+    }
   });
 
   it('metrics carry the font advances and the text styles the kit draws with', () => {
