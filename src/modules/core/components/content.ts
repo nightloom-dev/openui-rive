@@ -6,7 +6,7 @@ const TONE: Record<string, Tone> = {
   neutral: 'neutral', info: 'accent', success: 'positive', warning: 'warning', error: 'negative', danger: 'negative',
 };
 const BTN: Record<string, string> = { primary: 'primary', secondary: 'secondary', tertiary: 'tertiary' };
-const obj = (v: unknown): Record<string, unknown> => (typeof v === 'object' && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
+export const obj = (v: unknown): Record<string, unknown> => (typeof v === 'object' && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
 /** Divider перед каждым узлом, кроме первого; id разделителя — по id следующего узла, чтобы не прыгал. */
 const separated = (nodes: VNode[]): VNode[] => nodes.flatMap((n, i) => (i ? [divider(`d${n.id}`), n] : [n]));
 
@@ -44,7 +44,7 @@ export const Separator: ComponentFn = (el) => ({
   style: el.props.orientation === 'vertical' ? { w: '1px', self: 'stretch' } : { h: '1px', minH: '1px', w: '100%', shrink: 1 },
 });
 
-const tag = (id: string, text: string, tone: Tone): VNode => ({
+export const tag = (id: string, text: string, tone: Tone): VNode => ({
   id, primitive: 'Tag', props: { label: text, tone }, text: { style: 'Tag', text }, style: { pad: [0.5, 1], self: 'start' },
 });
 // ponytail: size и icon игнорируются, пока кит не различает размеры Tag и не умеет иконки
