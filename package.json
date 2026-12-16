@@ -3,11 +3,19 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "tsc --noEmit",
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "build:lib": "vite build --mode lib",
+    "preview": "vite preview",
     "lint": "eslint .",
     "arch": "depcruise src --config .dependency-cruiser.cjs",
     "test": "vitest run --passWithNoTests",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "conformance": "vitest run tests/conformance",
+    "bench": "BENCH=1 vitest run bench",
+    "kit-lint": "node scripts/kit-lint.ts",
+    "record": "node scripts/record.ts",
+    "gen-spec": "bash scripts/gen-spec.sh"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
@@ -17,6 +25,7 @@
     "eslint": "^10.17.0",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.76.0",
+    "vite": "^8.4.4",
     "vitest": "^5.1.2"
   }
 }
