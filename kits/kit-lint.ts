@@ -23,7 +23,7 @@ const kitsDir = new URL('.', import.meta.url);
 export const isFullKit = (file: string): boolean => basename(file) === BASE_KIT;
 
 /** OpenUI library component names (`components` keys of spec/openui-library.json); artboards may be named after them. */
-export const libraryComponents = (): string[] =>
+const readLibrary = (): string[] =>
   Object.keys((JSON.parse(readFileSync(fileURLToPath(new URL('../spec/openui-library.json', import.meta.url)), 'utf8')) as { components: object }).components);
 
 const kitMdUrl = new URL('./KIT.md', import.meta.url);
@@ -47,7 +47,7 @@ export function parseKitMd(md: string): Contract {
 }
 
 /** Returns error strings; `full` demands every primitive and Tokens (the base Editorial kit). */
-export function lintManifest(m: Manifest, contract: Contract, full: boolean, library: string[] = libraryComponents()): string[] {
+export function lintManifest(m: Manifest, contract: Contract, full: boolean, library: string[] = readLibrary()): string[] {
   const errors: string[] = [];
   if (typeof m?.artboards !== 'object' || m.artboards === null) return ['malformed manifest: "artboards" object is required'];
   for (const [name, spec] of Object.entries(contract)) {
@@ -89,6 +89,7 @@ function main(args: string[]): number {
     return 0;
   }
   const contract = parseKitMd(readFileSync(kitMdUrl, 'utf8'));
+  const library = readLibrary();
   let bad = 0;
   for (const f of files) {
     const path = f.endsWith('.riv') ? f.replace(/\.riv$/, '.manifest.json') : f;
@@ -105,7 +106,7 @@ function main(args: string[]): number {
       bad++;
       continue;
     }
-    const errors = lintManifest(manifest, contract, forceFull || isFullKit(f));
+    const errors = lintManifest(manifest, contract, forceFull || isFullKit(f), library);
     for (const e of errors) console.error(`${f}: ${e}`);
     if (errors.length) bad++;
     else console.log(`${f}: ok`);

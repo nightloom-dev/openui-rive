@@ -1,12 +1,13 @@
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PRIMITIVES } from '../../src/contracts/index.ts';
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { isFullKit, lintManifest, parseKitMd, TOKEN_FIELDS, type Manifest } from '../../kits/kit-lint.ts';
 
 const contract = parseKitMd(readFileSync(new URL('../../kits/KIT.md', import.meta.url), 'utf8'));
+const library = Object.keys((JSON.parse(readFileSync(new URL('../../spec/openui-library.json', import.meta.url), 'utf8')) as { components: object }).components);
 
 /** A manifest that satisfies the contract exactly. */
 function fullManifest(): Manifest {
@@ -31,21 +32,21 @@ describe('KIT.md', () => {
 
 describe('lintManifest', () => {
   it('accepts a complete kit', () => {
-    expect(lintManifest(fullManifest(), contract, true)).toEqual([]);
+    expect(lintManifest(fullManifest(), contract, true, library)).toEqual([]);
   });
 
   it('names the missing artboard in full mode, allows it in theme mode', () => {
     const m = fullManifest();
     delete m.artboards.Slider;
-    expect(lintManifest(m, contract, true)).toEqual(['missing artboard Slider']);
-    expect(lintManifest(m, contract, false)).toEqual([]);
+    expect(lintManifest(m, contract, true, library)).toEqual(['missing artboard Slider']);
+    expect(lintManifest(m, contract, false, library)).toEqual([]);
   });
 
   it('names a missing property and a wrong view model', () => {
     const m = fullManifest();
     delete m.artboards.Button!.props!.label;
     m.artboards.Text!.vm = 'TextViewModel';
-    const errors = lintManifest(m, contract, false);
+    const errors = lintManifest(m, contract, false, library);
     expect(errors).toContain('artboard Button: missing property label (string)');
     expect(errors).toContain('artboard Text: view model must be TextVM, found TextViewModel');
   });
@@ -54,7 +55,7 @@ describe('lintManifest', () => {
     const m = fullManifest();
     delete m.artboards.Button!.props!.hover;
     delete m.artboards.Surface!.props!.exit;
-    const errors = lintManifest(m, contract, false);
+    const errors = lintManifest(m, contract, false, library);
     expect(errors).toContain('artboard Button: missing property hover (boolean)');
     expect(errors).toContain('artboard Surface: missing property exit (trigger)');
   });
@@ -63,28 +64,36 @@ describe('lintManifest', () => {
     const m = fullManifest();
     m.artboards.Number!.props!.value = 'string';
     delete m.tokens!.radius;
-    const errors = lintManifest(m, contract, true);
+    const errors = lintManifest(m, contract, true, library);
     expect(errors).toContain('artboard Number: property value must be number, found string');
     expect(errors).toContain('Tokens: missing number field radius');
   });
-});
 
-it('treats an unknown artboard as an error, but allows Backdrop and Overlay', () => {
-  const m = fullManifest();
-  m.artboards.Gizmo = { vm: 'GizmoVM', sm: 'SM', props: {} };
-  m.artboards.Backdrop = {};
-  m.artboards.Overlay = {};
-  m.artboards.Card = {}; // a real OpenUI library component
-  expect(lintManifest(m, contract, false)).toEqual(['unknown artboard Gizmo (not a primitive or an OpenUI library component)']);
+  it('treats an unknown artboard as an error, but allows Backdrop and Overlay', () => {
+    const m = fullManifest();
+    m.artboards.Gizmo = { vm: 'GizmoVM', sm: 'SM', props: {} };
+    m.artboards.Backdrop = {};
+    m.artboards.Overlay = {};
+    m.artboards.Card = {}; // a real OpenUI library component
+    expect(lintManifest(m, contract, false, library)).toEqual(['unknown artboard Gizmo (not a primitive or an OpenUI library component)']);
+  });
 });
 
 describe('CLI', () => {
   // A copy of kits/ in a directory with a space and non-ASCII characters (URL.pathname would percent-encode both).
-  const dir = join(mkdtempSync(join(tmpdir(), 'kit lint ')), 'kits é');
-  mkdirSync(dir);
-  for (const f of ['kit-lint.ts', 'KIT.md']) copyFileSync(new URL(`../../kits/${f}`, import.meta.url), join(dir, f));
-  writeFileSync(join(dir, 'retro.riv'), '');
-  writeFileSync(join(dir, 'retro.manifest.json'), '{ not json');
+  let root: string;
+  let dir: string;
+  beforeAll(() => {
+    root = mkdtempSync(join(tmpdir(), 'kit lint '));
+    dir = join(root, 'kits é');
+    mkdirSync(dir);
+    mkdirSync(join(root, 'spec'));
+    for (const f of ['kit-lint.ts', 'KIT.md']) copyFileSync(new URL(`../../kits/${f}`, import.meta.url), join(dir, f));
+    copyFileSync(new URL('../../spec/openui-library.json', import.meta.url), join(root, 'spec', 'openui-library.json'));
+    writeFileSync(join(dir, 'retro.riv'), '');
+    writeFileSync(join(dir, 'retro.manifest.json'), '{ not json');
+  });
+  afterAll(() => rmSync(root, { recursive: true, force: true }));
   const run = () => spawnSync('node', [join(dir, 'kit-lint.ts')], { encoding: 'utf8' });
 
   it('finds kits in a path with spaces and non-ASCII, and reports invalid JSON without a stack trace', () => {
@@ -103,6 +112,6 @@ describe('isFullKit', () => {
   });
 
   it('reports a malformed manifest without throwing', () => {
-    expect(lintManifest({} as Manifest, contract, false)).toEqual(['malformed manifest: "artboards" object is required']);
+    expect(lintManifest({} as Manifest, contract, false, library)).toEqual(['malformed manifest: "artboards" object is required']);
   });
 });
