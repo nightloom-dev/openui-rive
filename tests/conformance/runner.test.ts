@@ -7,7 +7,7 @@ import { parseStructuredRules, validate } from '@openuidev/lang-core';
 import { afterAll, describe, expect, it } from 'vitest';
 import type { LibrarySpec } from '../../src/modules/core/runtime';
 import { createHarness } from './canonical';
-import { buildReport, discover } from './discover';
+import { buildReport, discover, judge, structureProblems } from './discover';
 
 // OPENUI_FIXTURES — другая копия фикстур (как в эталоне; для проверки раннера на копии).
 const FIXTURES = path.resolve(process.env.OPENUI_FIXTURES ?? path.join(__dirname, 'fixtures/1.0'));
@@ -42,26 +42,20 @@ const passed = new Set<string>();
 const ran = new Set<string>();
 
 describe('OpenUI conformance L1', () => {
+  it('структура фикстур', () => {
+    const problems = structureProblems(found, KNOWN_FAILURES);
+    if (problems.length) expect.fail(problems.join('\n'));
+  });
+
   it.each(found.cases)('%s', (id) => {
     ran.add(id);
-    let diffs: string[];
-    try {
-      diffs = runCase(id);
-    } catch (e) {
-      diffs = [`exception: ${e instanceof Error ? e.message : String(e)}`];
-    }
-    const bug = KNOWN_FAILURES[id];
-    if (bug) {
-      // Известный сбой: в отчёте failed при зелёном прогоне; начал проходить — красный.
-      if (!diffs.length) expect.fail(`${id} проходит: убери из KNOWN_FAILURES (${bug})`);
-      return;
-    }
-    if (diffs.length) expect.fail(`${id}\n  ${diffs.join('\n  ')}`);
-    passed.add(id);
+    const { verdict: v, message } = judge(id, () => runCase(id), KNOWN_FAILURES[id], passed); // known: зелёный прогон, в отчёте failed
+    if (v === 'fixed' || v === 'fail') expect.fail(message);
   });
 
   afterAll(() => {
-    if (!process.env.REPORT) return;
+    // Отчёт репо пишется только для собственных фикстур.
+    if (!process.env.REPORT || process.env.OPENUI_FIXTURES) return;
     // Частичный прогон (-t, фильтр) не должен перезаписать отчёт ложным итогом.
     if (ran.size < found.cases.length) throw new Error(`REPORT: запущено ${ran.size} из ${found.cases.length} кейсов, report.json не тронут`);
     fs.writeFileSync(REPORT, JSON.stringify(buildReport(found, passed, KNOWN_FAILURES), null, 2) + '\n');

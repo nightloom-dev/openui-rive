@@ -40,3 +40,34 @@ export function buildReport(
     total: found.cases.length,
   };
 }
+
+export type Verdict = 'pass' | 'known' | 'fail' | 'fixed';
+
+/** Решение по кейсу: diffs — расхождения, Error — исключение раннера (всегда провал); bug — id из KNOWN_FAILURES. */
+export function verdict(diffs: string[] | Error, bug: string | undefined): Verdict {
+  const broken = diffs instanceof Error || diffs.length > 0;
+  if (bug) return broken ? 'known' : 'fixed';
+  return broken ? 'fail' : 'pass';
+}
+
+/** Нарушения структуры: README фикстур гарантирует L1 в каждом кейсе (skipped недопустим); id бага должен быть кейсом. */
+export function structureProblems(found: { cases: string[]; skipped: string[] }, knownFailures: Record<string, string>): string[] {
+  return [
+    ...(found.skipped.length ? [`каталоги без файлов L1 (только interactions.json): ${found.skipped.join(', ')}`] : []),
+    ...Object.keys(knownFailures).filter((id) => !found.cases.includes(id)).map((id) => `KNOWN_FAILURES: нет такого кейса ${id}`),
+  ];
+}
+
+/** Прогон одного кейса: исключение раннера — провал; passed пополняется только при 'pass'. */
+export function judge(id: string, run: () => string[], bug: string | undefined, passed: Set<string>): { verdict: Verdict; message: string } {
+  let diffs: string[] | Error;
+  try {
+    diffs = run();
+  } catch (e) {
+    diffs = e instanceof Error ? e : new Error(String(e));
+  }
+  const v = verdict(diffs, bug);
+  if (v === 'pass') passed.add(id);
+  const text = diffs instanceof Error ? `exception: ${diffs.message}` : diffs.join('\n  ');
+  return { verdict: v, message: v === 'fixed' ? `${id} проходит: убери из KNOWN_FAILURES (${bug})` : `${id}\n  ${text}` };
+}

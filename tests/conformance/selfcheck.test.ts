@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { buildReport, discover } from './discover';
+import { buildReport, discover, judge, structureProblems, verdict } from './discover';
 
 let root: string;
 const mk = (id: string, ...files: string[]) => {
@@ -40,5 +40,32 @@ describe('conformance раннер: обнаружение и отчёт', () =>
     const r = buildReport(f, new Set(['a/001-ok', 'b/002-both']), { 'a/002-no-input': 'bug-1' });
     expect(r.passed + r.failed.length + r.skipped.length).toBe(4);
     expect(r.knownFailures).toEqual({ 'a/002-no-input': 'bug-1' });
+  });
+  it('verdict: четыре исхода и исключение', () => {
+    expect(verdict([], undefined)).toBe('pass');
+    expect(verdict(['d'], 'bug-1')).toBe('known');
+    expect(verdict(new Error('x'), 'bug-1')).toBe('known');
+    expect(verdict(['d'], undefined)).toBe('fail');
+    expect(verdict(new Error('x'), undefined)).toBe('fail');
+    expect(verdict([], 'bug-1')).toBe('fixed');
+  });
+  it('judge: упавший кейс и исключение не попадают в passed, известный сбой не красит', () => {
+    const passed = new Set<string>();
+    const boom = () => {
+      throw new Error('boom');
+    };
+    expect(judge('x/1', () => [], undefined, passed).verdict).toBe('pass');
+    expect(judge('x/2', () => ['d'], undefined, passed).verdict).toBe('fail');
+    expect(judge('x/3', boom, undefined, passed).verdict).toBe('fail');
+    expect(judge('x/4', boom, 'bug-1', passed).verdict).toBe('known');
+    expect(judge('x/5', () => [], 'bug-1', passed).verdict).toBe('fixed');
+    expect([...passed]).toEqual(['x/1']);
+  });
+  it('structureProblems: skipped и неизвестный id в KNOWN_FAILURES — нарушения', () => {
+    const f = discover(root);
+    expect(structureProblems(f, {})).toHaveLength(1);
+    expect(structureProblems({ ...f, skipped: [] }, {})).toEqual([]);
+    expect(structureProblems({ ...f, skipped: [] }, { 'a/999-nope': 'bug-1' })).toHaveLength(1);
+    expect(structureProblems({ ...f, skipped: [] }, { 'a/001-ok': 'bug-1' })).toEqual([]);
   });
 });
