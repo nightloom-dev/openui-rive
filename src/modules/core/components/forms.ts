@@ -1,0 +1,73 @@
+import type { ComponentFn, El, VNode } from '../types';
+import { str, textLeaf } from './render';
+
+const isEl = (x: unknown): x is El => typeof x === 'object' && x !== null && typeof (x as El).typeName === 'string';
+const wrap = (id: string, style: VNode['style'], children: VNode[]): VNode[] => (children.length ? [{ id, style, children }] : []);
+
+// Пути 'fields' / 'buttons' и 'label' / 'input' / 'hint' фиксированы: аргументы стрима приходят в любом порядке (AC-4).
+export const Form: ComponentFn = (el, ctx) => {
+  const inner = ctx.within(str(el.props.name));
+  return {
+    id: '', style: { dir: 'column', gap: 2 },
+    children: [...wrap('fields', { dir: 'column', gap: 2 }, inner.children(el, 'fields')), ...wrap('buttons', undefined, inner.children(el, 'buttons'))],
+  };
+};
+
+export const FormControl: ComponentFn = (el, ctx) => {
+  const { label, hint } = el.props;
+  return {
+    id: '', style: { dir: 'column', gap: 1 },
+    children: [
+      ...(typeof label === 'string' ? [textLeaf('label', 'label', label)] : []),
+      ...wrap('input', undefined, ctx.children(el, 'input')),
+      ...(typeof hint === 'string' ? [textLeaf('hint', 'caption', hint)] : []),
+    ],
+  };
+};
+
+export const Input: ComponentFn = (el, ctx) => {
+  const name = str(el.props.name);
+  const field = ctx.field(el, name);
+  const raw = field.value;
+  const value = typeof raw === 'string' ? raw : typeof raw === 'number' ? String(raw) : '';
+  const [caret, setCaret] = ctx.local(el, 'caret', value.length);
+  const placeholder = str(el.props.placeholder);
+  const label = placeholder || name;
+  // ponytail: валидация rules вне задачи — invalid всегда false; апгрейд: createFieldValidator из lang-core
+  return {
+    id: '', primitive: 'Input', role: 'input', label, style: { h: 5 },
+    props: {
+      text: el.props.type === 'password' ? '•'.repeat(value.length) : value, placeholder,
+      caret: Number.isFinite(caret) ? Math.min(Math.max(caret, 0), value.length) : value.length, invalid: false, multiline: false,
+    },
+    on: { input: (v, c) => { field.set(v); setCaret(c); } },
+  };
+};
+
+export const Select: ComponentFn = (el, ctx) => {
+  const name = str(el.props.name);
+  const field = ctx.field(el, name);
+  const [open, setOpen] = ctx.local(el, 'open', false);
+  const items = (Array.isArray(el.props.items) ? el.props.items : []).filter(isEl);
+  const label = str(items.find((i) => i.props.value === field.value)?.props.label) || str(el.props.placeholder);
+  return {
+    id: '', style: { dir: 'column', gap: 0.5 },
+    children: [
+      { id: 'select', primitive: 'Select', role: 'select', label: label || name, props: { label, open }, style: { h: 5 }, on: { click: () => setOpen(!open) } },
+      ...(open ? items.map((item, i): VNode => {
+        const text = str(item.props.label);
+        return {
+          id: `item${i}`, primitive: 'MenuItem', role: 'button', label: text, props: { label: text, selected: item.props.value === field.value },
+          text: { style: 'MenuItem', text }, style: { pad: [1, 2] },
+          on: { click: () => { field.set(item.props.value); setOpen(false); } },
+        };
+      }) : []),
+    ],
+  };
+};
+
+// SelectItem отдельно не рисуется — его читает Select из props.items
+export const SelectItem: ComponentFn = (el) => ({
+  id: '', primitive: 'MenuItem', props: { label: str(el.props.label), selected: false },
+  text: { style: 'MenuItem', text: str(el.props.label) },
+});
