@@ -8,12 +8,6 @@ export const themes: Theme[] = [
   { name: 'dark', bg: '#14161c', fg: '#eceef3', box: '#2a2e3a', accent: '#7aa2ff' },
 ];
 
-/** Topmost interactive node under a scene-space point. Both renderers draw the scene at CSS px 1:1. */
-export function hit(scene: Scene, x: number, y: number): SceneNode | undefined {
-  const hits = scene.nodes.filter((n) => n.role && x >= n.rect.x && x <= n.rect.x + n.rect.w && y >= n.rect.y && y <= n.rect.y + n.rect.h);
-  return hits.sort((a, b) => a.z - b.z).at(-1);
-}
-
 const text = (n: SceneNode) => String(n.label ?? n.props.text ?? n.props.value ?? n.props.label ?? '');
 
 export function createCanvasRenderer(canvas: HTMLCanvasElement) {

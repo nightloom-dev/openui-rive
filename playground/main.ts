@@ -1,12 +1,13 @@
 // Sandbox (SPEC §7.3): plain HTML around the stage. Replays feed OpenUI Lang into the real Core, no key needed;
-// the Rive host (src/modules/web) draws the scene with a kit from loadKit, the 2D debug renderer is a toggle.
-import type { Core, Scene } from '../src/contracts';
+// the Rive host (src/modules/web) draws the scene with a kit from loadKit and takes pointer and text input into Core;
+// the 2D debug renderer is a draw-only toggle.
+import type { Core, HostEvent, Scene } from '../src/contracts';
 import { createCore } from '../src/index';
 import { createHost, createMirror, loadKit, type Host, type KitMetrics, type LoadedKit } from '../src/modules/web';
 import { createPlayer, replayDuration, SPEEDS } from './player';
 import { getRive } from './probe/rive.ts';
 import { replays } from './replays';
-import { createCanvasRenderer, hit, themes } from './render2d';
+import { createCanvasRenderer, themes } from './render2d';
 import { createOverlay } from './overlay';
 // The sandbox kit. Once K1 is on main: '../kits/editorial-wip.riv?url' and '../kits/editorial-wip.metrics.json'.
 import kitUrl from './probe/gen/button.riv?url';
@@ -71,10 +72,12 @@ const player = createPlayer(
   },
 );
 
-// DOM mirror (AC-18): sits over whichever canvas is shown; `core` changes with every replay, so it is read at call time.
+// Input into Core from the DOM mirror and the Rive host; `core` changes with every replay, so it is read at call time.
+const input = { dispatch: (e: HostEvent) => core?.dispatch(e), focusedKey: () => core?.focusedKey() ?? null };
+// DOM mirror (AC-18): sits over whichever canvas is shown.
 const mirrorBox = el('div', 'mirror-box', (d) => { d.style.position = 'absolute'; });
 document.body.append(mirrorBox);
-const mirror = createMirror(mirrorBox, { dispatch: (e) => core?.dispatch(e), focusedKey: () => core?.focusedKey() ?? null });
+const mirror = createMirror(mirrorBox, input);
 
 const overlay = createOverlay();
 const draw = () => {
@@ -95,7 +98,7 @@ async function setRenderer() {
   host?.destroy();
   host = undefined;
   if (r && rendererSel.value === 'rive') {
-    try { host = createHost(riveStage, { rive: r.rt, kit: r.kit }); } catch (e) { // no WebGL2
+    try { host = createHost(riveStage, { rive: r.rt, kit: r.kit, core: input }); } catch (e) { // no WebGL2
       console.warn('Rive host failed, 2D debug only', e);
       rendererSel.value = '2d';
     }
@@ -131,29 +134,6 @@ function play() {
   player.play(c, r, speed);
 }
 
-// Text input: a DOM <input> over the node's rect; every edit goes to Core, Enter or blur closes it.
-function editInput(n: Scene['nodes'][number], canvas: DOMRect) {
-  document.querySelector('[data-testid="input-overlay"]')?.remove();
-  const i = el('input', 'input-overlay', (i) => {
-    i.value = String(n.props.value ?? n.props.text ?? '');
-    Object.assign(i.style, { position: 'fixed', left: `${canvas.left + n.rect.x}px`, top: `${canvas.top + n.rect.y}px`, width: `${n.rect.w}px`, height: `${n.rect.h}px`, boxSizing: 'border-box' });
-  });
-  i.oninput = () => core?.dispatch({ type: 'input', key: n.key, value: i.value, caret: i.selectionStart ?? i.value.length });
-  i.onkeydown = (e) => { if (e.key === 'Enter') i.blur(); };
-  i.onblur = () => i.remove();
-  document.body.append(i);
-  i.focus();
-}
-
-// Clicks go to Core by a hit test on the scene; both canvases draw it at CSS px 1:1 (the host does not scroll here).
-stage.onclick = riveStage.onclick = (e) => {
-  const b = (e.currentTarget as HTMLCanvasElement).getBoundingClientRect();
-  const n = scene && hit(scene, e.clientX - b.left, e.clientY - b.top);
-  if (!n || !core) return;
-  core.dispatch({ type: 'focus', key: n.key });
-  if (n.role === 'button' || n.role === 'tab' || n.role === 'select') core.dispatch({ type: 'click', key: n.key });
-  else if (n.role === 'input') editInput(n, b);
-};
 playBtn.onclick = play;
 themeSel.onchange = draw;
 rendererSel.onchange = () => void setRenderer();

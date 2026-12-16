@@ -7,8 +7,8 @@
 
 ## Purpose
 
-Draws Core scenes with Rive on one WebGL2 canvas (SPEC §6). Done: the host (`host/`), the kit loader (`kit/`).
-Next: input (`input/`). Done: DOM mirror (`mirror/`).
+Draws Core scenes with Rive on one WebGL2 canvas (SPEC §6). Done: the host (`host/`) with pointer and text input
+(`input/`), the kit loader (`kit/`), the DOM mirror (`mirror/`).
 
 ## Public API
 
@@ -19,7 +19,8 @@ Next: input (`input/`). Done: DOM mirror (`mirror/`).
   `Fallback` → null), `dispose()` (after the host is destroyed).
 - `createHost(canvas, opts): Host`. `opts`: `rive` (runtime), `kit` (`LoadedKit`), `dpr` (default
   `window.devicePixelRatio`, read every frame), `exitMs` (default 300), `height` (viewport CSS px; a taller scene
-  scrolls; default the scene height). The rect spring takes `springStiffness` / `springDamping` from `kit.kit.tokens`.
+  scrolls; default the scene height), `core` (`dispatch` and `focusedKey` of Core; without it the host only draws).
+  The rect spring takes `springStiffness` / `springDamping` from `kit.kit.tokens`.
 - `Host.setScene(scene)`: diff by key. New key: artboard from `kit.resolve(primitive)` (null: no instance), SM `SM`,
   own VM instance, props, trigger `enter`. Gone key: trigger `exit`, removed after `exitMs`, drawn at its last z until
   then; a kit without an `exit` trigger loses the node at once. Kept key: only changed props are written, the rect
@@ -42,6 +43,19 @@ Next: input (`input/`). Done: DOM mirror (`mirror/`).
 - Scroll: wheel and touch move `scrollY` only while the scene can move that way: when it fits, or at the top/bottom edge, the page scrolls on.
   The offset is snapped to device px, so scrolling never changes a snapped size. Contract v0 has no per-container
   scroll offset: containers clip, the viewport scrolls.
+- Input (SPEC §6.2, `core` given): hit test on the scene as drawn (last frame's dpr and springing rect, rotation, clip,
+  scroll), topmost first, only nodes with a `role` and without `props.disabled`. The hit node's SM gets
+  `pointerMove/Down/Up/Exit` in artboard px; a pressed node keeps the pointer until up. Its SM without listeners
+  (`rive.hasListeners`): the host writes the VM `hover` and `pressed`. HostEvents: `focus` on press, `blur` on a press
+  off every node, `click` on press and release over the same node (not Slider, Input), `change` while a Slider is
+  dragged (pointer x / artboard width, 0..1, once per new value). VM `focused` follows `core.focusedKey()`. While a
+  Slider is pressed `touchmove` is prevented (no scroll, no page pan to cancel the drag). A press on the canvas keeps
+  DOM focus where it is when that is a scene element (`data-key`: the mirror's, the text field), else it goes as usual.
+- Text (`input/text.ts`): one hidden `<input>` (`data-testid="host-text-input"`, fixed over the focused Input's rect,
+  `opacity: 0`, no pointer) binds to the Input that has Core's focus; `input` and `selectionchange` send
+  `HostEvent.input` {value, caret}. While bound it owns value and caret (IME-safe): scenes that echo what it sent do
+  not write it back; other text (Core's own change) does, except mid-composition. Unbound it is `hidden` (out of the
+  Tab order) and keeps its value. Leaving it for the page sends `blur`. Enter does nothing yet (decision openui_rive-771).
 
 ## DOM mirror
 
@@ -50,12 +64,17 @@ Next: input (`input/`). Done: DOM mirror (`mirror/`).
   `data-key`. Built on `diffScene`: kept keys keep their element (only attributes change); a key that loses its role or
   leaves the scene loses its element at once (no exit animation).
 - `mirror/aria.ts` (`ariaOf`): button, tab (`aria-selected`), toggle (`checkbox`/`radio`/`switch` by `kind`,
-  `aria-checked`), slider (`aria-valuenow`, 0..1), select (`combobox`), input (`<input>`, `textbox`), `aria-disabled`.
+  `aria-checked`), slider (`aria-valuenow`, 0..1), select (`combobox`), input (`<div role="textbox">`, text = value: a
+  Tab stop, the host's hidden `<input>` is the one text field), `aria-disabled`.
   `aria-label` = `node.label`, else `props.label`, else `props.text`. `MenuItem` is `role: 'button'` in the scene and an
   `option` (`aria-selected`) here.
-- Input: DOM focus -> `focus` (not when Core already focuses that key), blur -> `blur`, click (a `<button>`'s own
-  Enter/Space; the option's keydown) -> `click`, arrows move focus (slider: `change` +-0.05), typing in the `<input>`
-  -> `input`. `focusedKey()` moves DOM focus after every `setScene`.
+- Input: DOM focus -> `focus` (not when Core already focuses that key), blur -> `blur` (not when focus goes to another
+  element with the same `data-key`), click (a `<button>`'s own Enter/Space; the option's keydown) -> `click`, arrows
+  move focus (slider: `change` +-0.05). `focusedKey()` moves DOM focus after every `setScene`, never away from an
+  element outside the mirror.
+- Text entry with the mirror: Tab onto an Input's element -> `focus` -> the host binds its field (which takes that
+  `data-key`) and focuses it; Tab or Shift+Tab in the field focuses the mirror element of its key first, and the browser
+  moves on from there. Each move is one `blur` and one `focus` (e2e AC-18).
 - Not done: rotation of the element (a turned node keeps its axis-aligned rect), exit animations, scroll offset of the
   host (the mirror follows scene coordinates).
 
@@ -66,6 +85,8 @@ Next: input (`input/`). Done: DOM mirror (`mirror/`).
 ## Notes for workers
 
 - `playground/probe/stage.ts` (the probes' stage) has its own frozen lifecycle; new code builds on `createHost`.
+- Input is tested on the stand-in runtime (pointer calls and HostEvents) and in e2e AC-16/17 on the sandbox
+  (`e2e/sandbox.ts`).
 - Unit tests run the host on a stand-in runtime with a kit from the real `loadKit` (`tests/web/host.test.ts`); pixels
   are checked in e2e (`e2e/ac-9.spec.ts`, `ac-11`, `ac-19`) on the kitgen Button kit via `playground/host/`, and in
   the sandbox (`e2e/ac-11-sandbox.spec.ts`, `playground/main.ts`).

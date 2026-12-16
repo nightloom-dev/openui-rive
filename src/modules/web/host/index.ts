@@ -1,9 +1,11 @@
-// Host (SPEC §6.1): one WebGL2 canvas, own rAF loop, artboard instances pooled by SceneNode.key; rects spring and
-// snap to device px, clip, viewport scroll with culling.
+// Host (SPEC §6.1, §6.2): one WebGL2 canvas, own rAF loop, artboard instances pooled by SceneNode.key; rects spring and
+// snap to device px, clip, viewport scroll with culling. Input: pointer hit test on the drawn scene into the instance
+// state machine and Core, slider drag, focus ring, hidden <input> for text.
 import type { Artboard, Renderer, RiveCanvas, StateMachineInstance, ViewModelInstance } from '@rive-app/webgl2-advanced';
-import type { Rect, Scene, SceneNode } from '../../../contracts';
+import type { Core, Rect, Scene, SceneNode } from '../../../contracts';
+import { createTextField } from '../input/text';
 import type { LoadedKit } from '../kit/index';
-import { diffScene, nodeMatrix, overlaps, snap, turnedBounds } from './diff';
+import { diffScene, nodeMatrix, overlaps, snap, toLocal, turnedBounds } from './diff';
 import { stepSpring } from './spring';
 
 export interface HostOptions {
@@ -17,6 +19,9 @@ export interface HostOptions {
   exitMs?: number;
   /** Viewport height in CSS px; a taller scene scrolls by wheel and touch. Default: the scene height (no scroll). */
   height?: number;
+  /** Input (SPEC §6.2): pointer, slider drag and text entry go to `core.dispatch`; the VM `focused` and the hidden
+   *  <input> follow `core.focusedKey()`. Without it the host only draws. */
+  core?: Pick<Core, 'dispatch' | 'focusedKey'>;
 }
 
 export interface HostStats {
@@ -51,6 +56,8 @@ interface Inst {
   /** Drawn rect (CSS px), springing toward `node.rect`; `v` is its velocity. */
   rect: Rect;
   v: Rect;
+  /** The SM has pointer listeners (KIT.md main path for hover/pressed); without them the host writes those VM booleans. */
+  listens: boolean;
 }
 
 /** WebGL2Renderer methods of the 2.60.0 runtime that its .d.ts lacks: save, then clip to a rect in canvas px; restore. */
@@ -61,7 +68,7 @@ interface ClipRect {
 
 export function createHost(
   canvas: HTMLCanvasElement,
-  { rive, kit, dpr: fixedDpr, exitMs = 300, height }: HostOptions,
+  { rive, kit, dpr: fixedDpr, exitMs = 300, height, core }: HostOptions,
 ): Host {
   const renderer = rive.makeRenderer(canvas) as Renderer & ClipRect;
   const m = new rive.Mat2D();
@@ -78,6 +85,8 @@ export function createHost(
   let scrollY = 0;
   let maxScroll = 0;
   let viewH = 0;
+  let dpr = fixedDpr ?? 1; // of the last frame: the hit test works on the scene as drawn
+  let focus: string | null = null; // key whose VM `focused` is on
 
   // Draw order: z, then order in `nodes` (sort is stable); exiting instances keep their last z.
   const reorder = () => {
@@ -95,6 +104,11 @@ export function createHost(
       else if (typeof v === 'boolean' && type === 'boolean') vmi.boolean(k).value = v;
     }
   }
+
+  /** Write a VM boolean the kit may lack (`focused`, `hover`, `pressed`). */
+  const flag = (i: Inst | undefined, name: string, v: boolean) => {
+    if (i?.types.get(name) === 'boolean') i.vmi!.boolean(name).value = v;
+  };
 
   const fire = (i: Inst, trigger: 'enter' | 'exit') => {
     const has = i.types.get(trigger) === 'trigger';
@@ -119,8 +133,9 @@ export function createHost(
       else ab.bindViewModelInstance(vmi);
     }
     if (!types.has(name)) types.set(name, new Map((vm?.getProperties() ?? []).map((p) => [p.name, String(p.type)])));
-    const inst: Inst = { node, ab, sm, vmi, types: types.get(name)!, rect: { ...node.rect }, v: { x: 0, y: 0, w: 0, h: 0 } };
+    const inst: Inst = { node, ab, sm, vmi, types: types.get(name)!, rect: { ...node.rect }, v: { x: 0, y: 0, w: 0, h: 0 }, listens: !!sm && rive.hasListeners(sm) };
     writeProps(inst, node.props);
+    if (node.key === focus) flag(inst, 'focused', true);
     fire(inst, 'enter');
     pool.set(node.key, inst);
     created++;
@@ -140,15 +155,25 @@ export function createHost(
     else destroyInst(inst);
   }
 
+  // The node's drawn rect and clip in canvas device px.
+  const placed = ({ rect, node }: Inst, sy: number) => {
+    const d = snap(rect, dpr);
+    d.y -= sy;
+    const clip = node.clip && snap(node.clip, dpr);
+    if (clip) clip.y -= sy;
+    return { d, clip };
+  };
+
   function frame(dt: number) {
     clock += dt;
+    syncFocus();
     if (exiting.some((e) => e.until <= clock)) {
       for (const e of exiting) if (e.until <= clock) destroyInst(e.inst);
       exiting = exiting.filter((e) => e.until > clock);
       reorder();
     }
     if (!scene) return;
-    const dpr = fixedDpr ?? window.devicePixelRatio;
+    dpr = fixedDpr ?? window.devicePixelRatio;
     viewH = height ?? scene.height;
     maxScroll = Math.max(0, scene.height - viewH);
     scrollBy(0); // the scene may have shrunk
@@ -164,17 +189,15 @@ export function createHost(
     const sy = Math.round(scrollY * dpr); // whole device px: scrolling never changes a snapped size
     renderer.clear();
     drawn = 0;
-    for (const { ab, sm, node, rect, v } of order) {
+    for (const inst of order) {
+      const { ab, sm, node, rect, v } = inst;
       stepSpring(rect, v, node.rect, dt, tokens);
-      const d = snap(rect, dpr);
-      d.y -= sy;
+      const { d, clip } = placed(inst, sy);
       // Assign only on change: a write re-lays-out the artboard (Fit.layout: artboard size = rect).
       if (ab.width !== d.w / dpr) ab.width = d.w / dpr;
       if (ab.height !== d.h / dpr) ab.height = d.h / dpr;
       sm?.advance(dt);
       ab.advance(dt);
-      const clip = node.clip && snap(node.clip, dpr);
-      if (clip) clip.y -= sy;
       const box = turnedBounds(d, node.rotate ?? 0);
       if (!overlaps(box, view) || (clip && !(overlaps(clip, view) && overlaps(clip, box)))) continue;
       [m.xx, m.xy, m.yx, m.yy, m.tx, m.ty] = nodeMatrix(d, node.rotate ?? 0, dpr);
@@ -204,6 +227,8 @@ export function createHost(
     touchY = e.touches[0]!.clientY;
   };
   const onTouchMove = (e: TouchEvent) => {
+    // A slider drag holds the finger: no scroll, and no page pan (it would cancel the pointer with `pointercancel`).
+    if (press?.i.node.role === 'slider') { e.preventDefault(); return; }
     const y = e.touches[0]!.clientY;
     take(e, touchY - y);
     touchY = y;
@@ -211,6 +236,137 @@ export function createHost(
   canvas.addEventListener('wheel', onWheel, { passive: false });
   canvas.addEventListener('touchstart', onTouchStart, { passive: true });
   canvas.addEventListener('touchmove', onTouchMove, { passive: false });
+
+  // Input (SPEC §6.2). The hit test runs on the scene as drawn (last frame's dpr, springing snapped rect, rotation, clip,
+  // scroll), topmost first; only interactive nodes (`role`) that are not disabled take the pointer, which goes to their
+  // state machine in artboard px (KIT.md: listeners draw hover and press) and to Core as HostEvents.
+  // ponytail: non-interactive nodes do not block the pointer (a Scrim over buttons lets clicks through); add when
+  // Modal and Scrim reach Core.
+  const text = core && createTextField(canvas.ownerDocument, (e) => core.dispatch(e), () => core.focusedKey());
+  const byKey = (key: string | null) => (key === null ? undefined : pool.get(key));
+  const live = (i: Inst | null): i is Inst => !!i && pool.get(i.node.key) === i; // not exiting or destroyed
+  const point = (e: PointerEvent) => {
+    const b = canvas.getBoundingClientRect();
+    return [(e.clientX - b.left) * dpr, (e.clientY - b.top) * dpr] as const;
+  };
+  /** Canvas device px (`x`, `y`) in artboard px of `i` (may lie outside it); `on`: inside its rect and clip. */
+  const at = (i: Inst, x: number, y: number) => {
+    const { d, clip } = placed(i, Math.round(scrollY * dpr));
+    const p = toLocal(d, i.node.rotate ?? 0, dpr, x, y);
+    const w = d.w / dpr;
+    const inClip = !clip || (x >= clip.x && y >= clip.y && x < clip.x + clip.w && y < clip.y + clip.h);
+    return { ...p, w, on: inClip && p.x >= 0 && p.y >= 0 && p.x < w && p.y < d.h / dpr };
+  };
+  const hitAt = (x: number, y: number) => {
+    for (let k = order.length - 1; k >= 0; k--) {
+      const i = order[k]!;
+      if (!i.node.role || i.node.props.disabled === true || !live(i)) continue;
+      const p = at(i, x, y);
+      if (p.on) return { i, ...p };
+    }
+    return null;
+  };
+
+  let over: Inst | null = null; // takes pointer moves: hovered
+  let press: { i: Inst; id: number; value: number } | null = null; // pressed, holds the pointer until up
+  const hover = (next: Inst | null, x: number, y: number, id: number) => {
+    if (over === next) return;
+    if (live(over)) {
+      const p = at(over, x, y);
+      over.sm?.pointerExit(p.x, p.y, id);
+      if (!over.listens) flag(over, 'hover', false);
+    }
+    over = next;
+    if (next && !next.listens) flag(next, 'hover', true);
+  };
+  // Slider: the value is the pointer's share of the artboard width (rotation included), sent once per change.
+  const slide = (i: Inst, p: { x: number; w: number }) => {
+    if (!press || !(p.w > 0)) return;
+    const value = Math.min(1, Math.max(0, p.x / p.w));
+    if (press.value === value) return;
+    press.value = value;
+    core!.dispatch({ type: 'change', key: i.node.key, value });
+  };
+
+  // VM `focused` and the hidden <input> follow Core's focus (KIT.md). Called every frame and after pointer events.
+  function syncFocus() {
+    if (!core) return;
+    const fk = core.focusedKey();
+    if (fk !== focus) {
+      flag(byKey(focus), 'focused', false);
+      flag(byKey(fk), 'focused', true);
+      focus = fk;
+    }
+    const n = fk === null ? undefined : nodes.get(fk);
+    if (n?.role !== 'input') text!.sync(null, null);
+    else {
+      const b = canvas.getBoundingClientRect();
+      text!.sync(n, { x: b.left + n.rect.x, y: b.top + n.rect.y - scrollY, w: n.rect.w, h: n.rect.h });
+    }
+  }
+
+  const onPointerMove = (e: PointerEvent) => {
+    const [x, y] = point(e);
+    if (press) {
+      if (!live(press.i)) return;
+      const p = at(press.i, x, y);
+      press.i.sm?.pointerMove(p.x, p.y, e.pointerId);
+      if (press.i.node.role === 'slider') slide(press.i, p);
+      return;
+    }
+    const h = hitAt(x, y);
+    hover(h?.i ?? null, x, y, e.pointerId);
+    h?.i.sm?.pointerMove(h.x, h.y, e.pointerId);
+  };
+  const onPointerDown = (e: PointerEvent) => {
+    if (press || e.button !== 0) return; // one pointer at a time, primary button only
+    const [x, y] = point(e);
+    const h = hitAt(x, y);
+    const fk = core!.focusedKey();
+    if (!h) {
+      if (fk !== null) core!.dispatch({ type: 'blur', key: fk });
+    } else {
+      const { key, role } = h.i.node;
+      hover(h.i, x, y, e.pointerId);
+      canvas.setPointerCapture(e.pointerId);
+      press = { i: h.i, id: e.pointerId, value: NaN };
+      h.i.sm?.pointerDown(h.x, h.y, e.pointerId);
+      if (!h.i.listens) flag(h.i, 'pressed', true);
+      if (fk !== key) core!.dispatch({ type: 'focus', key });
+      if (role === 'slider') slide(h.i, h);
+    }
+    syncFocus(); // inside the gesture: a mobile keyboard opens only for a focus() made in one
+  };
+  const onPointerUp = (e: PointerEvent) => {
+    if (press?.id !== e.pointerId) return;
+    const { i } = press;
+    press = null;
+    if (live(i)) {
+      const [x, y] = point(e);
+      const p = at(i, x, y);
+      i.sm?.pointerUp(p.x, p.y, e.pointerId);
+      if (!i.listens) flag(i, 'pressed', false);
+      // A click is a press and release on the same node; a slider drags, an Input takes focus only.
+      if (hitAt(x, y)?.i === i && i.node.role !== 'slider' && i.node.role !== 'input') core!.dispatch({ type: 'click', key: i.node.key });
+    }
+    syncFocus();
+  };
+  // Off the canvas (not mid-press: the canvas holds the capture) or a cancelled gesture: no click, hover off.
+  const onLeave = (e: PointerEvent) => {
+    if (press && e.type === 'pointerleave') return;
+    if (press && live(press.i) && !press.i.listens) flag(press.i, 'pressed', false);
+    press = null;
+    const [x, y] = point(e);
+    hover(null, x, y, e.pointerId);
+  };
+  // A press on the canvas keeps DOM focus on the scene's own elements (the mirror's, the bound text field: `data-key`):
+  // Core's focus moves through the HostEvents above, a DOM blur would undo it. Page controls lose focus as usual.
+  const keepFocus = (e: MouseEvent) => {
+    if ((canvas.ownerDocument?.activeElement as HTMLElement | null)?.dataset?.key !== undefined) e.preventDefault();
+  };
+  const inputs = [['pointermove', onPointerMove], ['pointerdown', onPointerDown], ['pointerup', onPointerUp],
+    ['pointerleave', onLeave], ['pointercancel', onLeave], ['mousedown', keepFocus]] as const;
+  if (core) for (const [type, f] of inputs) canvas.addEventListener(type, f as EventListener);
 
   let last = 0;
   let raf = 0;
@@ -243,6 +399,8 @@ export function createHost(
       canvas.removeEventListener('wheel', onWheel);
       canvas.removeEventListener('touchstart', onTouchStart);
       canvas.removeEventListener('touchmove', onTouchMove);
+      for (const [type, f] of inputs) canvas.removeEventListener(type, f as EventListener);
+      text?.destroy();
       for (const i of [...pool.values(), ...exiting.map((e) => e.inst)]) destroyInst(i);
       pool.clear();
       exiting = [];

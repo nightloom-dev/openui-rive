@@ -43,7 +43,10 @@ export function createMirror(container: HTMLElement, { dispatch, focusedKey }: M
     el.style.border = '0';
     el.tabIndex = 0;
     el.onfocus = () => { if (focusedKey() !== el.dataset.key) dispatch({ type: 'focus', key: el.dataset.key! }); };
-    el.onblur = () => dispatch({ type: 'blur', key: el.dataset.key! });
+    // Focus moving to another element of the same node (an Input's host text field has its `data-key`) is no blur.
+    el.onblur = (e) => {
+      if ((e.relatedTarget as HTMLElement | null)?.dataset?.key !== el.dataset.key) dispatch({ type: 'blur', key: el.dataset.key! });
+    };
     el.onclick = () => { const k = el.dataset.key!; if (nodeOf(k)?.props.disabled !== true) dispatch({ type: 'click', key: k }); };
     el.onkeydown = (e) => {
       const k = el.dataset.key!;
@@ -63,10 +66,6 @@ export function createMirror(container: HTMLElement, { dispatch, focusedKey }: M
         el.click();
       }
     };
-    if (el instanceof HTMLInputElement) {
-      el.type = 'text';
-      el.oninput = () => dispatch({ type: 'input', key: el.dataset.key!, value: el.value, caret: el.selectionStart ?? el.value.length });
-    }
     return el;
   }
 
@@ -75,10 +74,7 @@ export function createMirror(container: HTMLElement, { dispatch, focusedKey }: M
     el.setAttribute('role', a.role);
     for (const [k, v] of Object.entries(a.attrs)) el.setAttribute(k, v);
     if (!('aria-disabled' in a.attrs)) el.removeAttribute('aria-disabled');
-    if (el instanceof HTMLInputElement) {
-      const v = String(n.props.value ?? n.props.text ?? '');
-      if (el.value !== v && el.ownerDocument.activeElement !== el) el.value = v;
-    }
+    if (n.role === 'input') el.textContent = String(n.props.text ?? ''); // a textbox's value for screen readers
     const { x, y, w, h } = n.rect;
     Object.assign(el.style, { left: `${x}px`, top: `${y}px`, width: `${w}px`, height: `${h}px` });
   }

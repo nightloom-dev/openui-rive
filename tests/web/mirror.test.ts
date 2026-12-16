@@ -24,6 +24,6 @@ test('state attributes by role', () => {
   expect(ariaOf(node('Slider', 'slider', { value: 0.4 }))).toMatchObject({ role: 'slider', attrs: { 'aria-valuenow': '0.4', 'aria-valuemax': '1' } });
   expect(ariaOf(node('Tab', 'tab', { selected: true }))).toMatchObject({ role: 'tab', attrs: { 'aria-selected': 'true' } });
   expect(ariaOf(node('Select', 'select'))!.role).toBe('combobox');
-  expect(ariaOf(node('Input', 'input'))).toMatchObject({ tag: 'input', role: 'textbox' });
+  expect(ariaOf(node('Input', 'input'))).toMatchObject({ tag: 'div', role: 'textbox' }); // the text field is the host's
   expect(ariaOf(node('Button', 'button', { disabled: true }))!.attrs['aria-disabled']).toBe('true');
 });
