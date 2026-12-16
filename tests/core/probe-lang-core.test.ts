@@ -24,6 +24,7 @@ import {
 import { createRendererRuntime } from '@openuidev/lang-core/runtime';
 
 const FIX = path.resolve(import.meta.dirname, '../conformance/fixtures/1.0');
+const program = (c: string) => fs.readFileSync(path.join(FIX, c, 'input.oui'), 'utf8');
 const readJson = (...p: string[]) => JSON.parse(fs.readFileSync(path.join(FIX, ...p), 'utf8'));
 
 type Dict = Record<string, unknown>;
@@ -96,9 +97,9 @@ function createHost(opts: {
       return draw();
     },
     redraw: draw,
-    // макротики: промисы query/mutation + перерисовка, как settle() эталона
+    // только микротаски: промисы toolProvider и перерисовка по subscribe; setTimeout не нужен
     async settle() {
-      for (let i = 0; i < 5; i++) await new Promise((r) => setTimeout(r, 0));
+      for (let i = 0; i < 20; i++) await Promise.resolve();
       return draw();
     },
   };
@@ -176,10 +177,28 @@ describe('ElementNode и неразрешённые ссылки (R-6)', () => {
   });
 });
 
+describe('стабильность id при стриме', () => {
+  it('componentId inline-элементов не меняется при дописывании текста по чанкам', () => {
+    const chunks = ['root = Stack([Text("a"), Stack([Text("b")', ']), Text("c")])\n', 'x = Text("late")\n'];
+    const p = createStreamingParser(schema, lib.root);
+    const ids = (n: unknown): string[] =>
+      !isElementNode(n) ? [] : [n.componentId!, ...Object.values(n.props).flatMap((v) => (Array.isArray(v) ? v.flatMap(ids) : ids(v)))];
+    let prev: string[] = [];
+    for (const [i, c] of chunks.entries()) {
+      const cur = ids(p.push(c, i === chunks.length - 1).root);
+      // уже виденные id остаются на своих местах; новые только добавляются
+      expect(cur.slice(0, prev.length).filter((id) => prev.includes(id))).toEqual(prev.filter((id) => cur.includes(id)));
+      prev = cur;
+    }
+    expect(prev).toEqual(["root","root.0","root.1","root.2","root.3"]);
+  });
+});
+
 describe('renderer runtime без фреймворка (hand-made Library, без zod)', () => {
   it('читает $state и вычисляет props; @Upper через functions[].fn', () => {
     const host = createHost({});
     const { tree, view } = host.update(
+      // свой кейс: в фикстурах нет программы с @Upper и $state вместе
       '$name = "ann"\nroot = Stack([Text(@Upper($name)), Text("n=" + $name)])\n',
     );
     const texts = (tree.root!.props.children as ElementNode[]).map((c) => c.props.text);
@@ -190,11 +209,9 @@ describe('renderer runtime без фреймворка (hand-made Library, бе�
   it('клик Button: @Set меняет store, ToAssistant/OpenUrl/кастомное идут в onAction', async () => {
     const events: ActionEvent[] = [];
     const host = createHost({ onAction: (e) => events.push(e) });
+    // actions/002-one-action; root переопределён, чтобы добавить кнопку copy (кастомное действие)
     host.update(
-      '$sel = "a"\nroot = Stack([save, pick, docs, copy, Text($sel)])\n' +
-        'save = Button("Save", @ToAssistant("Save order"))\n' +
-        'pick = Button("Pick B", @Set($sel, "b"))\n' +
-        'docs = Button("Docs", @OpenUrl("https://openui.com"))\n' +
+      program('actions/002-one-action').replace('root = Stack([save, pick, docs, Text($sel)])', 'root = Stack([save, pick, docs, copy, Text($sel)])') +
         'copy = Button("Copy", @CopyToClipboard("hello"))\n',
     );
     const click = async (id: string) => {
@@ -219,8 +236,7 @@ describe('renderer runtime без фреймворка (hand-made Library, бе�
 
   it('ввод: Input с $binding пишет в store, новое дерево отражает значение', async () => {
     const host = createHost({});
-    const prog = '$query = ""\nroot = Stack([search, Text("You typed: " + $query)])\nsearch = Input("search", "Search", $query)\n';
-    const { view, tree } = host.update(prog);
+    const { view, tree } = host.update(program('state/002-binding-two-way'));
     const input = findById(tree.root, 'search')!;
     const field = resolveStateField(
       input.props.name as string,
@@ -244,15 +260,28 @@ describe('renderer runtime без фреймворка (hand-made Library, бе�
         listTickets: async (args) => (calls.push(args), { rows: [{ id: 1 }, { id: 2 }] }),
       },
     });
-    const prog = '$status = "open"\nroot = Stack([filter, Metric("Tickets", @Count(tickets.rows))])\n' +
-      'filter = Input("status", "Status", $status)\ntickets = Query("listTickets", {status: $status}, {rows: []})\n';
-    const first = host.update(prog);
+    const first = host.update(program('actions/006-query-rerun-on-state'));
     expect((first.tree.root!.props.children as ElementNode[])[1]!.props.value).toBe(0); // defaults
     const settled = await host.settle();
     expect((settled.tree.root!.props.children as ElementNode[])[1]!.props.value).toBe(2);
     settled.view.store.set('$status', 'closed');
     await host.settle();
     expect(calls).toEqual([{ status: 'open' }, { status: 'closed' }]);
+  });
+
+  it('Mutation: @Run(mutation) вызывает toolProvider с вычисленными аргументами (actions/007)', async () => {
+    const calls: unknown[] = [];
+    const events: ActionEvent[] = [];
+    const host = createHost({
+      toolProvider: { createTicket: async (args) => (calls.push(args), { id: 7 }) },
+      onAction: (e) => events.push(e),
+    });
+    const { view, tree } = host.update(program('actions/007-mutation-run'));
+    const b = findById(tree.root, 'create')!;
+    await view.triggerAction(b.props.label as string, undefined, b.props.action as never);
+    await host.settle();
+    expect(calls).toEqual([{ title: 'Bug' }]);
+    expect(events.map((e) => e.type)).toEqual(['continue_conversation']);
   });
 
   it('стрим через runtime: render(text, isStreaming=true) не бросает, root появляется по чанкам', () => {
