@@ -1,7 +1,7 @@
 import type { ComponentFn, El, VNode } from '../types';
 import { keysOf, str, textLeaf } from './render';
 
-const isEl = (x: unknown): x is El => typeof x === 'object' && x !== null && typeof (x as El).typeName === 'string';
+export const isEl = (x: unknown): x is El => typeof x === 'object' && x !== null && typeof (x as El).typeName === 'string';
 const wrap = (id: string, style: VNode['style'], children: VNode[]): VNode[] => (children.length ? [{ id, style, children }] : []);
 
 // Пути 'fields' / 'buttons' и 'label' / 'input' / 'hint' фиксированы: аргументы стрима приходят в любом порядке (AC-4).
