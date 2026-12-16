@@ -1,0 +1,97 @@
+{"t":2787,"chunk":"root"}
+{"t":2819,"chunk":" = Stack([card"}
+{"t":2854,"chunk":"])\n$"}
+{"t":2891,"chunk":"name = \"\"\n$email ="}
+{"t":2925,"chunk":" \"\"\n$password = \"\""}
+{"t":2964,"chunk":"\n$country = \"\"\n$"}
+{"t":2996,"chunk":"terms = {terms: false"}
+{"t":3038,"chunk":"}\ncard = Card([header"}
+{"t":3068,"chunk":", form"}
+{"t":3103,"chunk":"])\nheader = CardHe"}
+{"t":3142,"chunk":"ader(\"Create your"}
+{"t":3175,"chunk":" account\", \"F"}
+{"t":3210,"chunk":"ill in your"}
+{"t":3245,"chunk":" details to get"}
+{"t":3281,"chunk":" started\")\nform = Form(\""}
+{"t":3316,"chunk":"registration\", act"}
+{"t":3354,"chunk":"ions, [nameField, em"}
+{"t":3393,"chunk":"ailField, passwordField,"}
+{"t":3423,"chunk":" countryField, termsField])"}
+{"t":3459,"chunk":"\nnameField = FormContro"}
+{"t":3495,"chunk":"l(\"Name\", nameIn"}
+{"t":3530,"chunk":"put)\nnameInput ="}
+{"t":3566,"chunk":" Input(\"name\", \"J"}
+{"t":3603,"chunk":"ane Doe\", \"text\","}
+{"t":3640,"chunk":" {required: true,"}
+{"t":3680,"chunk":" minLength: 2},"}
+{"t":3708,"chunk":" $name)\nemailField ="}
+{"t":3745,"chunk":" FormControl(\"Email\","}
+{"t":3780,"chunk":" emailInput)\nemail"}
+{"t":3823,"chunk":"Input = Input(\"email\","}
+{"t":3853,"chunk":" \"j"}
+{"t":3890,"chunk":"ane@example.com\", \"email"}
+{"t":3932,"chunk":"\", {required: true, email:"}
+{"t":3978,"chunk":" true}, $email)\npass"}
+{"t":3998,"chunk":"wordField = FormControl"}
+{"t":4033,"chunk":"(\"Password\", passwordIn"}
+{"t":4068,"chunk":"put, \"At"}
+{"t":4101,"chunk":" least 8 characters\")"}
+{"t":4137,"chunk":"\npasswordInput = Input"}
+{"t":4177,"chunk":"(\"password\", \"En"}
+{"t":4207,"chunk":"ter a"}
+{"t":4244,"chunk":" password\", \"password\", {required:"}
+{"t":4278,"chunk":" true, minLength: 8"}
+{"t":4319,"chunk":"}, $password)\ncountry"}
+{"t":4351,"chunk":"Field = FormControl(\""}
+{"t":4386,"chunk":"Country\", countr"}
+{"t":4421,"chunk":"ySelect)\ncountryS"}
+{"t":4455,"chunk":"elect = Select(\"country\","}
+{"t":4495,"chunk":" [c"}
+{"t":4526,"chunk":"U"}
+{"t":4562,"chunk":"S, cUK, cC"}
+{"t":4597,"chunk":"A, cA"}
+{"t":4633,"chunk":"U, cDE, cF"}
+{"t":4686,"chunk":"R, cOther], \""}
+{"t":4706,"chunk":"Select a country\", {required: true"}
+{"t":4739,"chunk":"}, $country)\ncU"}
+{"t":4774,"chunk":"S = SelectItem(\""}
+{"t":4811,"chunk":"us\", \"United States\")\nc"}
+{"t":4846,"chunk":"UK = SelectItem"}
+{"t":4883,"chunk":"(\"uk\", \"United K"}
+{"t":4917,"chunk":"ingdom\")\ncCA"}
+{"t":4952,"chunk":" = SelectItem(\""}
+{"t":4988,"chunk":"ca\", \"Canada\")"}
+{"t":5029,"chunk":"\ncAU = SelectIt"}
+{"t":5059,"chunk":"em(\"au\", \"Australia"}
+{"t":5102,"chunk":"\")\ncDE = Sel"}
+{"t":5131,"chunk":"ectItem(\"de\", \""}
+{"t":5166,"chunk":"Germany\")\ncFR ="}
+{"t":5207,"chunk":" SelectItem(\"fr"}
+{"t":5237,"chunk":"\", \"France\")\ncOther"}
+{"t":5273,"chunk":" = SelectItem(\"other"}
+{"t":5328,"chunk":"\", \"Other\")\nterms"}
+{"t":5344,"chunk":"Field = FormControl(\""}
+{"t":5380,"chunk":"Terms\", termsG"}
+{"t":5416,"chunk":"roup)\ntermsGro"}
+{"t":5451,"chunk":"up = SwitchGro"}
+{"t":5491,"chunk":"up(\"terms\", [terms"}
+{"t":5522,"chunk":"Item], \"clear\", $"}
+{"t":5559,"chunk":"terms)\ntermsItem"}
+{"t":5595,"chunk":" = SwitchItem(\""}
+{"t":5628,"chunk":"I accept the ter"}
+{"t":5663,"chunk":"ms and conditions\", \"You"}
+{"t":5698,"chunk":" must"}
+{"t":5733,"chunk":" acc"}
+{"t":5768,"chunk":"ept to create"}
+{"t":5804,"chunk":" an account\", \"terms\", false"}
+{"t":5840,"chunk":")\nactions = Butt"}
+{"t":5877,"chunk":"ons([signUp"}
+{"t":5912,"chunk":"])\nsignUp = Button"}
+{"t":5950,"chunk":"(\"Sign up\", @"}
+{"t":5982,"chunk":"ToAssistant(\"S"}
+{"t":6018,"chunk":"ign up\","}
+{"t":6053,"chunk":" {name: $name, email:"}
+{"t":6091,"chunk":" $email, password: $password,"}
+{"t":6124,"chunk":" country: $country, termsA"}
+{"t":6162,"chunk":"ccepted: $terms."}
+{"t":6195,"chunk":"terms}), \"primary\")"}

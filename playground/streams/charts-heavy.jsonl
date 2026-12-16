@@ -1,0 +1,170 @@
+{"t":1018,"chunk":"root"}
+{"t":1213,"chunk":" = Stack([p"}
+{"t":1213,"chunk":"ageHeader, row"}
+{"t":1213,"chunk":"1, row2,"}
+{"t":1213,"chunk":" row3], \"column\", \"l"}
+{"t":1221,"chunk":"\")\npageHeader ="}
+{"t":1256,"chunk":" C"}
+{"t":1296,"chunk":"ardHeader(\"Product"}
+{"t":1329,"chunk":" Analytics\", \"Key"}
+{"t":1363,"chunk":" eng"}
+{"t":1398,"chunk":"agement,"}
+{"t":1435,"chunk":" revenue and ac"}
+{"t":1469,"chunk":"quisition metrics\")"}
+{"t":1505,"chunk":"\nrow1 = Stack(["}
+{"t":1542,"chunk":"c"}
+{"t":1576,"chunk":"ardD"}
+{"t":1610,"chunk":"au, cardR"}
+{"t":1645,"chunk":"evenue], \"row\", \""}
+{"t":1682,"chunk":"l\", \"st"}
+{"t":1716,"chunk":"retch\", \"start\", true)"}
+{"t":1754,"chunk":"\nrow2 = Stack"}
+{"t":1789,"chunk":"([cardT"}
+{"t":1830,"chunk":"raffic, cardF"}
+{"t":1863,"chunk":"eat"}
+{"t":1895,"chunk":"ures], \"row\", \"l\","}
+{"t":1930,"chunk":" \"stretch\", \"start\","}
+{"t":1967,"chunk":" true)\nrow3 ="}
+{"t":2001,"chunk":" Stack([cardSignups"}
+{"t":2036,"chunk":", cardScatter], \""}
+{"t":2072,"chunk":"row\", \"l\", \"stret"}
+{"t":2108,"chunk":"ch\", \"start\", true)"}
+{"t":2143,"chunk":"\n\ncardDau"}
+{"t":2178,"chunk":" = Card([h"}
+{"t":2214,"chunk":"D"}
+{"t":2250,"chunk":"au, ch"}
+{"t":2286,"chunk":"artDau])\nhDau"}
+{"t":2320,"chunk":" = CardHeader(\""}
+{"t":2358,"chunk":"Daily Active Users\", \""}
+{"t":2391,"chunk":"Last 14"}
+{"t":2426,"chunk":" days\")\nchartDau"}
+{"t":2462,"chunk":" = LineChart([\""}
+{"t":2498,"chunk":"Mon\",\"Tue\",\""}
+{"t":2533,"chunk":"Wed\",\"Thu\",\""}
+{"t":2571,"chunk":"Fri\",\"Sat\",\""}
+{"t":2606,"chunk":"Sun\",\"Mon\",\""}
+{"t":2639,"chunk":"Tue\",\"Wed\",\""}
+{"t":2677,"chunk":"Thu\",\"Fri\",\""}
+{"t":2712,"chunk":"Sat\",\"Sun\""}
+{"t":2750,"chunk":"], [Series(\"D"}
+{"t":2784,"chunk":"AU\", [1200,1"}
+{"t":2821,"chunk":"260"}
+{"t":2854,"chunk":",1310"}
+{"t":2889,"chunk":",1285"}
+{"t":2923,"chunk":",1400,980"}
+{"t":2958,"chunk":",940"}
+{"t":2994,"chunk":",1320"}
+{"t":3030,"chunk":",1380"}
+{"t":3066,"chunk":",1450"}
+{"t":3101,"chunk":",1420"}
+{"t":3136,"chunk":",1530,1050"}
+{"t":3172,"chunk":",1010"}
+{"t":3208,"chunk":"])], \"natural\", \""}
+{"t":3246,"chunk":"Day\", \"Users"}
+{"t":3281,"chunk":"\")\n\ncardRevenue"}
+{"t":3314,"chunk":" = Card([hReven"}
+{"t":3350,"chunk":"ue, chartRevenue"}
+{"t":3389,"chunk":"])\nhRevenue ="}
+{"t":3420,"chunk":" CardHeader(\"Rev"}
+{"t":3455,"chunk":"enue by Plan\", \""}
+{"t":3492,"chunk":"Monthly rec"}
+{"t":3527,"chunk":"urring revenue ("}
+{"t":3563,"chunk":"USD)\")\nchartR"}
+{"t":3597,"chunk":"evenue = BarChart"}
+{"t":3634,"chunk":"([\"Free\",\""}
+{"t":3669,"chunk":"Starter\",\"Pro\",\""}
+{"t":3706,"chunk":"Business\",\"Enterprise"}
+{"t":3742,"chunk":"\"], [Series(\"Rev"}
+{"t":3774,"chunk":"enue\", [0,4200"}
+{"t":3810,"chunk":",18"}
+{"t":3845,"chunk":"500,27"}
+{"t":3880,"chunk":"300"}
+{"t":3917,"chunk":",41"}
+{"t":3952,"chunk":"000])], \"grouped\","}
+{"t":3987,"chunk":" \"Plan\", \"Rev"}
+{"t":4022,"chunk":"enue "}
+{"t":4068,"chunk":"($)\")\n\ncardTra"}
+{"t":4097,"chunk":"ffic = Card([hT"}
+{"t":4130,"chunk":"raffic, chartTra"}
+{"t":4166,"chunk":"ffic])\nhTraff"}
+{"t":4203,"chunk":"ic = CardHeader(\""}
+{"t":4238,"chunk":"Traffic Sources\","}
+{"t":4271,"chunk":" \"Share of visits"}
+{"t":4306,"chunk":" by channel\")\nchartT"}
+{"t":4342,"chunk":"raffic = PieChart"}
+{"t":4378,"chunk":"([\"Organic\",\"Dire"}
+{"t":4413,"chunk":"ct\",\"Refer"}
+{"t":4451,"chunk":"ral\",\"Social\",\"Paid"}
+{"t":4484,"chunk":"\"], [4200"}
+{"t":4519,"chunk":",2800,1500"}
+{"t":4557,"chunk":",1100,1900"}
+{"t":4590,"chunk":"], \"donut\")\n\ncard"}
+{"t":4625,"chunk":"Features = Card(["}
+{"t":4663,"chunk":"hFeatures, chart"}
+{"t":4696,"chunk":"Features])\nhF"}
+{"t":4734,"chunk":"eatures = CardHe"}
+{"t":4770,"chunk":"ader(\"Feature Usage"}
+{"t":4803,"chunk":"\", \"Ad"}
+{"t":4839,"chunk":"option score"}
+{"t":4875,"chunk":" by"}
+{"t":4909,"chunk":" fe"}
+{"t":4946,"chunk":"ature (0-100)\")"}
+{"t":4979,"chunk":"\nchartFeatures = R"}
+{"t":5016,"chunk":"adarChart([\"D"}
+{"t":5051,"chunk":"ashboards\",\"Reports\",\""}
+{"t":5089,"chunk":"Alerts\",\"Integr"}
+{"t":5124,"chunk":"ations\",\""}
+{"t":5162,"chunk":"Collaboration\",\"API\"],"}
+{"t":5193,"chunk":" [Series(\"Us"}
+{"t":5230,"chunk":"age\", [88"}
+{"t":5263,"chunk":",72"}
+{"t":5327,"chunk":",55"}
+{"t":5334,"chunk":",63"}
+{"t":5372,"chunk":",47"}
+{"t":5406,"chunk":",35"}
+{"t":5441,"chunk":"])])\n\ncardSignups"}
+{"t":5479,"chunk":" = Card([hSignups"}
+{"t":5512,"chunk":", chartSignups])"}
+{"t":5548,"chunk":"\nhSignups = CardH"}
+{"t":5585,"chunk":"eader(\""}
+{"t":5619,"chunk":"Signups\", \"New acc"}
+{"t":5655,"chunk":"ounts per"}
+{"t":5691,"chunk":" month\")\nchartSignups"}
+{"t":5725,"chunk":" = AreaChart([\""}
+{"t":5761,"chunk":"Jan\",\"Feb\",\""}
+{"t":5797,"chunk":"Mar\",\"Apr\",\""}
+{"t":5831,"chunk":"May\",\"Jun\",\"J"}
+{"t":5869,"chunk":"ul\",\"Aug\""}
+{"t":5903,"chunk":"], [Series(\"Signups"}
+{"t":5937,"chunk":"\", [320,410"}
+{"t":5972,"chunk":",460"}
+{"t":6009,"chunk":",520,610"}
+{"t":6044,"chunk":",580"}
+{"t":6080,"chunk":",720"}
+{"t":6119,"chunk":",810"}
+{"t":6152,"chunk":"])], \"natural\", \""}
+{"t":6185,"chunk":"Month\", \"Signups\")"}
+{"t":6221,"chunk":"\n\ncardScatter = Card"}
+{"t":6262,"chunk":"([hScatter, chart"}
+{"t":6293,"chunk":"Scatter])\nhScat"}
+{"t":6329,"chunk":"ter = CardHeader(\""}
+{"t":6364,"chunk":"Session Length vs."}
+{"t":6399,"chunk":" Purchases\", \"Each point"}
+{"t":6436,"chunk":" is"}
+{"t":6470,"chunk":" a user seg"}
+{"t":6509,"chunk":"ment\")\nchartScatter"}
+{"t":6545,"chunk":" = ScatterChart(["}
+{"t":6614,"chunk":"ScatterSeries(\""}
+{"t":6647,"chunk":"Users\", [Point(2"}
+{"t":6682,"chunk":",0),Point(4,"}
+{"t":6718,"chunk":"1"}
+{"t":6753,"chunk":"),Point(6,1"}
+{"t":6789,"chunk":"),Point(8,2),"}
+{"t":6825,"chunk":"Point(10,2"}
+{"t":6860,"chunk":"),Point(12,3),"}
+{"t":6897,"chunk":"Point(15,4),"}
+{"t":6932,"chunk":"Point(18,4"}
+{"t":6972,"chunk":"),Point(22,5),"}
+{"t":7001,"chunk":"Point(26,6)])"}
+{"t":7039,"chunk":"], \"Session length (min)"}
+{"t":7073,"chunk":"\", \"Purchases\")"}
