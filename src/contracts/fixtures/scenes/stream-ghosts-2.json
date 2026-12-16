@@ -1,0 +1,10 @@
+{
+  "width": 720,
+  "height": 380,
+  "nodes": [
+    {"key":"root","primitive":"Surface","rect":{"x":0,"y":0,"w":720,"h":380},"z":0,"props":{"variant":"panel","tone":"neutral"}},
+    {"key":"header/0","primitive":"Text","rect":{"x":24,"y":24,"w":672,"h":36},"z":1,"props":{"text":"Q4 revenue","style":"h1","tone":"neutral"}},
+    {"key":"kpis/~ghost","primitive":"Ghost","rect":{"x":24,"y":76,"w":672,"h":64},"z":1,"props":{"kind":"block"}},
+    {"key":"chart/~ghost","primitive":"Ghost","rect":{"x":24,"y":156,"w":672,"h":200},"z":1,"props":{"kind":"chart"}}
+  ]
+}

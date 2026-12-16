@@ -46,3 +46,5 @@ HostEvent {click | input | change | focus | blur} ← web (hit-test, скрыт�
 
 - ADR-0001 — решения фиксируем в ADR. ADR-0002 — тулчейн профиля ts.
 - ADR-0003 — раскладка репо по профилю ts с модулями ТЗ; Vite с корнем в корне репо.
+- ADR-0005 — зависимости Core (`lang-core`, `yoga-layout`, `marked`) и дополнения контракта v0: `PRIMITIVES`,
+  `errors()`, `state()`, `CoreOptions`, `sceneProblems`, JSON-сцены; ключ призрака `x/~ghost`.

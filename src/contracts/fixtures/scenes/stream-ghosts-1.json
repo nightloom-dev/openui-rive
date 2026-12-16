@@ -1,0 +1,10 @@
+{
+  "width": 720,
+  "height": 368,
+  "nodes": [
+    {"key":"root","primitive":"Surface","rect":{"x":0,"y":0,"w":720,"h":368},"z":0,"props":{"variant":"panel","tone":"neutral"}},
+    {"key":"header/~ghost","primitive":"Ghost","rect":{"x":24,"y":24,"w":280,"h":24},"z":1,"props":{"kind":"line"}},
+    {"key":"kpis/~ghost","primitive":"Ghost","rect":{"x":24,"y":64,"w":672,"h":64},"z":1,"props":{"kind":"block"}},
+    {"key":"chart/~ghost","primitive":"Ghost","rect":{"x":24,"y":144,"w":672,"h":200},"z":1,"props":{"kind":"chart"}}
+  ]
+}

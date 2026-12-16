@@ -9,3 +9,6 @@ dependency-cruiser ADR-0002
 vitest ADR-0002
 @playwright/test ADR-0002
 vite ADR-0003
+@openuidev/lang-core ADR-0005
+yoga-layout ADR-0005
+marked ADR-0005

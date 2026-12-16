@@ -1,0 +1,32 @@
+{
+  "width": 720,
+  "height": 496,
+  "nodes": [
+    {"key":"root","primitive":"Surface","rect":{"x":0,"y":0,"w":720,"h":496},"z":0,"props":{"variant":"panel","tone":"neutral"}},
+    {"key":"header/0","primitive":"Text","rect":{"x":24,"y":24,"w":672,"h":36},"z":1,"props":{"text":"Q4 revenue","style":"h1","tone":"neutral"}},
+    {"key":"kpis/0","primitive":"Surface","rect":{"x":24,"y":76,"w":213.33333333333334,"h":88},"z":1,"props":{"variant":"inset","tone":"neutral"}},
+    {"key":"kpis/0/label","primitive":"Text","rect":{"x":40,"y":88,"w":181.33333333333334,"h":16},"z":2,"props":{"text":"Revenue","style":"caption","tone":"neutral"}},
+    {"key":"kpis/0/value","primitive":"Number","rect":{"x":40,"y":110,"w":181.33333333333334,"h":40},"z":2,"props":{"value":128.4,"prefix":"$","suffix":"k","decimals":1}},
+    {"key":"kpis/1","primitive":"Surface","rect":{"x":253.33333333333334,"y":76,"w":213.33333333333334,"h":88},"z":1,"props":{"variant":"inset","tone":"neutral"}},
+    {"key":"kpis/1/label","primitive":"Text","rect":{"x":269.33333333333337,"y":88,"w":181.33333333333334,"h":16},"z":2,"props":{"text":"Orders","style":"caption","tone":"neutral"}},
+    {"key":"kpis/1/value","primitive":"Number","rect":{"x":269.33333333333337,"y":110,"w":181.33333333333334,"h":40},"z":2,"props":{"value":3120,"prefix":"","suffix":"","decimals":0}},
+    {"key":"kpiC","primitive":"Surface","rect":{"x":482.6666666666667,"y":76,"w":213.33333333333334,"h":88},"z":1,"props":{"variant":"inset","tone":"neutral"}},
+    {"key":"kpiC/label","primitive":"Text","rect":{"x":498.6666666666667,"y":88,"w":181.33333333333334,"h":16},"z":2,"props":{"text":"Churn","style":"caption","tone":"neutral"}},
+    {"key":"kpiC/value","primitive":"Number","rect":{"x":498.6666666666667,"y":110,"w":181.33333333333334,"h":40},"z":2,"props":{"value":2.1,"prefix":"","suffix":"%","decimals":1}},
+    {"key":"chart","primitive":"Surface","rect":{"x":24,"y":180,"w":672,"h":236},"z":1,"props":{"variant":"card","tone":"neutral"}},
+    {"key":"chart/bar/0","primitive":"Bar","rect":{"x":56,"y":319,"w":64,"h":57},"z":2,"props":{"value":0.35,"tone":"neutral","horizontal":false}},
+    {"key":"chart/x/0","primitive":"Text","rect":{"x":56,"y":386,"w":64,"h":16},"z":2,"props":{"text":"Jul","style":"caption","tone":"neutral"}},
+    {"key":"chart/bar/1","primitive":"Bar","rect":{"x":160,"y":295,"w":64,"h":81},"z":2,"props":{"value":0.5,"tone":"neutral","horizontal":false}},
+    {"key":"chart/x/1","primitive":"Text","rect":{"x":160,"y":386,"w":64,"h":16},"z":2,"props":{"text":"Aug","style":"caption","tone":"neutral"}},
+    {"key":"chart/bar/2","primitive":"Bar","rect":{"x":264,"y":308,"w":64,"h":68},"z":2,"props":{"value":0.42,"tone":"neutral","horizontal":false}},
+    {"key":"chart/x/2","primitive":"Text","rect":{"x":264,"y":386,"w":64,"h":16},"z":2,"props":{"text":"Sep","style":"caption","tone":"neutral"}},
+    {"key":"chart/bar/3","primitive":"Bar","rect":{"x":368,"y":263,"w":64,"h":113},"z":2,"props":{"value":0.7,"tone":"neutral","horizontal":false}},
+    {"key":"chart/x/3","primitive":"Text","rect":{"x":368,"y":386,"w":64,"h":16},"z":2,"props":{"text":"Oct","style":"caption","tone":"neutral"}},
+    {"key":"chart/bar/4","primitive":"Bar","rect":{"x":472,"y":237,"w":64,"h":139},"z":2,"props":{"value":0.86,"tone":"neutral","horizontal":false}},
+    {"key":"chart/x/4","primitive":"Text","rect":{"x":472,"y":386,"w":64,"h":16},"z":2,"props":{"text":"Nov","style":"caption","tone":"neutral"}},
+    {"key":"chart/bar/5","primitive":"Bar","rect":{"x":576,"y":214,"w":64,"h":162},"z":2,"props":{"value":1,"tone":"accent","horizontal":false}},
+    {"key":"chart/x/5","primitive":"Text","rect":{"x":576,"y":386,"w":64,"h":16},"z":2,"props":{"text":"Dec","style":"caption","tone":"neutral"}},
+    {"key":"chart/axis","primitive":"Divider","rect":{"x":40,"y":376,"w":640,"h":1},"z":2,"props":{"tone":"neutral"}},
+    {"key":"actions/export","primitive":"Button","rect":{"x":24,"y":432,"w":120,"h":40},"z":1,"role":"button","label":"Export","props":{"label":"Export","variant":"primary"}}
+  ]
+}
