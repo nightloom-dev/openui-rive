@@ -9,11 +9,10 @@ const REST = 0.01; // px and px/s: below this the spring snaps to its target
 
 /**
  * Moves `at` toward `to` by `dt` seconds: one damped spring (mass 1) per field, `v` holds the velocities between
- * calls. Returns false at rest, where `at` equals `to`. A gap over 1 s (a hidden tab) ends the motion.
+ * calls. At rest `at` equals `to`. A gap over 1 s (a hidden tab) ends the motion.
  */
-export function stepSpring(at: Rect, v: Rect, to: Rect, dt: number, { springStiffness: k, springDamping: c }: SpringTokens): boolean {
+export function stepSpring(at: Rect, v: Rect, to: Rect, dt: number, { springStiffness: k, springDamping: c }: SpringTokens): void {
   const n = dt > 1 ? 0 : Math.ceil(dt / STEP);
-  let moving = false;
   for (const f of FIELDS) {
     let x = at[f] - to[f];
     let u = v[f];
@@ -22,9 +21,7 @@ export function stepSpring(at: Rect, v: Rect, to: Rect, dt: number, { springStif
       x += u * (dt / n);
     }
     if (dt > 1 || (Math.abs(x) < REST && Math.abs(u) < REST)) x = u = 0;
-    else moving = true;
     at[f] = to[f] + x;
     v[f] = u;
   }
-  return moving;
 }

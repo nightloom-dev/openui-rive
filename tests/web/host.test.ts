@@ -199,3 +199,46 @@ test('clip: drawn inside a clip rect in device px that scrolls with the scene; n
   expect(draws.map((d) => d.label)).toEqual(['n1', 'n2', 'free']); // n0 scrolled off the top
   expect(draws[0]!.clip).toEqual([20, -80, 121, 160]); // scroll is snapped too: round(40.2 · 2) = 80
 });
+
+test('a node whose rect is outside the viewport but whose rotated bounds reach into it is drawn', async () => {
+  const bar = { x: -100, y: -150, w: 300, h: 10 }; // wholly above the 100 x 100 viewport; turned a quarter it spans y -295..5
+  const drawn = async (rotate?: number) => {
+    const { host } = await setup();
+    host.setScene({ width: 100, height: 100, nodes: [node('bar', bar, rotate === undefined ? {} : { rotate })] });
+    host.frame(0);
+    return host.stats().drawn;
+  };
+  expect(await drawn()).toBe(0);
+  expect(await drawn(Math.PI / 2)).toBe(1);
+});
+
+test('wheel and touch at the scroll edges (or on a scene that fits) are left to the page', async () => {
+  const { host, canvas } = await setup({ height: 200 });
+  host.setScene(column(20)); // 1000 px in a 200 px viewport
+  host.frame(0);
+  const fire = (e: Event) => (canvas.dispatchEvent(e), e.defaultPrevented);
+  expect(fire(wheel(-10))).toBe(false); // at the top, up
+  expect(fire(wheel(10))).toBe(true);
+  host.frame(0);
+  expect(host.stats().scrollY).toBe(10);
+  canvas.dispatchEvent(wheel(1e6));
+  host.frame(0);
+  expect(host.stats().scrollY).toBe(800);
+  expect(fire(wheel(10))).toBe(false); // at the bottom, down
+  expect(fire(wheel(-10))).toBe(true);
+  canvas.dispatchEvent(touch('touchstart', 100));
+  expect(fire(touch('touchmove', 150))).toBe(true); // finger down = up the scene
+  canvas.dispatchEvent(wheel(1e6));
+  canvas.dispatchEvent(touch('touchstart', 100));
+  expect(fire(touch('touchmove', 50))).toBe(false); // finger up at the bottom
+});
+
+test('touchmove on a scene that fits the viewport does not preventDefault', async () => {
+  const { host, canvas } = await setup({ height: 2000 });
+  host.setScene(column(20));
+  host.frame(0);
+  canvas.dispatchEvent(touch('touchstart', 100));
+  const e = touch('touchmove', 40);
+  canvas.dispatchEvent(e);
+  expect(e.defaultPrevented).toBe(false);
+});
