@@ -12,8 +12,13 @@
 
 ## Публичный API
 
-`src/contracts/index.ts`: `Primitive`, `Rect`, `SceneNode`, `Scene`, `HostEvent`, `KitTokens`, `Kit`, `Core`.
-`src/contracts/fixtures/` — JSON-сцены.
+`src/contracts/index.ts`: `Primitive` и `PRIMITIVES`, `Role` и `ROLES`, `Rect`, `SceneNode`, `Scene`, `HostEvent`,
+`KitTokens`, `Kit`, `Core`, `CoreError`, `CoreOptions`, `CreateCore`, `sceneProblems`.
+`src/contracts/fixtures/index.ts`: `scenes.{form,chart,nodes300}`, `streamFrames` — JSON-сцены из
+`fixtures/scenes/*.json`.
+
+Семантика сцены: ключ уникален, один ключ — один примитив на весь стрим; призрак ссылки `x` — `x/~ghost`;
+`rotate` — по часовой вокруг центра rect; `nodes` — в порядке обхода дерева (ADR-0005).
 
 ## Зависит от
 

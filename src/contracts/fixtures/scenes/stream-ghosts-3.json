@@ -1,0 +1,16 @@
+{
+  "width": 720,
+  "height": 404,
+  "nodes": [
+    {"key":"root","primitive":"Surface","rect":{"x":0,"y":0,"w":720,"h":404},"z":0,"props":{"variant":"panel","tone":"neutral"}},
+    {"key":"header/0","primitive":"Text","rect":{"x":24,"y":24,"w":672,"h":36},"z":1,"props":{"text":"Q4 revenue","style":"h1","tone":"neutral"}},
+    {"key":"kpis/0","primitive":"Surface","rect":{"x":24,"y":76,"w":213.33333333333334,"h":88},"z":1,"props":{"variant":"inset","tone":"neutral"}},
+    {"key":"kpis/0/label","primitive":"Text","rect":{"x":40,"y":88,"w":181.33333333333334,"h":16},"z":2,"props":{"text":"Revenue","style":"caption","tone":"neutral"}},
+    {"key":"kpis/0/value","primitive":"Number","rect":{"x":40,"y":110,"w":181.33333333333334,"h":40},"z":2,"props":{"value":128.4,"prefix":"$","suffix":"k","decimals":1}},
+    {"key":"kpis/1","primitive":"Surface","rect":{"x":253.33333333333334,"y":76,"w":213.33333333333334,"h":88},"z":1,"props":{"variant":"inset","tone":"neutral"}},
+    {"key":"kpis/1/label","primitive":"Text","rect":{"x":269.33333333333337,"y":88,"w":181.33333333333334,"h":16},"z":2,"props":{"text":"Orders","style":"caption","tone":"neutral"}},
+    {"key":"kpis/1/value","primitive":"Number","rect":{"x":269.33333333333337,"y":110,"w":181.33333333333334,"h":40},"z":2,"props":{"value":3120,"prefix":"","suffix":"","decimals":0}},
+    {"key":"kpiC/~ghost","primitive":"Ghost","rect":{"x":482.6666666666667,"y":76,"w":213.33333333333334,"h":88},"z":1,"props":{"kind":"block"}},
+    {"key":"chart/~ghost","primitive":"Ghost","rect":{"x":24,"y":180,"w":672,"h":200},"z":1,"props":{"kind":"chart"}}
+  ]
+}
