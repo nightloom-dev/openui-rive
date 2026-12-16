@@ -19,6 +19,11 @@ name = "test"
 run = "npm run -s test"
 
 [[step]]
+name = "kits"
+run = "npm run -s kit-lint"
+when = "kits/*.riv"
+
+[[step]]
 name = "e2e"
 run = "npx playwright test"
 when = "e2e/*.spec.ts"

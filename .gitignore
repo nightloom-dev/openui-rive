@@ -1,6 +1,7 @@
 node_modules/
 target/
 dist/
+dist-lib/
 .longhaul/tmp/
 test-results/
 playwright-report/
