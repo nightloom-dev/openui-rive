@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { registry, renderElement } from '../../src/modules/core/components/index';
+import { layoutScene, stubKit } from '../../src/modules/core/layout/index';
 import type { VNode } from '../../src/modules/core/types';
 import { el, fakeCtx } from './fake-ctx';
 
@@ -14,6 +15,8 @@ const prims = (n: VNode) => walk(n).filter((w) => w.node.primitive);
 const count = (n: VNode, primitive: string) => prims(n).filter((w) => w.node.primitive === primitive).length;
 const tone = (name: string) => el('Series', { category: name, values: [1] });
 const chart = (props: object) => el('BarChart', { labels: ['a', 'b'], series: [el('Series', { values: [1, 2] })], ...props });
+
+const bars = (n: VNode) => prims(n).filter((w) => w.node.primitive === 'Bar');
 
 describe('Tabs / TabItem', () => {
   const item = (value: string, text: string, id: string) =>
@@ -30,6 +33,7 @@ describe('Tabs / TabItem', () => {
       ['0', 'Tab', 'tab', { label: 'A', active: true }], ['1', 'Tab', 'tab', { label: 'B', active: false }],
     ]);
     expect(shown(n)).toEqual(['AA']);
+    expect(kids(row)[0]).toMatchObject({ text: { style: 'Tab', text: 'A' }, label: 'A', style: { pad: [1, 2] } });
     kids(row)[1]!.on!.click!();
     const m = renderElement(e, ctx);
     expect(kids(byId(m, 'tabs')).map((t) => t.props!.active)).toEqual([false, true]);
@@ -44,7 +48,7 @@ describe('Tabs / TabItem', () => {
   });
   it('неизвестная активная вкладка и мусор → первая, без падения', () => {
     const { ctx, locals } = fakeCtx();
-    locals.set('tabs/active', 'zzz');
+    locals.set('tabs/active', 9);
     expect(shown(renderElement(tabs(), ctx))).toEqual(['AA']);
     for (const items of [undefined, 5, [null, 1, 'x', {}], [el('TabItem', {})], el('TabItem', { value: 'a', content: 7 })]) {
       const n = renderElement(el('Tabs', { items }), ctx);
@@ -52,6 +56,20 @@ describe('Tabs / TabItem', () => {
       for (const { node } of walk(n)) for (const v of Object.values(node.props ?? {})) expect(['string', 'boolean']).toContain(typeof v);
     }
     expect(prims(renderElement(el('Tabs', {}), ctx))).toEqual([]);
+  });
+  it('выбор вкладки, которой ещё нет в стриме, не откатывается на первую после дописывания', () => {
+    const { ctx, locals } = fakeCtx();
+    locals.set('tabs/active', 1);
+    const half = el('Tabs', { items: [item('a', 'AA', 'i1')] });
+    expect(shown(renderElement(half, ctx))).toEqual(['AA']);
+    expect(shown(renderElement(tabs(), ctx))).toEqual(['BB']);
+  });
+  it('чужие элементы в items/columns/series не считаются своими', () => {
+    const { ctx } = fakeCtx();
+    const alien = el('Stack', { children: [] }, 'x');
+    expect(kids(byId(renderElement(el('Tabs', { items: [alien, item('a', 'AA', 'i1')] }), ctx), 'tabs'))).toHaveLength(1);
+    expect(kids(byId(renderElement(el('Table', { columns: [alien] }), ctx), 'head'))).toHaveLength(0);
+    expect(bars(renderElement(chart({ series: [alien, tone('s')] }), ctx))).toHaveLength(2);
   });
   it('TabItem отдельно: column с содержимым', () => {
     const n = renderElement(item('a', 'AA', 'i1'), fakeCtx().ctx);
@@ -102,6 +120,17 @@ describe('Table / Col', () => {
     expect(kids(byId(n, 'head')).map((c) => c.props!.text)).toEqual(['A', '', '']);
     for (const bad of [undefined, 3, 'x', [null]]) expect(prims(renderElement(el('Table', { columns: bad }), fakeCtx().ctx)).map((w) => w.node.primitive)).toEqual(['Surface', 'Divider']);
   });
+  it('раскладка: колонка j имеет одинаковые x и w в шапке и во всех строках', () => {
+    const n = renderElement(el('Table', { columns: [
+      el('Col', { label: 'N', data: ['a', 'long long text', 'c'] }), el('Col', { label: 'Vvvvvvvvvvvv', data: [1, 2, 'zz'] }), el('Col', { label: 'W', data: ['x', 'y', 'z'] }),
+    ] }, 'tbl'), fakeCtx().ctx);
+    const rect = Object.fromEntries(layoutScene(n, 600, stubKit()).scene.nodes.map((x) => [x.key, x.rect]));
+    for (const j of [0, 1, 2]) {
+      const col = ['head', 'r0', 'r1', 'r2'].map((r) => rect[`tbl/${r}/${j}`]!);
+      expect(col.every((c) => c.x === col[0]!.x && c.w === col[0]!.w)).toBe(true);
+    }
+    expect(new Set([0, 1, 2].map((j) => rect[`tbl/head/${j}`]!.w)).size).toBe(1);
+  });
   it('Col отдельно — пустой контейнер', () => {
     expect(renderElement(cols[0]!, fakeCtx().ctx)).toMatchObject({ id: '', owner: 'c1' });
     expect(prims(renderElement(cols[0]!, fakeCtx().ctx))).toEqual([]);
@@ -123,8 +152,6 @@ describe('Table / Col', () => {
 
 describe('BarChart / Series', () => {
   const s = (values: unknown, category = 's') => el('Series', { category, values });
-  const bars = (n: VNode) => prims(n).filter((w) => w.node.primitive === 'Bar');
-
   it('Bar на метку × серию, нормировка на максимум, высота — доля, id bar/<метка>/<серия>', () => {
     const n = renderElement(el('BarChart', { labels: ['a', 'b', 'c'], series: [s([2, 4, 1]), s([1, 8])] }), fakeCtx().ctx);
     expect(n).toMatchObject({ primitive: 'Surface', props: { variant: 'card', tone: 'neutral' } });
@@ -138,6 +165,23 @@ describe('BarChart / Series', () => {
     expect(byId(n, 'bar').style!.h).toBe(25);
     expect(kids(byId(n, 'labels')).map((c) => c.props)).toEqual(['a', 'b', 'c'].map((text) => ({ text, style: 'caption', tone: 'neutral' })));
     expect(byId(n, 'axis')).toMatchObject({ primitive: 'Divider', props: { tone: 'neutral' }, style: { h: '1px' } });
+  });
+  it('числовые метки — текстом', () => {
+    const n = renderElement(chart({ labels: [2021, 2022, null] }), fakeCtx().ctx);
+    expect(kids(byId(n, 'labels')).map((c) => c.props!.text)).toEqual(['2021', '2022', '']);
+  });
+  it('раскладка: подпись метки i стоит под группой bar/i, столбцы растут от общего низа', () => {
+    const n = renderElement(el('BarChart', { labels: ['a', 'bbbbbbbbbbbb', 'c'], series: [s([3, 1, 2]), s([1, 5, 0])] }), fakeCtx().ctx);
+    const rect = Object.fromEntries(layoutScene(n, 600, stubKit()).scene.nodes.map((x) => [x.key, x.rect]));
+    const lab = [0, 1, 2].map((i) => rect[`barchart/labels/${i}`]!);
+    expect(new Set(lab.map((r) => r.w)).size).toBe(1);
+    lab.forEach((r, i) => {
+      expect(r.x).toBe(rect[`barchart/bar/${i}/0`]!.x);
+      expect(r.x + r.w).toBe(rect[`barchart/bar/${i}/1`]!.x + rect[`barchart/bar/${i}/1`]!.w);
+    });
+    const bottoms = Object.keys(rect).filter((k) => k.includes('/bar/')).map((k) => rect[k]!.y + rect[k]!.h);
+    expect(new Set(bottoms).size).toBe(1);
+    expect(bottoms[0]! + 8).toBe(rect['barchart/axis']!.y);
   });
   it('tone серий по кругу', () => {
     const n = renderElement(el('BarChart', { labels: ['a'], series: Array.from({ length: 7 }, (_, i) => tone(`s${i}`)) }), fakeCtx().ctx);

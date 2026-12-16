@@ -1,25 +1,23 @@
-import type { ComponentFn, El, Len, VNode } from '../types';
-import { str, textLeaf } from './render';
+import type { ComponentFn, El, VNode } from '../types';
+import { column, row, str, textLeaf } from './render';
 
 const asArray = (v: unknown): unknown[] => (Array.isArray(v) ? v : v === undefined ? [] : [v]);
 const elsOf = (v: unknown, typeName: string): El[] =>
   asArray(v).filter((x): x is El => typeof x === 'object' && x !== null && (x as El).typeName === typeName);
-const column = (id: string, children: VNode[], gap: Len = 1): VNode => ({ id, style: { dir: 'column', gap }, children });
-const row = (id: string, children: VNode[], gap: Len = 1): VNode => ({ id, style: { dir: 'row', gap }, children });
-const cell = (id: string, style: string, text: string): VNode => ({ ...textLeaf(id, style, text), style: { grow: 1 } });
-const divider = (id: string, tone: 'neutral' = 'neutral'): VNode =>
-  ({ id, primitive: 'Divider', props: { tone }, style: { h: '1px' } });
+const cell = (id: string, style: string, text: string): VNode => ({ ...textLeaf(id, style, text), style: { grow: 1, w: 0 } });
+const divider = (id: string): VNode =>
+  ({ id, primitive: 'Divider', props: { tone: 'neutral' }, style: { h: '1px' } });
 
 export const Tabs: ComponentFn = (el, ctx) => {
   const items = elsOf(el.props.items, 'TabItem');
-  const [stored, set] = ctx.local(el, 'active', str(items[0]?.props.value));
-  // активной может быть вкладка, которой ещё нет в стриме: тогда первая
-  const active = items.find((it) => str(it.props.value) === stored) ?? items[0];
+  // индекс, не value: value вкладки может быть ещё недописан; вкладки, которой нет в стриме, соответствует первая
+  const [stored, set] = ctx.local(el, 'active', 0);
+  const active = items[stored] ?? items[0];
   const tabs = items.map((it, i): VNode => {
-    const label = str(it.props.trigger), value = str(it.props.value);
+    const label = str(it.props.trigger);
     return {
       id: String(i), primitive: 'Tab', props: { label, active: it === active }, role: 'tab', label,
-      text: { style: 'Tab', text: label }, style: { pad: [1, 2] }, on: { click: () => set(value) },
+      text: { style: 'Tab', text: label }, style: { pad: [1, 2] }, on: { click: () => set(i) },
     };
   });
   return column('', [row('tabs', tabs), column('content', active ? ctx.children(active, 'content') : [])]);
@@ -58,7 +56,7 @@ export const BarChart: ComponentFn = (el) => {
   const max = Math.max(0, ...series.flat());
   const h = typeof el.props.height === 'number' && el.props.height > 0 && Number.isFinite(el.props.height) ? el.props.height : 25;
   const groups = labels.map((_, i) => ({
-    id: String(i), style: { dir: 'row', gap: 0.5, grow: 1, align: 'end', h: '100%' },
+    id: String(i), style: { dir: 'row', gap: 0.5, grow: 1, w: 0, align: 'end', h: '100%' },
     children: series.map((vals, j): VNode => {
       const value = max > 0 ? (vals[i] ?? 0) / max : 0;
       return {

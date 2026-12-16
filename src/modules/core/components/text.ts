@@ -1,6 +1,6 @@
 import { lexer, type Token, type Tokens } from 'marked';
 import type { ComponentFn, VNode } from '../types';
-import { look, str, textLeaf } from './render';
+import { column, look, str, textLeaf } from './render';
 
 const SIZE: Record<string, string> = { small: 'caption', default: 'body', large: 'h3', 'small-heavy': 'label', 'large-heavy': 'h3' };
 type Tok = Tokens.Generic;
@@ -49,8 +49,6 @@ function blocks(md: string, para: string, streaming: boolean): VNode[] {
   }
   return out;
 }
-
-const column = (id: string, children: VNode[]): VNode => ({ id, style: { dir: 'column', gap: 1 }, children });
 
 export const TextContent: ComponentFn = (el, ctx) =>
   column('', blocks(str(el.props.text), look(SIZE, el.props.size) ?? 'body', ctx.streaming));
