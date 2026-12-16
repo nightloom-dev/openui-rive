@@ -165,6 +165,48 @@ describe('runtime на library.json фикстур', () => {
     expect(calls).toEqual([{ status: 'open' }]);
   });
 
+  it('errors(): tool-error после ответа, очищается одним draw', async () => {
+    const { rt } = make({ tools: { listTickets: async () => { throw new Error('boom'); } } });
+    const text = program('actions/006-query-rerun-on-state');
+    rt.draw(text, false);
+    await vi.waitFor(() => {
+      rt.draw(text, false);
+      expect(rt.errors()).toEqual([{ code: 'tool-error', statementId: 'tickets', message: expect.any(String) }]);
+    });
+    rt.draw('root = Stack([Text("ok")])\n', false);
+    expect(rt.errors()).toEqual([]);
+  });
+
+  it('errors(): runtime-error функции виден после первого draw', () => {
+    const { rt } = make({ functions: { Upper: (t) => { if (t === 'a') throw new Error('bad'); return t; } } });
+    rt.draw('$x = "a"\nroot = Stack([Text(@Upper($x))])\n', false);
+    expect(rt.errors()).toEqual([{ code: 'runtime-error', message: expect.stringContaining('bad') }]);
+  });
+
+  it('errors(): excess-args, type-mismatch, missing-required стабильны между draw, при стриме пусты', () => {
+    const { rt } = make({ functions: { Upper: (t) => String(t).toUpperCase() } });
+    const text = program('errors/014-function-literal-args');
+    const want = [
+      { code: 'excess-args', statementId: 'a', message: expect.any(String) },
+      { code: 'type-mismatch', statementId: 'b', message: expect.any(String) },
+      { code: 'missing-required', statementId: 'c', message: expect.any(String) },
+    ];
+    rt.draw(text, false);
+    expect(rt.errors()).toEqual(want);
+    rt.draw(text, false);
+    expect(rt.errors()).toEqual(want);
+    rt.draw(text, true);
+    expect(rt.errors()).toEqual([]); // пока идёт стрим, lang-core ошибки не отдаёт
+    rt.draw(text, false);
+    expect(rt.errors()).toEqual(want);
+  });
+
+  it.each(['hello world', 'root = ', '= = ='])('errors(): parse-failed на %j', (text) => {
+    const { rt } = make();
+    rt.draw(text, false);
+    expect(rt.errors().map((e) => e.code)).toContain('parse-failed');
+  });
+
   it('errors(): unknown-function, runtime-error из функции, no-root; после починки пусто', () => {
     const { rt } = make({ functions: { Upper: () => { throw new Error('bad'); } } });
     rt.draw(program('errors/002-unknown-function-null'), false);

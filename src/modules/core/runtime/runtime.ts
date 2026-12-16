@@ -45,11 +45,13 @@ export function createRuntime({ spec, tools, functions, onAction }: RuntimeOptio
         rt.mount();
       }
       last = rt.render(text, streaming);
+      rt.commit(); // onError зовётся только из commit: без него errors() отстаёт на один draw
       // ElementNode lang-core структурно совместим с El
       return { root: last.tree.root as El | null, view: last.view };
     },
     parseResult: () => rt.getParseResult(),
     // Последний список из callbacks.onError (разбор, runtime-error, ошибки запросов); `[]`, когда ушли.
+    // Ошибка запроса появляется после перерисовки по subscribe: без draw список не обновится.
     errors: () => errors,
     // ponytail: снимок store целиком, фильтр по `$`; ключи форм (без `$`) не отдаём.
     state: () => Object.fromEntries(Object.entries(last?.view.store.getSnapshot() ?? {}).filter(([k]) => k.startsWith('$'))),
