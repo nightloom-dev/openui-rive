@@ -8,6 +8,13 @@ import { layoutScene, stubKit } from '../layout/index';
 import { createRuntime, type LibrarySpec, type Runtime } from '../runtime/index';
 import type { Ctx, El, Handlers } from '../types';
 
+// Исключение подписчика — ошибка хоста: не мешает остальным и не попадает в ошибки программы.
+const safe = <A extends unknown[]>(cbs: Set<(...a: A) => void>, ...args: A) => {
+  for (const cb of [...cbs]) {
+    try { cb(...args); } catch (e) { console.error('[core] исключение в подписчике хоста', e); }
+  }
+};
+
 const toHost = (e: ActionEvent): { action: string; args: unknown[] } =>
   e.type === 'continue_conversation' ? { action: 'ToAssistant', args: [e.humanFriendlyMessage, e.params.context] }
   : e.type === 'open_url' ? { action: 'OpenUrl', args: [e.params.url] }
@@ -29,23 +36,22 @@ export const createCore: CreateCore = (opts = {}) => {
   let drawing = false; // подписка runtime во время перерисовки не должна ни грязнить, ни звать onChange
   let width = 360;
   let cache: { scene: Scene; handlers: Map<string, Handlers>; width: number; kit: Kit } | null = null;
-  let unsub = () => {};
 
   const changed = () => {
     if (drawing) return;
     dirty = true;
-    for (const cb of [...changeCbs]) cb();
+    safe(changeCbs);
   };
   const start = (program: string) => {
-    unsub();
     rt?.dispose();
-    rt = createRuntime({ spec: library, tools: opts.tools, functions: opts.functions, onAction: (e) => hostCbs.forEach((cb) => cb(toHost(e))) });
-    unsub = rt.subscribe(changed);
+    rt = createRuntime({ spec: library, tools: opts.tools, functions: opts.functions, onAction: (e) => safe(hostCbs, toHost(e)) });
+    rt.subscribe(changed);
     text = program;
     patch = '';
     ended = false;
     actionErrors = [];
     locals.clear();
+    cache = null; // обработчики старой программы после reset недоступны
     focused = null;
   };
 
@@ -70,7 +76,7 @@ export const createCore: CreateCore = (opts = {}) => {
       },
       field: (el, name, valueProp = 'value') => {
         const f = resolveStateField(name, el.props[valueProp], view.store, view.evaluationContext,
-          (n) => view.getFieldValue(formName, n), (n, v) => view.setFieldValue(formName, 'input', n, v));
+          (n) => view.getFieldValue(formName, n), (n, v) => view.setFieldValue(formName, el.typeName, n, v));
         return { get value() { return f.value; }, set: f.setValue };
       },
       local: <T,>(el: El, name: string, initial: T) => {
@@ -106,7 +112,9 @@ export const createCore: CreateCore = (opts = {}) => {
     applyPatch: (chunk, done) => {
       patch += chunk;
       if (!done) return;
-      text = mergeStatements(text, patch);
+      const merged = mergeStatements(text, patch);
+      // mergeStatements отдаёт текст без завершающего "\n": следующий push склеился бы со строкой
+      text = (text === '' || text.endsWith('\n')) && !merged.endsWith('\n') ? merged + '\n' : merged;
       patch = '';
       changed();
     },
