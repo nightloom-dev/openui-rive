@@ -3,7 +3,7 @@ import { mergeStatements, resolveStateField, type ActionEvent } from '@openuidev
 import type { RendererView } from '@openuidev/lang-core/runtime';
 import spec from '../../../../spec/openui-library.json';
 import type { Core, CoreError, CreateCore, Kit, Scene } from '../../../contracts/index';
-import { renderElement } from '../components/index';
+import { registryFor, renderElement } from '../components/index';
 import { layoutScene, stubKit } from '../layout/index';
 import { createRuntime, type LibrarySpec, type Runtime } from '../runtime/index';
 import type { Ctx, El, Handlers } from '../types';
@@ -23,6 +23,7 @@ const toHost = (e: ActionEvent): { action: string; args: unknown[] } =>
 
 export const createCore: CreateCore = (opts = {}) => {
   const library = (opts.library ?? spec) as LibrarySpec;
+  const components = registryFor(library);
   const changeCbs = new Set<() => void>();
   const hostCbs = new Set<(a: { action: string; args: unknown[] }) => void>();
   const locals = new Map<string, unknown>();
@@ -62,7 +63,7 @@ export const createCore: CreateCore = (opts = {}) => {
     const ctx: Ctx = {
       streaming,
       formName,
-      children: (el, prop) => childrenOf(plan, el, prop, (c) => renderElement(c, ctx)),
+      children: (el, prop) => childrenOf(plan, el, prop, (c) => renderElement(c, ctx, components)),
       action: (el, prop, label) => {
         const plan = el.props[prop];
         if (plan === undefined) return undefined;
@@ -95,7 +96,7 @@ export const createCore: CreateCore = (opts = {}) => {
     try {
       const { root, view } = rt.draw(text, !ended);
       const plan = opts.ghosts !== false && !ended ? ghostPlan(text, rt.parseResult()?.meta.unresolved ?? [], sticky, library.schema) : undefined;
-      const top = root && renderElement(root, makeCtx(view, !ended, undefined, plan));
+      const top = root && renderElement(root, makeCtx(view, !ended, undefined, plan), components);
       const extra = plan ? finishPlan(plan, root) : [];
       sticky = plan?.seen ?? new Set();
       const vnode = top && extra.length ? { ...top, children: [...(top.children ?? []), ...extra] } : top;
