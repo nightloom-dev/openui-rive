@@ -6,16 +6,20 @@
 
 ## M0: скелет, контракт и KIT.md v0, пробы, go/no-go Rive — status: active
 
-- Эпик: openui_rive-ejy · срок 2026-12-17 22:00Z (часть naezo N1–N3 — до 08:00Z)
+- Эпик: openui_rive-ejy · срок 2026-12-17 22:00Z. Часть naezo (N1–N3) закрыта 2026-12-16; ждёт пробы Rive и LLM (unwinned).
 - Цель: скелет по SPEC §3.4, контракт и `KIT.md` v0, пробы lang-core, Yoga, Rive, LLM.
-- Сценарии: AC-0.1…AC-0.8.
-- Критерии демо: `scripts/verify` зелёный на main; `npm run dev` отдаёт пустую песочницу; заметки
+- Сценарии: AC-0.1…AC-0.8. Закрыты naezo: AC-0.1, AC-0.2, AC-0.3, AC-0.8.
+- Критерии демо: `scripts/verify` зелёный на main; `npm run dev` отдаёт песочницу; заметки
   `docs/architecture/contracts/{lang-core,rive,llm}.md`; go/no-go Rive сообщением людям.
-- Как запустить демо: `npm i && npm run dev`; `scripts/verify`.
-- Новые допущения: —
+- Как запустить демо (часть naezo): `npm i && npm run dev` — песочница на JSON-сценах контракта; `scripts/verify` —
+  гейт с e2e AC-0.1 и AC-0.3; `npm run bench` — раскладка 300 узлов (~1,7 мс при пороге 4); `npm run gen-spec` —
+  `spec/openui-library.json` (82 компонента); итог пробы lang-core — `docs/architecture/contracts/lang-core.md`.
+- Итоги проб naezo: рантайм `lang-core` без фреймворка есть (`@openuidev/lang-core/runtime`), `Library` собирается из
+  JSON без React и zod в нашем коде — ADR-0007 не нужен; позиции неразрешённых ссылок парсер не отдаёт (A-8).
+- Новые допущения: A-1…A-12 (`docs/spec/ASSUMPTIONS.md`).
 - Отчёт арх-аудита: —
 
-## M1: реплей Q4 насквозь на Rive, T1, призраки, раскладка — status: planned
+## M1: реплей Q4 насквозь на Rive, T1, призраки, раскладка — status: active
 
 - Эпик: openui_rive-l9z · срок 2026-12-18 18:00Z
 - Цель: реплей Q4 насквозь на Rive (Editorial серый), компоненты T1, призраки, раскладка Yoga.
