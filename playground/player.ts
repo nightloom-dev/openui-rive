@@ -16,10 +16,12 @@ export function createPlayer(onChunk: (text: string) => void, onEnd: () => void)
     /** `core` must already be fresh; starts a new run and cancels the previous one. */
     play(core: Core, r: Replay, speed: number) {
       stop();
+      if (r.base !== undefined) core.reset(r.base);
+      const patch = r.base !== undefined;
       for (const c of r.chunks) {
-        timers.push(setTimeout(() => { core.push(c.text); onChunk(c.text); }, c.at / speed));
+        timers.push(setTimeout(() => { if (patch) core.applyPatch(c.text, false); else core.push(c.text); onChunk(c.text); }, c.at / speed));
       }
-      timers.push(setTimeout(() => { core.end(); onEnd(); }, replayDuration(r, speed)));
+      timers.push(setTimeout(() => { if (patch) core.applyPatch('', true); else core.end(); onEnd(); }, replayDuration(r, speed)));
     },
   };
 }

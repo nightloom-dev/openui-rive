@@ -82,7 +82,13 @@ const draw = () => {
 async function setRenderer() {
   const r = await rive;
   host?.destroy();
-  host = r && rendererSel.value === 'rive' ? createHost(riveStage, { rive: r.rt, kit: r.kit }) : undefined;
+  host = undefined;
+  if (r && rendererSel.value === 'rive') {
+    try { host = createHost(riveStage, { rive: r.rt, kit: r.kit }); } catch (e) { // no WebGL2
+      console.warn('Rive host failed, 2D debug only', e);
+      rendererSel.value = '2d';
+    }
+  }
   riveStage.hidden = !host;
   stage.hidden = !!host;
   draw();
@@ -112,6 +118,20 @@ function play() {
   player.play(c, r, speed);
 }
 
+// Text input: a DOM <input> over the node's rect; every edit goes to Core, Enter or blur closes it.
+function editInput(n: Scene['nodes'][number], canvas: DOMRect) {
+  document.querySelector('[data-testid="input-overlay"]')?.remove();
+  const i = el('input', 'input-overlay', (i) => {
+    i.value = String(n.props.value ?? n.props.text ?? '');
+    Object.assign(i.style, { position: 'fixed', left: `${canvas.left + n.rect.x}px`, top: `${canvas.top + n.rect.y}px`, width: `${n.rect.w}px`, height: `${n.rect.h}px`, boxSizing: 'border-box' });
+  });
+  i.oninput = () => core?.dispatch({ type: 'input', key: n.key, value: i.value, caret: i.selectionStart ?? i.value.length });
+  i.onkeydown = (e) => { if (e.key === 'Enter') i.blur(); };
+  i.onblur = () => i.remove();
+  document.body.append(i);
+  i.focus();
+}
+
 // Clicks go to Core by a hit test on the scene; both canvases draw it at CSS px 1:1 (the host does not scroll here).
 stage.onclick = riveStage.onclick = (e) => {
   const b = (e.currentTarget as HTMLCanvasElement).getBoundingClientRect();
@@ -119,10 +139,7 @@ stage.onclick = riveStage.onclick = (e) => {
   if (!n || !core) return;
   core.dispatch({ type: 'focus', key: n.key });
   if (n.role === 'button' || n.role === 'tab' || n.role === 'select') core.dispatch({ type: 'click', key: n.key });
-  else if (n.role === 'input') {
-    const value = window.prompt('Value', String(n.props.text ?? ''));
-    if (value !== null) core.dispatch({ type: 'input', key: n.key, value, caret: value.length });
-  }
+  else if (n.role === 'input') editInput(n, b);
 };
 playBtn.onclick = play;
 themeSel.onchange = draw;
