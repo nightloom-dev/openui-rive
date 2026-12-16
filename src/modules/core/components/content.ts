@@ -100,7 +100,7 @@ export const EntityList: ComponentFn = (el) => {
 
 // Image и Ghost на разных путях (image/ghost): alt раньше src не даёт одному пути два примитива.
 // ponytail: недописанный src ("ht") уходит в Image; El.partial не годится — в стриме он снова становится true у уже дописанного элемента (проверено), Image→Ghost нарушил бы AC-4
-const picture = (src: string, alt: string, style: VStyle): VNode =>
+export const picture = (src: string, alt: string, style: VStyle): VNode =>
   src
     ? { id: 'image', primitive: 'Image', props: { src }, label: alt, style }
     : { id: 'ghost', primitive: 'Ghost', props: { kind: 'block' }, style };
