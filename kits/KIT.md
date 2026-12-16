@@ -22,8 +22,14 @@ Source of truth for names. SPEC sections 4.2, 4.3, 6.4. `kits/kit-lint.ts` parse
   (auto height at the given width) if the editor allows it.
   Exception 2: a whole (non-layout) artboard must declare its size in the "Fixed sizes" list below. v0: none.
 - Anything missing from a user kit falls back to the base Editorial kit (one redrawn `Button` is a valid kit).
-- Optional P3 artboards: `Backdrop`, `Overlay` (full-screen, SPEC 6.5), and artboards named after OpenUI components.
-  Not checked by kit-lint beyond a warning.
+- Optional P3 artboards: `Backdrop`, `Overlay` (full-screen, SPEC 6.5), not checked beyond their name,
+  and artboards named after OpenUI components (the `components` keys of `spec/openui-library.json`), also not checked beyond the name.
+  Any other artboard name is a kit-lint error.
+- `measure(style)` (Kit.measure) returns only the text size in that style. Paddings and primitive sizes come from Core, in
+  `Tokens.space` units. `style` = a primitive name means the text run style of that artboard.
+- `disabled` comes from Core in `SceneNode.props.disabled`. `focused` is set by the host from `core.focusedKey()`.
+  `hover` and `pressed`: main path — the host forwards pointer events to the SM and the artboard's listeners set them
+  (SPEC §6.2); fallback if probe S5 fails — the host sets the VM booleans itself.
 
 ## Prop types
 

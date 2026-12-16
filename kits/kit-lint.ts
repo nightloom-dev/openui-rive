@@ -22,6 +22,10 @@ const kitsDir = new URL('.', import.meta.url);
 /** The base Editorial kit is linted in full mode, picked by file name. */
 export const isFullKit = (file: string): boolean => basename(file) === BASE_KIT;
 
+/** OpenUI library component names (`components` keys of spec/openui-library.json); artboards may be named after them. */
+export const libraryComponents = (): string[] =>
+  Object.keys((JSON.parse(readFileSync(fileURLToPath(new URL('../spec/openui-library.json', import.meta.url)), 'utf8')) as { components: object }).components);
+
 const kitMdUrl = new URL('./KIT.md', import.meta.url);
 
 /** Parses the "Primitives" table of KIT.md. */
@@ -43,7 +47,7 @@ export function parseKitMd(md: string): Contract {
 }
 
 /** Returns error strings; `full` demands every primitive and Tokens (the base Editorial kit). */
-export function lintManifest(m: Manifest, contract: Contract, full: boolean): string[] {
+export function lintManifest(m: Manifest, contract: Contract, full: boolean, library: string[] = libraryComponents()): string[] {
   const errors: string[] = [];
   if (typeof m?.artboards !== 'object' || m.artboards === null) return ['malformed manifest: "artboards" object is required'];
   for (const [name, spec] of Object.entries(contract)) {
@@ -63,7 +67,9 @@ export function lintManifest(m: Manifest, contract: Contract, full: boolean): st
     }
   }
   for (const name of Object.keys(m.artboards)) {
-    if (!(name in contract) && !OPTIONAL_ARTBOARDS.includes(name)) console.warn(`warning: artboard ${name} is not in KIT.md`);
+    if (!(name in contract) && !OPTIONAL_ARTBOARDS.includes(name) && !library.includes(name)) {
+      errors.push(`unknown artboard ${name} (not a primitive or an OpenUI library component)`);
+    }
   }
   if (full) {
     for (const f of TOKEN_FIELDS) {
@@ -77,7 +83,7 @@ export function lintManifest(m: Manifest, contract: Contract, full: boolean): st
 function main(args: string[]): number {
   const forceFull = args.includes('--full');
   let files = args.filter((a) => a !== '--full');
-  if (files.length === 0) files = readdirSync(kitsDir).filter((f) => f.endsWith('.riv')).map((f) => new URL(f, kitsDir).pathname);
+  if (files.length === 0) files = readdirSync(kitsDir).filter((f) => f.endsWith('.riv')).map((f) => fileURLToPath(new URL(f, kitsDir)));
   if (files.length === 0) {
     console.log('kit-lint: no kits/*.riv, nothing to check');
     return 0;
@@ -91,7 +97,15 @@ function main(args: string[]): number {
       bad++;
       continue;
     }
-    const errors = lintManifest(JSON.parse(readFileSync(path, 'utf8')) as Manifest, contract, forceFull || isFullKit(f));
+    let manifest: Manifest;
+    try {
+      manifest = JSON.parse(readFileSync(path, 'utf8')) as Manifest;
+    } catch {
+      console.error(`${f}: invalid JSON`);
+      bad++;
+      continue;
+    }
+    const errors = lintManifest(manifest, contract, forceFull || isFullKit(f));
     for (const e of errors) console.error(`${f}: ${e}`);
     if (errors.length) bad++;
     else console.log(`${f}: ok`);
