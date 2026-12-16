@@ -31,7 +31,7 @@ dev-сервер, статическая сборка песочницы и сб
   работает под любым префиксом (GitHub Pages).
 - npm-скрипты: `dev` (vite), `build` (`tsc --noEmit && vite build` → `dist/`), `build:lib`
   (`vite build --mode lib` → `dist-lib/`, entry `src/index.ts`; типы и `exports` — N13), `preview`,
-  `conformance` (`vitest run tests/conformance`), `bench` (`BENCH=1 vitest run bench`: файлы `*bench*.test.ts`,
+  `conformance` (`REPORT=1 vitest run tests/conformance`, пишет `tests/conformance/report.json`), `bench` (`BENCH=1 vitest run bench`: файлы `*bench*.test.ts`,
   строгие пороги только при `BENCH=1`, R-18), `kit-lint` (`node kits/kit-lint.ts`) и `record` (`node src/modules/llm/record.ts`)
   — Node 24 исполняет TS сам, в таких скриптах импорты с `.ts` и только стираемый синтаксис; `gen-spec`
   (`bash spec/gen-spec.sh`). В `scripts/` их не кладём: `verify` закрывает каталог веткам воркеров (A-6).
