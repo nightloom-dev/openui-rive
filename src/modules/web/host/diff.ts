@@ -35,14 +35,35 @@ export function diffScene(prev: ReadonlyMap<string, SceneNode>, next: Scene): Sc
 }
 
 /**
- * Artboard-to-canvas matrix `[xx, xy, yx, yy, tx, ty]` (Rive Mat2D: x' = xx·x + yx·y + tx, y' = xy·x + yy·y + ty).
- * The artboard is sized to the rect in CSS px (Fit.layout), scaled by `dpr`, turned `rotate` radians clockwise
- * (y down) around the rect center; the offset is snapped to a device pixel.
+ * `r` (CSS px) in device px with both edges rounded: x0 = round(x·dpr), x1 = round((x + w)·dpr). Rects that share
+ * an edge share it after snapping too, so a fractional dpr leaves no seam and no overlap between them.
  */
-export function nodeMatrix({ x, y, w, h }: Rect, rotate: number, dpr: number): [number, number, number, number, number, number] {
-  const c = Math.cos(rotate) * dpr;
-  const s = Math.sin(rotate) * dpr;
-  const cx = w / 2;
-  const cy = h / 2;
-  return [c, s, -s, c, Math.round((x + cx) * dpr - c * cx + s * cy), Math.round((y + cy) * dpr - s * cx - c * cy)];
+export function snap({ x, y, w, h }: Rect, dpr: number): Rect {
+  const x0 = Math.round(x * dpr);
+  const y0 = Math.round(y * dpr);
+  return { x: x0, y: y0, w: Math.round((x + w) * dpr) - x0, h: Math.round((y + h) * dpr) - y0 };
 }
+
+/**
+ * Artboard-to-canvas matrix `[xx, xy, yx, yy, tx, ty]` (Rive Mat2D: x' = xx·x + yx·y + tx, y' = xy·x + yy·y + ty)
+ * for the device-px rect `d` (`snap`). The artboard is `d.w/dpr` × `d.h/dpr` CSS px (Fit.layout), scaled by `dpr`,
+ * turned `rotate` radians clockwise (y down) around the rect center. Unturned, it covers `d` exactly.
+ */
+export function nodeMatrix(d: Rect, rotate: number, dpr: number): [number, number, number, number, number, number] {
+  const cos = Math.cos(rotate);
+  const sin = Math.sin(rotate);
+  const tx = d.x + (d.w - cos * d.w + sin * d.h) / 2;
+  const ty = d.y + (d.h - sin * d.w - cos * d.h) / 2;
+  return [cos * dpr, sin * dpr, -sin * dpr, cos * dpr, tx, ty];
+}
+
+/** Axis-aligned bounds of `r` turned `rotate` radians around its center. */
+export function turnedBounds(r: Rect, rotate: number): Rect {
+  const cos = Math.abs(Math.cos(rotate));
+  const sin = Math.abs(Math.sin(rotate));
+  const w = cos * r.w + sin * r.h;
+  const h = sin * r.w + cos * r.h;
+  return { x: r.x + (r.w - w) / 2, y: r.y + (r.h - h) / 2, w, h };
+}
+
+export const overlaps = (a: Rect, b: Rect) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;

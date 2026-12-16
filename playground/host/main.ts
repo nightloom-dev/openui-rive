@@ -1,7 +1,9 @@
-// Host page for e2e AC-9: the web host (src/modules/web) draws contract scenes; window.hostPage drives it.
+// Host page for e2e AC-9, AC-11, AC-19: the web host (src/modules/web) draws contract scenes; window.hostPage drives it.
 import type { Rect } from '../../src/contracts';
 import { scenes, streamFrames } from '../../src/contracts/fixtures';
+import { createCore } from '../../src/index';
 import { createHost } from '../../src/modules/web';
+import { replays } from '../replays';
 import { countColor, snapshot, type RGB } from '../probe/pixels.ts';
 import { getRive } from '../probe/rive.ts';
 import buttonUrl from '../probe/gen/button.riv?url';
@@ -10,9 +12,10 @@ const canvas = document.querySelector<HTMLCanvasElement>('#stage')!;
 
 async function main() {
   const rive = await getRive();
-  const kit = new URLSearchParams(location.search).get('kit') ?? buttonUrl;
-  const file = await rive.load(new Uint8Array(await (await fetch(kit)).arrayBuffer()));
-  const host = createHost(canvas, { rive, file });
+  // ?kit=<url of .riv> (default the kitgen Button), ?height=<viewport CSS px> (default the scene height)
+  const q = new URLSearchParams(location.search);
+  const file = await rive.load(new Uint8Array(await (await fetch(q.get('kit') ?? buttonUrl)).arrayBuffer()));
+  const host = createHost(canvas, { rive, file, height: Number(q.get('height')) || undefined });
   // Draw `frames` frames of 1/60 s now and read pixels in the same task (the WebGL buffer is not preserved).
   // Per rect (device px): painted = opaque pixels, plus the count of each colour asked for.
   const shot = (rects: Rect[], colors: RGB[] = [], frames = 60) => {
@@ -20,7 +23,7 @@ async function main() {
     const img = snapshot(canvas);
     return rects.map((r) => ({ painted: countColor(img, r, [0, 0, 0], 255), colors: colors.map((c) => countColor(img, r, c)) }));
   };
-  return { host, canvas, scenes, streamFrames, shot };
+  return { host, canvas, scenes, streamFrames, shot, createCore, replays };
 }
 
 declare global {
