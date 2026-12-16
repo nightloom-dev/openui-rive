@@ -1,5 +1,14 @@
 import type { ComponentFn, Ctx, El, Len, VNode } from '../types';
 
+/** Значение пропса как массив: одиночное — в массив из одного, undefined — пустой. */
+export const asArray = (v: unknown): unknown[] => (Array.isArray(v) ? v : v === undefined ? [] : [v]);
+/** Элементы-«данные» заданного typeName из пропса (остальное пропускается). */
+export const elsOf = (v: unknown, typeName: string): El[] =>
+  asArray(v).filter((x): x is El => typeof x === 'object' && x !== null && (x as El).typeName === typeName);
+export const divider = (id: string): VNode => ({ id, primitive: 'Divider', props: { tone: 'neutral' }, style: { h: '1px' } });
+/** Текстовая ячейка равной колонки. */
+export const cell = (id: string, style: string, text: string): VNode => ({ ...textLeaf(id, style, text), style: { grow: 1, w: 0 } });
+
 /** Строка из пропса; на неполных данных стрима — пустая. */
 export const str = (v: unknown): string => (typeof v === 'string' ? v : '');
 

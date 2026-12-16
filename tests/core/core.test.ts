@@ -44,7 +44,9 @@ vi.mock('../../src/modules/core/components/index', async (orig) => {
     const f = ctx.field(el, String(el.props.name));
     return { id: '', primitive: 'Slider', role: 'slider', props: { value: String(f.value) }, on: { change: (v) => f.set(v) } };
   };
-  return { ...m, renderElement: (el: El, ctx: Ctx) => m.renderElement(el, ctx, { ...m.registry, Slider }) };
+  // Separator исключён намеренно: тест Fallback («компонент есть в спеке, но не в реестре») не должен зависеть от того, какие компоненты уже реализованы
+  const registry = Object.fromEntries(Object.entries(m.registry).filter(([k]) => k !== 'Separator'));
+  return { ...m, renderElement: (el: El, ctx: Ctx) => m.renderElement(el, ctx, { ...registry, Slider }) };
 });
 
 afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
