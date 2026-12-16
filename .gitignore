@@ -1,0 +1,21 @@
+node_modules
+target/
+dist/
+dist-lib/
+.tmp/
+test-results/
+playwright-report/
+__pycache__/
+
+# Local secrets (LLM API keys, etc.) — never commit
+.env
+.env.*
+!.env.example
+tests/conformance/report.json.lock
+.vitest/
+
+# Local GPU benchmark output: Studio badges read this file when present
+playground/bench/report.json
+
+# Wrangler (proxy/) state
+.wrangler/
