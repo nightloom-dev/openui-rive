@@ -1,0 +1,24 @@
+{
+  "width": 480,
+  "height": 600,
+  "nodes": [
+    {"key":"root","primitive":"Surface","rect":{"x":0,"y":0,"w":480,"h":600},"z":0,"props":{"variant":"card","tone":"neutral"}},
+    {"key":"title/0","primitive":"Text","rect":{"x":24,"y":24,"w":432,"h":32},"z":1,"props":{"text":"Create account","style":"h2","tone":"neutral"}},
+    {"key":"title/1","primitive":"Text","rect":{"x":24,"y":68,"w":432,"h":20},"z":1,"props":{"text":"Tell us a bit about yourself.","style":"body","tone":"neutral"}},
+    {"key":"nameField/label","primitive":"Text","rect":{"x":24,"y":104,"w":432,"h":18},"z":1,"props":{"text":"Name","style":"label","tone":"neutral"}},
+    {"key":"nameInput","primitive":"Input","rect":{"x":24,"y":128,"w":432,"h":40},"z":1,"role":"input","label":"Name","props":{"text":"Ada","placeholder":"Your name","caret":3,"invalid":false,"multiline":false}},
+    {"key":"emailField/label","primitive":"Text","rect":{"x":24,"y":180,"w":432,"h":18},"z":1,"props":{"text":"Email","style":"label","tone":"neutral"}},
+    {"key":"emailInput","primitive":"Input","rect":{"x":24,"y":204,"w":432,"h":40},"z":1,"role":"input","label":"Email","props":{"text":"ada@","placeholder":"you@example.com","caret":4,"invalid":true,"multiline":false}},
+    {"key":"emailField/error","primitive":"Text","rect":{"x":24,"y":248,"w":432,"h":16},"z":1,"props":{"text":"Enter a valid email","style":"caption","tone":"negative"}},
+    {"key":"volumeField/label","primitive":"Text","rect":{"x":24,"y":276,"w":432,"h":18},"z":1,"props":{"text":"Volume","style":"label","tone":"neutral"}},
+    {"key":"volumeSlider","primitive":"Slider","rect":{"x":24,"y":300,"w":432,"h":32},"z":1,"role":"slider","label":"Volume","props":{"value":0.4,"label":"Volume"}},
+    {"key":"planField/label","primitive":"Text","rect":{"x":24,"y":344,"w":432,"h":18},"z":1,"props":{"text":"Plan","style":"label","tone":"neutral"}},
+    {"key":"planSelect","primitive":"Select","rect":{"x":24,"y":368,"w":432,"h":40},"z":1,"role":"select","label":"Plan","props":{"label":"Pro","open":false}},
+    {"key":"terms","primitive":"Toggle","rect":{"x":24,"y":420,"w":432,"h":24},"z":1,"role":"toggle","label":"I agree to the terms","props":{"checked":true,"kind":"checkbox","label":"I agree to the terms"}},
+    {"key":"notify","primitive":"Toggle","rect":{"x":24,"y":456,"w":432,"h":24},"z":1,"role":"toggle","label":"Email me updates","props":{"checked":false,"kind":"switch","label":"Email me updates"}},
+    {"key":"progress","primitive":"Progress","rect":{"x":24,"y":496,"w":432,"h":8},"z":1,"props":{"value":0.6}},
+    {"key":"divider","primitive":"Divider","rect":{"x":24,"y":520,"w":432,"h":1},"z":1,"props":{"tone":"neutral"}},
+    {"key":"buttons/cancel","primitive":"Button","rect":{"x":236,"y":536,"w":100,"h":40},"z":1,"role":"button","label":"Cancel","props":{"label":"Cancel","variant":"secondary"}},
+    {"key":"buttons/submit","primitive":"Button","rect":{"x":348,"y":536,"w":108,"h":40},"z":1,"role":"button","label":"Submit","props":{"label":"Submit","variant":"primary"}}
+  ]
+}
