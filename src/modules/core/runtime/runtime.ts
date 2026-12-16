@@ -21,16 +21,20 @@ export interface Runtime {
   dispose(): void;
 }
 
-const toError = ({ code, statementId, message }: CoreError): CoreError => ({ code, statementId, message });
-
 export function createRuntime({ spec, tools, functions, onAction }: RuntimeOptions): Runtime {
+  let errors: CoreError[] = [];
   const rt = createRendererRuntime({
     library: makeLibrary(spec, functions),
     toolProvider: () => tools,
-    callbacks: () => ({ onAction }),
+    callbacks: () => ({
+      onAction,
+      // сырые поля lang-core (source, component, path, hint) наружу не отдаём
+      onError: (list) => {
+        errors = list.map(({ code, statementId, message }) => ({ code, statementId, message }));
+      },
+    }),
   });
   let mounted = false;
-  const unsubs = new Set<() => void>();
   let last: ReturnType<typeof rt.render> | null = null;
   return {
     draw(text, streaming) {
@@ -45,21 +49,12 @@ export function createRuntime({ spec, tools, functions, onAction }: RuntimeOptio
       return { root: last.tree.root as El | null, view: last.view };
     },
     parseResult: () => rt.getParseResult(),
-    errors: () => [...(rt.getParseResult()?.meta.errors ?? []), ...(last?.tree.queryErrors ?? [])].map(toError),
+    // Последний список из callbacks.onError (разбор, runtime-error, ошибки запросов); `[]`, когда ушли.
+    errors: () => errors,
     // ponytail: снимок store целиком, фильтр по `$`; ключи форм (без `$`) не отдаём.
     state: () => Object.fromEntries(Object.entries(last?.view.store.getSnapshot() ?? {}).filter(([k]) => k.startsWith('$'))),
-    subscribe(cb) {
-      const off = rt.subscribe(cb);
-      unsubs.add(off);
-      return () => {
-        unsubs.delete(off);
-        off();
-      };
-    },
-    dispose() {
-      unsubs.forEach((off) => off());
-      unsubs.clear();
-      rt.unmount();
-    },
+    subscribe: (cb) => rt.subscribe(cb),
+    // После dispose рантайм одноразовый: unmount снимает подписки и менеджер запросов, draw больше не звать.
+    dispose: () => rt.unmount(),
   };
 }
