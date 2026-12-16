@@ -210,7 +210,21 @@ describe('layoutScene', () => {
       expect(n.rect.h).toBe(2);
       expect(n.rect.x + n.rect.w / 2).toBeCloseTo(100, 1);
       expect(n.rect.y + n.rect.h / 2).toBeCloseTo(50, 2);
-      expect(n.rotate).toBe(-0.46);
+      expect(n.rotate).toBe(-0.4636);
+    });
+
+    it('отрезок >= 300 px: концы из rect и rotate совпадают с точками < 0.1 px', () => {
+      const W = 400, H = 300;
+      for (const [a, b] of [[[0, 0], [1, 1]], [[0.03, 0.9], [0.97, 0.12]], [[0, 0.5], [0.77, 0.11]]] as const) {
+        const n = find(run(parent([seg([a[0], a[1], b[0], b[1]])], { w: `${W}px`, h: `${H}px` }), W).scene, 'root/s');
+        expect(n.rect.w).toBeGreaterThanOrEqual(300);
+        const cx = n.rect.x + n.rect.w / 2, cy = n.rect.y + n.rect.h / 2;
+        const dx = (n.rect.w / 2) * Math.cos(n.rotate!), dy = (n.rect.w / 2) * Math.sin(n.rotate!);
+        expect(Math.abs(cx - dx - a[0] * W)).toBeLessThan(0.1);
+        expect(Math.abs(cy - dy - a[1] * H)).toBeLessThan(0.1);
+        expect(Math.abs(cx + dx - b[0] * W)).toBeLessThan(0.1);
+        expect(Math.abs(cy + dy - b[1] * H)).toBeLessThan(0.1);
+      }
     });
 
     it('горизонтальный, вертикальный, нулевой отрезок; style.h', () => {

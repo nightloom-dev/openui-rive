@@ -107,7 +107,7 @@ export function layoutScene(root: VNode | null, width: number, kit: Kit): { scen
         seen.add(key);
         const node: SceneNode = { key, primitive: v.primitive, rect: { x: r2(x), y: r2(yy), w: r2(w), h: r2(h) }, z, props: v.props ?? {} };
         if (clip) node.clip = clip;
-        if (rotate !== undefined) node.rotate = r2(rotate);
+        if (rotate !== undefined) node.rotate = Math.round(rotate * 1e4) / 1e4; // 0.0001: при 0.01 конец длинного отрезка уезжает на px
         if (v.role) node.role = v.role;
         if (v.label !== undefined) node.label = v.label;
         nodes.push(node);
