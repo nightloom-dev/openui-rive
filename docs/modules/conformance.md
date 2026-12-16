@@ -17,7 +17,7 @@
 ## Зависит от
 
 core (тесты склеивают модули); фикстуры `tests/conformance/fixtures/1.0/` — копия `thesysdev/openui` на
-зафиксированном коммите (`SOURCE.md` рядом, R-8).
+зафиксированном коммите (`tests/conformance/fixtures/SOURCE.md`, R-8).
 
 ## Заметки для воркера
 

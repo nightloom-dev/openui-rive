@@ -1,4 +1,4 @@
-# Проба lang-core 1.3 (AC-0.2, черновик для contracts/lang-core.md)
+# Контракт внешнего API: `@openuidev/lang-core` 1.3 (проба AC-0.2)
 
 Всё ниже проверено `tests/core/probe-lang-core.test.ts`. Эталон — клон thesysdev/openui, коммит в
 `tests/conformance/fixtures/SOURCE.md`. Не проверено помечено «?».
@@ -44,7 +44,7 @@
 `/(\w+)\??: \$binding</g` (`Input.value`, `Select.value`).
 
 ## Сигнатуры основного входа
-- `createStore(): Store` (`get/set/getSnapshot/initialize`)
+- `createStore(): Store` (`get/set/subscribe/getSnapshot/initialize/dispose`)
 - `evaluate(node: ASTNode, ctx: EvaluationContext, schemaCtx?): unknown`
 - `evaluateRoot(result: Pick<ParseResult,"root"|"rootExpression">, evalCtx: EvalContext): ElementNode | null`
 - `createQueryManager(toolProvider: ToolProvider | null): QueryManager`
@@ -105,3 +105,12 @@ zod нет; тест импортирует `zod/v4` (peer lang-core) тольк
 ## Открытое
 - Позиции слотов — только своим переразбором (не API); стабильность между версиями lang-core — ?.
 - `Form`/`formState` в `triggerAction`: проверено эталоном upstream, у нас не гоняли — ?.
+- postinstall хранит в `telemetry.json` постоянный случайный id установки (UUID) и шлёт его как `distinctId`.
+  В CI телеметрия отключена (`DO_NOT_TRACK=1` в workflow).
+
+## Стандартная библиотека (`spec/openui-library.json`)
+`openuiLibrary` из `@openuidev/react-ui` 0.20.6, root `Stack`, **82 компонента** (`npm run gen-spec`). Формат файла:
+`{ root, components: {Имя: {signature, description}}, componentGroups, schema }`; `schema` — `LibraryJSONSchema`
+(в `$defs` ещё `ActionExpression`). Группы: Layout — 10; Content — 11; Tables — 3; Charts (2D) — 6; Charts (1D) — 4; Charts (Scatter) — 3; Forms — 19; Buttons — 3; Data Display — 6; Cards — 17.
+
+Card, CardHeader, TextContent, MarkDownRenderer, Callout, TextCallout, Image, ImageBlock, ImageGallery, CodeBlock, InlineHeader, Table, Col, EditableTable, BarChart, LineChart, AreaChart, RadarChart, HorizontalBarChart, Series, PieChart, RadialChart, SingleStackedBarChart, Slice, ScatterChart, ScatterSeries, Point, Form, FormControl, Label, Input, TextArea, Select, SelectItem, DatePicker, Slider, CheckBoxGroup, CheckBoxItem, RadioGroup, RadioItem, SwitchGroup, SwitchItem, ChipItem, Chips, OptionCard, OptionCards, Button, Buttons, IconButton, Stack, Tabs, TabItem, Accordion, AccordionItem, Steps, StepsItem, Carousel, Separator, TagBlock, Tag, Icon, EntityList, ListBlock, ListItem, Text, BoldText, IconText, ImageText, ImageTextLarge, MetricIndicatorInline, MetricIndicatorWithStrikethrough, SnippetCardItem, SnippetCardBlock, OverviewCardItem, OverviewCardBlock, ContextCardItem, ContextCardBlock, CompositeCardItem, CompositeCardBlock, VisualCardItem, VisualCardBlock, Modal.

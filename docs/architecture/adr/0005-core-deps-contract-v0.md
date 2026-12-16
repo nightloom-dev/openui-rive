@@ -42,7 +42,7 @@ SPEC §4.1 задаёт типы контракта, но в нём нет сп�
 ставится npm сам), `yoga-layout` ^3, `marked` ^18 (только lexer).
 
 Контракт v0 заморожен 2026-12-16 на коммите 6ac173d. Значения `tone` — из `kits/KIT.md`: `neutral`, `accent`,
-`success`, `warning`, `danger`.
+`positive`, `negative`, `warning`.
 
 ## Последствия
 

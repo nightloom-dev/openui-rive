@@ -32,8 +32,9 @@ dev-сервер, статическая сборка песочницы и сб
 - npm-скрипты: `dev` (vite), `build` (`tsc --noEmit && vite build` → `dist/`), `build:lib`
   (`vite build --mode lib` → `dist-lib/`, entry `src/index.ts`; типы и `exports` — N13), `preview`,
   `conformance` (`vitest run tests/conformance`), `bench` (`BENCH=1 vitest run bench`: файлы `*bench*.test.ts`,
-  строгие пороги только при `BENCH=1`, R-18), `kit-lint` и `record` (`node scripts/<имя>.ts` — Node 24 исполняет
-  TS сам; в таких скриптах импорты с расширением `.ts` и только стираемый синтаксис), `gen-spec`.
+  строгие пороги только при `BENCH=1`, R-18), `kit-lint` (`node kits/kit-lint.ts`) и `record` (`node src/modules/llm/record.ts`)
+  — Node 24 исполняет TS сам, в таких скриптах импорты с `.ts` и только стираемый синтаксис; `gen-spec`
+  (`bash spec/gen-spec.sh`). В `scripts/` их не кладём: `verify` закрывает каталог веткам воркеров (A-6).
 - `scripts/verify`: шаг `build` = `npm run build`; шаг `kits` = `npm run kit-lint`, когда есть `kits/*.riv`.
 - Playwright: `webServer` поднимает `npm run dev` на порту, вычисленном из пути worktree (параллельные verify
   не делят сервер); Chromium с флагами SwiftShader для WebGL2 в headless.

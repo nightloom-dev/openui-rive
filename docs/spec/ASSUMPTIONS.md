@@ -8,7 +8,7 @@
 | A-1 | PHASE0 §3: контракт мержится после approve второго лида; режим хакатона — не ждать | Контракт v0 (ADR-0005) смержен в `main` черновиком до approve unwinned; approve получен 2026-12-16 на 6ac173d, контракт заморожен | M0 | open |
 | A-2 | SPEC §5.5: призрак «с ключом этого имени», реальный узел «с тем же префиксом» — смена примитива под одним ключом не описана | Призрак ссылки `x` — ключ `x/~ghost`; один ключ — один примитив на весь стрим, хосту хватает diff по ключам | M0 | open |
 | A-3 | SPEC §4.1: `rotate` без направления и точки вращения | Радианы по часовой (ось y вниз), вокруг центра `rect` | M0 | open |
-| A-4 | SPEC §4.3: значения enum `tone` не заданы | `neutral`, `accent`, `success`, `warning`, `danger` — зафиксировано в `kits/KIT.md` v0 (unwinned), сцены приведены | M0 | open |
+| A-4 | SPEC §4.3: значения enum `tone` не заданы | `neutral`, `accent`, `positive`, `negative`, `warning` — зафиксировано в `kits/KIT.md` v0 (unwinned, e7d313f), сцены совпадают | M0 | open |
 | A-5 | SPEC §4.1: `Kit.measure(style, …)` — набор значений `style` не задан | `Text.style` (h1…code) или имя примитива с текстом (`Button`, `Input`, `Tag`…) | M0 | open |
 | A-6 | PHASE0 §1, OWNERS: `scripts/gen-spec.sh`, `scripts/kit-lint.ts`, `scripts/record.ts`, но `verify` закрывает `scripts/` веткам воркеров | Скрипты лежат у модулей: `spec/gen-spec.sh`, `kits/kit-lint.ts`, `src/modules/llm/record.ts`; npm-скрипты указывают туда; строки `scripts/*` в OWNERS не используются | M0 | open |
 | A-7 | SPEC §4.2: кит «не сообщает свой размер», но Core нужны размеры текста и примитивов | `Kit.measure` возвращает размер только текста в стиле; отступы и собственные размеры примитивов задаёт Core в единицах `Tokens.space` | M0 | open |

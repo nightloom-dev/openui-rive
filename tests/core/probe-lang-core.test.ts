@@ -1,5 +1,5 @@
 // Проба L1p (AC-0.2): что даёт @openuidev/lang-core 1.3 без фреймворка. Примеры из
-// docs/modules/lang-core-probe.md взяты отсюда. Эталон: lang-core/src/__tests__/conformance*.test.ts
+// docs/architecture/contracts/lang-core.md взяты отсюда. Эталон: lang-core/src/__tests__/conformance*.test.ts
 // и runtime/renderer/__tests__/{headless,conformance.interactions}.ts в thesysdev/openui.
 // zod здесь НЕ импортируется нигде, кроме теста «zod» (проверка z.fromJSONSchema для ADR).
 import fs from 'node:fs';

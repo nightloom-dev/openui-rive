@@ -35,14 +35,24 @@ export interface VNode {
   primitive?: Primitive;
   props?: Props;
   style?: VStyle;
-  /** Лист с текстом: размер даёт `Kit.measure(style, text, maxWidth)`. */
+  /** Лист с текстом: размер даёт `Kit.measure(style, text, maxWidth)`. У узла с детьми игнорируется. */
   text?: { style: string; text: string };
   role?: Role;
   label?: string;
   /** Обрезать потомков по своему rect (скролл-контейнер, модалка). */
   clip?: boolean;
+  /** Обработчики событий; работают только у узла с `primitive` (ключ события — ключ узла сцены). */
   on?: Handlers;
   children?: VNode[];
+  /**
+   * Отрезок между точками в долях rect родителя (0..1), вне потока: раскладка считает rect (длина × `style.h`)
+   * с центром в середине отрезка и `rotate`. Для Segment.
+   */
+  line?: [x1: number, y1: number, x2: number, y2: number];
+  /** Центр узла в долях rect родителя (0..1), вне потока; размер — `style.w`/`style.h`. Для Dot и подписей графика. */
+  at?: [x: number, y: number];
+  /** Поверх всей сцены: позиция от корня, а не от родителя, z выше остальных, clip предков не действует. Для Modal. */
+  overlay?: boolean;
   /**
    * Начало нового префикса ключа — `componentId` элемента, отрисовавшего узел. Ставит рендер элементов,
    * компоненты его не трогают. Ключ узла сцены: `owner` у корня компонента, `owner/id/id…` у потомков.

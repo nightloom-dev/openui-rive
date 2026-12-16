@@ -10,6 +10,9 @@ permissions:
 concurrency:
   group: pages
   cancel-in-progress: true
+# postinstall @openuidev/lang-core шлёт телеметрию установки (хеш origin, версии) — в CI отключено.
+env:
+  DO_NOT_TRACK: 1
 jobs:
   deploy:
     # Пока репо приватный и Pages не включён (до freeze, R-4), пуш в main деплой пропускает; ручной запуск — всегда.
