@@ -34,6 +34,7 @@ const byLabel = (s: Scene, label: string) => s.nodes.find((n) => n.label === lab
 const input = (c: ReturnType<typeof createCore>, label: string) => byLabel(c.layout(400), label);
 const done = (program = T1) => { const c = createCore(); c.reset(program); return c; };
 const click = (c: ReturnType<typeof createCore>, label: string) => c.dispatch({ type: 'click', key: byLabel(c.layout(400), label).key });
+const flush = async () => { for (let i = 0; i < 30; i++) await Promise.resolve(); };
 const fixtureLib = JSON.parse(fs.readFileSync(path.resolve(import.meta.dirname, '../conformance/fixtures/1.0/library.json'), 'utf8')) as unknown;
 
 // Slider в registry пока нет: тестовый компонент, чтобы проверить маршрут change -> on.change
@@ -219,6 +220,11 @@ describe('createCore', () => {
     expect(wake).toHaveBeenCalledTimes(1);
     c.dispatch({ type: 'blur', key });
     expect(c.focusedKey()).toBeNull();
+    c.dispatch({ type: 'focus', key });
+    c.dispatch({ type: 'blur', key: 'чужой' });
+    expect(c.focusedKey()).toBe(key); // blur по чужому ключу фокус не снимает
+    c.reset(T1);
+    expect(c.focusedKey()).toBeNull();
     for (const type of ['click', 'focus', 'blur'] as const) expect(() => c.dispatch({ type, key: 'нет/такого' })).not.toThrow();
     expect(() => c.dispatch({ type: 'input', key: 'нет', value: 'x', caret: 0 })).not.toThrow();
     expect(() => c.dispatch({ type: 'change', key: 'нет', value: 1 })).not.toThrow();
@@ -260,11 +266,27 @@ describe('createCore', () => {
     expect(d.layout(400).nodes.map((n) => n.props.text)).toEqual(['A', 'C']);
     // текст кончался посреди statement: дописывание продолжает строку
     const e = createCore();
-    e.push('root = Stack([TextContent("A")');
+    e.push('root = Stack([a])\na = TextCon');
     e.applyPatch('', true);
-    e.push('])\n');
+    e.push('tent("A")\n');
     e.end();
     expect(e.layout(400).nodes.map((n) => n.props.text)).toEqual(['A']);
+  });
+
+  it('отказ действия: [] до end(), runtime-error после, onChange, reset чистит', async () => {
+    const c = createCore();
+    c.push('root = Stack([Button("Go", "x")])\n');
+    const wake = vi.fn();
+    c.onChange(wake);
+    c.dispatch({ type: 'click', key: byLabel(c.layout(400), 'Go').key });
+    wake.mockClear();
+    await flush();
+    expect(wake).toHaveBeenCalled();
+    expect(c.errors()).toEqual([]);
+    c.end();
+    expect(c.errors().map((e) => e.code)).toEqual(['runtime-error']);
+    c.reset('root = Stack([TextContent("ok")])\n');
+    expect(c.errors()).toEqual([]);
   });
 
   it('reset: обработчики старой программы недоступны до layout()', () => {
@@ -297,11 +319,11 @@ describe('createCore', () => {
       expect(good).toHaveBeenCalledTimes(1);
       good.mockClear();
       expect(() => c.dispatch({ type: 'click', key })).not.toThrow();
-      await new Promise((r) => setTimeout(r, 10));
+      await flush();
       expect(c.state().$sel).toBe('b');
       expect(good).toHaveBeenCalled();
       c.dispatch({ type: 'click', key: save });
-      await new Promise((r) => setTimeout(r, 10));
+      await flush();
       expect(goodHost).toHaveBeenCalledTimes(1);
       c.end();
       expect(c.errors().map((e) => e.code)).not.toContain('runtime-error');
@@ -340,7 +362,7 @@ describe('createCore', () => {
     const c = createCore({ tools: boom });
     c.push('$r = Query("boom", {}, {})\nroot = Stack([TextContent("x")])\n');
     c.layout(400);
-    await new Promise((r) => setTimeout(r, 0));
+    await flush();
     c.layout(400);
     expect(c.errors()).toEqual([]);
     c.end();
