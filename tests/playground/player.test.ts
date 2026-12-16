@@ -24,13 +24,31 @@ test('every replay builds a non-empty scene in real Core', () => {
   }
 });
 
-test('recorded streams come first, q4-revenue on top, timed from the first chunk; the patch stream is left out', () => {
+test('recorded streams come first, q4-revenue on top, timed from the first chunk', () => {
   const names = replays.map((r) => r.name);
   expect(names.slice(0, 3)).toEqual(['q4-revenue', 'charts-heavy', 'probe']);
   expect(names).toContain('with-errors');
-  expect(names).not.toContain('q4-revenue-weekly');
   const lines = readFileSync('playground/streams/q4-revenue.jsonl', 'utf8').trim().split('\n').map((l) => JSON.parse(l) as { t: number; chunk: string });
   expect(replays[0]!.chunks).toEqual(lines.map((l) => ({ at: l.t - lines[0]!.t, text: l.chunk })));
+});
+
+test('q4-revenue-weekly plays as a patch on the recorded q4-revenue and changes the scene', () => {
+  const base = play('q4-revenue');
+  vi.advanceTimersByTime(replayDuration(base.r, 1));
+  const before = JSON.stringify(base.core.layout(720).nodes.map((n) => [n.key, n.props]));
+  const { r, core, end } = play('q4-revenue-weekly');
+  expect(r.base).toBe(replays[0]!.chunks.map((c) => c.text).join(''));
+  vi.advanceTimersByTime(replayDuration(r, 1));
+  expect(end).toHaveBeenCalledOnce();
+  expect(core.errors()).toEqual([]);
+  const after = JSON.stringify(core.layout(720).nodes.map((n) => [n.key, n.props]));
+  expect(after).not.toBe(before);
+});
+
+test('nodes-300 builds 300 items', () => {
+  const { r, core } = play('nodes-300');
+  vi.advanceTimersByTime(replayDuration(r, 1));
+  expect(core.layout(720).nodes.filter((n) => n.primitive === 'Text' || n.label?.startsWith('Item')).length).toBeGreaterThanOrEqual(300);
 });
 
 test('with-errors: error only after end, from core.errors()', () => {

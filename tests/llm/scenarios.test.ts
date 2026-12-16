@@ -74,10 +74,10 @@ describe('scenarios', () => {
 /** Feeds one recorded scenario file to a fresh Core; returns its errors. */
 function coreErrors(dir: string, f: string) {
   const s = SCENARIOS.find((x) => `${x.name}.jsonl` === f);
-  if (!s) throw new Error(`${f} is not a known scenario`);
+  if (!s && f !== 'probe.jsonl') throw new Error(`${f} is not a known scenario`);
   const chunksOf = (n: string) => readFileSync(join(dir, n), 'utf8').trim().split('\n').map((l) => (JSON.parse(l) as { chunk: string }).chunk);
   const core = createCore();
-  if (s.basedOn) {
+  if (s?.basedOn) {
     core.reset(jsonlText(readFileSync(join(dir, `${s.basedOn}.jsonl`), 'utf8')));
     chunksOf(f).forEach((c) => core.applyPatch(c, false));
     core.applyPatch('', true);
@@ -101,10 +101,12 @@ describe('recorded streams', () => {
     } finally { rmSync(dir, { recursive: true }); }
   });
 
-  // Runs on whatever is in playground/streams (probe.jsonl is a text mock); empty set passes until live recordings land.
-  it('every recorded scenario in playground/streams parses in Core without errors', () => {
+  // Every file in playground/streams: the 8 recorded scenarios (patches via applyPatch on their base) and probe.jsonl (a plain program).
+  it('every recorded stream in playground/streams parses in Core without errors', () => {
     const dir = 'playground/streams';
-    for (const f of readdirSync(dir).filter((x) => x.endsWith('.jsonl') && x !== 'probe.jsonl')) {
+    const files = readdirSync(dir).filter((x) => x.endsWith('.jsonl'));
+    expect(files.sort()).toEqual([...SCENARIOS.map((s) => `${s.name}.jsonl`), 'probe.jsonl'].sort());
+    for (const f of files) {
       expect(coreErrors(dir, f), f).toEqual([]);
     }
   });
