@@ -6,6 +6,7 @@ import type { SceneNode } from '../../src/contracts/index';
 import type { VNode } from '../../src/modules/core/types';
 
 const kit = stubKit();
+const r2 = (v: number) => Math.round(v * 100) / 100;
 const run = (root: VNode | null, width = 400, k = kit) => {
   const r = layoutScene(root, width, k);
   expect(sceneProblems(r.scene)).toEqual([]);
@@ -290,6 +291,53 @@ describe('layoutScene', () => {
       expect(t.clip).toEqual(body.rect);
       expect(find(scene, 'root/c/plain').clip).toEqual(find(scene, 'root/c').rect);
       expect(scene.nodes.map((n) => n.key).indexOf('root/c/m')).toBeLessThan(scene.nodes.map((n) => n.key).indexOf('root/c/plain'));
+    });
+
+    it('padding родителя, clip предка, поток и z у line/at', () => {
+      const c = box('c', { pad: '20px', gap: 1, w: '100px', h: '100px' }, { clip: true, children: [
+        { id: 'd', primitive: 'Dot', at: [1, 1], style: { w: '4px', h: '4px' } },
+        { id: 's', primitive: 'Segment', line: [0, 0, 1, 0] },
+        box('after', { h: '10px' }),
+      ] });
+      const { scene } = run(box('', { pad: '10px' }, { children: [c] }));
+      const cn = find(scene, 'root/c');
+      expect(find(scene, 'root/c/d').rect).toEqual({ x: 88, y: 88, w: 4, h: 4 });
+      expect(find(scene, 'root/c/s').rect).toEqual({ x: 30, y: 29, w: 60, h: 2 });
+      expect(find(scene, 'root/c/after').rect.y).toBe(30);
+      for (const k of ['d', 's']) {
+        expect(find(scene, `root/c/${k}`).clip).toEqual(cn.rect);
+        expect(find(scene, `root/c/${k}`).z).toBe(cn.z + 1);
+      }
+    });
+
+    it('один объект VNode дважды в дереве раскладывается по месту', () => {
+      const shared = box('x', { h: '10px' });
+      const { scene } = run(box('', undefined, { children: [box('a', { pad: '5px' }, { children: [shared] }), box('b', { pad: '20px' }, { children: [shared] })] }));
+      expect(find(scene, 'root/a/x').rect).toEqual({ x: 5, y: 5, w: 390, h: 10 });
+      expect(find(scene, 'root/b/x').rect.x).toBe(20);
+    });
+
+    it('вложенный overlay: z = OVERLAY_Z + текущий z', () => {
+      const menu = box('menu', undefined, { overlay: true });
+      const modal = box('modal', undefined, { overlay: true, children: [box('body', undefined, { children: [menu] })] });
+      const { scene } = run(box('', undefined, { children: [modal] }));
+      expect(scene.nodes.map((n) => [n.key, n.z])).toEqual([['root', 0], ['root/modal', 1001], ['root/modal/body', 1002], ['root/modal/body/menu', 2003]]);
+    });
+
+    it('узел с text и только вынесенными детьми остаётся измеряемым листом', () => {
+      const n = find(run(box('', undefined, { children: [
+        { id: 't', primitive: 'Text', text: { style: 'body', text: 'hi' }, children: [{ id: 'd', primitive: 'Dot', at: [0, 0] }] },
+      ] })).scene, 'root/t');
+      expect(n.rect.h).toBeCloseTo(16 * 1.4, 2);
+    });
+
+    it('at с text без style.w/h: размер из measure; с style.w/h — заданный', () => {
+      const m = kit.measure('body', 'label', Infinity);
+      const at = (style?: VNode['style']): VNode => ({ id: 'l', primitive: 'Text', at: [0.5, 0.5], text: { style: 'body', text: 'label' }, style });
+      const a = find(run(parent([at()]), 200).scene, 'root/l');
+      expect([a.rect.w, a.rect.h]).toEqual([r2(m.w), r2(m.h)]);
+      const b = find(run(parent([at({ w: '10px', h: '10px' })]), 200).scene, 'root/l');
+      expect([b.rect.w, b.rect.h]).toEqual([10, 10]);
     });
 
     it('overlay со style.absolute: позиция от корня сцены', () => {

@@ -62,13 +62,11 @@ export function layoutScene(root: VNode | null, width: number, kit: Kit): { scen
 
   const cache = new Map<string, { width: number; height: number }>();
   const created: YNode[] = [];
-  const ys = new Map<VNode, YNode>();
   const build = (v: VNode): YNode => {
     const n = Yoga.Node.create(config);
     created.push(n);
-    ys.set(v, n);
     if (v.style) applyStyle(n, v.style, kit.tokens.space);
-    if (v.text && !v.children?.length) { // measure только у листьев: Yoga падает на узле с measure и детьми
+    if (v.text && !v.children?.some((c) => !detached(c))) { // measure только у листьев: Yoga падает на узле с measure и детьми
       const { style, text } = v.text;
       n.setMeasureFunc((w, wm) => {
         const maxW = wm === MeasureMode.Undefined ? Infinity : w;
@@ -118,9 +116,12 @@ export function layoutScene(root: VNode | null, width: number, kit: Kit): { scen
         clip = clip ? intersect(clip, own) : own;
       }
       const cz = v.primitive ? z + 1 : z;
-      // content-box: rect без padding; от него считаются доли line/at
-      const pl = y.getComputedPadding(Edge.Left), pt = y.getComputedPadding(Edge.Top);
-      const cb = { x: x + pl, y: yy + pt, w: w - pl - y.getComputedPadding(Edge.Right), h: h - pt - y.getComputedPadding(Edge.Bottom) };
+      // content-box: rect без padding; от него считаются доли line/at (лениво: вызовы в wasm дорогие)
+      const contentBox = () => {
+        const pl = y.getComputedPadding(Edge.Left), pt = y.getComputedPadding(Edge.Top);
+        return { x: x + pl, y: yy + pt, w: w - pl - y.getComputedPadding(Edge.Right), h: h - pt - y.getComputedPadding(Edge.Bottom) };
+      };
+      let yi = 0;
       v.children?.forEach((c) => {
         if (c.overlay) {
           const wrap = Yoga.Node.create(config);
@@ -131,9 +132,12 @@ export function layoutScene(root: VNode | null, width: number, kit: Kit): { scen
           const yc = build(oc);
           wrap.insertChild(yc, 0);
           wrap.calculateLayout(width, sceneH);
-          walk(oc, yc, 0, 0, prefix, OVERLAY_Z);
+          walk(oc, yc, 0, 0, prefix, OVERLAY_Z + cz);
         } else if (c.line || c.at) {
-          const sp = kit.tokens.space;
+          const cb = contentBox();
+          // подпись без style.w/h: размер даёт measure, иначе 1 единица
+          const m = c.text && !c.children?.some((k) => !detached(k)) ? kit.measure(c.text.style, c.text.text, Infinity) : undefined;
+          const dw = m?.w ?? kit.tokens.space, dh = m?.h ?? kit.tokens.space;
           let cw: number, ch: number, cx: number, cy: number, rot: number | undefined;
           if (c.line) {
             const [x1, y1, x2, y2] = c.line.map((f, i) => (i % 2 ? cb.y + f * cb.h : cb.x + f * cb.w)) as [number, number, number, number];
@@ -146,7 +150,7 @@ export function layoutScene(root: VNode | null, width: number, kit: Kit): { scen
           } else {
             const [fx, fy] = c.at!;
             if (![fx, fy].every(Number.isFinite)) return;
-            cw = len(c.style?.w, cb.w, sp); ch = len(c.style?.h, cb.h, sp);
+            cw = len(c.style?.w, cb.w, dw); ch = len(c.style?.h, cb.h, dh);
             cx = cb.x + fx * cb.w - cw / 2; cy = cb.y + fy * cb.h - ch / 2;
           }
           const dc = { ...c, style: { ...c.style, absolute: undefined, grow: undefined } };
@@ -154,7 +158,7 @@ export function layoutScene(root: VNode | null, width: number, kit: Kit): { scen
           yc.setWidth(cw); yc.setHeight(ch);
           yc.calculateLayout(cw, ch);
           walk(dc, yc, cx, cy, prefix, cz, clip, rot);
-        } else walk(c, ys.get(c)!, x, yy, prefix, cz, clip);
+        } else walk(c, y.getChild(yi++), x, yy, prefix, cz, clip);
       });
     };
     walk(root, yroot, 0, 0, 'root', 0);
