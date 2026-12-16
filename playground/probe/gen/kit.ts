@@ -38,6 +38,20 @@ async function main() {
         else throw new Error(`${name}.${prop}: ${t}`);
         return frame(view.step(SETTLE));
       },
+      /** A VM property's current value (hover and pressed are written by the artboard's pointer listeners). */
+      get(prop: string) {
+        const t = types[prop];
+        if (t === 'enumType') return vmi.enum(prop).value;
+        if (t === 'string') return vmi.string(prop).value;
+        if (t === 'number') return vmi.number(prop).value;
+        if (t === 'boolean') return vmi.boolean(prop).value;
+        throw new Error(`${name}.${prop}: ${t}`);
+      },
+      /** A pointer event at (x, y) in artboard coordinates, sent to the SM as a host does (SPEC §6.2), then settles. */
+      pointer(event: 'pointerMove' | 'pointerDown' | 'pointerUp', x: number, y: number) {
+        sm[event](x, y, 0);
+        return frame(view.step(SETTLE));
+      },
       fire(trigger: string, frames: number) {
         vmi.trigger(trigger).trigger();
         return frame(view.step(frames));

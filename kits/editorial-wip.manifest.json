@@ -95,6 +95,108 @@
         "exit": "trigger"
       },
       "sm": "SM"
+    },
+    "Button": {
+      "vm": "ButtonVM",
+      "props": {
+        "label": "string",
+        "variant": "enum",
+        "hover": "boolean",
+        "pressed": "boolean",
+        "focused": "boolean",
+        "disabled": "boolean",
+        "enter": "trigger",
+        "exit": "trigger"
+      },
+      "sm": "SM"
+    },
+    "Input": {
+      "vm": "InputVM",
+      "props": {
+        "text": "string",
+        "placeholder": "string",
+        "caret": "number",
+        "invalid": "boolean",
+        "multiline": "boolean",
+        "hover": "boolean",
+        "pressed": "boolean",
+        "focused": "boolean",
+        "disabled": "boolean",
+        "enter": "trigger",
+        "exit": "trigger"
+      },
+      "sm": "SM"
+    },
+    "Toggle": {
+      "vm": "ToggleVM",
+      "props": {
+        "checked": "boolean",
+        "kind": "enum",
+        "label": "string",
+        "hover": "boolean",
+        "pressed": "boolean",
+        "focused": "boolean",
+        "disabled": "boolean",
+        "enter": "trigger",
+        "exit": "trigger"
+      },
+      "sm": "SM"
+    },
+    "Slider": {
+      "vm": "SliderVM",
+      "props": {
+        "value": "number",
+        "label": "string",
+        "hover": "boolean",
+        "pressed": "boolean",
+        "focused": "boolean",
+        "disabled": "boolean",
+        "enter": "trigger",
+        "exit": "trigger"
+      },
+      "sm": "SM"
+    },
+    "Select": {
+      "vm": "SelectVM",
+      "props": {
+        "label": "string",
+        "open": "boolean",
+        "hover": "boolean",
+        "pressed": "boolean",
+        "focused": "boolean",
+        "disabled": "boolean",
+        "enter": "trigger",
+        "exit": "trigger"
+      },
+      "sm": "SM"
+    },
+    "MenuItem": {
+      "vm": "MenuItemVM",
+      "props": {
+        "label": "string",
+        "selected": "boolean",
+        "hover": "boolean",
+        "pressed": "boolean",
+        "focused": "boolean",
+        "disabled": "boolean",
+        "enter": "trigger",
+        "exit": "trigger"
+      },
+      "sm": "SM"
+    },
+    "Tab": {
+      "vm": "TabVM",
+      "props": {
+        "label": "string",
+        "active": "boolean",
+        "hover": "boolean",
+        "pressed": "boolean",
+        "focused": "boolean",
+        "disabled": "boolean",
+        "enter": "trigger",
+        "exit": "trigger"
+      },
+      "sm": "SM"
     }
   },
   "tokens": {
