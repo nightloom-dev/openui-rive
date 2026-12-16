@@ -1,8 +1,11 @@
 // Проба Y1 (AC-0.3): раскладка Yoga на карточках с measure-callback. Без DOM и node:-импортов.
-// Инициализация WASM: `loadYoga()` из 'yoga-layout/load' (WASM встроен base64, без top-level await и fetch) —
-// работает одинаково в Node (vitest) и в браузере через Vite. Экземпляр кешируется в модуле.
-import { loadYoga, Edge, FlexDirection, Wrap, Gutter, MeasureMode } from 'yoga-layout/load';
-import type { Node, Yoga } from 'yoga-layout/load';
+// Инициализация WASM: `import Yoga from 'yoga-layout'` (WASM встроен base64, без fetch; пакет делает top-level
+// await сам) — одинаково в Node (vitest) и в браузере через Vite. 'yoga-layout/load' не берём: dependency-cruiser
+// (verify:arch) не резолвит этот subpath exports.
+import Yoga, { Edge, FlexDirection, Wrap, Gutter, MeasureMode } from 'yoga-layout';
+import type { Node } from 'yoga-layout';
+
+type YogaApi = typeof Yoga;
 
 export interface YogaProbeResult {
   medianMs: number;
@@ -16,8 +19,6 @@ const CARD_WIDTH = 120;
 const CHAR_WIDTH = 7; // допущение SPEC §5.4: оценка текста по длине строки
 const LINE_HEIGHT = 18;
 
-let yoga: Promise<Yoga> | undefined;
-
 function textSize(text: string, maxWidth: number): { width: number; height: number } {
   const full = text.length * CHAR_WIDTH;
   const width = Math.min(full, maxWidth);
@@ -26,7 +27,7 @@ function textSize(text: string, maxWidth: number): { width: number; height: numb
 }
 
 /** Корень (wrap-строка) + карточки с двумя текстовыми узлами; всего `nodes` узлов вместе с корнем. */
-export function buildTree(y: Yoga, nodes: number, onMeasure: () => void): Node {
+export function buildTree(y: YogaApi, nodes: number, onMeasure: () => void): Node {
   const root = y.Node.create();
   root.setWidth(ROOT_WIDTH);
   root.setFlexDirection(FlexDirection.Row);
@@ -61,8 +62,8 @@ function countLaidOut(node: Node): number {
   return n;
 }
 
-export async function runYogaProbe({ nodes = 300, runs = 50 } = {}): Promise<YogaProbeResult> {
-  const y = await (yoga ??= loadYoga());
+export function runYogaProbe({ nodes = 300, runs = 50 } = {}): YogaProbeResult {
+  const y = Yoga;
   let measureCalls = 0;
   const times: number[] = [];
   let rects = 0;
