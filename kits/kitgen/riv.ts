@@ -16,9 +16,10 @@ type Value = number | string | boolean | Uint8Array;
  * Component and KeyFrameInterpolator after it. Ids written into the file (parentId, styleId, animationId, ...)
  * are these indices.
  */
-type Space = 'slot' | 'asset' | 'enum' | 'enumValue' | 'viewModel' | 'vmProperty' | 'animation' | 'state';
+type Space = 'slot' | 'asset' | 'enum' | 'enumValue' | 'converter' | 'viewModel' | 'vmProperty' | 'animation' | 'state';
+/** `refs`: id properties → the kinds they may point at (checkRefs). */
 type Def = { type: number; props: Record<string, readonly [number, Field]>; id?: Space; resets?: readonly Space[];
-  vmType?: string };
+  vmType?: string; refs?: Record<string, readonly string[]> };
 
 const component = { name: [4, 'string'], parentId: [5, 'uint'] } as const;
 const node = { ...component, x: [13, 'double'], y: [14, 'double'], rotation: [15, 'double'],
@@ -34,6 +35,12 @@ const keyFrame = { frame: [67, 'uint'], interpolationType: [68, 'uint'], interpo
 const slot = 'slot' as const;
 const vmProperty = 'vmProperty' as const;
 const state = 'state' as const;
+const LAYOUTS = ['Artboard', 'LayoutComponent'];
+const inLayout = { parentId: LAYOUTS };
+const inText = { parentId: ['Text'] };
+const paint = { parentId: [...LAYOUTS, 'TextStylePaint'] };
+const vmValueOf = (kind: string) => ({ viewModelPropertyId: [kind] });
+const eased = { interpolatorId: ['CubicEaseInterpolator'] };
 
 export const defs = {
   Backboard: { type: 23, props: {} },
@@ -50,46 +57,68 @@ export const defs = {
   ViewModelPropertyNumber: { type: 431, props: vmComponent, id: vmProperty, vmType: 'number' },
   ViewModelPropertyTrigger: { type: 502, props: vmComponent, id: vmProperty, vmType: 'trigger' },
   ViewModelPropertyEnumCustom: { type: 439, props: { ...vmComponent, enumId: [574, 'uint'] }, id: vmProperty,
-    vmType: 'enum' },
+    vmType: 'enum', refs: { enumId: ['DataEnumCustom'] } },
+  // operationType 2 = multiply (arithmetic_operation.hpp). File level, before the artboards; binds name it by index.
+  DataConverterOperationValue: { type: 500, props: { operationType: [682, 'uint'], operationValue: [681, 'double'] },
+    id: 'converter' },
   // Instances are Components: inside an artboard they would take its slots, so they too go before the artboards.
-  ViewModelInstance: { type: 437, props: { ...component, viewModelId: [566, 'uint'] }, id: slot },
-  ViewModelInstanceBoolean: { type: 449, props: { ...vmValue, propertyValue: [593, 'bool'] }, id: slot },
-  ViewModelInstanceString: { type: 433, props: { ...vmValue, propertyValue: [561, 'string'] }, id: slot },
-  ViewModelInstanceNumber: { type: 442, props: { ...vmValue, propertyValue: [575, 'double'] }, id: slot },
-  ViewModelInstanceTrigger: { type: 501, props: vmValue, id: slot },
-  ViewModelInstanceEnum: { type: 432, props: { ...vmValue, propertyValue: [560, 'uint'] }, id: slot },
+  // Values name a property of the view model of the instance they follow.
+  ViewModelInstance: { type: 437, props: { ...component, viewModelId: [566, 'uint'] }, id: slot,
+    refs: { viewModelId: ['ViewModel'] } },
+  ViewModelInstanceBoolean: { type: 449, props: { ...vmValue, propertyValue: [593, 'bool'] }, id: slot,
+    refs: vmValueOf('ViewModelPropertyBoolean') },
+  ViewModelInstanceString: { type: 433, props: { ...vmValue, propertyValue: [561, 'string'] }, id: slot,
+    refs: vmValueOf('ViewModelPropertyString') },
+  ViewModelInstanceNumber: { type: 442, props: { ...vmValue, propertyValue: [575, 'double'] }, id: slot,
+    refs: vmValueOf('ViewModelPropertyNumber') },
+  ViewModelInstanceTrigger: { type: 501, props: vmValue, id: slot, refs: vmValueOf('ViewModelPropertyTrigger') },
+  ViewModelInstanceEnum: { type: 432, props: { ...vmValue, propertyValue: [560, 'uint'] }, id: slot,
+    refs: vmValueOf('ViewModelPropertyEnumCustom') },
 
   Artboard: { type: 1, props: { ...layoutComponent, originX: [11, 'double'], originY: [12, 'double'],
-    defaultStateMachineId: [236, 'uint'], viewModelId: [583, 'uint'] }, id: slot, resets: [slot, 'animation'] },
-  LayoutComponent: { type: 409, props: layoutComponent, id: slot },
+    defaultStateMachineId: [236, 'uint'], viewModelId: [583, 'uint'] }, id: slot, resets: [slot, 'animation'],
+    refs: { styleId: ['LayoutComponentStyle'], viewModelId: ['ViewModel'] } },
+  LayoutComponent: { type: 409, props: layoutComponent, id: slot,
+    refs: { ...inLayout, styleId: ['LayoutComponentStyle'] } },
   // Units (Yoga): 1 points, 2 percent, 3 auto. Scale types: 0 fixed, 1 fill, 2 hug. Alignment: 4 center (layout_enums.hpp).
+  // flexDirectionValue: 0 column, 2 row (default). intrinsicallySizedValue: hug axes measure their content.
   LayoutComponentStyle: { type: 420, props: { ...component, flexDirectionValue: [598, 'uint'],
+    intrinsicallySizedValue: [606, 'bool'],
     layoutAlignmentType: [632, 'uint'], paddingLeft: [512, 'double'], paddingRight: [513, 'double'],
     paddingTop: [514, 'double'], paddingBottom: [515, 'double'], gapHorizontal: [498, 'double'],
     widthUnitsValue: [607, 'uint'], heightUnitsValue: [608, 'uint'], layoutWidthScaleType: [655, 'uint'],
     layoutHeightScaleType: [656, 'uint'], linkCornerRadius: [639, 'bool'], cornerRadiusTL: [640, 'double'],
-    cornerRadiusTR: [641, 'double'], cornerRadiusBL: [642, 'double'], cornerRadiusBR: [643, 'double'] }, id: slot },
-  Fill: { type: 20, props: component, id: slot },
-  SolidColor: { type: 18, props: { ...component, colorValue: [37, 'color'] }, id: slot },
-  // align: 0 left, 1 right, 2 center. verticalAlign: 0 top, 1 bottom, 2 middle (text_engine.hpp).
+    cornerRadiusTR: [641, 'double'], cornerRadiusBL: [642, 'double'], cornerRadiusBR: [643, 'double'] }, id: slot,
+    refs: inLayout },
+  Fill: { type: 20, props: component, id: slot, refs: paint },
+  Stroke: { type: 24, props: { ...component, thickness: [47, 'double'] }, id: slot, refs: paint },
+  SolidColor: { type: 18, props: { ...component, colorValue: [37, 'color'] }, id: slot,
+    refs: { parentId: ['Fill', 'Stroke'] } },
+  // align: 0 left, 1 right, 2 center. verticalAlign: 0 top, 1 bottom, 2 middle. sizing: 0 auto width, 1 auto height,
+  // 2 fixed (text_engine.hpp).
   Text: { type: 134, props: { ...node, alignValue: [281, 'uint'], sizingValue: [284, 'uint'],
     overflowValue: [287, 'uint'], width: [285, 'double'], height: [286, 'double'],
-    verticalAlignValue: [685, 'uint'] }, id: slot },
+    verticalAlignValue: [685, 'uint'] }, id: slot, refs: inLayout },
   // lineHeight in px; -1 (default) derives it from the font.
   TextStylePaint: { type: 137, props: { ...component, fontSize: [274, 'double'], lineHeight: [370, 'double'],
-    fontAssetId: [279, 'uint'] }, id: slot },
-  TextValueRun: { type: 135, props: { ...component, styleId: [272, 'uint'], text: [268, 'string'] }, id: slot },
-  // Binds the object written right before it. Flags 0 = source (view model) to target, 1 = target to source.
-  DataBindContext: { type: 447, props: dataBind },
+    fontAssetId: [279, 'uint'] }, id: slot, refs: { ...inText, fontAssetId: ['FontAsset'] } },
+  TextValueRun: { type: 135, props: { ...component, styleId: [272, 'uint'], text: [268, 'string'] }, id: slot,
+    refs: { ...inText, styleId: ['TextStylePaint'] } },
+  // Binds the last object before it that is not a DataBindContext (File::read, lastBindableObject).
+  // Flags 0 = source (view model) to target, 1 = target to source. converterId: index of a file level converter.
+  DataBindContext: { type: 447, props: { ...dataBind, converterId: [660, 'uint'] },
+    refs: { converterId: ['DataConverterOperationValue'] } },
   BindablePropertyBoolean: { type: 472, props: { propertyValue: [634, 'bool'] } },
+  BindablePropertyEnum: { type: 474, props: { propertyValue: [637, 'uint'] } },
   BindablePropertyTrigger: { type: 503, props: { propertyValue: [686, 'uint'] } },
 
   LinearAnimation: { type: 31, props: { ...animation, fps: [56, 'uint'], duration: [57, 'uint'],
     loopValue: [59, 'uint'] }, id: 'animation' },
-  KeyedObject: { type: 25, props: { objectId: [51, 'uint'] } },
+  // Keys a property of the object it names; the keyframes after the KeyedProperty must match its field type.
+  KeyedObject: { type: 25, props: { objectId: [51, 'uint'] }, refs: { objectId: [] } },
   KeyedProperty: { type: 26, props: { propertyKey: [53, 'uint'] } },
-  KeyFrameColor: { type: 37, props: { ...keyFrame, value: [88, 'color'] } },
-  KeyFrameDouble: { type: 30, props: { ...keyFrame, value: [70, 'double'] } },
+  KeyFrameColor: { type: 37, props: { ...keyFrame, value: [88, 'color'] }, refs: eased },
+  KeyFrameDouble: { type: 30, props: { ...keyFrame, value: [70, 'double'] }, refs: eased },
   CubicEaseInterpolator: { type: 28, props: { x1: [63, 'double'], y1: [64, 'double'], x2: [65, 'double'],
     y2: [66, 'double'] }, id: slot },
 
@@ -98,20 +127,23 @@ export const defs = {
   EntryState: { type: 63, props: {}, id: state },
   AnyState: { type: 62, props: {}, id: state },
   ExitState: { type: 64, props: {}, id: state },
-  AnimationState: { type: 61, props: { animationId: [149, 'uint'] }, id: state },
-  // Follows its source state. Flags: 4 enable exit time, 8 exit time is a percentage.
+  AnimationState: { type: 61, props: { animationId: [149, 'uint'] }, id: state,
+    refs: { animationId: ['LinearAnimation'] } },
+  // Follows its source state. Flags: 4 enable exit time, 8 exit time is a percentage. duration in ms.
   StateTransition: { type: 65, props: { stateToId: [151, 'uint'], flags: [152, 'uint'], duration: [158, 'uint'],
-    exitTime: [160, 'uint'] } },
+    exitTime: [160, 'uint'] }, refs: { stateToId: ['AnimationState', 'ExitState'] } },
   // Op 0 equal. Then two comparators (left, right) follow it.
   TransitionViewModelCondition: { type: 482, props: { opValue: [650, 'uint'] } },
   // Left side: the view model value bound to the BindableProperty written before it.
   TransitionPropertyViewModelComparator: { type: 479, props: {} },
   TransitionValueBooleanComparator: { type: 481, props: { value: [647, 'bool'] } },
+  // value: index of the enum value.
+  TransitionValueEnumComparator: { type: 485, props: { value: [653, 'uint'] } },
   // With a trigger on the left: true once per fire.
   TransitionValueTriggerComparator: { type: 505, props: { value: [689, 'uint'] } },
   // listenerTypeValue: 0 enter, 1 exit, 2 down, 3 up (listener_type.hpp). Actions follow it.
   StateMachineListenerSingle: { type: 114, props: { name: [138, 'string'], targetId: [224, 'uint'],
-    listenerTypeValue: [225, 'uint'] } },
+    listenerTypeValue: [225, 'uint'] }, refs: { targetId: LAYOUTS } },
   // Writes the BindableProperty written before it to the view model through its to-source bind.
   ListenerViewModelChange: { type: 487, props: {} },
 } as const satisfies Record<string, Def>;
@@ -124,14 +156,23 @@ export type RivObject = { [K in Kind]: { kind: K; props: Props<K> } }[Kind];
 export class RivFile {
   readonly objects: RivObject[] = [];
   private next = new Map<Space, number>();
+  // For check(): each space's scope (bumped by every reset), its value at each object, the kind at each id.
+  private scope = new Map<Space, number>();
+  private scopes: Map<Space, number>[] = [];
+  private kindAt = new Map<string, Kind>();
 
   add<K extends Kind>(kind: K, props: Props<K> = {}): number {
     const def: Def = defs[kind];
-    for (const s of def.resets ?? []) this.next.set(s, 0);
+    for (const s of def.resets ?? []) {
+      this.next.set(s, 0);
+      this.scope.set(s, (this.scope.get(s) ?? 0) + 1);
+    }
     this.objects.push({ kind, props } as RivObject);
+    this.scopes.push(new Map(this.scope));
     if (!def.id) return -1;
     const id = this.next.get(def.id) ?? 0;
     this.next.set(def.id, id + 1);
+    this.kindAt.set(`${def.id}/${this.scope.get(def.id) ?? 0}/${id}`, kind);
     return id;
   }
 
@@ -140,10 +181,88 @@ export class RivFile {
     return this.next.get(space) ?? 0;
   }
 
+  /**
+   * Ids that point at the wrong kind of object: the runtime takes any id silently (a styleId naming a Fill loads
+   * and draws nothing). Checks `refs` (`[]` = any object of the artboard), view model values against the view model
+   * of their instance, bind paths against the bound property's type, keyed properties against the keyed object,
+   * enum indices (instance values, condition comparators) against the size of their enum.
+   */
+  check(): string[] {
+    const errors: string[] = [];
+    const enumSizes: number[] = [];
+    const vmProps: Kind[][] = [];
+    const vmEnums: (number | undefined)[][] = []; // per VM property: the size of its enum
+    let instanceVm = -1;
+    let comparedEnum: number | undefined; // size of the enum the last bind fed into a condition
+    let bound: RivObject | undefined;
+    let keyed: Kind | undefined;
+    let keyedField: Field | undefined;
+    const fieldOf = (kind: Kind | undefined, key: unknown) =>
+      kind && Object.entries((defs[kind] as Def).props).find(([, [k]]) => k === key)?.[1][1];
+    this.objects.forEach((o, i) => {
+      const def: Def = defs[o.kind];
+      const p = o.props as Record<string, Value | undefined>;
+      const fail = (msg: string) => errors.push(`object ${i} ${o.kind}: ${msg}`);
+      const outOfRange = (value: unknown, size: number | undefined) => {
+        if (size !== undefined && Number(value) >= size) fail(`enum value ${value} out of range (${size} values)`);
+      };
+      if (o.kind === 'DataEnumCustom') enumSizes.push(0);
+      else if (o.kind === 'DataEnumValue') enumSizes[enumSizes.length - 1]!++;
+      else if (o.kind === 'ViewModel') {
+        vmProps.push([]);
+        vmEnums.push([]);
+      } else if (def.vmType) {
+        vmProps.at(-1)?.push(o.kind);
+        vmEnums.at(-1)?.push(o.kind === 'ViewModelPropertyEnumCustom' ? enumSizes[Number(p.enumId)] : undefined);
+      } else if (o.kind === 'ViewModelInstance') instanceVm = Number(p.viewModelId);
+      else if (o.kind === 'ViewModelInstanceEnum') {
+        outOfRange(p.propertyValue, vmEnums[instanceVm]?.[Number(p.viewModelPropertyId)]);
+      } else if (o.kind === 'TransitionValueEnumComparator') outOfRange(p.value ?? 0, comparedEnum);
+      for (const [prop, kinds] of Object.entries(def.refs ?? {})) {
+        const id = p[prop];
+        if (id === undefined) continue;
+        const space = kinds[0] ? (defs[kinds[0] as Kind] as Def).id! : 'slot';
+        const found = prop === 'viewModelPropertyId' ? vmProps[instanceVm]?.[id as number]
+          : this.kindAt.get(`${space}/${this.scopes[i]!.get(space) ?? 0}/${id}`);
+        if (!found || (kinds.length > 0 && !kinds.includes(found))) {
+          fail(`${prop} ${id} is ${found ?? 'nothing'}, expected ${kinds.join(' or ') || 'an object of the artboard'}`);
+        }
+        if (o.kind === 'KeyedObject') keyed = found;
+      }
+      if (o.kind === 'KeyedProperty') {
+        keyedField = fieldOf(keyed, p.propertyKey);
+        if (!keyedField) fail(`${keyed} has no property ${p.propertyKey}`);
+      } else if (o.kind === 'KeyFrameDouble' || o.kind === 'KeyFrameColor') {
+        const field = o.kind === 'KeyFrameDouble' ? 'double' : 'color';
+        if (keyedField && keyedField !== field) fail(`keys a ${keyedField} property`);
+      }
+      if (o.kind !== 'DataBindContext') {
+        bound = o;
+        return;
+      }
+      const field = fieldOf(bound?.kind, p.propertyKey);
+      const [vm = -1, prop = -1] = readPath(p.sourcePathIds as Uint8Array);
+      const source = vmProps[vm]?.[prop];
+      comparedEnum = bound?.kind === 'BindablePropertyEnum' ? vmEnums[vm]?.[prop] : undefined;
+      const want = BIND_SOURCE[bound?.kind ?? ''] ?? BIND_SOURCE[field ?? ''];
+      if (!field) fail(`${bound?.kind} has no property ${p.propertyKey}`);
+      else if (source !== want) fail(`binds ${bound?.kind} ${field} to ${source ?? 'nothing'} at [${vm}, ${prop}]`);
+    });
+    return errors;
+  }
+
   bytes(fileId = 0): Uint8Array {
+    const errors = this.check();
+    if (errors.length) throw new Error(errors.join('\n'));
     return encodeRiv(this.objects, fileId);
   }
 }
+
+/** The view model property a bind may read: by bindable kind, else by the field type of the bound property. */
+const BIND_SOURCE: Record<string, Kind> = {
+  BindablePropertyTrigger: 'ViewModelPropertyTrigger', BindablePropertyEnum: 'ViewModelPropertyEnumCustom',
+  double: 'ViewModelPropertyNumber', string: 'ViewModelPropertyString', bool: 'ViewModelPropertyBoolean',
+};
 
 class Bytes {
   private buf: number[] = [];
@@ -188,6 +307,22 @@ export function path(...ids: number[]): Uint8Array {
   const w = new Bytes();
   ids.forEach((id) => w.varuint(id));
   return w.out();
+}
+
+function readPath(bytes: Uint8Array | undefined): number[] {
+  const ids: number[] = [];
+  let n = 0;
+  let shift = 1;
+  for (const b of bytes ?? []) {
+    n += (b & 127) * shift;
+    shift *= 128;
+    if (b < 128) {
+      ids.push(n);
+      n = 0;
+      shift = 1;
+    }
+  }
+  return ids;
 }
 
 export function encodeRiv(objects: RivObject[], fileId = 0): Uint8Array {

@@ -3,11 +3,13 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { buttonKit, type KitOutput } from './button.ts';
+import { editorialKit } from './editorial.ts';
 
 export const FONT = new URL('./fonts/NotoSans-Regular.ttf', import.meta.url);
 
 export const KITS: { out: URL; build: (font: Uint8Array) => KitOutput }[] = [
   { out: new URL('../../playground/probe/gen/button', import.meta.url), build: buttonKit },
+  { out: new URL('../editorial-wip', import.meta.url), build: editorialKit },
 ];
 
 /** Path → bytes of everything the kits write. */
