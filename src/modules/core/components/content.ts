@@ -1,5 +1,5 @@
 import type { ComponentFn, Ctx, El, VNode, VStyle } from '../types';
-import { asArray, cell, column, divider, elsOf, look, row, str, textLeaf } from './render';
+import { asArray, cell, column, divider, elsOf, keysOf, look, row, str, textLeaf } from './render';
 
 type Tone = 'neutral' | 'accent' | 'positive' | 'negative' | 'warning';
 const TONE: Record<string, Tone> = {
@@ -83,13 +83,9 @@ const listItem = (el: El, ctx: Ctx, id: string, n?: number): VNode => {
 };
 export const ListItem: ComponentFn = (el, ctx) => listItem(el, ctx, '');
 export const ListBlock: ComponentFn = (el, ctx) => {
-  const seen = new Set<string>();
-  return column('', separated(elsOf(el.props.items, 'ListItem').map((it, i) => {
-    let id = `r:${it.componentId ?? i}`;
-    if (seen.has(id)) id += `~${i}`; // один пункт дважды в списке: id среди соседей уникален
-    seen.add(id);
-    return listItem(it, ctx, id, el.props.variant === 'number' ? i + 1 : undefined);
-  })));
+  const items = elsOf(el.props.items, 'ListItem');
+  const keys = keysOf(items); // один пункт дважды в списке: id среди соседей уникален
+  return column('', separated(items.map((it, i) => listItem(it, ctx, `r:${keys[i]}`, el.props.variant === 'number' ? i + 1 : undefined))));
 };
 
 // ponytail: rightVariant number не меняет вид (нет табличных цифр в ките); size игнорируется

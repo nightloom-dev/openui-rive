@@ -9,6 +9,18 @@ export const divider = (id: string): VNode => ({ id, primitive: 'Divider', props
 /** Текстовая ячейка равной колонки. */
 export const cell = (id: string, style: string, text: string): VNode => ({ ...textLeaf(id, style, text), style: { grow: 1, w: 0 } });
 
+/** Ключ элемента-данных для id узлов: componentId не сдвигается, когда ссылка вперёд разрешается (AC-4); индекс — запасной. */
+export const keyOf = (e: El, i: number) => e.componentId ?? String(i);
+/** Ключи списка элементов, уникальные среди соседей: повтор нумеруется по счёту появлений ключа (второй — `~2`), не по позиции — не сдвигается, когда ссылка вперёд разрешается (AC-4). */
+export const keysOf = (els: El[]): string[] => {
+  const seen = new Map<string, number>();
+  return els.map((e, i) => {
+    const k = keyOf(e, i), n = (seen.get(k) ?? 0) + 1;
+    seen.set(k, n);
+    return n > 1 ? `${k}~${n}` : k;
+  });
+};
+
 /** Строка из пропса; на неполных данных стрима — пустая. */
 export const str = (v: unknown): string => (typeof v === 'string' ? v : '');
 
