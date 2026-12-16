@@ -21,7 +21,7 @@
 Проверка: cmd. Критерий: K8. Приоритет: P0. SPEC: §3.3, §3.4.
 
 ### AC-0.2 Проба `lang-core`
-Шаги: `scripts/gen-spec.sh`; стриминговый парсер на кейсе `streaming/001-worked-example` фикстур по чанкам и
+Шаги: `npm run gen-spec` (`spec/gen-spec.sh`, A-6); стриминговый парсер на кейсе `streaming/001-worked-example` фикстур по чанкам и
 batch; исходник `svelte-lang` и экспорты пакета.
 Ожидаемое: `spec/openui-library.json` закоммичен, в `docs/architecture/contracts/lang-core.md` — число и список
 компонентов, API renderer runtime (store, evaluate, dispatch, `toolProvider`) или ADR об адаптере, есть ли

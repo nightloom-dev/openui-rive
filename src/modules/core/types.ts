@@ -49,3 +49,40 @@ export interface VNode {
    */
   owner?: string;
 }
+
+/** Элемент OpenUI после вычисления рантаймом (`ElementNode` lang-core) — то, что читают компоненты. */
+export interface El {
+  typeName: string;
+  props: Record<string, unknown>;
+  /** Id вызова компонента: имя statement или `имя.n` для inline-вызова. Префикс ключей сцены. */
+  componentId?: string;
+  statementId?: string;
+  partial?: boolean;
+}
+
+/** Поле ввода: `$binding` или поле формы. */
+export interface Field { value: unknown; set(value: unknown): void }
+
+/** Всё, что компонент получает от Core. Компонент — чистая функция; состояние и побочные эффекты — здесь. */
+export interface Ctx {
+  /** Идёт стрим. */
+  readonly streaming: boolean;
+  /** Имя формы-предка (ставит `Form` через `within`). */
+  readonly formName?: string;
+  /**
+   * Значение пропса → VNode-ы: вложенные элементы рисуются своими компонентами, прочее пропускается.
+   * Неразрешённая ссылка даёт `Ghost` на своём месте, если призраки включены.
+   */
+  children(el: El, prop: string): VNode[];
+  /** Обработчик клика для пропса-действия (`Button.action`); `undefined` — действия нет. */
+  action(el: El, prop: string, label: string): (() => void) | undefined;
+  /** Поле ввода `name`: значение из `$binding` в пропсе `valueProp` (по умолчанию `value`) или из формы. */
+  field(el: El, name: string, valueProp?: string): Field;
+  /** UI-состояние компонента (активная вкладка, открыт ли Select, каретка): живёт в Core по `componentId`. */
+  local<T>(el: El, name: string, initial: T): [value: T, set: (value: T) => void];
+  /** Контекст для потомков формы. */
+  within(formName: string): Ctx;
+}
+
+/** Компонент библиотеки: элемент → дерево примитивов. Корню ставит `id: ''`; `owner` проставит рендер. */
+export type ComponentFn = (el: El, ctx: Ctx) => VNode;
