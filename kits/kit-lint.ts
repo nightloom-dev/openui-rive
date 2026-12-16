@@ -1,0 +1,92 @@
+// kit-lint v0: checks a kit name manifest against kits/KIT.md.
+// Reading the structure of a .riv is deferred until the S5 probe (AC-0.5); until then a kit `x.riv` is described by
+// `x.manifest.json` next to it: { artboards: { Name: { vm, sm, props: { name: type } } }, tokens: { name: type } }.
+// `type` is string | number | boolean | enum | image | trigger.
+import { existsSync, readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
+export type Contract = Record<string, { props: Record<string, string>; interactive: boolean }>;
+export interface Manifest {
+  artboards: Record<string, { vm?: string; sm?: string; props?: Record<string, string> }>;
+  tokens?: Record<string, string>;
+}
+
+export const TOKEN_FIELDS = ['space', 'radius', 'textScale', 'springStiffness', 'springDamping', 'enterStagger'];
+const OPTIONAL_ARTBOARDS = ['Backdrop', 'Overlay'];
+
+const kitMdUrl = new URL('./KIT.md', import.meta.url);
+
+/** Parses the "Primitives" table of KIT.md. */
+export function parseKitMd(md: string): Contract {
+  const out: Contract = {};
+  const section = md.split(/^## Primitives$/m)[1]?.split(/^## /m)[0] ?? '';
+  for (const line of section.split('\n')) {
+    const cells = line.split('|').map((c) => c.trim());
+    if (cells.length !== 5 || cells[1] === 'Artboard' || !/^[A-Z]\w*$/.test(cells[1] ?? '')) continue;
+    const props: Record<string, string> = {};
+    // split on commas outside parentheses (enum lists)
+    for (const p of (cells[2] ?? '').split(/,(?![^(]*\))/)) {
+      const [name, type] = p.trim().split(':');
+      if (name && type) props[name] = type.replace(/\(.*\)/, '');
+    }
+    out[cells[1] as string] = { props, interactive: cells[3] === 'yes' };
+  }
+  return out;
+}
+
+/** Returns error strings; `full` demands every primitive and Tokens (the base Editorial kit). */
+export function lintManifest(m: Manifest, contract: Contract, full: boolean): string[] {
+  const errors: string[] = [];
+  for (const [name, spec] of Object.entries(contract)) {
+    const ab = m.artboards[name];
+    if (!ab) {
+      if (full) errors.push(`missing artboard ${name}`);
+      continue;
+    }
+    if (ab.vm !== `${name}VM`) errors.push(`artboard ${name}: view model must be ${name}VM, found ${ab.vm ?? 'none'}`);
+    if (ab.sm !== 'SM') errors.push(`artboard ${name}: state machine must be SM, found ${ab.sm ?? 'none'}`);
+    const expected: Record<string, string> = { ...spec.props, enter: 'trigger', exit: 'trigger' };
+    if (spec.interactive) for (const b of ['hover', 'pressed', 'focused', 'disabled']) expected[b] = 'boolean';
+    for (const [prop, type] of Object.entries(expected)) {
+      const found = ab.props?.[prop];
+      if (found === undefined) errors.push(`artboard ${name}: missing property ${prop} (${type})`);
+      else if (found !== type) errors.push(`artboard ${name}: property ${prop} must be ${type}, found ${found}`);
+    }
+  }
+  for (const name of Object.keys(m.artboards)) {
+    if (!(name in contract) && !OPTIONAL_ARTBOARDS.includes(name)) console.warn(`warning: artboard ${name} is not in KIT.md`);
+  }
+  if (full) {
+    for (const f of TOKEN_FIELDS) {
+      if (m.tokens?.[f] !== 'number') errors.push(`Tokens: missing number field ${f}`);
+    }
+  }
+  return errors;
+}
+
+// Usage: kit-lint [--full] <kit.riv | manifest.json>...   (--full = base Editorial kit: all 21 primitives and Tokens)
+function main(args: string[]): number {
+  const full = args.includes('--full');
+  const files = args.filter((a) => a !== '--full');
+  if (files.length === 0) {
+    console.error('usage: kit-lint [--full] <kit.riv|manifest.json>...');
+    return 2;
+  }
+  const contract = parseKitMd(readFileSync(kitMdUrl, 'utf8'));
+  let bad = 0;
+  for (const f of files) {
+    const path = f.endsWith('.riv') ? f.replace(/\.riv$/, '.manifest.json') : f;
+    if (!existsSync(path)) {
+      console.error(`${f}: no manifest at ${path}`);
+      bad++;
+      continue;
+    }
+    const errors = lintManifest(JSON.parse(readFileSync(path, 'utf8')) as Manifest, contract, full);
+    for (const e of errors) console.error(`${f}: ${e}`);
+    if (errors.length) bad++;
+    else console.log(`${f}: ok`);
+  }
+  return bad ? 1 : 0;
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) process.exit(main(process.argv.slice(2)));

@@ -1,0 +1,65 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { lintManifest, parseKitMd, TOKEN_FIELDS, type Manifest } from '../../kits/kit-lint.ts';
+
+const contract = parseKitMd(readFileSync(new URL('../../kits/KIT.md', import.meta.url), 'utf8'));
+
+/** A manifest that satisfies the contract exactly. */
+function fullManifest(): Manifest {
+  const artboards: Manifest['artboards'] = {};
+  for (const [name, spec] of Object.entries(contract)) {
+    const props: Record<string, string> = { ...spec.props, enter: 'trigger', exit: 'trigger' };
+    if (spec.interactive) for (const b of ['hover', 'pressed', 'focused', 'disabled']) props[b] = 'boolean';
+    artboards[name] = { vm: `${name}VM`, sm: 'SM', props };
+  }
+  return { artboards, tokens: Object.fromEntries(TOKEN_FIELDS.map((f) => [f, 'number'])) };
+}
+
+describe('KIT.md', () => {
+  it('lists all 21 primitives with SPEC 4.3 props', () => {
+    expect(Object.keys(contract)).toHaveLength(21);
+    expect(contract.Surface?.props).toEqual({ variant: 'enum', tone: 'enum' });
+    expect(contract.Button?.interactive).toBe(true);
+    expect(contract.Surface?.interactive).toBe(false);
+  });
+});
+
+describe('lintManifest', () => {
+  it('accepts a complete kit', () => {
+    expect(lintManifest(fullManifest(), contract, true)).toEqual([]);
+  });
+
+  it('names the missing artboard in full mode, allows it in theme mode', () => {
+    const m = fullManifest();
+    delete m.artboards.Slider;
+    expect(lintManifest(m, contract, true)).toEqual(['missing artboard Slider']);
+    expect(lintManifest(m, contract, false)).toEqual([]);
+  });
+
+  it('names a missing property and a wrong view model', () => {
+    const m = fullManifest();
+    delete m.artboards.Button!.props!.label;
+    m.artboards.Text!.vm = 'TextViewModel';
+    const errors = lintManifest(m, contract, false);
+    expect(errors).toContain('artboard Button: missing property label (string)');
+    expect(errors).toContain('artboard Text: view model must be TextVM, found TextViewModel');
+  });
+
+  it('requires interactive booleans and enter/exit triggers', () => {
+    const m = fullManifest();
+    delete m.artboards.Button!.props!.hover;
+    delete m.artboards.Surface!.props!.exit;
+    const errors = lintManifest(m, contract, false);
+    expect(errors).toContain('artboard Button: missing property hover (boolean)');
+    expect(errors).toContain('artboard Surface: missing property exit (trigger)');
+  });
+
+  it('flags a wrong property type and missing Tokens', () => {
+    const m = fullManifest();
+    m.artboards.Number!.props!.value = 'string';
+    delete m.tokens!.radius;
+    const errors = lintManifest(m, contract, true);
+    expect(errors).toContain('artboard Number: property value must be number, found string');
+    expect(errors).toContain('Tokens: missing number field radius');
+  });
+});
