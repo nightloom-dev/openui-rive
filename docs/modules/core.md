@@ -1,7 +1,7 @@
 # Модуль core
 
 - Владелец: naezo (см. OWNERS)
-- Пути: `src/modules/core/` `tests/core/` `spec/` `scripts/gen-spec.sh`
+- Пути: `src/modules/core/` `tests/core/` `spec/`
 - Контракты: `src/contracts` (реализует `Core`), `docs/architecture/contracts/lang-core.md`, `kits/KIT.md` (props)
 - Связанные ADR: ADR-0003, ADR-0005
 
@@ -22,9 +22,14 @@
       → scene/ (createCore: склейка, dispatch, фокус, призраки, ошибки после end)
 ```
 
-- Внутренний контракт — `src/modules/core/types.ts`: `VNode`, `VStyle`, `Len`, `Handlers`. Меняет его только лид.
-- Компонент — чистая функция «элемент → VNode»: без раскладки в пикселях, без состояния. Размеры — в единицах
-  `KitTokens.space` (`Len`), текст — лист с `text: {style, text}`, размер даёт `Kit.measure`.
+- Внутренний контракт — `src/modules/core/types.ts`: `VNode`, `VStyle`, `Len`, `Handlers`, `El`, `Ctx`,
+  `ComponentFn`. Меняет его только лид.
+- `runtime/` — `createRendererRuntime` из `@openuidev/lang-core/runtime` с Library-подобным объектом, собранным из
+  JSON-спеки без zod и React (`docs/architecture/contracts/lang-core.md`).
+- Компонент — чистая функция `(el, ctx) => VNode`: без раскладки в пикселях, без своего состояния. Размеры — в
+  единицах `KitTokens.space` (`Len`), текст — лист с `text: {style, text}`, размер текста даёт `Kit.measure`,
+  отступы — компонент (A-7). Вложенные элементы — `ctx.children`, действия — `ctx.action`, ввод — `ctx.field`,
+  UI-состояние (вкладка, каретка) — `ctx.local`.
 - Узел с `primitive` попадает в сцену со своим rect; его `children` рисуются поверх (z = глубина).
 - Ключ узла сцены = `owner` (componentId элемента) + путь из `VNode.id`; повтор ключа в сцене — суффикс `#n`.
 - События: `VNode.on` → раскладка собирает `Map<key, Handlers>` → `Core.dispatch` вызывает обработчик по ключу.
@@ -36,5 +41,5 @@
 ## Заметки для воркера
 
 - Не импортируй DOM и другие модули. Кит приходит через `Core.setKit`, до него — заглушка токенов и `measure`.
-- `spec/openui-library.json` меняется только через `scripts/gen-spec.sh`.
+- `spec/openui-library.json` меняется только через `npm run gen-spec` (`spec/gen-spec.sh`).
 - Ключ узла — `statementId/путь внутри компонента`, стабилен между чанками (SPEC §5.5).

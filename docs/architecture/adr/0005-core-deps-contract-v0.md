@@ -1,6 +1,6 @@
 # ADR-0005: Зависимости Core и дополнения контракта v0
 
-- Статус: proposed (зависимости — accepted; контракт — до approve лида unwinned, тред в bd)
+- Статус: accepted (approve лида unwinned на 6ac173d, тред openui_rive-wisp-dj0, 2026-12-16)
 - Дата: 2026-12-16
 - Машина/автор: naezo
 - Задача: openui_rive-ejy.2 (N2a)
@@ -41,8 +41,8 @@ SPEC §4.1 задаёт типы контракта, но в нём нет сп�
 Зависимости Core: `@openuidev/lang-core` ^1.3 (парсер, `./runtime` — renderer runtime без фреймворка; peer `zod`
 ставится npm сам), `yoga-layout` ^3, `marked` ^18 (только lexer).
 
-Черновик мержится в `main` сразу; заморозка — после approve unwinned, не позже 2026-12-17 08:00Z. Правки по
-замечаниям — отдельным PR naezo.
+Контракт v0 заморожен 2026-12-16 на коммите 6ac173d. Значения `tone` — из `kits/KIT.md`: `neutral`, `accent`,
+`success`, `warning`, `danger`.
 
 ## Последствия
 
