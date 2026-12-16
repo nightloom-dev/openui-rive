@@ -1,7 +1,9 @@
-// Host (SPEC §6.1): one WebGL2 canvas, own rAF loop, artboard instances pooled by SceneNode.key.
-import type { Artboard, File, RiveCanvas, StateMachineInstance, ViewModelInstance } from '@rive-app/webgl2-advanced';
-import type { Scene, SceneNode } from '../../../contracts';
-import { diffScene, nodeMatrix } from './diff';
+// Host (SPEC §6.1): one WebGL2 canvas, own rAF loop, artboard instances pooled by SceneNode.key; rects spring and
+// snap to device px, clip, viewport scroll with culling.
+import type { Artboard, File, Renderer, RiveCanvas, StateMachineInstance, ViewModelInstance } from '@rive-app/webgl2-advanced';
+import type { Rect, Scene, SceneNode } from '../../../contracts';
+import { diffScene, nodeMatrix, overlaps, snap, turnedBounds } from './diff';
+import { stepSpring, type SpringTokens } from './spring';
 
 export interface HostOptions {
   /** Rive runtime (`@rive-app/webgl2-advanced`, ADR-0004) and the kit file loaded with it. */
@@ -11,6 +13,10 @@ export interface HostOptions {
   dpr?: number;
   /** How long a node that left the scene plays `exit` before its instance is removed. Default 300. */
   exitMs?: number;
+  /** Viewport height in CSS px; a taller scene scrolls by wheel and touch. Default: the scene height (no scroll). */
+  height?: number;
+  /** Rect spring of kept keys: `Kit.tokens`. Default 170 / 26, the kit stub's and kitgen's values. */
+  tokens?: SpringTokens;
 }
 
 export interface HostStats {
@@ -20,6 +26,10 @@ export interface HostStats {
   exiting: number;
   /** Instances created since start. Kept keys reuse theirs, so this grows only with new keys. */
   created: number;
+  /** Instances drawn in the last frame: those on screen and inside their clip. */
+  drawn: number;
+  /** Scene px scrolled off the top of the viewport. */
+  scrollY: number;
 }
 
 export interface Host {
@@ -38,10 +48,24 @@ interface Inst {
   vmi: ViewModelInstance | null;
   /** View model property name -> Rive DataType (`string`, `number`, `boolean`, `enumType`, `trigger`, ...). */
   types: Map<string, string>;
+  /** Drawn rect (CSS px), springing toward `node.rect`; `v` is its velocity. */
+  rect: Rect;
+  v: Rect;
 }
 
-export function createHost(canvas: HTMLCanvasElement, { rive, file, dpr: fixedDpr, exitMs = 300 }: HostOptions): Host {
-  const renderer = rive.makeRenderer(canvas);
+/** WebGL2Renderer methods of the 2.60.0 runtime that its .d.ts lacks: save, then clip to a rect in canvas px; restore. */
+interface ClipRect {
+  saveClipRect(left: number, top: number, right: number, bottom: number): void;
+  restoreClipRect(): void;
+}
+
+const DEFAULT_TOKENS: SpringTokens = { springStiffness: 170, springDamping: 26 };
+
+export function createHost(
+  canvas: HTMLCanvasElement,
+  { rive, file, dpr: fixedDpr, exitMs = 300, height, tokens = DEFAULT_TOKENS }: HostOptions,
+): Host {
+  const renderer = rive.makeRenderer(canvas) as Renderer & ClipRect;
   const m = new rive.Mat2D();
   const artboards = new Set<string>();
   for (let i = 0; i < file.artboardCount(); i++) {
@@ -57,6 +81,10 @@ export function createHost(canvas: HTMLCanvasElement, { rive, file, dpr: fixedDp
   let order: Inst[] = [];
   let clock = 0;
   let created = 0;
+  let drawn = 0;
+  let scrollY = 0;
+  let maxScroll = 0;
+  let viewH = 0;
 
   // Draw order: z, then order in `nodes` (sort is stable); exiting instances keep their last z.
   const reorder = () => {
@@ -96,7 +124,7 @@ export function createHost(canvas: HTMLCanvasElement, { rive, file, dpr: fixedDp
       else ab.bindViewModelInstance(vmi);
     }
     if (!types.has(name)) types.set(name, new Map((vm?.getProperties() ?? []).map((p) => [p.name, String(p.type)])));
-    const inst: Inst = { node, ab, sm, vmi, types: types.get(name)! };
+    const inst: Inst = { node, ab, sm, vmi, types: types.get(name)!, rect: { ...node.rect }, v: { x: 0, y: 0, w: 0, h: 0 } };
     writeProps(inst, node.props);
     fire(inst, 'enter');
     pool.set(node.key, inst);
@@ -126,31 +154,68 @@ export function createHost(canvas: HTMLCanvasElement, { rive, file, dpr: fixedDp
     }
     if (!scene) return;
     const dpr = fixedDpr ?? window.devicePixelRatio;
+    viewH = height ?? scene.height;
+    maxScroll = Math.max(0, scene.height - viewH);
+    scrollBy(0); // the scene may have shrunk
     const w = Math.round(scene.width * dpr);
-    const h = Math.round(scene.height * dpr);
+    const h = Math.round(viewH * dpr);
     if (canvas.width !== w || canvas.height !== h) {
       canvas.width = w;
       canvas.height = h;
       canvas.style.width = `${scene.width}px`;
-      canvas.style.height = `${scene.height}px`;
+      canvas.style.height = `${viewH}px`;
     }
-    for (const { ab, sm, node } of order) {
+    const view = { x: 0, y: 0, w, h };
+    const sy = Math.round(scrollY * dpr); // whole device px: scrolling never changes a snapped size
+    renderer.clear();
+    drawn = 0;
+    for (const { ab, sm, node, rect, v } of order) {
+      stepSpring(rect, v, node.rect, dt, tokens);
+      const d = snap(rect, dpr);
+      d.y -= sy;
       // Assign only on change: a write re-lays-out the artboard (Fit.layout: artboard size = rect).
-      if (ab.width !== node.rect.w) ab.width = node.rect.w;
-      if (ab.height !== node.rect.h) ab.height = node.rect.h;
+      if (ab.width !== d.w / dpr) ab.width = d.w / dpr;
+      if (ab.height !== d.h / dpr) ab.height = d.h / dpr;
       sm?.advance(dt);
       ab.advance(dt);
-    }
-    renderer.clear();
-    for (const { ab, node } of order) {
-      [m.xx, m.xy, m.yx, m.yy, m.tx, m.ty] = nodeMatrix(node.rect, node.rotate ?? 0, dpr);
+      const clip = node.clip && snap(node.clip, dpr);
+      if (clip) clip.y -= sy;
+      const box = turnedBounds(d, node.rotate ?? 0);
+      if (!overlaps(box, view) || (clip && !(overlaps(clip, view) && overlaps(clip, box)))) continue;
+      [m.xx, m.xy, m.yx, m.yy, m.tx, m.ty] = nodeMatrix(d, node.rotate ?? 0, dpr);
+      if (clip) renderer.saveClipRect(clip.x, clip.y, clip.x + clip.w, clip.y + clip.h);
       renderer.save();
       renderer.transform(m);
       ab.draw(renderer);
       renderer.restore();
+      if (clip) renderer.restoreClipRect();
+      drawn++;
     }
     renderer.flush();
   }
+
+  const scrollBy = (dy: number) => {
+    scrollY = Math.min(Math.max(0, scrollY + dy), maxScroll);
+  };
+  // Wheel and touch scroll the scene only when it is taller than the viewport; otherwise the page scrolls.
+  const onWheel = (e: WheelEvent) => {
+    if (!maxScroll) return;
+    e.preventDefault();
+    scrollBy(e.deltaY * [1, 16, viewH][e.deltaMode]!); // pixels, lines, pages
+  };
+  let touchY = 0;
+  const onTouchStart = (e: TouchEvent) => {
+    touchY = e.touches[0]!.clientY;
+  };
+  const onTouchMove = (e: TouchEvent) => {
+    if (!maxScroll) return;
+    e.preventDefault();
+    scrollBy(touchY - e.touches[0]!.clientY);
+    touchY = e.touches[0]!.clientY;
+  };
+  canvas.addEventListener('wheel', onWheel, { passive: false });
+  canvas.addEventListener('touchstart', onTouchStart, { passive: true });
+  canvas.addEventListener('touchmove', onTouchMove, { passive: false });
 
   let last = 0;
   let raf = 0;
@@ -177,9 +242,12 @@ export function createHost(canvas: HTMLCanvasElement, { rive, file, dpr: fixedDp
       reorder();
     },
     frame,
-    stats: () => ({ instances: pool.size, exiting: exiting.length, created }),
+    stats: () => ({ instances: pool.size, exiting: exiting.length, created, drawn, scrollY }),
     destroy() {
       rive.cancelAnimationFrame(raf);
+      canvas.removeEventListener('wheel', onWheel);
+      canvas.removeEventListener('touchstart', onTouchStart);
+      canvas.removeEventListener('touchmove', onTouchMove);
       for (const i of [...pool.values(), ...exiting.map((e) => e.inst)]) destroyInst(i);
       pool.clear();
       exiting = [];

@@ -51,7 +51,7 @@ test.describe('AC-9 host', () => {
       expect(s.exiting).toBe(s.keys - s.nodes); // every gone key (the ghosts) plays exit
     }
     expect(r.steps.at(-1)!.exiting).toBeGreaterThan(0);
-    expect(r.settled).toEqual({ instances: r.steps.at(-1)!.nodes, exiting: 0, created: r.steps.at(-1)!.keys });
+    expect(r.settled).toMatchObject({ instances: r.steps.at(-1)!.nodes, exiting: 0, created: r.steps.at(-1)!.keys });
     expect(r.again).toEqual(r.settled);
     expect(r.gl2).toBe(true);
     expect(r.canvas).toEqual(r.scene); // dpr 1
@@ -83,6 +83,30 @@ test.describe('AC-9 host', () => {
     expect(s3!.overlap).toEqual([all, 0]);
     expect(s3!.onlyB).toEqual([60 * 20, 0]);
     for (const s of r) expect({ instances: s.instances, created: s.created }).toEqual({ instances: 2, created: 2 });
+    expect(errors).toEqual([]);
+  });
+
+  test('a removed node is still drawn at its own z while exit plays, then leaves', async ({ page }) => {
+    const errors = await open(page);
+    const b = button('b', { x: 20, y: 20, w: 200, h: 100 }, 0);
+    const a = button('a', { x: 120, y: 60, w: 200, h: 100 }, 1, { hover: true });
+    const c = button('c', { x: 220, y: 100, w: 200, h: 100 }, 2);
+    const boxes = [{ x: 140, y: 70, w: 60, h: 40 }, { x: 240, y: 110, w: 60, h: 40 }, { x: 240, y: 65, w: 60, h: 25 }]; // a∩b, a∩c, a only
+    const r = await page.evaluate(([[before, after], rects, colors]) => window.hostPage.then((p) => {
+      const look = (frames: number) => p.shot(rects, colors, frames).map((q) => q.colors);
+      p.host.setScene(before);
+      const shown = look(60);
+      p.host.setScene(after);
+      const exiting = look(1); // 1/60 s into the 300 ms exit
+      const stats = p.host.stats();
+      return { shown, exiting, stats, gone: look(30) };
+    }), [[{ width: 440, height: 220, nodes: [b, a, c] }, { width: 440, height: 220, nodes: [b, c] }], boxes, [HOVER, IDLE]] as [[Scene, Scene], SceneNode['rect'][], [number, number, number][]]);
+    const hover = (n: number) => [n, 0];
+    const idle = (n: number) => [0, n];
+    expect(r.shown).toEqual([hover(60 * 40), idle(60 * 40), hover(60 * 25)]);
+    expect(r.exiting).toEqual(r.shown); // above b (z 0), under c (z 2)
+    expect(r.stats).toMatchObject({ instances: 2, exiting: 1 });
+    expect(r.gone).toEqual([idle(60 * 40), idle(60 * 40), [0, 0]]);
     expect(errors).toEqual([]);
   });
 
