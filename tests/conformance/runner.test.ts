@@ -7,14 +7,14 @@ import { parseStructuredRules, validate } from '@openuidev/lang-core';
 import { afterAll, describe, expect, it } from 'vitest';
 import type { LibrarySpec } from '../../src/modules/core/runtime';
 import { createHarness } from './canonical';
+import { buildReport, discover } from './discover';
 
-const FIXTURES = path.join(__dirname, 'fixtures/1.0');
+// OPENUI_FIXTURES — другая копия фикстур (как в эталоне; для проверки раннера на копии).
+const FIXTURES = path.resolve(process.env.OPENUI_FIXTURES ?? path.join(__dirname, 'fixtures/1.0'));
 const REPORT = path.join(__dirname, 'report.json');
 // Кейсы, где наш Runtime расходится с эталоном: id кейса -> id бага в bd. Виден в отчёте как failed.
 const KNOWN_FAILURES: Record<string, string> = {};
 
-const dirs = (...p: string[]) =>
-  fs.readdirSync(path.join(FIXTURES, ...p), { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name).sort();
 const spec = JSON.parse(fs.readFileSync(path.join(FIXTURES, 'library.json'), 'utf8')) as LibrarySpec;
 const { check } = createHarness(spec);
 
@@ -37,37 +37,33 @@ function runCase(id: string): string[] {
   return check(id, { input: read('input.oui'), patch: read('patch.oui'), chunks: chunks && JSON.parse(chunks) }, JSON.parse(read('expected.json')!));
 }
 
-const hasL1 = (id: string) => ['input.oui', 'chunks.json', 'validation.json'].some((f) => fs.existsSync(path.join(FIXTURES, id, f)));
-const all = dirs().flatMap((area) => dirs(area).map((name) => `${area}/${name}`));
-const cases = all.filter(hasL1);
-const skipped = all.filter((id) => !hasL1(id)); // только interactions.json (L2)
-const l2 = all.filter((id) => fs.existsSync(path.join(FIXTURES, id, 'interactions.json')));
-const failed = new Set<string>();
+const found = discover(FIXTURES);
+const passed = new Set<string>();
+const ran = new Set<string>();
 
 describe('OpenUI conformance L1', () => {
-  it.each(cases)('%s', (id) => {
-    const diffs = KNOWN_FAILURES[id] ? [`known failure ${KNOWN_FAILURES[id]}`] : runCase(id);
-    if (diffs.length) failed.add(id);
+  it.each(found.cases)('%s', (id) => {
+    ran.add(id);
+    let diffs: string[];
+    try {
+      diffs = runCase(id);
+    } catch (e) {
+      diffs = [`exception: ${e instanceof Error ? e.message : String(e)}`];
+    }
+    const bug = KNOWN_FAILURES[id];
+    if (bug) {
+      // Известный сбой: в отчёте failed при зелёном прогоне; начал проходить — красный.
+      if (!diffs.length) expect.fail(`${id} проходит: убери из KNOWN_FAILURES (${bug})`);
+      return;
+    }
     if (diffs.length) expect.fail(`${id}\n  ${diffs.join('\n  ')}`);
+    passed.add(id);
   });
 
   afterAll(() => {
     if (!process.env.REPORT) return;
-    const areas: Record<string, { passed: number; total: number }> = {};
-    for (const id of cases) {
-      const a = (areas[id.split('/')[0]!] ??= { passed: 0, total: 0 });
-      a.total++;
-      if (!failed.has(id)) a.passed++;
-    }
-    const sorted = Object.fromEntries(Object.entries(areas).sort(([a], [b]) => a.localeCompare(b)));
-    const report = {
-      areas: sorted,
-      failed: [...failed].sort(),
-      l2WithInteractions: l2.length,
-      passed: cases.length - failed.size,
-      skipped,
-      total: cases.length,
-    };
-    fs.writeFileSync(REPORT, JSON.stringify(report, null, 2) + '\n');
+    // Частичный прогон (-t, фильтр) не должен перезаписать отчёт ложным итогом.
+    if (ran.size < found.cases.length) throw new Error(`REPORT: запущено ${ran.size} из ${found.cases.length} кейсов, report.json не тронут`);
+    fs.writeFileSync(REPORT, JSON.stringify(buildReport(found, passed, KNOWN_FAILURES), null, 2) + '\n');
   });
 });
