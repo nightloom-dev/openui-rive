@@ -1,0 +1,27 @@
+import type { ComponentFn, Ctx, El, VNode } from '../types';
+
+/** Строка из пропса; на неполных данных стрима — пустая. */
+export const str = (v: unknown): string => (typeof v === 'string' ? v : '');
+
+/** Значение из белого списка: недописанная строка стрима («cen») и ключи вроде 'constructor' не проходят. */
+export const look = <T>(table: Record<string, T>, key: unknown): T | undefined =>
+  typeof key === 'string' && Object.hasOwn(table, key) ? table[key] : undefined;
+
+/** Лист Text; `props.text` нужен сцене, `text` — измерению. */
+export const textLeaf = (id: string, style: string, text: string): VNode =>
+  ({ id, primitive: 'Text', props: { text, style, tone: 'neutral' }, text: { style, text } });
+
+const fallback = (name: string): VNode =>
+  ({ id: '', primitive: 'Fallback', props: { text: name }, text: { style: 'Fallback', text: name } });
+
+/** Элемент → VNode. Неизвестный компонент или исключение → Fallback, не падает (AC-6). */
+export function renderElement(el: El, ctx: Ctx, components: Record<string, ComponentFn>): VNode {
+  const fn = Object.hasOwn(components, el.typeName) ? components[el.typeName] : undefined;
+  let node: VNode;
+  try {
+    node = fn ? fn(el, ctx) : fallback(el.typeName);
+  } catch {
+    node = fallback(el.typeName);
+  }
+  return { ...node, owner: el.componentId ?? el.statementId };
+}
