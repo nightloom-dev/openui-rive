@@ -1,5 +1,7 @@
 import type { ComponentFn, Ctx, El, Len, VNode } from '../types';
 
+export const isEl = (x: unknown): x is El => typeof x === 'object' && x !== null && typeof (x as El).typeName === 'string';
+export const obj = (v: unknown): Record<string, unknown> => (typeof v === 'object' && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
 /** Значение пропса как массив: одиночное — в массив из одного, undefined — пустой. */
 export const asArray = (v: unknown): unknown[] => (Array.isArray(v) ? v : v === undefined ? [] : [v]);
 /** Элементы-«данные» заданного typeName из пропса (остальное пропускается). */
