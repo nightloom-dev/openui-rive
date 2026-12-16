@@ -11,7 +11,7 @@
     "arch": "depcruise src --config .dependency-cruiser.cjs",
     "test": "vitest run --passWithNoTests",
     "e2e": "playwright test",
-    "conformance": "vitest run tests/conformance",
+    "conformance": "REPORT=1 vitest run tests/conformance",
     "bench": "BENCH=1 vitest run bench",
     "kit-lint": "node kits/kit-lint.ts",
     "kitgen": "node kits/kitgen/build.ts",
