@@ -1,17 +1,22 @@
 // Sandbox (SPEC §7.3): plain HTML around the stage. Replays feed OpenUI Lang into the real Core, no key needed;
 // the Rive host (src/modules/web) draws the scene with a kit from loadKit and takes pointer and text input into Core;
-// the 2D debug renderer is a draw-only toggle.
-import type { Core, HostEvent, Scene } from '../src/contracts';
+// the 2D debug renderer is a draw-only toggle. The theme select and a .riv dropped on the page swap the kit live (U9).
+import { PRIMITIVES, type Core, type HostEvent, type Scene } from '../src/contracts';
 import { createCore } from '../src/index';
-import { createHost, createMirror, loadKit, type Host, type KitMetrics, type LoadedKit } from '../src/modules/web';
+import { createHost, createMeasure, createMirror, loadKit, type Host, type KitMetrics, type KitSource, type LoadedKit } from '../src/modules/web';
 import { createPlayer, replayDuration, SPEEDS } from './player';
 import { getRive } from './probe/rive.ts';
 import { replays } from './replays';
 import { createCanvasRenderer, themes } from './render2d';
 import { createOverlay } from './overlay';
-// The sandbox kit. Once K1 is on main: '../kits/editorial-wip.riv?url' and '../kits/editorial-wip.metrics.json'.
-import kitUrl from './probe/gen/button.riv?url';
-import kitMetrics from './probe/gen/button.metrics.json';
+
+// Themes (SPEC §6.4): kits/<theme>.riv over the Editorial base, fetched on first pick; their canvas background.
+// ponytail: background by a table here until the kits carry it in Tokens (egl.20).
+const BG: Record<string, string> = { editorial: '#ffffff', arcade: '#000000', blueprint: '#123f86', hud: '#0a2a33' };
+const BASE = 'editorial';
+const bg = (name: string) => BG[name.replace(/\.riv$/, '')] ?? BG[BASE]!; // a dropped hud.riv sits on hud's
+const rivUrls = import.meta.glob<string>('../kits/*.riv', { query: '?url', import: 'default', eager: true });
+const metricsOf = import.meta.glob<KitMetrics>('../kits/*.metrics.json', { import: 'default' });
 
 // CSS px, independent of the canvas backing store (which is scaled by devicePixelRatio).
 const SCENE_WIDTH = 720;
@@ -34,13 +39,17 @@ const riveStage = el('canvas', 'rive-stage', (c) => { c.hidden = true; });
 const rendererSel = select('renderer-select', ['rive', '2d']);
 const replaySel = select('replay-select', replays.map((r) => r.name));
 const speedSel = select('speed-select', SPEEDS.map(String), '1');
-const themeSel = select('theme-select', themes.map((t) => t.name));
+const themeSel = select('theme-select', Object.keys(BG));
 const strict = el('input', 'strict-toggle', (i) => { i.type = 'checkbox'; });
 const playBtn = el('button', 'play-button', (b) => { b.textContent = 'Play'; });
 const duration = el('span', 'duration');
 const nodeCount = el('span', 'node-count');
 const source = el('pre', 'source');
 const errors = el('ul', 'errors');
+const toast = el('div', 'toast', (d) => {
+  d.hidden = true;
+  Object.assign(d.style, { position: 'fixed', left: '50%', top: '8px', transform: 'translateX(-50%)', padding: '6px 10px', font: '13px sans-serif', background: '#222', color: '#fff', borderRadius: '4px', zIndex: '9999' });
+});
 
 const bar = document.createElement('div');
 bar.append(rendererSel, replaySel, speedSel, themeSel, el('label', 'strict-label', (l) => l.append(strict, ' strict')), playBtn, duration, nodeCount);
@@ -48,13 +57,23 @@ const side = document.createElement('div');
 side.append(source, errors);
 stage.after(riveStage);
 document.body.prepend(bar);
-document.body.append(side);
+document.body.append(side, toast);
 
-// Rive and the kit load once; without them (no WebGL2, no wasm) the sandbox stays on the 2D renderer.
-const rive = (async () => {
+// Rive and the base kit load once; without them (no WebGL2, no wasm) the sandbox stays on the 2D renderer.
+const bytes = async (url: string) => new Uint8Array(await (await fetch(url)).arrayBuffer());
+/** Kit files by theme name (a dropped kit by its file name), fetched once. */
+const sources = new Map<string, Promise<KitSource>>();
+const kitFiles = (name: string) => {
+  let s = sources.get(name);
+  if (!s) sources.set(name, (s = (async () => ({ riv: await bytes(rivUrls[`../kits/${name}.riv`]!), metrics: await metricsOf[`../kits/${name}.metrics.json`]!() }))()));
+  return s;
+};
+let kit: LoadedKit | undefined; // the kit the host draws with
+let theme = BASE; // its name
+const ready = (async () => {
   const rt = await getRive();
-  const riv = new Uint8Array(await (await fetch(kitUrl)).arrayBuffer());
-  return { rt, kit: await loadKit(rt, { riv, metrics: kitMetrics as KitMetrics }) };
+  kit = await loadKit(rt, await kitFiles(BASE));
+  return rt;
 })().catch((e: unknown) => {
   console.warn('Rive is unavailable, 2D debug only', e);
   return null;
@@ -92,16 +111,16 @@ const draw = () => {
   mirror.setScene(scene);
   nodeCount.textContent = String(scene.nodes.length);
   if (host) host.setScene(scene);
-  else renderer.render(scene, themes.find((t) => t.name === themeSel.value) ?? themes[0]!);
+  else renderer.render(scene, themes[bg(theme) === BG[BASE] ? 0 : 1]!); // light, dark
 };
 
 // Every call waits for Rive, so calls finish in order and the last one matches the select.
 async function setRenderer() {
-  const r = await rive;
+  const rt = await ready;
   host?.destroy();
   host = undefined;
-  if (r && rendererSel.value === 'rive') {
-    try { host = createHost(riveStage, { rive: r.rt, kit: r.kit, core: input }); } catch (e) { // no WebGL2
+  if (rt && kit && rendererSel.value === 'rive') {
+    try { host = createHost(riveStage, { rive: rt, kit, core: input }); } catch (e) { // no WebGL2
       console.warn('Rive host failed, 2D debug only', e);
       rendererSel.value = '2d';
     }
@@ -117,7 +136,7 @@ function play() {
   const speed = Number(speedSel.value);
   core = createCore({ ghosts: !strict.checked });
   const c = core;
-  void rive.then((k) => k && c.setKit(k.kit.kit)); // text measure of the kit; before the first chunk once Rive is up
+  void ready.then(() => kit && c.setKit(kit.kit)); // text measure of the kit; before the first chunk once Rive is up
   // A new stream: keys of the old one leave (play `exit`), none is reused for a node of the new one.
   if (scene) { host?.setScene({ ...scene, nodes: [] }); mirror.setScene({ ...scene, nodes: [] }); }
   c.onHostAction((a) => console.info('host action', a));
@@ -137,13 +156,77 @@ function play() {
   player.play(c, r, speed);
 }
 
+let toastTimer = 0;
+function say(text: string, kind: 'ok' | 'error') {
+  Object.assign(toast, { textContent: text, hidden: false });
+  toast.dataset.kind = kind;
+  clearTimeout(toastTimer);
+  toastTimer = window.setTimeout(() => { toast.hidden = true; }, 6000);
+}
+
+// Hot-swap (SPEC §6.3): load the kit over the base, re-create every instance from it, new layout from its measure,
+// then free the old one. Swaps run one after another; a failed one leaves the current kit and says why.
+let swaps = Promise.resolve();
+const swapTo = (name: string, dropped?: Promise<KitSource>) => (swaps = swaps.then(() => swap(name, dropped)));
+async function swap(name: string, dropped?: Promise<KitSource>) {
+  const rt = await ready;
+  if (!rt || !kit) { theme = name; return draw(); } // no Rive: the 2D renderer's light or dark
+  try {
+    const base = await kitFiles(BASE);
+    const active = name === BASE ? undefined : await (dropped ?? kitFiles(name));
+    let next: LoadedKit | undefined;
+    const { ms } = await overlay.swap(async () => {
+      next = await loadKit(rt, base, active);
+      const old = kit!;
+      kit = next;
+      theme = name;
+      riveStage.style.background = bg(name);
+      host?.setKit(next); // after this no instance refers to the old kit's files
+      core?.setKit(next.kit); // new measure and tokens: a new layout, the rects spring to it
+      draw();
+      old.dispose();
+    });
+    if (dropped) {
+      sources.set(name, dropped);
+      if (![...themeSel.options].some((o) => o.value === name)) themeSel.add(new Option(name, name));
+    }
+    const names = next!.artboards[active ? 'active' : 'base'];
+    const missing = PRIMITIVES.filter((p) => !names.has(p));
+    const unknown = [...names].filter((n) => !(PRIMITIVES as readonly string[]).includes(n));
+    say([`${name}: ${PRIMITIVES.length - missing.length}/${PRIMITIVES.length} KIT.md artboards`,
+      missing.length ? `from ${BASE}: ${missing.join(', ')}` : '', unknown.length ? `skipped: ${unknown.join(', ')}` : '',
+      `swap ${ms.toFixed(0)} ms`].filter(Boolean).join(' · '), 'ok');
+  } catch (e) {
+    say(`${name}: not loaded (${e instanceof Error ? e.message : String(e)}); ${theme} stays`, 'error');
+  }
+  themeSel.value = theme;
+}
+
+// Drag-and-drop on the whole window: a .riv kit, optionally with its .metrics.json (else the base kit measures text).
+addEventListener('dragover', (e) => e.preventDefault());
+addEventListener('drop', (e) => {
+  e.preventDefault();
+  const files = [...(e.dataTransfer?.files ?? [])];
+  const riv = files.find((f) => f.name.endsWith('.riv'));
+  const json = files.find((f) => f.name.endsWith('.metrics.json'));
+  if (!riv) return say(`${files.map((f) => f.name).join(', ') || 'nothing'}: drop a .riv kit (and its .metrics.json)`, 'error');
+  void swapTo(riv.name, (async () => {
+    const src: KitSource = { riv: new Uint8Array(await riv.arrayBuffer()) };
+    if (!json) return src;
+    src.metrics = JSON.parse(await json.text()) as KitMetrics;
+    const { w, h } = createMeasure(src.metrics)('body', 'Hg', 100); // Core measures with it on every layout
+    if (!Number.isFinite(w + h)) throw new Error(`${json.name} does not measure text`);
+    return src;
+  })());
+});
+
 playBtn.onclick = play;
-themeSel.onchange = draw;
+themeSel.onchange = () => void swapTo(themeSel.value);
 rendererSel.onchange = () => void setRenderer();
 play();
-// e2e (AC-11 sandbox): resolves once the first renderer is set up.
-window.sandbox = setRenderer().then(async () => ({ host: () => host, core: () => core, kit: (await rive)?.kit }));
+// e2e (AC-11 sandbox): resolves once the first renderer is set up; `kit` is the current one, `swapped` the last swap.
+window.sandbox = setRenderer().then(() => ({ host: () => host, core: () => core, get kit() { return kit; }, swapped: () => swaps }));
 
 declare global {
-  interface Window { sandbox: Promise<{ host(): Host | undefined; core(): Core | undefined; kit: LoadedKit | undefined }> }
+  interface Window { sandbox: Promise<{ host(): Host | undefined; core(): Core | undefined; kit: LoadedKit | undefined; swapped(): Promise<void> }> }
 }

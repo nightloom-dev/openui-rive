@@ -1,11 +1,10 @@
-import { existsSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import type { Scene, SceneNode } from '../src/contracts';
 
 // AC-9 (host part, U4a): src/modules/web draws contract scenes on one WebGL2 canvas (playground/host/), one
 // artboard instance per node key, reused across scenes. The sandbox replay of Q4 comes with the sandbox wiring.
-// Kit: kits/kitgen Button (playground/probe/gen/button.riv) until the Editorial kit is on main; there every
-// primitive is mapped to `Button`, which keeps keys, rects and z: the diff and the pool are what is checked.
+// Kit: kits/kitgen Button (playground/probe/gen/button.riv), every primitive mapped to `Button`, which keeps keys,
+// rects and z: the diff and the pool are what is checked; the last test draws the fixtures with kits/editorial.riv.
 
 const IDLE: [number, number, number] = [0x3b, 0x6c, 0xf6]; // kits/kitgen/button.ts
 const HOVER: [number, number, number] = [0xe8, 0x59, 0x0c];
@@ -143,8 +142,7 @@ test.describe('AC-9 host', () => {
   });
 
   test('Editorial kit: every fixture node gets an instance (own artboard or Fallback)', async ({ page }) => {
-    test.fixme(!existsSync('kits/editorial-wip.riv'), 'kits/editorial-wip.riv is not on main yet (K1)');
-    const errors = await open(page, '/kits/editorial-wip.riv');
+    const errors = await open(page, '/kits/editorial.riv');
     const r = await page.evaluate(async () => {
       const p = await window.hostPage;
       return [...p.streamFrames, p.scenes.form, p.scenes.chart, p.scenes.nodes300].map((s) => {

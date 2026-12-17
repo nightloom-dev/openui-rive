@@ -15,8 +15,9 @@ Draws Core scenes with Rive on one WebGL2 canvas (SPEC §6). Done: the host (`ho
 `src/modules/web/index.ts`:
 
 - `loadKit(rive, base, active?): Promise<LoadedKit>`: `{ riv, metrics }` sources. `LoadedKit`: `kit` (`Kit`:
-  `tokens` merged active → base → defaults, `measure` from metrics), `files`, `resolve(primitive)` (active → base →
-  `Fallback` → null), `dispose()` (after the host is destroyed).
+  `tokens` merged active → base → defaults, `measure` from metrics), `files`, `artboards` (names per file),
+  `resolve(primitive)` (active → base → `Fallback` → null), `dispose()` (after the host is done with it). Bytes that
+  are not a .riv throw.
 - `createHost(canvas, opts): Host`. `opts`: `rive` (runtime), `kit` (`LoadedKit`), `dpr` (default
   `window.devicePixelRatio`, read every frame), `exitMs` (default 300), `height` (viewport CSS px; a taller scene
   scrolls; default the scene height), `core` (`dispatch` and `focusedKey` of Core; without it the host only draws).
@@ -25,8 +26,12 @@ Draws Core scenes with Rive on one WebGL2 canvas (SPEC §6). Done: the host (`ho
   own VM instance, props, trigger `enter`. Gone key: trigger `exit`, removed after `exitMs`, drawn at its last z until
   then; a kit without an `exit` trigger loses the node at once. Kept key: only changed props are written, the rect
   springs.
+- `Host.setKit(kit)` (hot-swap, SPEC §6.3): every node of the current scene gets a new instance from `kit` (props
+  from the scene, `enter`); its drawn rect and spring velocity carry over, the spring takes the new tokens. Keys, scene,
+  scroll, Core focus, the hidden `<input>` and a slider drag stay; nodes playing `exit` go at once. Then nothing refers
+  to the old kit: the caller disposes it. The sandbox times it in the overlay (`data-swap-ms`, `data-swap-cpu-ms`).
 - `Host.frame(dt)`: advance by `dt` seconds and draw. The host's own rAF loop calls it; tests call it directly.
-- `Host.stats()`: `instances`, `exiting`, `created` (grows only with new keys), `drawn` (last frame), `scrollY`.
+- `Host.stats()`: `instances`, `exiting`, `created` (grows with new keys and `setKit`), `drawn` (last frame), `scrollY`.
 - `Host.destroy()`.
 - `createMirror(container, { dispatch, focusedKey }): Mirror` (`mirror/`): `setScene(scene)`, `setScroll(y)`, `syncFocus()`, `destroy()`.
   `dispatch` / `focusedKey` are the Core's. See "DOM mirror".

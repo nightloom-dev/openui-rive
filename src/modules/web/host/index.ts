@@ -10,7 +10,8 @@ import { stepSpring } from './spring';
 
 export interface HostOptions {
   /** Rive runtime (`@rive-app/webgl2-advanced`, ADR-0004) and a kit loaded with it by `loadKit`: artboards come
-   *  from `kit.resolve(primitive)`, the rect spring from `kit.kit.tokens`. The host does not dispose the kit. */
+   *  from `kit.resolve(primitive)`, the rect spring from `kit.kit.tokens`. The host does not dispose the kit; `setKit`
+   *  replaces it. */
   rive: RiveCanvas;
   kit: LoadedKit;
   /** Device px per CSS px. Default: `window.devicePixelRatio`, read every frame. */
@@ -29,7 +30,7 @@ export interface HostStats {
   instances: number;
   /** Instances of removed keys still playing `exit`. */
   exiting: number;
-  /** Instances created since start. Kept keys reuse theirs, so this grows only with new keys. */
+  /** Instances created since start. Kept keys reuse theirs, so this grows only with new keys and on `setKit`. */
   created: number;
   /** Instances drawn in the last frame: those on screen and inside their clip. */
   drawn: number;
@@ -40,6 +41,13 @@ export interface HostStats {
 export interface Host {
   /** Diff against the previous scene by key: new keys enter, gone keys exit, kept keys get only their changes. */
   setScene(scene: Scene): void;
+  /**
+   * Hot-swap (SPEC §6.3): every node of the current scene gets a new instance from `kit` (props from the scene,
+   * `enter`), keeping its drawn rect and spring velocity; the spring takes the new kit's tokens. Keys, scene, scroll,
+   * Core focus and the hidden <input> stay. Nodes still playing `exit` go at once. Afterwards no instance refers to the
+   * old kit: the caller may dispose it.
+   */
+  setKit(kit: LoadedKit): void;
   /** Advance all instances by `dt` seconds and draw. The host's own rAF loop calls it every frame. */
   frame(dt: number): void;
   stats(): HostStats;
@@ -72,7 +80,7 @@ export function createHost(
 ): Host {
   const renderer = rive.makeRenderer(canvas) as Renderer & ClipRect;
   const m = new rive.Mat2D();
-  const { tokens } = kit.kit;
+  let { tokens } = kit.kit;
   const types = new Map<string, Map<string, string>>(); // per artboard name: one source per name in a kit (resolve)
   const pool = new Map<string, Inst>();
   let exiting: { inst: Inst; until: number }[] = [];
@@ -378,6 +386,26 @@ export function createHost(
   raf = rive.requestAnimationFrame(tick);
 
   return {
+    setKit(next) {
+      kit = next;
+      tokens = next.kit.tokens;
+      types.clear(); // property types are per kit
+      for (const e of exiting) destroyInst(e.inst);
+      exiting = [];
+      const old = new Map(pool);
+      pool.clear();
+      for (const i of old.values()) destroyInst(i);
+      for (const node of scene?.nodes ?? []) {
+        spawn(node);
+        const was = old.get(node.key);
+        const now = pool.get(node.key);
+        if (was && now) Object.assign(now, { rect: was.rect, v: was.v }); // the rect springs on, no jump
+      }
+      // A drag in progress goes on with the new instance of its node; hover starts again with the next pointer move.
+      over = null;
+      if (press) { const i = pool.get(press.i.node.key); if (i) press.i = i; else press = null; }
+      reorder();
+    },
     setScene(next) {
       const d = diffScene(nodes, next);
       for (const key of d.exit) retire(key);
