@@ -45,6 +45,17 @@ test('q4-revenue-weekly plays as a patch on the recorded q4-revenue and changes 
   expect(after).not.toBe(before);
 });
 
+test('form replay builds its controls: labels, an Input, a Select and the Send Button, no errors', () => {
+  const { r, core } = play('form');
+  vi.advanceTimersByTime(replayDuration(r, 1));
+  expect(core.errors()).toEqual([]);
+  const nodes = core.layout(720).nodes;
+  const shape = nodes.map((n) => [n.primitive, n.role ?? null, n.label ?? null]);
+  expect(shape).toEqual(expect.arrayContaining([['Input', 'input', 'Your name'], ['Select', 'select', 'Pick one'], ['Button', 'button', 'Send']]));
+  expect(nodes.filter((n) => n.primitive === 'Text').map((n) => n.props.text)).toEqual(['Name', 'Plan']);
+  expect(nodes.every((n) => n.primitive !== 'Ghost')).toBe(true);
+});
+
 test('nodes-300 builds 300 items', () => {
   const { r, core } = play('nodes-300');
   vi.advanceTimersByTime(replayDuration(r, 1));
