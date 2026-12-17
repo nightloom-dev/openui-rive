@@ -57,6 +57,16 @@ export function nodeMatrix(d: Rect, rotate: number, dpr: number): [number, numbe
   return [cos * dpr, sin * dpr, -sin * dpr, cos * dpr, tx, ty];
 }
 
+/** Inverse of `nodeMatrix`: canvas device px (`x`, `y`) to artboard px of the node drawn in `d`. */
+export function toLocal(d: Rect, rotate: number, dpr: number, x: number, y: number): { x: number; y: number } {
+  const [, , , , tx, ty] = nodeMatrix(d, rotate, dpr);
+  const cos = Math.cos(rotate);
+  const sin = Math.sin(rotate);
+  const u = (x - tx) / dpr;
+  const v = (y - ty) / dpr;
+  return { x: cos * u + sin * v, y: cos * v - sin * u };
+}
+
 /** Axis-aligned bounds of `r` turned `rotate` radians around its center. */
 export function turnedBounds(r: Rect, rotate: number): Rect {
   const cos = Math.abs(Math.cos(rotate));

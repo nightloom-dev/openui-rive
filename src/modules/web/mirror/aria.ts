@@ -1,7 +1,7 @@
 import type { SceneNode } from '../../../contracts';
 
 /** What the DOM mirror makes of an interactive node (SPEC §6.2): element tag, ARIA role and attributes. */
-export interface Aria { tag: 'button' | 'input' | 'div'; role: string; attrs: Record<string, string> }
+export interface Aria { tag: 'button' | 'div'; role: string; attrs: Record<string, string> }
 
 const TOGGLE_ROLES: Record<string, string> = { checkbox: 'checkbox', radio: 'radio', switch: 'switch' };
 
@@ -29,8 +29,8 @@ export function ariaOf(n: SceneNode): Aria | undefined {
     case 'select':
       attrs['aria-haspopup'] = 'listbox';
       return { tag: 'button', role: 'combobox', attrs };
-    case 'input':
-      return { tag: 'input', role: 'textbox', attrs };
+    case 'input': // a stop in the Tab order: the host's hidden <input> is the one text field (input/text.ts)
+      return { tag: 'div', role: 'textbox', attrs };
     default:
       return { tag: 'button', role: 'button', attrs };
   }

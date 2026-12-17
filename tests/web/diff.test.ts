@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import type { Scene, SceneNode } from '../../src/contracts';
 import { streamFrames } from '../../src/contracts/fixtures';
-import { diffScene, nodeMatrix, overlaps, snap, turnedBounds } from '../../src/modules/web/host/diff';
+import { diffScene, nodeMatrix, overlaps, snap, toLocal, turnedBounds } from '../../src/modules/web/host/diff';
 
 const byKey = (s: Scene) => new Map(s.nodes.map((n) => [n.key, n]));
 const keys = (ns: SceneNode[]) => ns.map((n) => n.key);
@@ -68,6 +68,20 @@ test('nodeMatrix: artboard corner to rect in device px, clockwise rotation aroun
   expect(apply(quarter, 100, 20)).toEqual([120, 180]); // right edge middle turns down (y down = clockwise)
   // offset is snapped to a device pixel at a fractional dpr
   expect(nodeMatrix(snap({ x: 10.3, y: 0, w: 1, h: 1 }, 1.5), 0, 1.5).slice(4)).toEqual([15, 0]);
+});
+
+test('toLocal inverts nodeMatrix: canvas device px back to artboard px, at any rotation and dpr', () => {
+  const d = snap({ x: 10.3, y: 20, w: 100, h: 40 }, 1.5);
+  for (const rotate of [0, 0.3, Math.PI / 2, -2]) {
+    for (const [x, y] of [[0, 0], [37, 11], [d.w / 1.5, d.h / 1.5]] as const) {
+      const [cx, cy] = apply(nodeMatrix(d, rotate, 1.5), x, y);
+      const p = toLocal(d, rotate, 1.5, cx!, cy!);
+      expect([p.x, p.y].map((v) => +v.toFixed(4))).toEqual([+x.toFixed(4), +y.toFixed(4)]);
+    }
+  }
+  // a quarter turn: the canvas point below the center is the artboard's right edge middle
+  const q = toLocal(snap({ x: 10, y: 20, w: 100, h: 40 }, 2), Math.PI / 2, 2, 120, 180);
+  expect([q.x, q.y].map((v) => +v.toFixed(6))).toEqual([100, 20]);
 });
 
 test('snap at dpr 1.5: both edges on whole device px, neighbours share their edge (no 0.5 px seam or overlap)', () => {

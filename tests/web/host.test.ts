@@ -3,16 +3,22 @@
 // `loadKit` from stand-in files.
 import type { File, RiveCanvas } from '@rive-app/webgl2-advanced';
 import { expect, test } from 'vitest';
-import type { KitTokens, Scene, SceneNode } from '../../src/contracts';
+import type { HostEvent, KitTokens, Scene, SceneNode } from '../../src/contracts';
 import { createHost, loadKit, type HostOptions } from '../../src/modules/web';
 
-interface Draw { from: string; label: string; w: number; h: number; tx: number; ty: number; clip: number[] | null }
+interface Draw { from: string; label: string; w: number; h: number; tx: number; ty: number; clip: number[] | null; flags: Record<string, boolean> }
 
-/** A stand-in .riv: `artboards` (each with a VM that has `label` and, if `triggers`, `enter` and `exit`) and `tokens`. */
-interface FakeFile { name: string; artboards: string[]; triggers?: boolean; tokens?: Partial<KitTokens> }
+/**
+ * A stand-in .riv: `artboards` (each with a VM that has `label` and, if `triggers`, `enter` and `exit`) and `tokens`.
+ * `sm`: each artboard has a state machine `SM`, with or without pointer listeners, and the VM booleans of an interactive
+ * artboard (KIT.md).
+ */
+interface FakeFile { name: string; artboards: string[]; triggers?: boolean; tokens?: Partial<KitTokens>; sm?: 'listeners' | 'none' }
 
 function fakeRive() {
   const draws: Draw[] = [];
+  /** Pointer calls into state machines: `<call> <artboard label> <x>,<y>` in artboard px. */
+  const pointers: string[] = [];
   let deleted = 0;
   const state = { tx: 0, ty: 0, clip: null as number[] | null };
   const renderer = {
@@ -26,14 +32,19 @@ function fakeRive() {
     delete() {},
   };
   const files = new Map<Uint8Array, unknown>();
-  const file = ({ name: fileName, artboards, triggers = true, tokens = {} }: FakeFile) => {
-    const props = [{ name: 'label', type: 'string' }, ...(triggers ? ['enter', 'exit'].map((name) => ({ name, type: 'trigger' })) : [])];
+  const file = ({ name: fileName, artboards, triggers = true, tokens = {}, sm }: FakeFile) => {
+    const props = [
+      { name: 'label', type: 'string' },
+      ...(triggers ? ['enter', 'exit'].map((name) => ({ name, type: 'trigger' })) : []),
+      ...(sm ? ['hover', 'pressed', 'focused', 'disabled'].map((name) => ({ name, type: 'boolean' })) : []),
+    ];
     const artboard = (name: string) => {
       const ab = {
-        name, width: 0, height: 0, label: '',
-        stateMachineCount: () => 0,
+        name, width: 0, height: 0, label: '', flags: {} as Record<string, boolean>,
+        stateMachineCount: () => (sm ? 1 : 0),
+        stateMachineByIndex: () => ({ name: 'SM', listens: sm === 'listeners' }),
         advance() {},
-        draw: () => draws.push({ from: `${fileName}/${name}`, label: ab.label, w: ab.width, h: ab.height, tx: state.tx, ty: state.ty, clip: state.clip }),
+        draw: () => draws.push({ from: `${fileName}/${name}`, label: ab.label, w: ab.width, h: ab.height, tx: state.tx, ty: state.ty, clip: state.clip, flags: { ...ab.flags } }),
         bindViewModelInstance() {},
         delete: () => deleted++,
       };
@@ -49,7 +60,12 @@ function fakeRive() {
         getProperties: () => props,
         instance: () => {
           const ab = bound;
-          return { string: () => ({ set value(v: string) { ab.label = v; } }), trigger: () => ({ trigger() {} }), unref() {} };
+          return {
+            string: () => ({ set value(v: string) { ab.label = v; } }),
+            boolean: (k: string) => ({ set value(v: boolean) { ab.flags[k] = v; } }),
+            trigger: () => ({ trigger() {} }),
+            unref() {},
+          };
         },
       }),
       viewModelByName: (n: string) => (n === 'Tokens' ? { defaultInstance: () => ({ number: (k: string) => (k in t ? { value: t[k] } : null), unref() {} }) } : null),
@@ -57,8 +73,20 @@ function fakeRive() {
     };
   };
   class Mat2D { xx = 1; xy = 0; yx = 0; yy = 1; tx = 0; ty = 0; delete() {} }
+  class StateMachineInstance {
+    constructor(readonly def: { listens: boolean }, readonly ab: { label: string }) {}
+    log(call: string, x: number, y: number) { pointers.push(`${call} ${this.ab.label} ${+x.toFixed(3)},${+y.toFixed(3)}`); }
+    pointerMove(x: number, y: number) { this.log('move', x, y); }
+    pointerDown(x: number, y: number) { this.log('down', x, y); }
+    pointerUp(x: number, y: number) { this.log('up', x, y); }
+    pointerExit(x: number, y: number) { this.log('exit', x, y); }
+    bindViewModelInstance() {}
+    advance() {}
+    delete() {}
+  }
   const rive = {
-    makeRenderer: () => renderer, Mat2D, requestAnimationFrame: () => 1, cancelAnimationFrame() {},
+    makeRenderer: () => renderer, Mat2D, StateMachineInstance, requestAnimationFrame: () => 1, cancelAnimationFrame() {},
+    hasListeners: (sm: StateMachineInstance) => sm.def.listens,
     load: async (riv: Uint8Array) => files.get(riv) as File,
   } as unknown as RiveCanvas;
   /** Bytes that the stand-in `rive.load` turns into this file. */
@@ -67,8 +95,9 @@ function fakeRive() {
     files.set(bytes, file(f));
     return bytes;
   };
-  const canvas = Object.assign(new EventTarget(), { width: 0, height: 0, style: {} });
-  return { rive, riv, canvas, draws, deleted: () => deleted };
+  // The canvas sits at (100, 50) in the viewport.
+  const canvas = Object.assign(new EventTarget(), { width: 0, height: 0, style: {}, getBoundingClientRect: () => ({ left: 100, top: 50 }), setPointerCapture() {} });
+  return { rive, riv, canvas, draws, pointers, deleted: () => deleted };
 }
 
 const metrics = { unitsPerEm: 1000, advances: {}, fallback: 500, styles: {} };
@@ -241,4 +270,158 @@ test('touchmove on a scene that fits the viewport does not preventDefault', asyn
   const e = touch('touchmove', 40);
   canvas.dispatchEvent(e);
   expect(e.defaultPrevented).toBe(false);
+});
+
+// Input (SPEC §6.2): Core's side records HostEvents and keeps the focused key the way Core does.
+function fakeCore() {
+  const events: HostEvent[] = [];
+  let focused: string | null = null;
+  const core = {
+    dispatch(e: HostEvent) {
+      events.push(e);
+      if (e.type === 'focus') focused = e.key;
+      if (e.type === 'blur' && focused === e.key) focused = null;
+    },
+    focusedKey: () => focused,
+  };
+  return { events, core };
+}
+/** A pointer event at scene CSS px (`x`, `y`) of the canvas at (100, 50). */
+const ptr = (type: string, x: number, y: number) =>
+  Object.assign(new Event(type, { cancelable: true }), { clientX: 100 + x, clientY: 50 + y, pointerId: 1, button: 0 });
+const interactive: FakeFile = { name: 'base', artboards: ['Button', 'Slider', 'Surface'], sm: 'listeners' };
+
+test('pointer: the topmost interactive node under it takes the pointer in artboard px; press and release = focus, click', async () => {
+  const { events, core } = fakeCore();
+  const { host, canvas, pointers } = await setup({ dpr: 2, core }, interactive);
+  host.setScene({ width: 300, height: 100, nodes: [
+    node('a', { x: 10, y: 10, w: 100, h: 40 }, { role: 'button', z: 1 }),
+    node('b', { x: 60, y: 20, w: 100, h: 40 }, { role: 'button', z: 2 }),
+    node('card', { x: 0, y: 0, w: 300, h: 100 }, { primitive: 'Surface', z: 3 }), // above both, not interactive
+  ] });
+  host.frame(0);
+  canvas.dispatchEvent(ptr('pointermove', 20, 15)); // a only
+  canvas.dispatchEvent(ptr('pointermove', 70, 30)); // a and b: b is on top
+  canvas.dispatchEvent(ptr('pointerdown', 70, 30));
+  canvas.dispatchEvent(ptr('pointerup', 71, 31));
+  expect(pointers).toEqual(['move a 10,5', 'exit a 60,20', 'move b 10,10', 'down b 10,10', 'up b 11,11']);
+  expect(events).toEqual([{ type: 'focus', key: 'b' }, { type: 'click', key: 'b' }]);
+});
+
+test('hit test on the scene as drawn: rotation, clip and scroll', async () => {
+  const { events, core } = fakeCore();
+  const { host, canvas, pointers } = await setup({ height: 100, core }, interactive);
+  host.setScene({ width: 200, height: 400, nodes: [
+    node('turned', { x: 0, y: 0, w: 100, h: 20 }, { role: 'button', rotate: Math.PI / 2 }), // spans x 40..60, y -40..60
+    node('clipped', { x: 100, y: 0, w: 100, h: 100 }, { role: 'button', clip: { x: 100, y: 0, w: 50, h: 100 } }),
+    node('low', { x: 0, y: 300, w: 200, h: 50 }, { role: 'button' }),
+  ] });
+  host.frame(0);
+  const click = (x: number, y: number) => {
+    canvas.dispatchEvent(ptr('pointerdown', x, y));
+    canvas.dispatchEvent(ptr('pointerup', x, y));
+  };
+  click(80, 5); // inside the unturned rect only
+  click(55, 50); // the turned bar's right end
+  click(160, 50); // in the rect, outside the clip
+  click(120, 50);
+  canvas.dispatchEvent(Object.assign(new Event('wheel', { cancelable: true }), { deltaY: 250, deltaMode: 0 }));
+  host.frame(0);
+  click(10, 60); // scene y 310
+  expect(events.filter((e) => e.type === 'click').map((e) => e.key)).toEqual(['turned', 'clipped', 'low']);
+  expect(pointers.filter((p) => p.startsWith('down'))).toEqual(['down turned 90,5', 'down clipped 20,50', 'down low 10,10']);
+});
+
+test('no pointer into disabled nodes; release off the pressed node is no click; a press on empty canvas blurs', async () => {
+  const { events, core } = fakeCore();
+  const { host, canvas, pointers } = await setup({ core }, interactive);
+  host.setScene({ width: 100, height: 100, nodes: [
+    node('off', { x: 0, y: 0, w: 100, h: 40 }, { role: 'button', props: { label: 'off', disabled: true } }),
+    node('on', { x: 0, y: 50, w: 100, h: 40 }, { role: 'button' }),
+  ] });
+  host.frame(0);
+  canvas.dispatchEvent(ptr('pointermove', 10, 10));
+  canvas.dispatchEvent(ptr('pointerdown', 10, 10));
+  canvas.dispatchEvent(ptr('pointerup', 10, 10));
+  expect(pointers).toEqual([]);
+  expect(events).toEqual([]);
+  canvas.dispatchEvent(ptr('pointerdown', 10, 60));
+  canvas.dispatchEvent(ptr('pointermove', 10, 10)); // the pressed node keeps the pointer
+  canvas.dispatchEvent(ptr('pointerup', 10, 10));
+  canvas.dispatchEvent(ptr('pointerdown', 10, 95)); // between nodes
+  expect(pointers).toEqual(['down on 10,10', 'move on 10,-40', 'up on 10,-40']);
+  expect(events).toEqual([{ type: 'focus', key: 'on' }, { type: 'blur', key: 'on' }]);
+});
+
+test('slider drag: value = pointer share of the artboard width, clamped, sent only when it changes; no click', async () => {
+  const { events, core } = fakeCore();
+  const { host, canvas } = await setup({ dpr: 1.5, core }, interactive);
+  host.setScene({ width: 300, height: 100, nodes: [node('s', { x: 20, y: 0, w: 200, h: 30 }, { primitive: 'Slider', role: 'slider' })] });
+  host.frame(0);
+  canvas.dispatchEvent(ptr('pointerdown', 70, 10));
+  canvas.dispatchEvent(ptr('pointermove', 70, 25)); // same x
+  canvas.dispatchEvent(ptr('pointermove', 170, 80)); // off the node: still dragging
+  canvas.dispatchEvent(ptr('pointermove', 320, 10));
+  canvas.dispatchEvent(ptr('pointermove', -50, 10));
+  canvas.dispatchEvent(ptr('pointermove', 70, 10));
+  canvas.dispatchEvent(ptr('pointerup', 70, 10)); // released on the slider itself
+  expect(events).toEqual([
+    { type: 'focus', key: 's' },
+    ...[0.25, 0.75, 1, 0, 0.25].map((value) => ({ type: 'change', key: 's', value })),
+  ]);
+});
+
+test('a slider drag holds touch (touchmove prevented, no page pan); a press keeps DOM focus only on scene elements', async () => {
+  const { host, canvas } = await setup({ core: fakeCore().core }, interactive);
+  host.setScene({ width: 300, height: 100, nodes: [
+    node('s', { x: 20, y: 0, w: 200, h: 30 }, { primitive: 'Slider', role: 'slider' }),
+    node('b', { x: 20, y: 50, w: 200, h: 30 }, { role: 'button' }),
+  ] });
+  host.frame(0); // fits the viewport: touch is the page's
+  const moved = () => {
+    const e = touch('touchmove', 40);
+    canvas.dispatchEvent(e);
+    return e.defaultPrevented;
+  };
+  canvas.dispatchEvent(touch('touchstart', 60));
+  canvas.dispatchEvent(ptr('pointerdown', 70, 10));
+  expect(moved()).toBe(true);
+  canvas.dispatchEvent(ptr('pointerup', 70, 10));
+  expect(moved()).toBe(false);
+  canvas.dispatchEvent(ptr('pointerdown', 70, 60)); // a button press: the finger may still pan the page
+  expect(moved()).toBe(false);
+  canvas.dispatchEvent(ptr('pointerup', 70, 60));
+  expect(canvas.style).not.toHaveProperty('touchAction'); // pans and scroll chaining stay the page's (scroll above)
+
+  const pressed = (activeElement: { dataset: Record<string, string> }) => {
+    Object.assign(canvas, { ownerDocument: { activeElement } });
+    const e = new Event('mousedown', { cancelable: true });
+    canvas.dispatchEvent(e);
+    return e.defaultPrevented;
+  };
+  expect(pressed({ dataset: { key: 's' } })).toBe(true); // a mirror element or the text field: Core's focus stays
+  expect(pressed({ dataset: {} })).toBe(false); // a page control loses focus as on any press
+});
+
+test('VM focused follows core.focusedKey(); hover and pressed come from SM listeners, or from the host without them', async () => {
+  for (const sm of ['listeners', 'none'] as const) {
+    const { core } = fakeCore();
+    const { host, canvas, draws } = await setup({ core }, { ...interactive, sm });
+    const a = node('a', { x: 0, y: 0, w: 100, h: 40 }, { role: 'button' });
+    const b = node('b', { x: 0, y: 50, w: 100, h: 40 }, { role: 'button' });
+    host.setScene({ width: 100, height: 100, nodes: [a, b] });
+    const flags = () => (host.frame(0), Object.fromEntries(draws.map((d) => [d.label, d.flags])));
+    const own = (f: Record<string, boolean>) => (sm === 'none' ? f : {}); // what the host writes only without listeners
+    canvas.dispatchEvent(ptr('pointermove', 10, 10));
+    expect(flags()).toEqual({ a: own({ hover: true }), b: {} });
+    canvas.dispatchEvent(ptr('pointerdown', 10, 10));
+    expect(flags()).toEqual({ a: { ...own({ hover: true, pressed: true }), focused: true }, b: {} });
+    canvas.dispatchEvent(ptr('pointerup', 10, 10));
+    canvas.dispatchEvent(ptr('pointermove', 10, 60));
+    expect(flags()).toEqual({ a: { ...own({ hover: false, pressed: false }), focused: true }, b: own({ hover: true }) });
+    core.dispatch({ type: 'focus', key: 'c' }); // focus moved by someone else (DOM mirror), to a node not drawn yet
+    host.frame(0);
+    host.setScene({ width: 100, height: 100, nodes: [a, b, node('c', { x: 50, y: 0, w: 10, h: 10 }, { role: 'button' })] });
+    expect(flags()).toMatchObject({ a: { focused: false }, c: { focused: true } });
+  }
 });
