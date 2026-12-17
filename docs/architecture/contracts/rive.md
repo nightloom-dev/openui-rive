@@ -84,15 +84,17 @@ S1, canvas 1800x1520, 300 instances, 30 frames (issue comment 2026-12-16):
 
 `person` live rAF HUD, `live(300)`: 17-22 fps.
 
-Bench `playground/bench` (egl.17), 300 nodes through `createHost` + Core, headed, dpr 1:
+Bench `playground/bench` (egl.17), 300 nodes through `createHost` + Core, headed, dpr 1, canvas 800x600, 30 s, quiet machine (load avg ~1-2, 2026-12-17). Editorial is the full `kits/editorial.riv` from the kit chain (K3-K5):
 
 | mode | kit | fps | p95 frame ms | submit ms | drawn |
 |---|---|---|---|---|---|
-| scroll (culled) | button | 57.8 | 18.7 | 2.8 | 16-17 |
-| scroll (culled) | editorial | 58.4 | 17.9 | 2.2 | 16-17 |
-| all (`?all=1`) | button | 57.1 | 23.2 | 9.5 | 300 |
-| all (`?all=1`) | editorial | 50.4 | 33.4 | 14.1 | 300 |
+| scroll (culled) | button | 60.0 | 16.7 | 1.0 | 16 |
+| scroll (culled) | editorial | 60.0 | 16.7 | 1.1 | 16 |
+| all (`?all=1`) | button | 60.0 | 16.7 | 2.9 | 300 |
+| all (`?all=1`) | editorial | 59.9 | 16.7 | 6.3 | 300 |
 
-Caveat: these four runs were taken under load (load avg 10-17, 3 agents running). All-300 must be re-measured on a quiet machine with `npm run bench -- --all` (open TODO). Not measured: dpr 2, larger canvas. Earlier unloaded scroll-mode runs (800x600, 30 s): button 59.88 fps (submit 1.74 ms), editorial 59.84 fps (submit 2.67 ms); they are culled, so not all-300.
+Kit swap, sandbox with 300 nodes (`npm run bench -- --swap`, egl.22), time to two frames after the swap: arcade 64 ms, blueprint 88 ms, hud 64 ms, editorial 53 ms (R-18 local limit 150 ms).
+
+Under load (load avg 10-17, three agents running) the all-300 Editorial run dropped to 50.4 fps (p95 33.4 ms, submit 14.1 ms). Not measured: dpr 2, larger canvas.
 
 Not measured through `createHost`: the editorial kit before K3 (probe `loadFile` returned null for the kitgen file; not investigated).
