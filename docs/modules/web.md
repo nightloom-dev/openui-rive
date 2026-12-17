@@ -28,7 +28,7 @@ Draws Core scenes with Rive on one WebGL2 canvas (SPEC §6). Done: the host (`ho
 - `Host.frame(dt)`: advance by `dt` seconds and draw. The host's own rAF loop calls it; tests call it directly.
 - `Host.stats()`: `instances`, `exiting`, `created` (grows only with new keys), `drawn` (last frame), `scrollY`.
 - `Host.destroy()`.
-- `createMirror(container, { dispatch, focusedKey }): Mirror` (`mirror/`): `setScene(scene)`, `syncFocus()`, `destroy()`.
+- `createMirror(container, { dispatch, focusedKey }): Mirror` (`mirror/`): `setScene(scene)`, `setScroll(y)`, `syncFocus()`, `destroy()`.
   `dispatch` / `focusedKey` are the Core's. See "DOM mirror".
 
 ## Behaviour
@@ -70,13 +70,15 @@ Draws Core scenes with Rive on one WebGL2 canvas (SPEC §6). Done: the host (`ho
   `option` (`aria-selected`) here.
 - Input: DOM focus -> `focus` (not when Core already focuses that key), blur -> `blur` (not when focus goes to another
   element with the same `data-key`), click (a `<button>`'s own Enter/Space; the option's keydown) -> `click`, arrows
-  move focus (slider: `change` +-0.05). `focusedKey()` moves DOM focus after every `setScene`, never away from an
+  move focus (slider: `change` +-0.05, clamped to 0..1; combobox: Down/Up/Alt+Down send `click`, i.e. open the list,
+  focus stays). A kept node whose `label` changed gets its attributes again (`diffScene` does not compare labels). `focusedKey()` moves DOM focus after every `setScene`, never away from an
   element outside the mirror.
 - Text entry with the mirror: Tab onto an Input's element -> `focus` -> the host binds its field (which takes that
   `data-key`) and focuses it; Tab or Shift+Tab in the field focuses the mirror element of its key first, and the browser
   moves on from there. Each move is one `blur` and one `focus` (e2e AC-18).
-- Not done: rotation of the element (a turned node keeps its axis-aligned rect), exit animations, scroll offset of the
-  host (the mirror follows scene coordinates).
+- Scroll: `mirror.setScroll(host.stats().scrollY)` (the sandbox calls it every frame) moves the layer by
+  `translateY(-y)`, so each element stays on its drawn node.
+- Not done: rotation of the element (a turned node keeps its axis-aligned rect), exit animations.
 
 ## Depends on
 

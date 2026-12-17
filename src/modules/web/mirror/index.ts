@@ -10,6 +10,8 @@ export interface MirrorOptions {
 export interface Mirror {
   /** Diff by key: new interactive nodes get an element, gone ones lose it, kept ones are updated in place. */
   setScene(scene: Scene): void;
+  /** Host scroll offset in scene px (`host.stats().scrollY`): the layer moves up by it, so elements stay on their drawn nodes. */
+  setScroll(y: number): void;
   /** Move DOM focus to `focusedKey()` (done by `setScene`; call again after Core changes focus on its own). */
   syncFocus(): void;
   destroy(): void;
@@ -30,6 +32,9 @@ export function createMirror(container: HTMLElement, { dispatch, focusedKey }: M
   const els = new Map<string, HTMLElement>();
   let prev = new Map<string, SceneNode>();
   let nodes: SceneNode[] = [];
+  let size = '';
+  let scrollY = 0;
+  const style = () => root.setAttribute('style', `${HIDDEN};${size};transform:translateY(${-scrollY}px)`);
 
   const nodeOf = (k: string) => prev.get(k);
   const focusable = () => nodes.filter((n) => els.has(n.key) && nodeOf(n.key)?.props.disabled !== true).map((n) => n.key);
@@ -51,7 +56,10 @@ export function createMirror(container: HTMLElement, { dispatch, focusedKey }: M
     el.onkeydown = (e) => {
       const k = el.dataset.key!;
       const n = nodeOf(k);
-      if (!n || e.altKey || e.ctrlKey || e.metaKey) return;
+      if (!n || e.ctrlKey || e.metaKey) return;
+      // WAI-ARIA combobox: Down/Up (also Alt+Down) opens the list, as Enter does; focus stays on the combobox.
+      if (n.role === 'select' && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) { e.preventDefault(); el.click(); return; }
+      if (e.altKey) return;
       const next = e.key === 'ArrowDown' || e.key === 'ArrowRight' ? 1 : e.key === 'ArrowUp' || e.key === 'ArrowLeft' ? -1 : 0;
       if (n.role === 'slider' && next) {
         e.preventDefault();
@@ -91,7 +99,9 @@ export function createMirror(container: HTMLElement, { dispatch, focusedKey }: M
     setScene(scene) {
       const d = diffScene(prev, scene);
       for (const k of d.exit) { els.get(k)?.remove(); els.delete(k); }
-      for (const n of [...d.enter, ...d.update.map((u) => u.node)]) {
+      // diffScene ignores `label`: re-apply aria to kept nodes whose label moved.
+      const relabeled = scene.nodes.filter((n) => prev.has(n.key) && prev.get(n.key)!.label !== n.label);
+      for (const n of [...d.enter, ...d.update.map((u) => u.node), ...relabeled]) {
         if (!ariaOf(n)) { els.get(n.key)?.remove(); els.delete(n.key); continue; }
         let el = els.get(n.key);
         if (el && el.tagName.toLowerCase() !== ariaOf(n)!.tag) { el.remove(); el = undefined; } // role changed while streaming
@@ -108,9 +118,11 @@ export function createMirror(container: HTMLElement, { dispatch, focusedKey }: M
         if (el === at) at = el.nextSibling;
         else root.insertBefore(el, at);
       }
-      root.setAttribute('style', `${HIDDEN};width:${scene.width}px;height:${scene.height}px`);
+      size = `width:${scene.width}px;height:${scene.height}px`;
+      style();
       syncFocus();
     },
+    setScroll(y) { if (y !== scrollY) { scrollY = y; style(); } },
     syncFocus,
     destroy() { root.remove(); els.clear(); },
   };
