@@ -54,7 +54,7 @@ test('AC-20: no requests to LLM providers', async ({ page }) => {
 });
 
 test('AC-20: strict drops ghosts from the first frame', async ({ page }) => {
-  const firstFrameNodes = async (strict: boolean) => {
+  const firstFrameGhosts = async (strict: boolean) => {
     await page.goto('/');
     await page.getByTestId('replay-select').selectOption('stream-ghosts');
     await page.getByTestId('speed-select').selectOption('0.5');
@@ -62,10 +62,10 @@ test('AC-20: strict drops ghosts from the first frame', async ({ page }) => {
     await page.getByTestId('play-button').click();
     await expect(page.getByTestId('source')).not.toBeEmpty();
     // Core's scene right after the first chunk (the next chunk is 800 ms away), not the drawn frame
-    return page.evaluate(() => window.sandbox.then((x) => x.core()!.layout(720).nodes.length));
+    return page.evaluate(() => window.sandbox.then((x) => x.core()!.layout(720).nodes.filter((n) => n.primitive === 'Ghost').length));
   };
-  const loose = await firstFrameNodes(false);
-  expect(await firstFrameNodes(true)).toBeLessThan(loose);
+  expect(await firstFrameGhosts(false)).toBeGreaterThan(0);
+  expect(await firstFrameGhosts(true)).toBe(0);
 });
 
 test('AC-20: exactly 8 recorded replays (probe is extra), fixtures after them', async ({ page }) => {
