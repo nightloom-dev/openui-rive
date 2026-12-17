@@ -38,8 +38,14 @@ export function createMirror(container: HTMLElement, { dispatch, focusedKey }: M
   // Remember the page scroll at the Tab keydown (before focus moves) and put it back when the mirror takes focus.
   const doc = container.ownerDocument;
   const win = doc.defaultView!;
+  // The memory goes after a moment: focus that comes later by other means (script, assistive tech) is not a Tab.
   let page: [number, number] | null = null;
-  const onTab = (e: KeyboardEvent) => { page = e.key === 'Tab' ? [win.scrollX, win.scrollY] : null; };
+  let forget: ReturnType<typeof setTimeout> | undefined;
+  const onTab = (e: KeyboardEvent) => {
+    page = e.key === 'Tab' ? [win.scrollX, win.scrollY] : null;
+    clearTimeout(forget);
+    forget = setTimeout(() => { page = null; }, 100);
+  };
   doc.addEventListener('keydown', onTab, true);
   const style = () => root.setAttribute('style', `${HIDDEN};${size};transform:translateY(${-scrollY}px)`);
 
@@ -55,7 +61,11 @@ export function createMirror(container: HTMLElement, { dispatch, focusedKey }: M
     el.style.border = '0';
     el.tabIndex = 0;
     el.onfocus = () => {
-      if (page && (win.scrollX !== page[0] || win.scrollY !== page[1])) win.scrollTo(page[0], page[1]);
+      // Keep the page still only while the canvas is at least partly in the window; else let it come into view.
+      const r = container.getBoundingClientRect();
+      const seen = r.bottom > 0 && r.top < win.innerHeight && r.right > 0 && r.left < win.innerWidth;
+      if (page && seen && (win.scrollX !== page[0] || win.scrollY !== page[1])) win.scrollTo(page[0], page[1]);
+      else if (page && !seen) container.scrollIntoView({ block: 'nearest', inline: 'nearest' });
       page = null;
       if (focusedKey() !== el.dataset.key) dispatch({ type: 'focus', key: el.dataset.key! });
     };
@@ -135,6 +145,6 @@ export function createMirror(container: HTMLElement, { dispatch, focusedKey }: M
     },
     setScroll(y) { if (y !== scrollY) { scrollY = y; style(); } },
     syncFocus,
-    destroy() { doc.removeEventListener('keydown', onTab, true); root.remove(); els.clear(); },
+    destroy() { clearTimeout(forget); doc.removeEventListener('keydown', onTab, true); root.remove(); els.clear(); },
   };
 }

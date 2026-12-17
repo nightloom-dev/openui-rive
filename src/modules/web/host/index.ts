@@ -24,6 +24,9 @@ export interface HostOptions {
   /** Input (SPEC §6.2): pointer, slider drag and text entry go to `core.dispatch`; the VM `focused` and the hidden
    *  <input> follow `core.focusedKey()`. Without it the host only draws. */
   core?: Pick<Core, 'dispatch' | 'focusedKey'>;
+  /** Where the DOM mirror of this host lives (its container). The text field hands Tab to the mirror element inside it,
+   *  so two hosts on one page do not mix up keys. Default: the whole document. */
+  mirrorScope?: ParentNode;
 }
 
 export interface HostStats {
@@ -82,7 +85,7 @@ interface ClipRect {
 
 export function createHost(
   canvas: HTMLCanvasElement,
-  { rive, kit, dpr: fixedDpr, exitMs = 300, height, core }: HostOptions,
+  { rive, kit, dpr: fixedDpr, exitMs = 300, height, core, mirrorScope }: HostOptions,
 ): Host {
   const renderer = rive.makeRenderer(canvas) as Renderer & ClipRect;
   const m = new rive.Mat2D();
@@ -263,7 +266,7 @@ export function createHost(
   // state machine in artboard px (KIT.md: listeners draw hover and press) and to Core as HostEvents.
   // ponytail: non-interactive nodes do not block the pointer (a Scrim over buttons lets clicks through); add when
   // Modal and Scrim reach Core.
-  const text = core && createTextField(canvas.ownerDocument, (e) => core.dispatch(e), () => core.focusedKey());
+  const text = core && createTextField(canvas.ownerDocument, (e) => core.dispatch(e), () => core.focusedKey(), mirrorScope);
   const byKey = (key: string | null) => (key === null ? undefined : pool.get(key));
   const live = (i: Inst | null): i is Inst => !!i && pool.get(i.node.key) === i; // not exiting or destroyed
   const point = (e: PointerEvent) => {
@@ -329,7 +332,7 @@ export function createHost(
         else if (bot > scrollY + viewH) scrollBy(bot - viewH - scrollY);
       }
     }
-    if (n?.role !== 'input') text!.sync(null, null);
+    if (n?.role !== 'input' || n.props.disabled === true) text!.sync(null, null);
     else {
       const b = canvas.getBoundingClientRect();
       text!.sync(n, { x: b.left + n.rect.x, y: b.top + n.rect.y - scrollY, w: n.rect.w, h: n.rect.h });
@@ -361,7 +364,7 @@ export function createHost(
       const { key, role } = h.i.node;
       hover(h.i, x, y, e.pointerId);
       canvas.setPointerCapture(e.pointerId);
-      press = { i: h.i, id: e.pointerId, value: NaN, x, y };
+      press = { i: h.i, id: e.pointerId, value: Number(h.i.node.props.value), x, y };
       h.i.sm?.pointerDown(h.x, h.y, e.pointerId);
       if (!h.i.listens) flag(h.i, 'pressed', true);
       if (fk !== key) core!.dispatch({ type: 'focus', key });
