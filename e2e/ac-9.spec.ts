@@ -30,10 +30,16 @@ test.describe('AC-9 host', () => {
       const p = await window.hostPage;
       const asButtons = (s: Scene): Scene => ({ ...s, nodes: s.nodes.map((n) => ({ ...n, primitive: 'Button' })) });
       const keys = new Set<string>();
+      let prev = new Set<string>();
       const steps = p.streamFrames.map((f) => {
         p.host.setScene(asButtons(f));
         f.nodes.forEach((n) => keys.add(n.key));
-        return { nodes: f.nodes.length, keys: keys.size, ...p.host.stats() };
+        const now = new Set(f.nodes.map((n) => n.key));
+        const step = { nodes: f.nodes.length, keys: keys.size, gone: [...prev].filter((k) => !now.has(k)).length, ...p.host.stats() };
+        prev = now;
+        // A frame past the stagger (12 × 30 ms) and exitMs (300): every node has entered, every exit has ended.
+        p.host.frame(0.4);
+        return step;
       });
       const last = p.streamFrames.at(-1)!;
       const [whole] = p.shot([{ x: 0, y: 0, w: p.canvas.width, h: p.canvas.height }]);
@@ -47,9 +53,10 @@ test.describe('AC-9 host', () => {
     for (const s of r.steps) {
       expect(s.instances).toBe(s.nodes); // pool size = node count
       expect(s.created).toBe(s.keys); // each key created once, never re-created
-      expect(s.exiting).toBe(s.keys - s.nodes); // every gone key (the ghosts) plays exit
+      expect(s.exiting).toBe(s.gone); // every key gone in this step (the ghosts) plays exit
     }
-    expect(r.steps.at(-1)!.exiting).toBeGreaterThan(0);
+    expect(r.steps.reduce((n, s) => n + s.gone, 0)).toBe(r.steps.at(-1)!.keys - r.steps.at(-1)!.nodes); // every ghost
+    expect(r.steps.some((s) => s.exiting > 0)).toBe(true);
     expect(r.settled).toMatchObject({ instances: r.steps.at(-1)!.nodes, exiting: 0, created: r.steps.at(-1)!.keys });
     expect(r.again).toEqual(r.settled);
     expect(r.gl2).toBe(true);
@@ -147,6 +154,7 @@ test.describe('AC-9 host', () => {
       const p = await window.hostPage;
       return [...p.streamFrames, p.scenes.form, p.scenes.chart, p.scenes.nodes300].map((s) => {
         p.host.setScene(s);
+        p.host.frame(1); // every node has entered (stagger: at most 12 steps)
         const [whole] = p.shot([{ x: 0, y: 0, w: p.canvas.width, h: p.canvas.height }], [], 5);
         return { nodes: s.nodes.length, instances: p.host.stats().instances, painted: whole!.painted };
       });

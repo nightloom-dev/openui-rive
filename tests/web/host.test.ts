@@ -53,7 +53,7 @@ function fakeRive() {
       return ab;
     };
     let bound: ReturnType<typeof artboard>;
-    const t = tokens as Record<string, number>;
+    const t = { enterStagger: 0, ...tokens } as Record<string, number>; // no stagger unless a test sets it
     return {
       artboardCount: () => artboards.length,
       artboardByIndex: (i: number) => artboard(artboards[i]!),
@@ -134,6 +134,7 @@ test('kit without enter/exit triggers: a removed node is destroyed at once, not 
   for (const triggers of [true, false]) {
     const { host, deleted } = await setup({}, { name: 'base', artboards: ['Button'], triggers });
     host.setScene({ width: 100, height: 100, nodes: [node('a', { x: 0, y: 0, w: 10, h: 10 }), node('b', { x: 0, y: 20, w: 10, h: 10 })] });
+    host.frame(0); // drawn: `a` has entered
     const before = deleted();
     host.setScene({ width: 100, height: 100, nodes: [node('b', { x: 0, y: 20, w: 10, h: 10 })] });
     expect(host.stats().exiting).toBe(triggers ? 1 : 0);
@@ -412,6 +413,7 @@ test('VM focused follows core.focusedKey(); hover and pressed come from SM liste
     const a = node('a', { x: 0, y: 0, w: 100, h: 40 }, { role: 'button' });
     const b = node('b', { x: 0, y: 50, w: 100, h: 40 }, { role: 'button' });
     host.setScene({ width: 100, height: 100, nodes: [a, b] });
+    host.frame(0); // the pointer hits nodes as drawn
     const flags = () => (host.frame(0), Object.fromEntries(draws.map((d) => [d.label, d.flags])));
     const own = (f: Record<string, boolean>) => (sm === 'none' ? f : {}); // what the host writes only without listeners
     canvas.dispatchEvent(ptr('pointermove', 10, 10));
@@ -434,6 +436,7 @@ test('setKit: every node of the scene is re-created from the new kit (props, Cor
   const a = node('a', { x: 0, y: 0, w: 100, h: 40 }, { role: 'button' });
   const t = node('t', { x: 0, y: 50, w: 100, h: 20 }, { primitive: 'Tag' }); // the old kit has no Tag, no Fallback
   f.host.setScene({ width: 300, height: 100, nodes: [a, t, node('gone', { x: 200, y: 0, w: 10, h: 10 })] });
+  f.host.frame(0);
   f.host.setScene({ width: 300, height: 100, nodes: [a, t] }); // `gone` plays exit
   core.dispatch({ type: 'focus', key: 'a' });
   f.host.frame(0);
@@ -443,8 +446,8 @@ test('setKit: every node of the scene is re-created from the new kit (props, Cor
   f.fired.splice(0);
   f.host.setKit(next);
   expect(f.deleted() - deleted).toBe(2); // a, and gone mid-exit
-  expect(f.fired).toEqual(['enter a', 'enter t']);
   f.host.frame(0);
+  expect(f.fired).toEqual(['enter a', 'enter t']);
   expect(f.draws.map((d) => [d.from, d.label, d.flags.focused])).toEqual([['new/Button', 'a', true], ['new/Tag', 't', undefined]]);
   expect(f.host.stats()).toMatchObject({ instances: 2, exiting: 0, created: 4 });
   f.host.setScene({ width: 300, height: 100, nodes: [a, t] }); // the same scene again: nothing re-created
@@ -473,17 +476,120 @@ test('setKit keeps each drawn rect, its spring velocity and the scroll; the spri
   expect(stiff[4]![1]).toBeGreaterThan(kept[4]![1] + 10);
 });
 
-test('setKit mid-drag: the slider keeps the pointer through its new instance', async () => {
+test('setKit mid-drag: the slider keeps the pointer through its new instance, pressed where the pointer is', async () => {
+  for (const sm of ['listeners', 'none'] as const) {
+    const { events, core } = fakeCore();
+    const f = await setup({ core }, { ...interactive, sm });
+    f.host.setScene({ width: 300, height: 100, nodes: [node('s', { x: 0, y: 0, w: 200, h: 30 }, { primitive: 'Slider', role: 'slider' })] });
+    f.host.frame(0);
+    f.canvas.dispatchEvent(ptr('pointerdown', 50, 10));
+    f.canvas.dispatchEvent(ptr('pointermove', 60, 10));
+    f.host.setKit(await loadKit(f.rive, { riv: f.riv({ ...interactive, sm, name: 'new' }), metrics }));
+    f.host.frame(0);
+    expect(f.draws[0]!.flags.pressed).toBe(sm === 'none' ? true : undefined); // the host's own `pressed` without listeners
+    f.canvas.dispatchEvent(ptr('pointermove', 150, 10));
+    f.canvas.dispatchEvent(ptr('pointerup', 150, 10));
+    expect(events).toEqual([{ type: 'focus', key: 's' }, { type: 'change', key: 's', value: 0.25 }, { type: 'change', key: 's', value: 0.3 }, { type: 'change', key: 's', value: 0.75 }]);
+    expect(f.pointers.slice(-3)).toEqual(['down s 60,10', 'move s 150,10', 'up s 150,10']); // the new SM saw the press
+  }
+});
+
+const staggered = (n: number) => ({ width: 100, height: 400, nodes: Array.from({ length: n }, (_, i) => node(`n${i}`, { x: 0, y: i * 20, w: 10, h: 10 })) });
+
+test('enter is staggered in scene order: node k of a frame fires at min(k, 12) × enterStagger ms; until then it is not drawn', async () => {
+  const f = await setup({}, { name: 'base', artboards: ['Button'], tokens: { enterStagger: 50 } });
+  f.host.setScene(staggered(15));
+  const steps = Array.from({ length: 14 }, (_, k) => {
+    f.fired.splice(0);
+    f.host.frame(k ? 0.05 : 0);
+    return [f.fired.join(), f.host.stats().drawn];
+  });
+  expect(steps).toEqual([
+    ...Array.from({ length: 12 }, (_, k) => [`enter n${k}`, k + 1]),
+    ['enter n12,enter n13,enter n14', 15], // the cap: 12 steps
+    ['', 15],
+  ]);
+});
+
+test('stagger counts the nodes entering in one frame; a node that leaves before its enter is gone at once, no exit', async () => {
+  const f = await setup({}, { name: 'base', artboards: ['Button'], tokens: { enterStagger: 50 } });
+  const at = (keys: string[]): Scene => ({ width: 100, height: 100, nodes: keys.map((k, i) => node(k, { x: 0, y: i * 20, w: 10, h: 10 })) });
+  f.host.setScene(at(['a', 'b'])); // b at 50 ms
+  f.host.frame(0.01);
+  f.host.setScene(at(['a', 'b', 'c'])); // a new frame: c is its first, d (same frame, another scene) its second
+  f.host.setScene(at(['a', 'b', 'c', 'd']));
+  f.host.frame(0.01);
+  expect(f.fired).toEqual(['enter a', 'enter c']);
+  const deleted = f.deleted();
+  f.host.setScene(at(['a', 'c']));
+  expect(f.host.stats()).toMatchObject({ instances: 2, exiting: 0 });
+  expect(f.deleted() - deleted).toBe(2);
+  f.host.frame(0.1);
+  expect(f.fired).toEqual(['enter a', 'enter c']);
+  f.host.setScene(at(['a']));
+  expect(f.fired).toEqual(['enter a', 'enter c', 'exit c']); // an entered node plays exit
+});
+
+test('a node waiting for its enter is not hit: the pointer goes through to what is drawn', async () => {
   const { events, core } = fakeCore();
-  const f = await setup({ core }, interactive);
-  f.host.setScene({ width: 300, height: 100, nodes: [node('s', { x: 0, y: 0, w: 200, h: 30 }, { primitive: 'Slider', role: 'slider' })] });
+  const f = await setup({ core }, { ...interactive, tokens: { enterStagger: 50 } });
+  f.host.setScene({ width: 100, height: 100, nodes: [0, 50].map((y, i) => node(`b${i}`, { x: 0, y, w: 50, h: 40 }, { role: 'button' })) });
+  f.host.frame(0); // b1 enters at 50 ms
+  f.canvas.dispatchEvent(ptr('pointerdown', 10, 60));
+  f.canvas.dispatchEvent(ptr('pointerup', 10, 60));
+  expect(events).toEqual([]);
+  f.host.frame(0.05);
+  f.canvas.dispatchEvent(ptr('pointerdown', 10, 60));
+  expect(events).toEqual([{ type: 'focus', key: 'b1' }]);
+});
+
+test('setKit: the whole scene enters again, staggered in scene order by the new kit\'s enterStagger', async () => {
+  const f = await setup({}, { name: 'old', artboards: ['Button'], tokens: { enterStagger: 50 } });
+  f.host.setScene(staggered(4));
+  for (let k = 0; k < 10; k++) f.host.frame(0.05);
+  f.host.setScene(staggered(5)); // n4 enters in the frame of the swap: the swap still counts from n0
+  f.host.setKit(await loadKit(f.rive, { riv: f.riv({ name: 'new', artboards: ['Button'], tokens: { enterStagger: 20 } }), metrics }));
+  f.fired.splice(0);
+  const when: Record<string, number> = {};
+  for (let ms = 0; ms <= 100; ms += 10) {
+    f.host.frame(ms ? 0.01 : 0);
+    for (const e of f.fired.splice(0)) when[e] = ms;
+    expect(f.draws.every((d) => d.from === 'new/Button')).toBe(true);
+  }
+  expect(when).toEqual({ 'enter n0': 0, 'enter n1': 20, 'enter n2': 40, 'enter n3': 60, 'enter n4': 80 });
+});
+
+test('viewport: the canvas is min(scene height, height); a height function is read every frame', async () => {
+  let h = 100;
+  const f = await setup({ height: () => h });
+  f.host.setScene({ width: 50, height: 60, nodes: [] });
   f.host.frame(0);
-  f.canvas.dispatchEvent(ptr('pointerdown', 50, 10));
-  f.host.setKit(await loadKit(f.rive, { riv: f.riv({ ...interactive, name: 'new' }), metrics }));
-  f.canvas.dispatchEvent(ptr('pointermove', 150, 10));
-  f.canvas.dispatchEvent(ptr('pointerup', 150, 10));
-  expect(events).toEqual([{ type: 'focus', key: 's' }, { type: 'change', key: 's', value: 0.25 }, { type: 'change', key: 's', value: 0.75 }]);
-  expect(f.pointers.slice(-2)).toEqual(['move s 150,10', 'up s 150,10']);
+  expect([f.canvas.width, f.canvas.height]).toEqual([50, 60]); // a short scene: no empty canvas below it
+  f.host.setScene({ width: 50, height: 300, nodes: [] });
+  f.host.frame(0);
+  expect(f.canvas.height).toBe(100);
+  h = 150;
+  f.host.frame(0);
+  expect(f.canvas.height).toBe(150);
+  f.canvas.dispatchEvent(wheel(500));
+  expect(f.host.stats().scrollY).toBe(150);
+});
+
+test('Core focus moving to a node out of the viewport (Tab in the mirror) scrolls it to the middle; a visible one stays', async () => {
+  const { core } = fakeCore();
+  const f = await setup({ core, height: 100 }, interactive);
+  const b = (key: string, y: number) => node(key, { x: 0, y, w: 50, h: 20 }, { role: 'button' });
+  f.host.setScene({ width: 100, height: 1000, nodes: [b('top', 90), b('low', 500)] });
+  f.host.frame(0);
+  core.dispatch({ type: 'focus', key: 'top' }); // partly visible
+  f.host.frame(0);
+  expect(f.host.stats().scrollY).toBe(0);
+  core.dispatch({ type: 'focus', key: 'low' });
+  f.host.frame(0);
+  expect(f.host.stats().scrollY).toBe(460); // 500 + (20 - 100) / 2
+  core.dispatch({ type: 'focus', key: 'top' });
+  f.host.frame(0);
+  expect(f.host.stats().scrollY).toBe(50); // 90 - 40
 });
 
 test('loadKit: bytes that are not a .riv (the runtime gives null) throw', async () => {

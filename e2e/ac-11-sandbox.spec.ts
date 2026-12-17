@@ -4,8 +4,6 @@ import type { Scene } from '../src/contracts';
 // AC-11 in the sandbox (/, playground/main.ts): the recorded Q4 replay (playground/streams/q4-revenue.jsonl) plays
 // through the real Core into the Rive host, scene by scene as the sandbox draws it. Each scene creates instances only
 // for keys new to it; after end() every node has one instance and the canvas is painted.
-// The sandbox kit until K1 is the kitgen Button kit, without `Fallback`: here its scenes reach the host with every
-// primitive as `Button` (as in e2e/ac-11.spec.ts). A kit with `Fallback` (Editorial) gets the scenes as they are.
 
 interface Step { nodes: number; fresh: number; created: number; instances: number }
 type Win = Window & { steps?: Step[] };
@@ -28,13 +26,11 @@ test('AC-11 sandbox: q4-revenue plays on Rive, instances only for new keys, canv
     const s = await window.sandbox;
     const host = s.host()!;
     const setScene = host.setScene;
-    const asKit = (scene: Scene): Scene =>
-      s.kit!.resolve('Fallback') ? scene : { ...scene, nodes: scene.nodes.map((n) => ({ ...n, primitive: 'Button' as const })) };
     const steps: Step[] = ((window as Win).steps = []);
     let prev = new Set<string>();
     host.setScene = (scene: Scene) => {
       const before = host.stats().created;
-      setScene(asKit(scene));
+      setScene(scene);
       const keys = new Set(scene.nodes.map((n) => n.key));
       const { created, instances } = host.stats();
       steps.push({ nodes: keys.size, fresh: [...keys].filter((k) => !prev.has(k)).length, created: created - before, instances });

@@ -17,8 +17,7 @@ export function createFps(window = 60) {
 
 /**
  * Time of a kit swap: `ms` from calling `swap` until two frames after it settles (the new kit has been drawn), `cpuMs`
- * until it settles (its own work: load, re-create, layout). The frames are left out of `cpuMs`: headless software GL
- * takes hundreds of ms per frame, seconds when the new layout resizes a tall canvas; e2e checks `cpuMs` (R-18).
+ * until it settles (its own work: load, re-create, layout).
  */
 export async function measureSwap(swap: () => unknown): Promise<{ ms: number; cpuMs: number }> {
   const t = performance.now();
