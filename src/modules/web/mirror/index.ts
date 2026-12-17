@@ -34,6 +34,13 @@ export function createMirror(container: HTMLElement, { dispatch, focusedKey }: M
   let nodes: SceneNode[] = [];
   let size = '';
   let scrollY = 0;
+  // Tab onto an element the canvas clips makes Chrome scroll the page to centre it; the host scrolls the scene instead.
+  // Remember the page scroll at the Tab keydown (before focus moves) and put it back when the mirror takes focus.
+  const doc = container.ownerDocument;
+  const win = doc.defaultView!;
+  let page: [number, number] | null = null;
+  const onTab = (e: KeyboardEvent) => { page = e.key === 'Tab' ? [win.scrollX, win.scrollY] : null; };
+  doc.addEventListener('keydown', onTab, true);
   const style = () => root.setAttribute('style', `${HIDDEN};${size};transform:translateY(${-scrollY}px)`);
 
   const nodeOf = (k: string) => prev.get(k);
@@ -47,7 +54,11 @@ export function createMirror(container: HTMLElement, { dispatch, focusedKey }: M
     el.style.padding = '0';
     el.style.border = '0';
     el.tabIndex = 0;
-    el.onfocus = () => { if (focusedKey() !== el.dataset.key) dispatch({ type: 'focus', key: el.dataset.key! }); };
+    el.onfocus = () => {
+      if (page && (win.scrollX !== page[0] || win.scrollY !== page[1])) win.scrollTo(page[0], page[1]);
+      page = null;
+      if (focusedKey() !== el.dataset.key) dispatch({ type: 'focus', key: el.dataset.key! });
+    };
     // Focus moving to another element of the same node (an Input's host text field has its `data-key`) is no blur.
     el.onblur = (e) => {
       if ((e.relatedTarget as HTMLElement | null)?.dataset?.key !== el.dataset.key) dispatch({ type: 'blur', key: el.dataset.key! });
@@ -124,6 +135,6 @@ export function createMirror(container: HTMLElement, { dispatch, focusedKey }: M
     },
     setScroll(y) { if (y !== scrollY) { scrollY = y; style(); } },
     syncFocus,
-    destroy() { root.remove(); els.clear(); },
+    destroy() { doc.removeEventListener('keydown', onTab, true); root.remove(); els.clear(); },
   };
 }
