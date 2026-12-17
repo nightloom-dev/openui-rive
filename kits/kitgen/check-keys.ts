@@ -31,7 +31,7 @@ export function readHeaders(runtime: string): Map<string, Class> {
   };
   // An override belongs to the last class declared before it in its header.
   const parseOverrides = (src: string) => {
-    const decls = [...src.matchAll(/class (\w+)\s*:\s*public/g)];
+    const decls = [...src.matchAll(/class (\w+)(?:\s+final)?\s*:\s*public/g)];
     for (const m of src.matchAll(/claimsArtboardSlot\([^)]*\)\s*const\s+override\s*\{\s*return ([^;]+);/g)) {
       const owner = decls.filter((d) => d.index < m.index).at(-1)?.[1];
       if (owner) overrides.set(owner, m[1]!.trim());

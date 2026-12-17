@@ -33,11 +33,11 @@ silently draw nothing (`RivFile.check`, `refs` in `defs`).
   outlines, focus ring, Tokens defaults) and the motion (enter/exit curves, keyframe interpolation, switch blend, Ghost
   pulse, count-up) are the theme. Page `playground/probe/gen/kit.html` (`window.kit`, `window.loadKit(name)`), e2e
   `ac-15-editorial`.
-  Interactive primitives (K2): pointer enter/exit/down/up listeners on the artboard write the VM booleans `hover` and
+  Interactive primitives (K2): pointer enter/exit/down/up listeners on the artboard itself (not the inset root, so the outer 1.5 px of the focus ring hover too) write the VM booleans `hover` and
   `pressed` (SPEC §6.2 main path), and SM layers switch the look on those booleans, so a host that writes them itself
   (fallback) gets the same frames; hover and press show only while `disabled` is false. `focused` draws a ring along
   the inside of the artboard edge, the body 3 px in; `disabled` dims the body. `Input.caret` (a character index) is
-  placed at index × a mean advance, not at the real glyph edge; a single line text longer than the field scrolls to
+  placed at index × a mean advance, not at the real glyph edge (exact x needs a host-supplied `caretX`: a KIT.md change, open decision); a single line text longer than the field scrolls to
   the caret while focused. The caret does not blink: a looping layer would keep a focused Input from ever settling
   (frames compared by hash in the e2e, a host that idles when nothing changes).
   K3: `Number` prints `value` through a file level converter group (ease over 0.6 s, then to-string with `decimals`

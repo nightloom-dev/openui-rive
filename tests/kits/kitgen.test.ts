@@ -337,6 +337,7 @@ describe('kitgen check-keys', () => {
     const plain = Object.fromEntries([...classes].map(([name, c]) => [name, { ...c, props: Object.fromEntries(c.props) }]));
     expect(plain).toEqual({
       Artboard: { typeKey: 1, parent: 'Component', props: { originX: { key: 11, field: 'double' } }, claims: 'false' },
+      FinalThing: { typeKey: 900, parent: 'Component', props: {}, claims: 'false' }, // `class FinalThing final :`
       Component: { typeKey: 10, parent: 'Core', claims: 'true', props: { name: { key: 4, field: 'string' },
         parentId: { key: 5, field: 'uint' } } },
       KeyboardInput: { typeKey: 664, parent: 'UserInput', props: { keyType: { key: 971, field: 'uint' } } },

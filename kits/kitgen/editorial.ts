@@ -317,7 +317,7 @@ export function themeKit(th: Theme, font: Uint8Array): KitOutput {
     const body = layout('body', root, { ...FILL, cornerRadiusTL: radius ?? th.tokens.radius, ...style });
     corners();
     const focus = (v: string): Key => [ring, K.color, 'color', v === 'true' ? on : clear(on)];
-    return { root, body, focus };
+    return { root, body, focus, ab };
   };
   /** Hover and press tint `target` with veils drawn over its fill. */
   const veils = (target: number) => {
@@ -336,9 +336,9 @@ export function themeKit(th: Theme, font: Uint8Array): KitOutput {
     ['true', [{ prop, is: true }, { prop: 'disabled', is: false }], keys('true')],
     ['disabled', [{ prop, is: true }, { prop: 'disabled', is: true }], keys('false')],
   ];
-  const interactive = ({ root, body, focus }: ReturnType<typeof control>,
+  const interactive = ({ root, body, focus, ab }: ReturnType<typeof control>,
     { hover, pressed, ...switches }: ReturnType<typeof veils> & Look['switches'], layers?: Look['layers']): Look => ({
-    root, listen: root,
+    root, listen: ab,
     switches: { focused: (on) => [focus(on)],
       disabled: (on) => [[body, K.opacity, 'double', on === 'true' ? th.disabled : 1]], ...switches },
     layers: { hover: enabledOnly('hover', hover), pressed: enabledOnly('pressed', pressed), ...layers },

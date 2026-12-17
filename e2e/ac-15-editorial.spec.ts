@@ -218,14 +218,40 @@ for (const [name, w, h, changes] of INTERACTIVE) {
       b.set('hover', true, 0);
       b.set('pressed', true);
       const turned = b.set('disabled', true);
-      return { disabled: disabled.hash, hashes: [...vm, ...pointer, turned].map((f) => f.hash) };
+      // Enabled again, the hover and press still set come back.
+      const back = b.set('disabled', false);
+      const c = k.open(name, w, h);
+      c.set('hover', true, 0);
+      return { disabled: disabled.hash, hashes: [...vm, ...pointer, turned].map((f) => f.hash), back: back.hash,
+        looked: c.set('pressed', true).hash };
     }, [name, w, h] as const);
     expect(errors).toEqual([]);
     expect(r.hashes, name).toEqual(r.hashes.map(() => r.disabled));
+    expect(r.back, name).toBe(r.looked);
+    expect(r.back, name).not.toBe(r.disabled);
   });
 }
 
-test('AC-15 kitgen: the focus ring shows its full width inside the artboard edge; a long single line Input scrolls to the caret while focused', async ({ page }) => {
+test('AC-15 kitgen: the focus ring shows its full width inside the artboard edge, then a gap before the body', async ({ page }) => {
+  const errors = await load(page);
+  const r = await page.evaluate(async () => {
+    const k = await window.kit;
+    // Button 120 × 40 at (140, 80): two pixels of ring from each edge, then the gap before the body (focus.gap 3).
+    const b = k.open('Button', 120, 40);
+    b.set('focused', true);
+    const ring = [[140, 100], [141, 100], [259, 100], [258, 100], [200, 80], [200, 81], [200, 119], [200, 118]]
+      .map(([x, y]) => b.pixel(x!, y!));
+    const gap = [b.pixel(142, 100), b.pixel(200, 82)];
+    return { ring, gap };
+  });
+  expect(errors).toEqual([]);
+  const color = EDITORIAL.focus.color;
+  const rgb = [(color >> 16) & 255, (color >> 8) & 255, color & 255, 255];
+  expect(r.ring).toEqual(r.ring.map(() => rgb));
+  expect(r.gap.map((px) => px[3])).toEqual([0, 0]);
+});
+
+test('AC-15 kitgen: a long single line Input scrolls to the caret while focused and its line clips the text at the padding', async ({ page }) => {
   const errors = await load(page);
   const long = 'The quick brown fox jumps over the lazy dog and keeps on running far away';
   const r = await page.evaluate(async (text) => {
@@ -236,12 +262,6 @@ test('AC-15 kitgen: the focus ring shows its full width inside the artboard edge
       for (let i = 0; i < a.length; i += 4) if ([0, 1, 2, 3].some((c) => a[i + c] !== b[i + c])) n++;
       return n;
     };
-    // Button 120 × 40 at (140, 80): two pixels of ring from each edge, then the gap before the body (focus.gap 3).
-    const b = k.open('Button', 120, 40);
-    b.set('focused', true);
-    const ring = [[140, 100], [141, 100], [259, 100], [258, 100], [200, 80], [200, 81], [200, 119], [200, 118]]
-      .map(([x, y]) => b.pixel(x!, y!));
-    const gap = [b.pixel(142, 100), b.pixel(200, 82)];
     // Pixels that change when the caret goes from `from` to `to`.
     const caretMoves = (a: ReturnType<typeof k.open>, from: number, to: number) => {
       a.set('caret', from);
@@ -254,18 +274,25 @@ test('AC-15 kitgen: the focus ring shows its full width inside the artboard edge
     const blurred = [i.set('caret', 0).hash, i.set('caret', text.length).hash];
     i.set('focused', true);
     const single = [caretMoves(i, 1, 0), caretMoves(i, text.length, text.length - 1)];
+    // The field is at (80, 80): ring 3 px, border, then 8 px of padding on both sides. The text starts after the left
+    // padding at caret 0 and ends at the right one after caret `text.length`, so it runs past both ends of the line.
+    i.set('caret', 0);
+    const start = i.pixels();
+    i.set('caret', text.length);
+    const end = i.pixels();
+    const columns = (px: Uint8ClampedArray, xs: number[]) => xs.map((x) => Array.from({ length: 32 }, (_, n) =>
+      Array.from(px.subarray(((84 + n) * 400 + x) * 4, ((84 + n) * 400 + x) * 4 + 4)).join()).join(';')).join('|');
+    // Ring (x 80-82) and padding (85-89 left, 311-315 right; the clip edge antialiases at 90-91 and 309) at the end of the text against its start.
+    const edges = [[80, 81, 82], [85, 86, 87, 88, 89], [311, 312, 313, 314, 315], [317, 318, 319]]
+      .map((xs) => columns(start, xs) === columns(end, xs));
     const m = k.open('Input', 240, 64);
     m.set('text', text, 0);
     m.set('multiline', true, 0);
     m.set('focused', true, 0);
     const multi = [caretMoves(m, 1, 0), caretMoves(m, text.length, 0)];
-    return { ring, gap, blurred, single, multi };
+    return { blurred, single, multi, edges };
   }, long);
   expect(errors).toEqual([]);
-  const color = EDITORIAL.focus.color;
-  const rgb = [(color >> 16) & 255, (color >> 8) & 255, color & 255, 255];
-  expect(r.ring).toEqual(r.ring.map(() => rgb));
-  expect(r.gap.map((px) => px[3])).toEqual([0, 0]);
   // Blurred, the text shows from its start wherever the caret is. Focused, a caret past the field's width scrolls
   // the text (the whole line changes), not only the caret. Multiline, the text wraps at the field's width wherever the
   // caret is: from its end to its start only the caret changes.
@@ -273,6 +300,8 @@ test('AC-15 kitgen: the focus ring shows its full width inside the artboard edge
   expect(r.single[1]).toBeGreaterThan(5 * r.single[0]!);
   expect(r.multi[0]).toBeGreaterThan(0);
   expect(r.multi[1]).toBeLessThanOrEqual(r.multi[0]!);
+  // The line clips scrolled text: ring, border and padding look the same with the caret at the start and the end.
+  expect(r.edges).toEqual([true, true, true, true]);
 });
 
 test('AC-15 kitgen: Input caret moves only while focused, Slider value is clamped, Toggle switch slides', async ({ page }) => {
@@ -334,14 +363,18 @@ test('AC-15 kitgen: a pointer over each interactive artboard sets hover and pres
       const up = a.pointer('pointerUp', w / 2, h / 2);
       const pressedUp = a.get('pressed');
       const out = a.pointer('pointerMove', -50, -50);
-      return { name, idle, vmHover, vmPressed, over, hoverOver, down, pressedDown, up, pressedUp, out, hoverOut: a.get('hover') };
+      const hoverOut = a.get('hover');
+      // The outer pixel and a half, where the focus ring is drawn, is part of the artboard too.
+      a.pointer('pointerMove', 0.75, h / 2);
+      return { name, idle, vmHover, vmPressed, over, hoverOver, down, pressedDown, up, pressedUp, out, hoverOut,
+        hoverEdge: a.get('hover') };
     });
   }, INTERACTIVE);
   expect(errors).toEqual([]);
   for (const f of r) {
     expect(f.vmHover.hash, f.name).not.toBe(f.idle.hash);
     expect(f.vmPressed.hash, f.name).not.toBe(f.vmHover.hash);
-    expect([f.hoverOver, f.pressedDown, f.pressedUp, f.hoverOut], f.name).toEqual([true, true, false, false]);
+    expect([f.hoverOver, f.pressedDown, f.pressedUp, f.hoverOut, f.hoverEdge], f.name).toEqual([true, true, false, false, true]);
     expect(f.over.hash, f.name).toBe(f.vmHover.hash);
     expect(f.down.hash, f.name).toBe(f.vmPressed.hash);
     expect(f.up.hash, f.name).toBe(f.vmHover.hash);

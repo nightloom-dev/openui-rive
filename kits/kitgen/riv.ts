@@ -340,7 +340,10 @@ const BIND_SOURCE: Record<string, Kind> = {
 };
 /** What a converter reads and writes, as view model property types; a group: its first item's input, last's output.
  * ponytail: DataConverterToString also prints enums, strings, colors and booleans (data_converter_to_string.cpp);
- * the kits print only numbers, so anything else through it is reported. Add the input when a kit needs it. */
+ * the kits print only numbers, so anything else through it is reported. Add the input when a kit needs it.
+ * ponytail: DataConverterInterpolator also eases colors (data_converter_interpolator.cpp: number or color in, the
+ * same out); the kits ease only numbers (Number), so a color bound through one is reported. A color kit needs `in`
+ * and `out` to follow the bound property instead of a fixed pair. */
 const CONVERTS: Partial<Record<Kind, readonly [Kind, Kind]>> = {
   DataConverterOperationValue: ['ViewModelPropertyNumber', 'ViewModelPropertyNumber'],
   DataConverterRangeMapper: ['ViewModelPropertyNumber', 'ViewModelPropertyNumber'],
