@@ -19,7 +19,8 @@ Each kit writes three files next to each other:
 
 `tests/kits/kitgen.test.ts` fails if a committed kit file differs from what the generator writes now.
 `RivFile.bytes()` refuses a file whose ids point at the wrong kind of object (a styleId naming a Fill, a VM value
-naming a property of another type, a bind or a keyframe whose type does not match): the runtime would load it and
+naming a property of another type, a bind or a keyframe whose type does not match, a bind that reads the view model
+of another artboard instead of its own or a global one, also through a converter): the runtime would load it and
 silently draw nothing (`RivFile.check`, `refs` in `defs`).
 
 ## Files
@@ -34,8 +35,11 @@ silently draw nothing (`RivFile.check`, `refs` in `defs`).
   `ac-15-editorial`.
   Interactive primitives (K2): pointer enter/exit/down/up listeners on the artboard write the VM booleans `hover` and
   `pressed` (SPEC §6.2 main path), and SM layers switch the look on those booleans, so a host that writes them itself
-  (fallback) gets the same frames. `focused` draws a ring at the artboard edge, 3 px around the body; `disabled` dims
-  the body. `Input.caret` (a character index) is placed at index × a mean advance, not at the real glyph edge.
+  (fallback) gets the same frames; hover and press show only while `disabled` is false. `focused` draws a ring along
+  the inside of the artboard edge, the body 3 px in; `disabled` dims the body. `Input.caret` (a character index) is
+  placed at index × a mean advance, not at the real glyph edge; a single line text longer than the field scrolls to
+  the caret while focused. The caret does not blink: a looping layer would keep a focused Input from ever settling
+  (frames compared by hash in the e2e, a host that idles when nothing changes).
   K3: `Number` prints `value` through a file level converter group (ease over 0.6 s, then to-string with `decimals`
   bound on it), so a new value counts up. `Arc` draws a trim path (start..end, clockwise from 12 o'clock) of a band
   stroked 256 px wide around a hole of 1 - `thickness` of the circle, clipped by the circle (the largest square of
@@ -49,12 +53,14 @@ silently draw nothing (`RivFile.check`, `refs` in `defs`).
   a flickering enter, a stiff damped spring). All 21 primitives each (kit-lint full mode in `tests/kits`), Noto Sans
   only; `textScale` stays 1, the type scale is in the styles and `metrics.json`. e2e `ac-15-themes`.
 - `build.ts`: the kit list and the `kitgen` entry.
-- `check-keys.ts`: checks `defs` against rive-runtime's `include/rive/generated/**/*_base.hpp`.
+- `check-keys.ts`: checks `defs` against rive-runtime's `include/rive/generated/**/*_base.hpp`, and which kinds take an
+  artboard slot against the `claimsArtboardSlot` overrides in the other `include/rive` headers (Component,
+  KeyFrameInterpolator and UserInput claim one, Artboard does not).
 
 ## Runtime version
 
 Format 7.6. Keys are checked against rive-runtime `d729d2a34a6b99baf0764c46784e62880c5439ba`, the submodule of
-rive-wasm tag `2.60.0` (`@rive-app/webgl2-advanced` 2.60.0): `ok: 55 kinds match`. After bumping the runtime package,
+rive-wasm tag `2.60.0` (`@rive-app/webgl2-advanced` 2.60.0): `ok: 63 kinds match`. After bumping the runtime package,
 find the new submodule commit (`gh api repos/rive-app/rive-wasm/contents/wasm/submodules/rive-runtime?ref=<tag>`),
 fetch `include/rive/` at that commit (sparse checkout, outside git), run `check-keys.ts` on it, then the e2e.
 `dev/defs/*.json` is no longer in the public rive-runtime repo; the generated headers hold the same data.

@@ -1,11 +1,12 @@
 import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { lintManifest, parseKitMd, TOKEN_FIELDS } from '../../kits/kit-lint.ts';
 import { buttonKit } from '../../kits/kitgen/button.ts';
 import { FONT, kitFiles } from '../../kits/kitgen/build.ts';
 import { EDITORIAL, editorialKit, themeKit } from '../../kits/kitgen/editorial.ts';
 import { THEMES } from '../../kits/kitgen/themes.ts';
-import { checkDefs, type Class } from '../../kits/kitgen/check-keys.ts';
+import { checkDefs, readHeaders, type Class } from '../../kits/kitgen/check-keys.ts';
 import { defs, encodeRiv, manifest, path, RivFile } from '../../kits/kitgen/riv.ts';
 
 // Byte layout of the runtime .riv format (rive-runtime runtime_header.hpp, runtime_object_reader.cpp).
@@ -132,7 +133,99 @@ describe('kitgen converter check', () => {
     ]);
     const f = file(268, 0);
     Object.assign(f.objects.at(-1)!.props, { converterId: 0 }); // the interpolator: number in, number out
-    expect(f.check()).toEqual(['object 13 DataBindContext: binds TextValueRun string to ViewModelPropertyNumber at [0, 0]']);
+    expect(f.check()).toEqual(['object 13 DataBindContext: binds TextValueRun string to ViewModelPropertyNumber through '
+      + 'a number to number converter at [0, 0]']);
+    const g = file(268, 0);
+    Object.assign(g.objects.at(-1)!.props, { sourcePathIds: path(0, 1) }); // the label: the group reads a number
+    expect(g.check()).toEqual(['object 13 DataBindContext: binds TextValueRun string to ViewModelPropertyString through '
+      + 'a number to string converter at [0, 1]']);
+  });
+
+  it('resolves an interpolator converter among the file level interpolators only', () => {
+    const f = new RivFile();
+    f.add('Backboard');
+    f.add('CubicEaseInterpolator'); // file level: index 0
+    f.add('DataConverterInterpolator', { duration: 1, interpolatorId: 0 });
+    f.add('Artboard', { name: 'A' });
+    f.add('CubicEaseInterpolator'); // a slot of artboard A, not a file level interpolator
+    expect(f.check()).toEqual([]);
+    Object.assign(f.objects[2]!.props, { interpolatorId: 1 });
+    expect(f.check()).toEqual(['object 2 DataConverterInterpolator: interpolatorId 1 is nothing, expected one of the 1 '
+      + 'file level CubicEaseInterpolators']);
+  });
+});
+
+describe('kitgen bind sources', () => {
+  // An Image whose asset comes from the VM image and whose opacity from a VM number: an Image bind wants an image
+  // only for assetId.
+  it('wants a VM image for Image.assetId only', () => {
+    const f = new RivFile();
+    const vm = f.add('ViewModel', { name: 'ImageVM' });
+    const src = f.add('ViewModelPropertyAssetImage', { name: 'src' });
+    const fade = f.add('ViewModelPropertyNumber', { name: 'fade' });
+    const ab = f.add('Artboard', { name: 'Image', viewModelId: vm });
+    f.add('Image', { parentId: ab });
+    f.add('DataBindContext', { propertyKey: 206, sourcePathIds: path(vm, src) }); // assetId ← src
+    f.add('DataBindContext', { propertyKey: 18, sourcePathIds: path(vm, fade) }); // opacity ← fade
+    expect(f.check()).toEqual([]);
+    const [asset, opacity] = f.objects.filter((o) => o.kind === 'DataBindContext');
+    Object.assign(asset!.props, { sourcePathIds: path(vm, fade) });
+    Object.assign(opacity!.props, { sourcePathIds: path(vm, src) });
+    expect(f.check()).toEqual([
+      'object 5 DataBindContext: binds Image uint to ViewModelPropertyNumber at [0, 1]',
+      'object 6 DataBindContext: binds Image double to ViewModelPropertyAssetImage at [0, 0]',
+    ]);
+  });
+});
+
+describe('kitgen bind ownership', () => {
+  // Artboards A and B with view models of their own (same props), a global Tokens, and a to-string converter whose
+  // decimals come from B's view model. Each artboard binds Tokens.radius and its own label; B prints its own size
+  // through the converter.
+  const file = () => {
+    const f = new RivFile();
+    f.add('Backboard');
+    const a = f.add('ViewModel', { name: 'AVM' });
+    f.add('ViewModelPropertyString', { name: 'label' });
+    f.add('ViewModelPropertyNumber', { name: 'size' });
+    const b = f.add('ViewModel', { name: 'BVM' });
+    f.add('ViewModelPropertyString', { name: 'label' });
+    f.add('ViewModelPropertyNumber', { name: 'size' });
+    const tokens = f.add('ViewModel', { name: 'Tokens', viewModelType: 2 });
+    f.add('ViewModelPropertyNumber', { name: 'radius' });
+    const digits = f.add('DataConverterToString', { flags: 1 });
+    f.add('DataBindContext', { propertyKey: 765, sourcePathIds: path(b, 1) }); // decimals ← B.size
+    for (const [name, vm] of [['A', a], ['B', b]] as const) {
+      const ab = f.add('Artboard', { name, styleId: 1, viewModelId: vm });
+      f.add('LayoutComponentStyle', { parentId: ab });
+      f.add('DataBindContext', { propertyKey: 640, sourcePathIds: path(tokens, 0) }); // cornerRadiusTL ← Tokens.radius
+      const text = f.add('Text', { parentId: ab });
+      f.add('TextValueRun', { parentId: text });
+      f.add('DataBindContext', { propertyKey: 268, sourcePathIds: path(vm, 0) }); // text ← own label
+      f.add('TextValueRun', { parentId: text });
+      if (vm === b) f.add('DataBindContext', { propertyKey: 268, converterId: digits, sourcePathIds: path(vm, 1) });
+    }
+    return f;
+  };
+  const binds = (f: RivFile) => f.objects.filter((o) => o.kind === 'DataBindContext');
+
+  it('lets an artboard bind its own view model and global ones', () => {
+    expect(file().check()).toEqual([]);
+  });
+
+  it('names a bind or a converter that reads the view model of another artboard', () => {
+    const f = file();
+    Object.assign(binds(f)[2]!.props, { sourcePathIds: path(1, 0) }); // A's label ← B's label: right type
+    Object.assign(binds(f)[4]!.props, { sourcePathIds: path(0, 0) }); // B's label ← A's label
+    expect(f.check()).toEqual([
+      'object 16 DataBindContext: reads view model 1, not the artboard\'s own (0) or a global one',
+      'object 23 DataBindContext: reads view model 0, not the artboard\'s own (1) or a global one',
+    ]);
+    const g = file();
+    Object.assign(binds(g)[0]!.props, { sourcePathIds: path(0, 1) }); // decimals ← A.size, printed in B
+    expect(g.check()).toEqual([
+      'object 25 DataBindContext: converter 0 reads view model 0, not the artboard\'s own (1) or a global one',
+    ]);
   });
 });
 
@@ -218,17 +311,38 @@ describe('kitgen ids', () => {
 
 describe('kitgen check-keys', () => {
   it('reports a property key or slot rule that differs from the runtime headers', () => {
-    // Headers as check-keys reads them, built to agree with defs; then one key and one parent are changed.
-    const classes = new Map<string, Class>([['Component', { parent: 'Core', props: new Map() }]]);
+    // Headers as check-keys reads them, built to agree with defs: Component claims an artboard slot, Artboard (slot 0
+    // of its own list) overrides that back. Then one key, one parent and one override are changed.
+    const classes = new Map<string, Class>([['Component', { parent: 'Core', props: new Map(), claims: 'true' }],
+      ['UserInput', { parent: 'Core', props: new Map(), claims: 'true' }]]);
     for (const [kind, def] of Object.entries(defs) as [string, { type: number; props: object; id?: string }][]) {
       const props = new Map(Object.entries(def.props).map(([n, [key, field]]) => [n, { key, field }]));
       classes.set(kind, { typeKey: def.type, parent: def.id === 'slot' ? 'Component' : 'Core', props });
     }
+    classes.get('Artboard')!.claims = 'false';
     expect(checkDefs(classes)).toEqual([]);
     classes.get('SolidColor')!.props.set('colorValue', { key: 38, field: 'color' });
     classes.get('Fill')!.parent = 'Core';
-    expect(checkDefs(classes)).toEqual(['Fill: does not claim an artboard slot',
-      'SolidColor.colorValue: 37 color, headers 38 color']);
+    classes.get('KeyedObject')!.parent = 'UserInput'; // not a Component, but its override claims a slot
+    delete classes.get('Artboard')!.claims;
+    classes.get('Stroke')!.claims = 'ScriptInput::takesArtboardSlot(this)';
+    expect(checkDefs(classes)).toEqual(['Artboard: claims an artboard slot', 'Fill: does not claim an artboard slot',
+      'Stroke: claims (ScriptInput::takesArtboardSlot(this)) an artboard slot',
+      'SolidColor.colorValue: 37 color, headers 38 color',
+      'KeyedObject: claims an artboard slot']);
+  });
+
+  it('reads type keys, parents, property fields and claimsArtboardSlot overrides from a header tree', () => {
+    const classes = readHeaders(fileURLToPath(new URL('fixtures/rive-headers', import.meta.url)));
+    const plain = Object.fromEntries([...classes].map(([name, c]) => [name, { ...c, props: Object.fromEntries(c.props) }]));
+    expect(plain).toEqual({
+      Artboard: { typeKey: 1, parent: 'Component', props: { originX: { key: 11, field: 'double' } }, claims: 'false' },
+      Component: { typeKey: 10, parent: 'Core', claims: 'true', props: { name: { key: 4, field: 'string' },
+        parentId: { key: 5, field: 'uint' } } },
+      KeyboardInput: { typeKey: 664, parent: 'UserInput', props: { keyType: { key: 971, field: 'uint' } } },
+      UserInput: { typeKey: 663, parent: 'Core', props: {}, claims: 'true' },
+      SolidColor: { typeKey: 18, parent: 'Component', props: { colorValue: { key: 37, field: 'color' } } },
+    });
   });
 });
 

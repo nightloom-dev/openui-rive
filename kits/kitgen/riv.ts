@@ -41,7 +41,8 @@ const inLayout = { parentId: LAYOUTS };
 const inText = { parentId: ['Text'] };
 const paint = { parentId: [...LAYOUTS, 'TextStylePaint'] };
 const vmValueOf = (kind: string) => ({ viewModelPropertyId: [kind] });
-const eased = { interpolatorId: ['CubicEaseInterpolator'] };
+const INTERPOLATORS = ['CubicEaseInterpolator'];
+const eased = { interpolatorId: INTERPOLATORS };
 const CONVERTERS = ['DataConverterOperationValue', 'DataConverterRangeMapper', 'DataConverterToString',
   'DataConverterInterpolator', 'DataConverterGroup'];
 
@@ -70,7 +71,8 @@ export const defs = {
     maxInput: [717, 'double'], minOutput: [718, 'double'], maxOutput: [719, 'double'] }, id: 'converter' },
   // Number to text: flags 1 rounds to `decimals` places (data_converter_to_string_flags.hpp).
   DataConverterToString: { type: 490, props: { flags: [764, 'uint'], decimals: [765, 'uint'] }, id: 'converter' },
-  // Eases a new value in over `duration` seconds; interpolatorId: index of a file level KeyFrameInterpolator.
+  // Eases a new value in over `duration` seconds; interpolatorId: index among the file level KeyFrameInterpolators
+  // (the ones before the first artboard, BackboardImporter::addInterpolator).
   DataConverterInterpolator: { type: 534, props: { duration: [756, 'double'], interpolatorId: [758, 'uint'] },
     id: 'converter' },
   // Runs the converters of the DataConverterGroupItems that follow it, in order.
@@ -102,7 +104,7 @@ export const defs = {
   // displayValue: 0 flex, 1 none (Yoga display).
   LayoutComponentStyle: { type: 420, props: { ...component, flexDirectionValue: [598, 'uint'],
     intrinsicallySizedValue: [606, 'bool'], displayValue: [596, 'uint'], aspectRatio: [524, 'double'],
-    maxWidth: [500, 'double'],
+    maxWidth: [500, 'double'], minWidth: [502, 'double'], minWidthUnitsValue: [627, 'uint'],
     maxHeight: [501, 'double'], maxWidthUnitsValue: [629, 'uint'], maxHeightUnitsValue: [630, 'uint'],
     marginLeft: [508, 'double'], marginRight: [509, 'double'], marginTop: [510, 'double'],
     marginBottom: [511, 'double'], marginLeftUnitsValue: [613, 'uint'], marginRightUnitsValue: [614, 'uint'],
@@ -219,22 +221,32 @@ export class RivFile {
   /**
    * Ids that point at the wrong kind of object: the runtime takes any id silently (a styleId naming a Fill loads
    * and draws nothing). Checks `refs` (`[]` = any object of the artboard), view model values against the view model
-   * of their instance, bind paths against the bound property's type, keyed properties against the keyed object,
-   * enum indices (instance values, condition comparators) against the size of their enum.
+   * of their instance, bind paths against the bound property's type (through a converter: what it reads and writes)
+   * and against the artboard (its own view model or a global one, also for the binds of a converter it uses), keyed
+   * properties against the keyed object, enum indices (instance values, condition comparators) against the size of
+   * their enum, a converter's interpolatorId against the file level interpolators.
    */
   check(): string[] {
     const errors: string[] = [];
     const enumSizes: number[] = [];
     const vmProps: Kind[][] = [];
     const vmEnums: (number | undefined)[][] = []; // per VM property: the size of its enum
+    const globalVms = new Set<number>();
+    let ownVm: number | undefined; // the view model of the artboard being read; none before the first artboard
     let instanceVm = -1;
     let comparedEnum: number | undefined; // size of the enum the last bind fed into a condition
     let bound: RivObject | undefined;
     let keyed: Kind | undefined;
     let keyedField: Field | undefined;
-    const fieldOf = (kind: Kind | undefined, key: unknown) =>
-      kind && Object.entries((defs[kind] as Def).props).find(([, [k]]) => k === key)?.[1][1];
-    const converterOut: (Field | undefined)[] = []; // per converter: the field type it outputs, if not its input's
+    const propOf = (kind: Kind | undefined, key: unknown) =>
+      kind && Object.entries((defs[kind] as Def).props).find(([, [k]]) => k === key);
+    // Per converter: the VM property types it reads and writes, and the view models its own binds read.
+    const converters: { in?: Kind; out?: Kind; reads: number[] }[] = [];
+    const firstArtboard = this.objects.findIndex((o) => o.kind === 'Artboard');
+    const fileInterpolators = this.objects.slice(0, firstArtboard < 0 ? undefined : firstArtboard)
+      .filter((o) => INTERPOLATORS.includes(o.kind)).length;
+    const owned = (vm: number) => vm === ownVm || globalVms.has(vm);
+    const notOwned = (vm: number) => `view model ${vm}, not the artboard's own (${ownVm ?? 'none'}) or a global one`;
     this.objects.forEach((o, i) => {
       const def: Def = defs[o.kind];
       const p = o.props as Record<string, Value | undefined>;
@@ -245,18 +257,30 @@ export class RivFile {
       if (o.kind === 'DataEnumCustom') enumSizes.push(0);
       else if (o.kind === 'DataEnumValue') enumSizes[enumSizes.length - 1]!++;
       else if (o.kind === 'ViewModel') {
+        if (p.viewModelType === 2) globalVms.add(vmProps.length);
         vmProps.push([]);
         vmEnums.push([]);
       } else if (def.vmType) {
         vmProps.at(-1)?.push(o.kind);
         vmEnums.at(-1)?.push(o.kind === 'ViewModelPropertyEnumCustom' ? enumSizes[Number(p.enumId)] : undefined);
-      } else if (def.id === 'converter') converterOut.push(o.kind === 'DataConverterToString' ? 'string' : undefined);
-      else if (o.kind === 'DataConverterGroupItem') { // a group outputs what its last typed item does
-        converterOut[converterOut.length - 1] = converterOut[Number(p.converterId)] ?? converterOut.at(-1);
-      } else if (o.kind === 'ViewModelInstance') instanceVm = Number(p.viewModelId);
+      } else if (def.id === 'converter') {
+        const [from, to] = CONVERTS[o.kind] ?? [];
+        converters.push({ in: from, out: to, reads: [] });
+      } else if (o.kind === 'DataConverterGroupItem') { // a group reads what its first item does, writes its last's
+        const group = converters.at(-1)!;
+        const item = converters[Number(p.converterId)];
+        group.in ??= item?.in;
+        group.out = item?.out;
+        group.reads.push(...(item?.reads ?? []));
+      } else if (o.kind === 'Artboard') ownVm = p.viewModelId === undefined ? -1 : Number(p.viewModelId);
+      else if (o.kind === 'ViewModelInstance') instanceVm = Number(p.viewModelId);
       else if (o.kind === 'ViewModelInstanceEnum') {
         outOfRange(p.propertyValue, vmEnums[instanceVm]?.[Number(p.viewModelPropertyId)]);
       } else if (o.kind === 'TransitionValueEnumComparator') outOfRange(p.value ?? 0, comparedEnum);
+      if (o.kind === 'DataConverterInterpolator' && Number(p.interpolatorId ?? -1) >= fileInterpolators) {
+        fail(`interpolatorId ${p.interpolatorId} is nothing, expected one of the ${fileInterpolators} file level ${
+          INTERPOLATORS.join(' or ')}s`);
+      }
       for (const [prop, kinds] of Object.entries(def.refs ?? {})) {
         const id = p[prop];
         if (id === undefined) continue;
@@ -269,7 +293,7 @@ export class RivFile {
         if (o.kind === 'KeyedObject') keyed = found;
       }
       if (o.kind === 'KeyedProperty') {
-        keyedField = fieldOf(keyed, p.propertyKey);
+        keyedField = propOf(keyed, p.propertyKey)?.[1][1];
         if (!keyedField) fail(`${keyed} has no property ${p.propertyKey}`);
       } else if (o.kind in KEYFRAME_FIELD) {
         if (keyedField && keyedField !== KEYFRAME_FIELD[o.kind]) fail(`keys a ${keyedField} property`);
@@ -278,17 +302,22 @@ export class RivFile {
         bound = o;
         return;
       }
-      const field = fieldOf(bound?.kind, p.propertyKey);
+      const [name, [, field] = []] = propOf(bound?.kind, p.propertyKey) ?? [];
       const [vm = -1, prop = -1] = readPath(p.sourcePathIds as Uint8Array);
       const source = vmProps[vm]?.[prop];
       comparedEnum = bound?.kind === 'BindablePropertyEnum' ? vmEnums[vm]?.[prop] : undefined;
-      const want = BIND_SOURCE[bound?.kind ?? ''] ?? BIND_SOURCE[field ?? ''];
-      const out = p.converterId === undefined ? undefined : converterOut[Number(p.converterId)];
+      const want = BIND_SOURCE[`${bound?.kind}.${name}`] ?? BIND_SOURCE[field ?? ''];
+      const conv = p.converterId === undefined ? undefined : converters[Number(p.converterId)];
+      const [takes, gives] = conv ? [conv.in, conv.out] : [want, want];
       if (!field) fail(`${bound?.kind} has no property ${p.propertyKey}`);
-      else if (!source || (out ? field !== out : source !== want)) {
-        const through = out ? ` through a ${out} converter` : '';
+      else if (!source || source !== takes || gives !== want) {
+        const type = (k?: Kind) => (k ? (defs[k] as Def).vmType : 'nothing');
+        const through = conv ? ` through a ${type(takes)} to ${type(gives)} converter` : '';
         fail(`binds ${bound?.kind} ${field} to ${source ?? 'nothing'}${through} at [${vm}, ${prop}]`);
-      }
+      } else if (bound && (defs[bound.kind] as Def).id === 'converter') {
+        converters.at(-1)!.reads.push(vm); // read in the view model of each bind that uses the converter
+      } else if (!owned(vm)) fail(`reads ${notOwned(vm)}`);
+      for (const r of conv?.reads ?? []) if (!owned(r)) fail(`converter ${p.converterId} reads ${notOwned(r)}`);
     });
     return errors;
   }
@@ -302,11 +331,21 @@ export class RivFile {
 
 const KEYFRAME_FIELD: Record<string, Field> = { KeyFrameDouble: 'double', KeyFrameColor: 'color', KeyFrameUint: 'uint' };
 
-/** The view model property a bind may read: by bindable kind, else by the field type of the bound property. */
+/** The view model property a bind may read: by the bound property (`Kind.property`), else by its field type. */
 const BIND_SOURCE: Record<string, Kind> = {
-  BindablePropertyTrigger: 'ViewModelPropertyTrigger', BindablePropertyEnum: 'ViewModelPropertyEnumCustom',
-  Image: 'ViewModelPropertyAssetImage', double: 'ViewModelPropertyNumber', uint: 'ViewModelPropertyNumber',
-  string: 'ViewModelPropertyString', bool: 'ViewModelPropertyBoolean',
+  'BindablePropertyTrigger.propertyValue': 'ViewModelPropertyTrigger',
+  'BindablePropertyEnum.propertyValue': 'ViewModelPropertyEnumCustom', 'Image.assetId': 'ViewModelPropertyAssetImage',
+  double: 'ViewModelPropertyNumber', uint: 'ViewModelPropertyNumber', string: 'ViewModelPropertyString',
+  bool: 'ViewModelPropertyBoolean',
+};
+/** What a converter reads and writes, as view model property types; a group: its first item's input, last's output.
+ * ponytail: DataConverterToString also prints enums, strings, colors and booleans (data_converter_to_string.cpp);
+ * the kits print only numbers, so anything else through it is reported. Add the input when a kit needs it. */
+const CONVERTS: Partial<Record<Kind, readonly [Kind, Kind]>> = {
+  DataConverterOperationValue: ['ViewModelPropertyNumber', 'ViewModelPropertyNumber'],
+  DataConverterRangeMapper: ['ViewModelPropertyNumber', 'ViewModelPropertyNumber'],
+  DataConverterInterpolator: ['ViewModelPropertyNumber', 'ViewModelPropertyNumber'],
+  DataConverterToString: ['ViewModelPropertyNumber', 'ViewModelPropertyString'],
 };
 
 class Bytes {

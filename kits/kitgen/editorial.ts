@@ -23,7 +23,8 @@ export type Theme = {
   buttons: Record<string, { bg: number; border: number; ink: number }>;
   /** Drawn over a control's fill on hover and on press. */
   veil: { hover: number; pressed: number };
-  /** The focus ring at the artboard edge: color, stroke width, and `gap` px between it and the control's body. */
+  /** The focus ring along the inside of the artboard edge: color, stroke width, and `gap` px from the artboard edge
+   * to the control's body (the ring lies in it). */
   focus: { color: number; width: number; gap: number };
   /** Outline width of Button, Input, Select and Fallback. */
   border: number;
@@ -122,9 +123,11 @@ const K = {
   align: defs.LayoutComponentStyle.props.layoutAlignmentType[0], vAlign: defs.Text.props.verticalAlignValue[0],
   wrap: defs.Text.props.wrapValue[0], overflow: defs.Text.props.overflowValue[0],
   display: defs.LayoutComponentStyle.props.displayValue[0],
+  maxWidthUnits: defs.LayoutComponentStyle.props.maxWidthUnitsValue[0],
 } as const;
 const CORNERS = ['cornerRadiusTL', 'cornerRadiusTR', 'cornerRadiusBR', 'cornerRadiusBL'] as const;
-// Layout enums (layout_enums.hpp): scale type 1 fill, 2 hug; units 2 percent; alignment 3 center left, 6 bottom left.
+// Layout enums (layout_enums.hpp): scale type 1 fill, 2 hug; units 2 percent; alignment 3 center left, 5 center right,
+// 6 bottom left.
 const FILL = { layoutWidthScaleType: 1, layoutHeightScaleType: 1 } as const;
 const X = ['Left', 'Right'];
 // Authored width of a hugging text: Text::measure wraps at min(this, the width the layout offers), and without a
@@ -300,15 +303,16 @@ export function themeKit(th: Theme, font: Uint8Array): KitOutput {
     const c = fill(root, color('neutral'));
     return { root, switches: { tone: (t) => [[c, K.color, 'color', color(t)]] } };
   };
-  /** An interactive artboard: `root` fades on enter/exit, takes the pointer and draws the focus ring at the artboard
-   * edge, focus.gap px around `body`, which dims when disabled. Corners: `radius`, or Tokens.radius when not set. */
+  /** An interactive artboard: `root` fades on enter/exit, takes the pointer and draws the focus ring inside the
+   * artboard edge (root is inset by half the ring's width, the stroke is centered on its edge); `body`, focus.gap px
+   * in from the artboard edge, dims when disabled. Corners: `radius`, or Tokens.radius when not set. */
   const control = (name: string, style = {}, radius?: number) => {
     const ab = artboard(name, ...SIZES[name]!);
     const corners = () => (radius === undefined ? token(K.radius, 'radius') : undefined);
-    const root = layout(name.toLowerCase(), ab, { ...FILL, ...pad(th.focus.gap),
+    const { color: on, width, gap } = th.focus;
+    const root = layout(name.toLowerCase(), ab, { ...FILL, ...margin(width / 2), ...pad(gap - width / 2),
       cornerRadiusTL: radius ?? th.tokens.radius });
     corners();
-    const { color: on, width } = th.focus;
     const ring = stroke(root, clear(on), width).color;
     const body = layout('body', root, { ...FILL, cornerRadiusTL: radius ?? th.tokens.radius, ...style });
     corners();
@@ -325,12 +329,20 @@ export function themeKit(th: Theme, font: Uint8Array): KitOutput {
       pressed: (on: string): Key[] => [[pressed, K.color, 'color', on === 'true' ? veil.pressed : clear(veil.pressed)]],
     };
   };
-  const interactive = ({ root, body, focus }: ReturnType<typeof control>, switches: Look['switches'],
-    layers?: Look['layers']): Look => ({ root, listen: root, layers, switches: {
-    focused: (on) => [focus(on)],
-    disabled: (on) => [[body, K.opacity, 'double', on === 'true' ? th.disabled : 1]],
-    ...switches,
-  } });
+  /** States of a hover or pressed layer: the look of `prop` shows only while the control is enabled (the host sends
+   * no pointer to a disabled control either; this also drops the look of a control that turns disabled). */
+  const enabledOnly = (prop: string, keys: (on: string) => Key[]): [string, Cond[], Key[]][] => [
+    ['false', [{ prop, is: false }], keys('false')],
+    ['true', [{ prop, is: true }, { prop: 'disabled', is: false }], keys('true')],
+    ['disabled', [{ prop, is: true }, { prop: 'disabled', is: true }], keys('false')],
+  ];
+  const interactive = ({ root, body, focus }: ReturnType<typeof control>,
+    { hover, pressed, ...switches }: ReturnType<typeof veils> & Look['switches'], layers?: Look['layers']): Look => ({
+    root, listen: root,
+    switches: { focused: (on) => [focus(on)],
+      disabled: (on) => [[body, K.opacity, 'double', on === 'true' ? th.disabled : 1]], ...switches },
+    layers: { hover: enabledOnly('hover', hover), pressed: enabledOnly('pressed', pressed), ...layers },
+  });
 
   const looks: Record<string, () => Look> = {
     // Theme options: `drawOutline` trims the outline from 0 to 1 while entering; `edge` adds a toned stripe at the
@@ -445,23 +457,29 @@ export function themeKit(th: Theme, font: Uint8Array): KitOutput {
         [border.color, K.color, 'color', button(x).border], [t.color, K.color, 'color', button(x).ink]] });
     },
     // One text box holds the value and the placeholder runs; the placeholder shows only while `text` is "". The caret
-    // is a bar after a gap of caretX(caret) px, both flex items of `line`; the text box is not a flex item (a text takes
-    // the whole box of its layout, padding included, hence `line` inside the padded body), so it lies under them.
+    // is a bar after a gap of caretX(caret) px, both flex items of `scroll`; the text box is not a flex item (a text
+    // takes the whole box of its layout, padding included, hence the layouts inside the padded body), so it lies under
+    // them. `scroll` hugs the caret but is never narrower than `line`, which clips it and holds it at its right end:
+    // a single line text longer than the field scrolls to the caret while focused. Blurred or multiline, `scroll` is
+    // as wide as `line` (max width 100 %): the text shows from its start, or wraps at the field's width.
     Input: () => {
       const c = control('Input', { ...pad(SPACE, X), ...pad(6, ['Top', 'Bottom']) });
       padX();
       fill(c.body, PAPER);
       const border = stroke(c.body, LINE, th.border);
       const v = veils(c.body);
-      const line = layout('line', c.body, { ...FILL, layoutAlignmentType: 3 });
-      const box = f.add('Text', { name: 'text', parentId: line, ...middle, wrapValue: 1, overflowValue: 2 });
+      const line = layout('line', c.body, { ...FILL, layoutAlignmentType: 5 }, { clip: true });
+      const scroll = layout('scroll', line, { layoutWidthScaleType: 2, layoutHeightScaleType: 1, layoutAlignmentType: 3,
+        minWidth: 100, minWidthUnitsValue: 2, maxWidth: 100, maxWidthUnitsValue: 2 });
+      const box = f.add('Text', { name: 'text', parentId: scroll, ...middle, wrapValue: 1, overflowValue: 2 });
       run(box, RUN_STYLES.Input!, INK, 'text');
       const hint = run(box, RUN_STYLES.Input!, MUTED, 'placeholder');
-      const gap = f.add('LayoutComponent', { name: 'caretX', parentId: line, styleId: f.peek('slot') + 1 });
+      const gap = f.add('LayoutComponent', { name: 'caretX', parentId: scroll, styleId: f.peek('slot') + 1 });
       f.add('DataBindContext', { propertyKey: K.width, converterId: caretX, sourcePathIds: path(vm.id, vm.P.caret!) });
       f.add('LayoutComponentStyle', { parentId: gap });
-      const caret = layout('caret', line, {}, { width: 1.5, height: RUN_STYLES.Input!.lineHeight, opacity: 0 });
+      const caret = layout('caret', scroll, {}, { width: 1.5, height: RUN_STYLES.Input!.lineHeight, opacity: 0 });
       fill(caret, INK);
+      const maxWidth = (units: number): Key[] => [[scroll + 1, K.maxWidthUnits, 'uint', units]];
       return interactive(c, {
         ...v,
         focused: (on) => [c.focus(on), [caret, K.opacity, 'double', on === 'true' ? 1 : 0]],
@@ -470,10 +488,16 @@ export function themeKit(th: Theme, font: Uint8Array): KitOutput {
         // fit is hidden (enums in text_engine.hpp). The overflow change also makes the runtime lay the text out again:
         // vertical align and wrap alone have no change handler (rive-runtime text.cpp).
         multiline: (on) => on === 'true'
-          ? [[line + 1, K.align, 'uint', 0], [box, K.vAlign, 'uint', 0], [box, K.wrap, 'uint', 0], [box, K.overflow, 'uint', 1]]
-          : [[line + 1, K.align, 'uint', 3], [box, K.vAlign, 'uint', 2], [box, K.wrap, 'uint', 1], [box, K.overflow, 'uint', 2]],
+          ? [[line + 1, K.align, 'uint', 0], [scroll + 1, K.align, 'uint', 0], [box, K.vAlign, 'uint', 0],
+            [box, K.wrap, 'uint', 0], [box, K.overflow, 'uint', 1]]
+          : [[line + 1, K.align, 'uint', 5], [scroll + 1, K.align, 'uint', 3], [box, K.vAlign, 'uint', 2],
+            [box, K.wrap, 'uint', 1], [box, K.overflow, 'uint', 2]],
       }, { empty: [['yes', [{ prop: 'text', is: '' }], [[hint.color, K.color, 'color', MUTED]]],
-        ['no', [{ prop: 'text', is: '', not: true }], [[hint.color, K.color, 'color', clear(MUTED)]]]] });
+        ['no', [{ prop: 'text', is: '', not: true }], [[hint.color, K.color, 'color', clear(MUTED)]]]],
+      // Units 0: no max width, `scroll` grows with the caret.
+      scroll: [['on', [{ prop: 'multiline', is: false }, { prop: 'focused', is: true }], maxWidth(0)],
+        ['blurred', [{ prop: 'multiline', is: false }, { prop: 'focused', is: false }], maxWidth(2)],
+        ['multiline', [{ prop: 'multiline', is: true }], maxWidth(2)]] });
     },
     // The mark sits after a spacer whose flex grow is 0 (unchecked) or 1 (checked). The track's padding leaves a
     // checkbox or radio mark no room, so it stays centered; a switch knob slides across its wider track.
