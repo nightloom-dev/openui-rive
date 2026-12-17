@@ -1,6 +1,7 @@
 // Probe kit: artboard `Button` on Layouts with view model ButtonVM, global view model Tokens and state machine SM.
 import type { Manifest } from '../kit-lint.ts';
 import { manifest, path, RivFile } from './riv.ts';
+import { TEXT_STYLES } from './editorial.ts';
 import { fontMetrics, type Metrics, type TextStyle } from './metrics.ts';
 
 export type KitOutput = { riv: Uint8Array; manifest: Manifest; metrics: Metrics };
@@ -17,11 +18,7 @@ const BOOL_KEY = 634; // BindablePropertyBoolean.propertyValue
 const TRIGGER_KEY = 686; // BindablePropertyTrigger.propertyValue
 const TO_SOURCE = 1;
 const TOKENS = { space: 8, radius: 12, textScale: 1, springStiffness: 170, springDamping: 26, enterStagger: 30 };
-const STYLES: Record<string, TextStyle> = {
-  h1: { size: 32, lineHeight: 40 }, h2: { size: 24, lineHeight: 32 }, h3: { size: 20, lineHeight: 28 },
-  body: { size: 16, lineHeight: 24 }, caption: { size: 12, lineHeight: 16 }, label: { size: 14, lineHeight: 20 },
-  code: { size: 14, lineHeight: 20 }, Button: { size: 16, lineHeight: 20 },
-};
+const STYLES: Record<string, TextStyle> = { ...TEXT_STYLES, Button: { size: 16, lineHeight: 20 } };
 
 export function buttonKit(font: Uint8Array): KitOutput {
   const f = new RivFile();

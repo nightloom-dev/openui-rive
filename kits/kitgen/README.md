@@ -18,19 +18,43 @@ Each kit writes three files next to each other:
   `metrics.ts`). Kerning is not included.
 
 `tests/kits/kitgen.test.ts` fails if a committed kit file differs from what the generator writes now.
+`RivFile.bytes()` refuses a file whose ids point at the wrong kind of object (a styleId naming a Fill, a VM value
+naming a property of another type, a bind or a keyframe whose type does not match): the runtime would load it and
+silently draw nothing (`RivFile.check`, `refs` in `defs`).
 
 ## Files
 
 - `riv.ts`: binary writer, the table of objects and keys (`defs`), id numbering (`RivFile`), manifest.
 - `metrics.ts`: reads advances from the TrueType font.
 - `button.ts`: the probe kit (`playground/probe/gen/button.*`, e2e `ac-0.5-kitgen`).
+- `editorial.ts`: the 21 primitives drawn in a `Theme` (`themeKit`); `EDITORIAL` is the base kit, `kits/editorial.*`
+  (kit-lint full mode). View models, props and enum values come from the KIT.md table; the look (colors, type scale,
+  outlines, focus ring, Tokens defaults) and the motion (enter/exit curves, keyframe interpolation, switch blend, Ghost
+  pulse, count-up) are the theme. Page `playground/probe/gen/kit.html` (`window.kit`, `window.loadKit(name)`), e2e
+  `ac-15-editorial`.
+  Interactive primitives (K2): pointer enter/exit/down/up listeners on the artboard write the VM booleans `hover` and
+  `pressed` (SPEC §6.2 main path), and SM layers switch the look on those booleans, so a host that writes them itself
+  (fallback) gets the same frames. `focused` draws a ring at the artboard edge, 3 px around the body; `disabled` dims
+  the body. `Input.caret` (a character index) is placed at index × a mean advance, not at the real glyph edge.
+  K3: `Number` prints `value` through a file level converter group (ease over 0.6 s, then to-string with `decimals`
+  bound on it), so a new value counts up. `Arc` draws a trim path (start..end, clockwise from 12 o'clock) of a band
+  stroked 256 px wide around a hole of 1 - `thickness` of the circle, clipped by the circle (the largest square of
+  the rect); a ring thicker than 256 px (a pie over 512 px across) misses its outer edge. `Ghost` switches its
+  `kind` with Yoga `display: none` and pulses its colors in a looping layer. `Image` binds the VM image to an Image
+  (fit cover) over a placeholder panel; the host sets it with `ViewModelInstanceAssetImage.value(decoded image)`.
+- `themes.ts`: themes 2–4 of SPEC §6.4, the same generator with other parameters, `kits/<name>.*`: `arcade` (Retro
+  Arcade / CRT: neon on black, square, 2 px outlines, enter in steps, snapping switches, a hard spring), `blueprint`
+  (Studio Blueprint: white lines on blue, card outlines draw themselves on enter, pill buttons, slow linear motion, a
+  soft spring), `hud` (Tactical Sci-Fi HUD: cyan on teal, hairlines, a toned stripe on Surface, an amber focus ring,
+  a flickering enter, a stiff damped spring). All 21 primitives each (kit-lint full mode in `tests/kits`), Noto Sans
+  only; `textScale` stays 1, the type scale is in the styles and `metrics.json`. e2e `ac-15-themes`.
 - `build.ts`: the kit list and the `kitgen` entry.
 - `check-keys.ts`: checks `defs` against rive-runtime's `include/rive/generated/**/*_base.hpp`.
 
 ## Runtime version
 
 Format 7.6. Keys are checked against rive-runtime `d729d2a34a6b99baf0764c46784e62880c5439ba`, the submodule of
-rive-wasm tag `2.60.0` (`@rive-app/webgl2-advanced` 2.60.0): `ok: 47 kinds match`. After bumping the runtime package,
+rive-wasm tag `2.60.0` (`@rive-app/webgl2-advanced` 2.60.0): `ok: 55 kinds match`. After bumping the runtime package,
 find the new submodule commit (`gh api repos/rive-app/rive-wasm/contents/wasm/submodules/rive-runtime?ref=<tag>`),
 fetch `include/rive/` at that commit (sparse checkout, outside git), run `check-keys.ts` on it, then the e2e.
 `dev/defs/*.json` is no longer in the public rive-runtime repo; the generated headers hold the same data.

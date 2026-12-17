@@ -25,6 +25,8 @@ describe('KIT.md', () => {
     expect(Object.keys(contract)).toHaveLength(21);
     expect(Object.keys(contract).sort()).toEqual([...PRIMITIVES].sort());
     expect(contract.Surface?.props).toEqual({ variant: 'enum', tone: 'enum' });
+    expect(contract.Surface?.enums).toEqual({ variant: ['card', 'panel', 'inset', 'modal', 'header', 'clear'],
+      tone: ['neutral', 'accent', 'positive', 'negative', 'warning'] });
     expect(contract.Button?.interactive).toBe(true);
     expect(contract.Surface?.interactive).toBe(false);
   });
