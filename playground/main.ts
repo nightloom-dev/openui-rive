@@ -79,6 +79,9 @@ const mirrorBox = el('div', 'mirror-box', (d) => { d.style.position = 'absolute'
 document.body.append(mirrorBox);
 const mirror = createMirror(mirrorBox, input);
 
+const followScroll = () => { mirror.setScroll(host?.stats().scrollY ?? 0); requestAnimationFrame(followScroll); };
+followScroll();
+
 const overlay = createOverlay();
 const draw = () => {
   if (!core) return;
