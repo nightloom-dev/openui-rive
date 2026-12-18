@@ -43,7 +43,7 @@ TypeScript, Vite, npm, Node 24. Парсер и рантайм языка — `@
 текст (LLM / реплей) → core: lang-core (parser + runtime) → дерево элементов
   → компоненты → примитивы (VNode) → Yoga (+ Kit.tokens, Kit.measure) → Scene {key, primitive, rect, props}
   → web: пул артбордов Rive по ключу, пружина rect → пиксели
-HostEvent {click | input | change | focus | blur} ← web (hit-test, скрытый <input>) → core.dispatch
+HostEvent {click | input | change | focus | blur | submit} ← web (hit-test, скрытый <input>) → core.dispatch
 ```
 
 Внутри core: `runtime/` → `components/` (сборный реестр: T1 + файлы групп `forms2`, `charts`, `content`,
