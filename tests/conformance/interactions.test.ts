@@ -6,7 +6,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { createCore } from '../../src/index';
 import type { ActionEvent } from '../../src/contracts/index';
 import { createHarness, FUNCTIONS } from './canonical';
-import { buildReport, discover, judge } from './discover';
+import { buildReport, canWriteReport, discover, isRed, judge, structureProblems } from './discover';
 import { writeReport } from './report';
 import type { LibrarySpec } from '../../src/modules/core/runtime';
 
@@ -93,24 +93,31 @@ async function runCase(id: string): Promise<string[]> {
   return diffs;
 }
 
+// Структура L2: число найденных кейсов, минимум 12 на своих фикстурах, id бага — настоящий кейс. Непустой список — отчёт не пишется.
+const problems = [
+  ...structureProblems(found, {}),
+  ...(ids.length === found.l2WithInteractions ? [] : [`найдено ${ids.length} кейсов, обход насчитал ${found.l2WithInteractions}`]),
+  ...(process.env.OPENUI_FIXTURES || ids.length >= 12 ? [] : [`кейсов с interactions.json ${ids.length} < 12`]),
+  ...Object.keys(KNOWN_FAILURES).filter((id) => !ids.includes(id)).map((id) => `KNOWN_FAILURES: нет такого кейса ${id}`),
+];
+
 describe('OpenUI conformance L2', () => {
-  it('найдено не меньше 12 кейсов с interactions.json', () => {
-    expect(ids.length).toBe(found.l2WithInteractions);
-    if (!process.env.OPENUI_FIXTURES) expect(ids.length).toBeGreaterThanOrEqual(12);
-    expect(Object.keys(KNOWN_FAILURES).filter((id) => !ids.includes(id))).toEqual([]);
+  it('структура: не меньше 12 кейсов с interactions.json', () => {
+    expect(problems).toEqual([]);
   });
 
   it.each(ids)('%s', async (id) => {
     ran.add(id);
     const diffs = await runCase(id).catch((e: unknown) => (e instanceof Error ? e : new Error(String(e))));
     const { verdict: v, message } = judge(id, () => { if (diffs instanceof Error) throw diffs; return diffs; }, KNOWN_FAILURES[id], passed);
-    if (v === 'fixed' || v === 'fail') expect.fail(message);
+    if (isRed(v)) expect.fail(message);
   });
 
   afterAll(() => {
-    if (!process.env.REPORT || process.env.OPENUI_FIXTURES) return;
-    if (ran.size < ids.length) throw new Error(`REPORT: запущено ${ran.size} из ${ids.length} кейсов L2, report.json не тронут`);
-    const { areas, failed, knownFailures, passed: n, total } = buildReport({ cases: ids, skipped: [], l2WithInteractions: ids.length }, passed, KNOWN_FAILURES);
-    writeReport(REPORT, { l2: { areas, failed, knownFailures, passed: n, total } });
+    const o = { report: process.env.REPORT, fixtures: process.env.OPENUI_FIXTURES, problems, found: ids.length, ran: ran.size };
+    if (canWriteReport(o)) {
+      const { areas, failed, knownFailures, passed: n, total } = buildReport({ cases: ids, skipped: [], l2WithInteractions: ids.length }, passed, KNOWN_FAILURES);
+      writeReport(REPORT, { l2: { areas, failed, knownFailures, passed: n, total } });
+    } else if (o.report && !o.fixtures && o.ran < o.found) throw new Error(`REPORT: запущено ${o.ran} из ${o.found} кейсов L2, report.json не тронут`);
   });
 });

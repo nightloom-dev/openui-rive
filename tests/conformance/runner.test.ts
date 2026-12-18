@@ -5,9 +5,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { parseStructuredRules, validate } from '@openuidev/lang-core';
 import { afterAll, describe, expect, it } from 'vitest';
-import type { LibrarySpec } from '../../src/modules/core/runtime';
-import { createHarness } from './canonical';
-import { buildReport, discover, judge, structureProblems } from './discover';
+import { createRuntime, type LibrarySpec } from '../../src/modules/core/runtime';
+import { createHarness, FUNCTIONS } from './canonical';
+import { bugOf, buildReport, canWriteReport, discover, idChanges, isRed, judge, structureProblems } from './discover';
 import { writeReport } from './report';
 
 // OPENUI_FIXTURES — другая копия фикстур (как в эталоне; для проверки раннера на копии).
@@ -51,14 +51,51 @@ describe('OpenUI conformance L1', () => {
   it.each(found.cases)('%s', (id) => {
     ran.add(id);
     const { verdict: v, message } = judge(id, () => runCase(id), KNOWN_FAILURES[id], passed); // known: зелёный прогон, в отчёте failed
-    if (v === 'fixed' || v === 'fail') expect.fail(message);
+    if (isRed(v)) expect.fail(message);
   });
 
   afterAll(() => {
-    // Отчёт репо пишется только для собственных фикстур.
-    if (!process.env.REPORT || process.env.OPENUI_FIXTURES) return;
+    // Отчёт репо пишется только для собственных фикстур, при зелёной структуре и полном прогоне (падения кейсов пишутся честно: failed).
+    const o = { report: process.env.REPORT, fixtures: process.env.OPENUI_FIXTURES, problems: structureProblems(found, KNOWN_FAILURES), found: found.cases.length, ran: ran.size };
+    if (canWriteReport(o)) writeReport(REPORT, buildReport(found, passed, KNOWN_FAILURES));
     // Частичный прогон (-t, фильтр) не должен перезаписать отчёт ложным итогом.
-    if (ran.size < found.cases.length) throw new Error(`REPORT: запущено ${ran.size} из ${found.cases.length} кейсов, report.json не тронут`);
-    writeReport(REPORT, buildReport(found, passed, KNOWN_FAILURES));
+    else if (o.report && !o.fixtures && o.ran < o.found) throw new Error(`REPORT: запущено ${o.ran} из ${o.found} кейсов, report.json не тронут`);
   });
+});
+
+// Сверх эталона (итог L1 не меняют): посимвольный стрим всех input.oui и стабильность componentId по префиксам.
+// Известные расхождения этих проверок: id кейса -> id бага в bd.
+const STREAM_KNOWN: Record<string, string> = {};
+const read = (id: string, f: string) => {
+  const p = path.join(FIXTURES, id, f);
+  return fs.existsSync(p) ? fs.readFileSync(p, 'utf8') : undefined;
+};
+const prefixes = (chunks: string[]) => chunks.map((_, i) => chunks.slice(0, i + 1).join(''));
+function treesOf(texts: string[]) {
+  const rt = createRuntime({ spec, functions: FUNCTIONS, onAction: () => {} });
+  try {
+    return texts.map((t, i) => rt.draw(t, i < texts.length - 1).root);
+  } finally {
+    rt.dispose();
+  }
+}
+const withChunks = found.cases.filter((id) => read(id, 'chunks.json'));
+// ponytail: посимвольно, пока весь набор укладывается в ~2 с; дальше шаг по 7 символов.
+const withInput = found.cases.filter((id) => read(id, 'input.oui') !== undefined && read(id, 'patch.oui') === undefined && !read(id, 'validation.json'));
+const chars = (s: string) => [...s];
+
+describe('OpenUI conformance L1: стрим сверх эталона', () => {
+  it.each(withInput)('посимвольный стрим = эталон: %s', (id) => {
+    const diffs = check(id, { chunks: chars(read(id, 'input.oui')!) }, JSON.parse(read(id, 'expected.json')!));
+    const { verdict: v, message } = judge(id, () => diffs, bugOf(id, STREAM_KNOWN, KNOWN_FAILURES), new Set());
+    if (isRed(v)) expect.fail(message);
+  });
+
+  it.each([...withChunks.map((id) => [id, prefixes(JSON.parse(read(id, 'chunks.json')!))] as const), ...withInput.map((id) => [id, prefixes(chars(read(id, 'input.oui')!))] as const)])(
+    'componentId стабильны между префиксами: %s',
+    (id, texts) => {
+      const { verdict: v, message } = judge(id, () => idChanges(treesOf(texts)), STREAM_KNOWN[id], new Set());
+      if (isRed(v)) expect.fail(message);
+    },
+  );
 });

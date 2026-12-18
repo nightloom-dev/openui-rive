@@ -4,11 +4,13 @@ import fs from 'node:fs';
 
 export function writeReport(file: string, part: Record<string, unknown>): void {
   const lock = `${file}.lock`;
-  for (;;) {
+  for (let waits = 0; ; waits++) {
     try { fs.mkdirSync(lock); break; } catch (e) {
       if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e;
+      // 4000 ожиданий по 5 мс ≈ 20 с: устаревшая (>10 с) блокировка к этому времени уже снята бы
+      if (waits >= 4000) throw new Error(`report.ts: блокировка ${lock} не снята за 4000 ожиданий, report.json не тронут`, { cause: e });
       // блокировка старше 10 с осталась от убитого процесса: снимаем, иначе ждём владельца
-      try { if (Date.now() - fs.statSync(lock).mtimeMs > 10_000) fs.rmdirSync(lock); } catch { /* владелец успел снять */ }
+      try { if (Date.now() - fs.statSync(lock).mtimeMs > 10_000) fs.rmSync(lock, { recursive: true, force: true }); } catch { /* владелец успел снять */ }
       Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 5);
     }
   }
