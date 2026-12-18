@@ -1,5 +1,5 @@
 import type { ComponentFn, El, VNode } from '../types';
-import { asArray, cell, column, divider, elsOf, keysOf, row, str } from './render';
+import { asArray, cell, column, divider, elsOf, keysOf, row, str, textLeaf } from './render';
 
 export const Tabs: ComponentFn = (el, ctx) => {
   const items = elsOf(el.props.items, 'TabItem');
@@ -60,7 +60,7 @@ export const card = (children: VNode[]): VNode =>
   ({ id: '', primitive: 'Surface', props: { variant: 'card', tone: 'neutral' }, style: { dir: 'column', gap: 1, pad: 2 }, children });
 /** Ось (Divider) и ряд подписей меток. */
 export const axisAndLabels = (labels: string[]): VNode[] =>
-  [divider('axis'), row('labels', labels.map((l, i) => cell(String(i), 'caption', l)))];
+  [divider('axis'), { id: 'labels', style: { h: 3 }, children: labels.map((l, i) => ({ ...textLeaf(String(i), 'caption', l), at: [(i + 0.5) / labels.length, 0.5] as [number, number] })) }]; // at-подписи: ширина по тексту и прореживание в раскладке
 
 // ponytail: variant stacked рисуется как grouped, xLabel/yLabel не рисуются; upgrade — стопка и подписи осей
 export const BarChart: ComponentFn = (el) => {

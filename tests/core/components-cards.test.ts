@@ -102,8 +102,8 @@ describe('IconText / ImageText / ImageTextLarge', () => {
     const n = r(el('IconText', { icon: el('Icon', { name: 'star' }, 'ic'), title: 'T', subtitle: 'S', bold: true }, 'x'));
     expect(n.style).toMatchObject({ dir: 'row' });
     expect(kids(n).map((c) => c.id)).toEqual(['icon', 'text']);
-    expect(byPath(n, 'x/icon/ic/0')).toMatchObject({ primitive: 'Text' });
-    expect(texts(n)).toEqual(['star', 'T', 'S']);
+    expect(byPath(n, 'x/icon/ic/0')).toMatchObject({ style: { w: 2, h: 2 } }); // без текста: имя иконки не печатается (0et.32)
+    expect(texts(n)).toEqual(['T', 'S']);
     expect(byPath(n, 'text/title')!.props).toMatchObject({ style: 'label' });
     expect(byPath(n, 'text/subtitle')!.props).toMatchObject({ style: 'caption' });
     expect(r(el('IconText', { icon: el('Icon', { name: 'a' }), title: 'T', layout: 'vertical' })).style!.dir).toBe('column');
@@ -383,5 +383,20 @@ describe('посимвольный стрим через runtime.draw (AC-4)', (
     expect([...seen].sort()).toEqual(expect.arrayContaining(['Surface', 'Text', 'Number', 'Tag', 'Image', 'Button']));
     expect(seen.has('Fallback')).toBe(false);
     rt.dispose();
+  });
+});
+
+// openui_rive-0et.32: имя иконки (support-dashboard: «inbox», «clock», «smile») не печатается текстом
+describe('IconText: имя иконки не текст', () => {
+  it('в сцене нет текста с именем иконки, заголовок остаётся одной строкой', () => {
+    const c = createCore();
+    c.reset('root = OverviewCardBlock([a, b], "grid")\na = OverviewCardItem("a", IconText(Icon("inbox"), "info", "sm", "Open tickets"), MetricIndicatorInline("128", "vs last week", {direction: "up", value: 8}))\nb = OverviewCardItem("b", IconText(Icon("clock"), "warning", "sm", "Avg. first response"))\n');
+    for (const w of [240, 320, 720]) {
+      const s = c.layout(w);
+      const t = s.nodes.filter((n) => n.primitive === 'Text').map((n) => n.props.text);
+      expect(t).not.toContain('inbox');
+      expect(t).not.toContain('clock');
+      expect(t).toContain('Open tickets');
+    }
   });
 });

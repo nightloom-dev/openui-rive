@@ -345,7 +345,7 @@ describe('layoutScene', () => {
       const m = kit.measure('body', 'label', Infinity);
       const at = (style?: VNode['style']): VNode => ({ id: 'l', primitive: 'Text', at: [0.5, 0.5], text: { style: 'body', text: 'label' }, style });
       const a = find(run(parent([at()]), 200).scene, 'root/l');
-      expect([a.rect.w, a.rect.h]).toEqual([r2(m.w), r2(m.h)]);
+      expect([a.rect.w, a.rect.h]).toEqual([Math.ceil(m.w + 0.05), r2(m.h)]); // ширина подписи с запасом (0et.32)
       const b = find(run(parent([at({ w: '10px', h: '10px' })]), 200).scene, 'root/l');
       expect([b.rect.w, b.rect.h]).toEqual([10, 10]);
     });

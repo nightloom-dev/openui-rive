@@ -137,6 +137,31 @@ export function layoutScene(root: VNode | null, width: number, kit: Kit): { scen
         const pl = y.getComputedPadding(Edge.Left), pt = y.getComputedPadding(Edge.Top);
         return { x: x + pl, y: yy + pt, w: w - pl - y.getComputedPadding(Edge.Right), h: h - pt - y.getComputedPadding(Edge.Bottom) };
       };
+      // подписи в точках (оси графиков): без style.w ширина — текст с запасом (float32 в Yoga и округление rect не должны её сузить, иначе кит переносит по буквам); в пределах сцены
+      const isLabel = (c: VNode) => !!(c.at && !c.line && !c.overlay && c.text && c.style?.w === undefined && !c.children?.some((k) => !detached(k)));
+      const labelBox = (c: VNode, cb: Rect) => {
+        const m = kit.measure(c.text!.style, c.text!.text, Infinity), w = Math.ceil(m.w + 0.05);
+        const x = Math.max(0, Math.min(cb.x + c.at![0] * cb.w - w / 2, width - w));
+        return { x, y: cb.y + c.at![1] * cb.h - m.h / 2, w, h: m.h };
+      };
+      // ponytail: прореживание равномерным шагом — наименьшее k, при котором подписи 0, k, 2k… не пересекаются с зазором; последняя — только если не пересекается с показанными (иначе скрыта она, ряд не мигает при дописывании меток); скрытая подпись остаётся узлом с пустым текстом — ключи стабильны (AC-4); upgrade — усечение «…»
+      const hidden = new Set<VNode>();
+      const boxes = new Map<VNode, { x: number; y: number; w: number; h: number }>(); // один замер на подпись
+      const labels = (v.children ?? []).filter(isLabel);
+      if (labels.length) {
+        const cb = contentBox(), gap = kit.tokens.space / 2;
+        const box = labels.map((c) => { const b = labelBox(c, cb); boxes.set(c, b); return b; });
+        const hit = (i: number, j: number) => { const a = box[i]!, b = box[j]!; return a.x < b.x + b.w + gap && b.x < a.x + a.w + gap && a.y < b.y + b.h && b.y < a.y + a.h; };
+        const last = labels.length - 1;
+        let shown: number[] = [];
+        for (let k = 1; k <= labels.length; k++) {
+          shown = [];
+          for (let i = 0; i < labels.length; i += k) shown.push(i);
+          if (!shown.some((i, n) => shown.slice(n + 1).some((j) => hit(i, j)))) break;
+        }
+        if (!shown.includes(last) && !shown.some((i) => hit(i, last))) shown.push(last);
+        labels.forEach((c, i) => { if (!shown.includes(i)) hidden.add(c); });
+      }
       let yi = 0;
       v.children?.forEach((c) => {
         if (c.overlay) {
@@ -153,8 +178,8 @@ export function layoutScene(root: VNode | null, width: number, kit: Kit): { scen
         } else if (c.line || c.at) {
           const cb = contentBox();
           // подпись без style.w/h: размер даёт measure, иначе 1 единица
-          const m = c.text && !c.children?.some((k) => !detached(k)) ? kit.measure(c.text.style, c.text.text, Infinity) : undefined;
-          const dw = m?.w ?? kit.tokens.space, dh = m?.h ?? kit.tokens.space;
+          const m = c.text && !boxes.has(c) && !c.children?.some((k) => !detached(k)) ? kit.measure(c.text.style, c.text.text, Infinity) : undefined;
+          const lb = boxes.get(c), dw = lb?.w ?? m?.w ?? kit.tokens.space, dh = lb?.h ?? m?.h ?? kit.tokens.space;
           let cw: number, ch: number, cx: number, cy: number, rot: number | undefined;
           if (c.line) {
             const [x1, y1, x2, y2] = c.line.map((f, i) => (i % 2 ? cb.y + f * cb.h : cb.x + f * cb.w)) as [number, number, number, number];
@@ -169,8 +194,9 @@ export function layoutScene(root: VNode | null, width: number, kit: Kit): { scen
             if (![fx, fy].every(Number.isFinite)) return;
             cw = len(c.style?.w, cb.w, dw); ch = len(c.style?.h, cb.h, dh);
             cx = cb.x + fx * cb.w - cw / 2; cy = cb.y + fy * cb.h - ch / 2;
+            if (lb) ({ x: cx, w: cw } = lb);
           }
-          const dc = { ...c, style: { ...c.style, absolute: undefined, grow: undefined } };
+          const dc = { ...c, style: { ...c.style, absolute: undefined, grow: undefined }, ...(hidden.has(c) && { props: { ...c.props, text: '' }, text: { ...c.text!, text: '' } }) };
           const yc = build(dc);
           yc.setWidth(cw); yc.setHeight(ch);
           yc.calculateLayout(cw, ch);
