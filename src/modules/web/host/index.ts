@@ -54,7 +54,7 @@ export interface Host {
   setKit(kit: LoadedKit): void;
   /** Advance all instances by `dt` seconds and draw. The host's own rAF loop calls it every frame. */
   frame(dt: number): void;
-  /** True once the node of `key` has an instance that has played `enter`: from that frame it is drawn and takes the pointer. */
+  /** True once the node of `key` has an instance that has played `enter`; until then it is neither drawn nor hit. */
   entered(key: string): boolean;
   stats(): HostStats;
   destroy(): void;
