@@ -87,6 +87,7 @@ export function layoutScene(root: VNode | null, width: number, kit: Kit): { scen
     yroot.calculateLayout(width, undefined);
 
     const sceneH = yroot.getComputedHeight();
+    let bottom = sceneH; // низ самого нижнего overlay-узла: сцена не короче модалки
     const counts = new Map<string, number>();
     const seen = new Set<string>();
     const len = (l: Len | undefined, base: number, dflt: number) => {
@@ -132,6 +133,7 @@ export function layoutScene(root: VNode | null, width: number, kit: Kit): { scen
           const yc = build(oc);
           wrap.insertChild(yc, 0);
           wrap.calculateLayout(width, sceneH);
+          bottom = Math.max(bottom, yc.getComputedTop() + yc.getComputedHeight());
           walk(oc, yc, 0, 0, prefix, OVERLAY_Z + cz);
         } else if (c.line || c.at) {
           const cb = contentBox();
@@ -162,7 +164,7 @@ export function layoutScene(root: VNode | null, width: number, kit: Kit): { scen
       });
     };
     walk(root, yroot, 0, 0, 'root', 0);
-    return { scene: { width, height: r2(yroot.getComputedHeight()), nodes }, handlers };
+    return { scene: { width, height: r2(bottom), nodes }, handlers };
   } finally {
     for (const n of created) n.free();
   }

@@ -34,8 +34,8 @@ TypeScript, Vite, npm, Node 24. Парсер и рантайм языка — `@
   `components/`, `types.ts`).
 - `src/contracts` (владелец naezo) — плоская сцена и события; `kits/KIT.md` (владелец unwinned) — контракт
   `.riv`-кита. Правка любого — ADR и approve второго лида (PHASE0 §3).
-- Заметки по внешним API — `docs/architecture/contracts/`: есть `lang-core.md`; `rive.md` (итоги проб ejy.4,
-  снимает provisional с ADR-0004 — openui_rive-dag) и `llm.md` (ejy.14) — ещё нет.
+- Заметки по внешним API — `docs/architecture/contracts/`: есть `lang-core.md`, `llm.md` и `rive.md` (вызовы
+  рантайма Rive, ограничения, числа проб; ADR-0004 accepted).
 
 ## Потоки данных
 
@@ -43,7 +43,7 @@ TypeScript, Vite, npm, Node 24. Парсер и рантайм языка — `@
 текст (LLM / реплей) → core: lang-core (parser + runtime) → дерево элементов
   → компоненты → примитивы (VNode) → Yoga (+ Kit.tokens, Kit.measure) → Scene {key, primitive, rect, props}
   → web: пул артбордов Rive по ключу, пружина rect → пиксели
-HostEvent {click | input | change | focus | blur} ← web (hit-test, скрытый <input>) → core.dispatch
+HostEvent {click | input | change | focus | blur | submit} ← web (hit-test, скрытый <input>) → core.dispatch
 ```
 
 Внутри core: `runtime/` → `components/` (сборный реестр: T1 + файлы групп `forms2`, `charts`, `content`,
@@ -59,7 +59,7 @@ L2 и тест фокуса (0et.4).
 
 - ADR-0001 — решения фиксируем в ADR. ADR-0002 — тулчейн профиля ts.
 - ADR-0003 — раскладка репо по профилю ts с модулями ТЗ; Vite с корнем в корне репо.
-- ADR-0004 — `@rive-app/webgl2-advanced` для хоста (provisional до `contracts/rive.md`); Core Rive не импортирует.
+- ADR-0004 — `@rive-app/webgl2-advanced` для хоста (accepted 2026-12-17, см. `contracts/rive.md`); Core Rive не импортирует.
 - ADR-0005 — зависимости Core (`lang-core`, `yoga-layout`, `marked`) и дополнения контракта v0: `PRIMITIVES`,
   `errors()`, `state()`, `CoreOptions`, `sceneProblems`, JSON-сцены; ключ призрака `x/~ghost`.
 - ADR-0010 — `@anthropic-ai/sdk` за интерфейсом провайдера в `src/modules/llm/`.
