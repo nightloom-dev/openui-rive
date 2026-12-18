@@ -21,13 +21,17 @@ export const Tabs: ComponentFn = (el, ctx) => {
 
 export const TabItem: ComponentFn = (el, ctx) => column('', ctx.children(el, 'content'));
 
-export const Table: ComponentFn = (el) => {
+export const Table: ComponentFn = (el, ctx) => {
   const cols = elsOf(el.props.columns, 'Col');
   const data = cols.map((c) => asArray(c.props.data));
   // ponytail: числа и строки одинаково слева; upgrade — выравнивание по Col.type
   const text = (v: unknown) => (typeof v === 'string' ? v : typeof v === 'number' || typeof v === 'boolean' ? String(v) : '');
   const keys = keysOf(cols);
-  const rows = Math.max(0, ...data.map((d) => d.length));
+  // lang-core на недописанном выражении отдаёт укороченный массив (`[10]` после `[10, 0]`): пока идёт стрим, держим максимум виденного (AC-4)
+  const [held, hold] = ctx.local(el, 'rows', 0);
+  const seen = Math.max(0, ...data.map((d) => d.length));
+  const rows = ctx.streaming ? Math.max(seen, held) : seen;
+  if (rows > held) hold(rows);
   const body: VNode[] = [];
   for (let r = 0; r < rows; r++) {
     body.push(row(`r${r}`, data.map((d, j) => cell(keys[j]!, 'body', text(d[r])))));
@@ -75,7 +79,7 @@ export const BarChart: ComponentFn = (el) => {
         id: keys[j]!, primitive: 'Bar',
         // ponytail: tone по позиции в текущем списке, не по ключу: состояния для «первого появления» нет; при ссылке вперёд цвет может сдвинуться
         props: { value, tone: toneOf(j), horizontal: false },
-        style: { grow: 1, h: `${value * 100}%` },
+        style: { grow: 1, h: `${value * 100}%`, minH: 0.25 }, // minH: нулевое значение не даёт узлу нулевой размер
       };
     }),
   } satisfies VNode));
