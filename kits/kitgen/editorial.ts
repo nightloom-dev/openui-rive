@@ -1,30 +1,76 @@
-// Editorial kit (kits/editorial.riv): the 21 KIT.md primitives on Rive Layouts. View models, their props and enum
-// values are read from the KIT.md table (parseKitMd), so names cannot drift from the contract; the look is the
-// constants below.
+// The 21 KIT.md primitives on Rive Layouts, drawn in a Theme: the Editorial kit (kits/editorial.riv, EDITORIAL
+// below) and themes 2–4 (themes.ts) are this code with other parameters. View models, their props and enum values
+// are read from the KIT.md table (parseKitMd), so names cannot drift from the contract.
 import { readFileSync } from 'node:fs';
 import { parseKitMd, TOKEN_FIELDS } from '../kit-lint.ts';
 import type { KitOutput } from './button.ts';
 import { fontMetrics, type TextStyle } from './metrics.ts';
 import { defs, manifest, path, RivFile } from './riv.ts';
 
+/** The look and motion of a kit. Colors are 0xAARRGGBB; frames are 1/60 s. */
+export type Theme = {
+  /** Text.style sizes; the Tag and Fallback runs use `caption`, Number `h1`, the controls `label`. */
+  type: Record<string, TextStyle>;
+  /** Default values of the global `Tokens` view model. */
+  tokens: Record<string, number>;
+  ink: number; paper: number; line: number; muted: number;
+  /** Color of the neutral Scrim (at 40 %); toned Scrims use the tone's mark. */
+  shade: number;
+  /** `mark` draws dots, bars and toned text, `tint` fills tags. */
+  tones: Record<string, { mark: number; tint: number }>;
+  /** Surface per variant: fill and outline width. */
+  surfaces: Record<string, { bg: number; border: number }>;
+  buttons: Record<string, { bg: number; border: number; ink: number }>;
+  /** Drawn over a control's fill on hover and on press. */
+  veil: { hover: number; pressed: number };
+  /** The focus ring at the artboard edge: color, stroke width, and `gap` px between it and the control's body. */
+  focus: { color: number; width: number; gap: number };
+  /** Outline width of Button, Input, Select and Fallback. */
+  border: number;
+  /** Body opacity of a disabled control. */
+  disabled: number;
+  /** Corner radius of Button; Tokens.radius when not set (PILL: pill buttons). */
+  buttonRadius?: number;
+  /** Corner radius of the end a Bar grows to. */
+  barRadius: number;
+  /** Toggle per kind: track width, track radius, track padding, mark size, mark radius. */
+  toggles: Record<string, [number, number, number, number, number]>;
+  /** A stripe this wide, in the tone's mark, along the left edge of Surface. */
+  edge?: number;
+  /** Surface outlines draw themselves (a trim path from 0 to 1) while Surface enters. */
+  drawOutline?: boolean;
+  /** Ghost bars pulse from the first color to the second and back. */
+  ghost: [number, number];
+  motion: {
+    /** Keyframe interpolation: 0 hold (steps), 1 linear, 2 cubic through `ease` (x1, y1, x2, y2). */
+    interpolation: 0 | 1 | 2;
+    ease: [number, number, number, number];
+    /** Enter: length in frames, the opacity curve and Bar's growth (0..1) as [frame, value] keys. */
+    enter: number; fade: [number, number][]; grow: [number, number][];
+    /** Exit: length in frames and the opacity curve. */
+    exit: number; fadeOut: [number, number][];
+    /** ms a switch layer (hover, pressed, a prop) blends over. */
+    switchMs: number;
+    /** Ghost pulse period, frames. */
+    pulse: number;
+    /** s Number counts to a new value. */
+    countUp: number;
+  };
+};
+
 export const TEXT_STYLES: Record<string, TextStyle> = {
   h1: { size: 32, lineHeight: 40 }, h2: { size: 24, lineHeight: 32 }, h3: { size: 20, lineHeight: 28 },
   body: { size: 16, lineHeight: 24 }, caption: { size: 12, lineHeight: 16 }, label: { size: 14, lineHeight: 20 },
   code: { size: 14, lineHeight: 20 },
 };
-/** Text runs of primitives other than Text, for Kit.measure(primitive). */
-const RUN_STYLES: Record<string, TextStyle> = { Tag: { size: 12, lineHeight: 16 }, Fallback: { size: 12, lineHeight: 16 },
-  Number: TEXT_STYLES.h1!,
-  ...Object.fromEntries(['Button', 'Input', 'Toggle', 'Slider', 'Select', 'MenuItem', 'Tab'].map((n) => [n, TEXT_STYLES.label!])) };
-const TOKENS: Record<string, number> = { space: 8, radius: 6, textScale: 1, springStiffness: 170, springDamping: 26,
-  enterStagger: 30 };
-const SPACE = TOKENS.space!;
+/** The same color, fully transparent: what a state fades from, so a transition mixes only the alpha. */
+export const clear = (c: number) => (c & 0xffffff) >>> 0;
+export const PILL = 9999; // corner radius; the runtime clamps it to half the shorter side
 
-// Colors are 0xAARRGGBB. Warm neutral greys and one accent; `mark` draws dots, bars and toned text, `tint` fills tags.
+// Warm neutral greys and one accent.
 const INK = 0xff1d1c1a;
 const PAPER = 0xffffffff;
 const LINE = 0xffe3e1dc;
-const MUTED = 0xff6f6c66;
 const TONES: Record<string, { mark: number; tint: number }> = {
   neutral: { mark: 0xff8a867e, tint: 0xffeeece8 },
   accent: { mark: 0xff2a5bd7, tint: 0xffe6ecfb },
@@ -32,29 +78,25 @@ const TONES: Record<string, { mark: number; tint: number }> = {
   negative: { mark: 0xffc8392e, tint: 0xfffbe7e5 },
   warning: { mark: 0xffb7791f, tint: 0xfff9efdb },
 };
-const tone = (t: string) => TONES[t] ?? fail(`no colors for tone ${t}`);
-const mark = (t: string) => tone(t).mark;
-const ink = (t: string) => (t === 'neutral' ? INK : mark(t));
-const line = (t: string) => (t === 'neutral' ? LINE : mark(t));
-const scrim = (t: string) => ((ink(t) & 0xffffff) | 0x66000000) >>> 0;
-const SURFACES: Record<string, { bg: number; border: number }> = {
-  card: { bg: PAPER, border: 1 }, panel: { bg: 0xfff7f6f3, border: 0 }, inset: { bg: 0xffefede9, border: 0 },
-  modal: { bg: PAPER, border: 1 }, header: { bg: 0xfffaf9f7, border: 0 }, clear: { bg: 0x00ffffff, border: 0 },
+const ACCENT = TONES.accent!.mark;
+export const EDITORIAL: Theme = {
+  type: TEXT_STYLES,
+  tokens: { space: 8, radius: 6, textScale: 1, springStiffness: 170, springDamping: 26, enterStagger: 30 },
+  ink: INK, paper: PAPER, line: LINE, muted: 0xff6f6c66, shade: INK, tones: TONES,
+  surfaces: { card: { bg: PAPER, border: 1 }, panel: { bg: 0xfff7f6f3, border: 0 }, inset: { bg: 0xffefede9, border: 0 },
+    modal: { bg: PAPER, border: 1 }, header: { bg: 0xfffaf9f7, border: 0 }, clear: { bg: 0x00ffffff, border: 0 } },
+  buttons: { primary: { bg: ACCENT, border: clear(ACCENT), ink: PAPER }, secondary: { bg: PAPER, border: LINE, ink: INK },
+    tertiary: { bg: clear(PAPER), border: clear(PAPER), ink: ACCENT },
+    danger: { bg: TONES.negative!.mark, border: clear(PAPER), ink: PAPER } },
+  veil: { hover: 0x0f000000, pressed: 0x1f000000 },
+  focus: { color: ACCENT, width: 2, gap: 3 },
+  border: 1, disabled: 0.4, barRadius: 2,
+  toggles: { checkbox: [16, 3, 4, 8, 1.5], radio: [16, PILL, 5, 6, PILL], switch: [28, PILL, 2, 12, PILL] },
+  ghost: [0xffe3e1dc, 0xfff2f0ec],
+  motion: { interpolation: 2, ease: [0.2, 0, 0, 1], enter: 24, fade: [[0, 0], [18, 1]], grow: [[0, 0], [24, 1]],
+    exit: 12, fadeOut: [[0, 1], [12, 0]], switchMs: 150, pulse: 90, countUp: 0.6 },
 };
-const surface = (v: string) => SURFACES[v] ?? fail(`no look for Surface variant ${v}`);
-/** The same color, fully transparent: what a state fades from, so a transition mixes only the alpha. */
-const clear = (c: number) => (c & 0xffffff) >>> 0;
-const FOCUS = TONES.accent!.mark;
-const BUTTONS: Record<string, { bg: number; border: number; ink: number }> = {
-  primary: { bg: FOCUS, border: clear(FOCUS), ink: PAPER }, secondary: { bg: PAPER, border: LINE, ink: INK },
-  tertiary: { bg: clear(PAPER), border: clear(PAPER), ink: FOCUS },
-  danger: { bg: TONES.negative!.mark, border: clear(PAPER), ink: PAPER },
-};
-const button = (v: string) => BUTTONS[v] ?? fail(`no look for Button variant ${v}`);
-/** Black over the control's fill on hover and press. */
-const VEIL = { hover: 0x0f000000, pressed: 0x1f000000 };
-const RING = 3; // px between the focus ring (the artboard edge) and the body of an interactive primitive
-const DISABLED = 0.4; // body opacity
+
 /** Values a fresh view model instance shows before the host sets any (enum props default to their first value). */
 const DEFAULTS: Record<string, Record<string, string | number>> = {
   Text: { text: 'Text', style: 'body' }, Tag: { label: 'Tag' }, Progress: { value: 0.5 }, Bar: { value: 1 },
@@ -62,11 +104,6 @@ const DEFAULTS: Record<string, Record<string, string | number>> = {
   Toggle: { label: 'Toggle' }, Slider: { label: 'Slider', value: 0.5 }, Select: { label: 'Select' },
   MenuItem: { label: 'Menu item' }, Tab: { label: 'Tab' }, Arc: { end: 0.75, thickness: 0.35 },
 };
-/** Ghost pulse: the bars go from GHOST to GHOST_HI and back every PULSE frames. */
-const GHOST = 0xffe3e1dc;
-const GHOST_HI = 0xfff2f0ec;
-const PULSE = 90;
-const COUNT_UP = 0.6; // s, Number counting to a new value
 // Stroke width of the Arc band: it reaches from the hole to past the circle, where the clip cuts it.
 // ponytail: a ring thicker than BAND px (a pie over 512 px across) misses its outer edge; a wider band leaves
 // pinholes near the center of a pie (SwiftShader, 384 px and up), so a bigger Arc needs another construction.
@@ -89,18 +126,11 @@ const K = {
 const CORNERS = ['cornerRadiusTL', 'cornerRadiusTR', 'cornerRadiusBR', 'cornerRadiusBL'] as const;
 // Layout enums (layout_enums.hpp): scale type 1 fill, 2 hug; units 2 percent; alignment 3 center left, 6 bottom left.
 const FILL = { layoutWidthScaleType: 1, layoutHeightScaleType: 1 } as const;
-const PILL = 9999; // corner radius; the runtime clamps it to half the shorter side
 const X = ['Left', 'Right'];
-/** Toggle per kind: track width, track radius, track padding, mark size, mark radius. */
-const TOGGLES: Record<string, [number, number, number, number, number]> = {
-  checkbox: [16, 3, 4, 8, 1.5], radio: [16, PILL, 5, 6, PILL], switch: [28, PILL, 2, 12, PILL],
-};
-const toggle = (k: string) => TOGGLES[k] ?? fail(`no look for Toggle kind ${k}`);
 // Authored width of a hugging text: Text::measure wraps at min(this, the width the layout offers), and without a
 // layout participant of its own the text reads this, not the layout's width (rive-runtime text.cpp).
 const UNBOUNDED = 1e6;
 const FPS = 60;
-const SWITCH_MS = 150;
 
 /** [object, property key, field, value] set by one state of a switch layer. */
 type Key = [number, number, Field, number];
@@ -115,13 +145,31 @@ type Cond = { prop: string; is: number | boolean | string; not?: boolean };
 type Look = { root: number; switches?: Record<string, (value: string) => Key[]>;
   layers?: Record<string, [string, Cond[], Key[]][]>; enter?: [Cond[], Track[]][]; listen?: number; loop?: Track[] };
 
-export function editorialKit(font: Uint8Array): KitOutput {
+export const editorialKit = (font: Uint8Array): KitOutput => themeKit(EDITORIAL, font);
+
+export function themeKit(th: Theme, font: Uint8Array): KitOutput {
+  /** Text runs of primitives other than Text, for Kit.measure(primitive). */
+  const RUN_STYLES: Record<string, TextStyle> = { Tag: th.type.caption!, Fallback: th.type.caption!, Number: th.type.h1!,
+    ...Object.fromEntries(['Button', 'Input', 'Toggle', 'Slider', 'Select', 'MenuItem', 'Tab'].map((n) => [n, th.type.label!])) };
+  const SPACE = th.tokens.space!;
+  const tone = (t: string) => th.tones[t] ?? fail(`no colors for tone ${t}`);
+  const mark = (t: string) => tone(t).mark;
+  const ink = (t: string) => (t === 'neutral' ? th.ink : mark(t));
+  const line = (t: string) => (t === 'neutral' ? th.line : mark(t));
+  const scrim = (t: string) => (((t === 'neutral' ? th.shade : mark(t)) & 0xffffff) | 0x66000000) >>> 0;
+  const surface = (v: string) => th.surfaces[v] ?? fail(`no look for Surface variant ${v}`);
+  const button = (v: string) => th.buttons[v] ?? fail(`no look for Button variant ${v}`);
+  const toggle = (k: string) => th.toggles[k] ?? fail(`no look for Toggle kind ${k}`);
+  const { ink: INK, paper: PAPER, line: LINE, muted: MUTED } = th;
+  const ACCENT = mark('accent');
+  const [x1, y1, x2, y2] = th.motion.ease;
+
   const kit = parseKitMd(readFileSync(new URL('../KIT.md', import.meta.url), 'utf8'));
   const f = new RivFile();
   f.add('Backboard');
   const fontId = f.add('FontAsset', { name: 'NotoSans', assetId: 0 });
   f.add('FileAssetContents', { bytes: font });
-  const metrics = fontMetrics(font, 'NotoSans-Regular', { ...TEXT_STYLES, ...RUN_STYLES });
+  const metrics = fontMetrics(font, 'NotoSans-Regular', { ...th.type, ...RUN_STYLES });
   const percent = f.add('DataConverterOperationValue', { operationType: 2, operationValue: 100 });
   const unit = (minOutput: number, maxOutput: number) => f.add('DataConverterRangeMapper', { flags: 1 | 2,
     minInput: 0, maxInput: 1, minOutput, maxOutput });
@@ -166,11 +214,11 @@ export function editorialKit(font: Uint8Array): KitOutput {
   }
   const tokensVm = f.add('ViewModel', { name: 'Tokens', viewModelType: 2 });
   const T = Object.fromEntries(TOKEN_FIELDS.map((name) => [name, f.add('ViewModelPropertyNumber', { name })]));
-  // Number: the value eases to each new one over COUNT_UP s (file level ease, the first interpolator of the file),
-  // then prints with Number.decimals places (bound on the converter).
+  // Number: the value eases to each new one over motion.countUp s (file level ease, the first interpolator of the
+  // file), then prints with Number.decimals places (bound on the converter).
   const numberVm = vms.get('Number')!;
-  f.add('CubicEaseInterpolator', { x1: 0.2, y1: 0, x2: 0, y2: 1 });
-  const ease = f.add('DataConverterInterpolator', { duration: COUNT_UP, interpolatorId: 0 });
+  f.add('CubicEaseInterpolator', { x1, y1, x2, y2 });
+  const ease = f.add('DataConverterInterpolator', { duration: th.motion.countUp, interpolatorId: 0 });
   const digits = f.add('DataConverterToString', { flags: 1 });
   f.add('DataBindContext', { propertyKey: defs.DataConverterToString.props.decimals[0],
     sourcePathIds: path(numberVm.id, numberVm.P.decimals!) });
@@ -194,7 +242,7 @@ export function editorialKit(font: Uint8Array): KitOutput {
   }
   f.add('ViewModelInstance', { name: 'Default', viewModelId: tokensVm });
   for (const name of TOKEN_FIELDS) {
-    f.add('ViewModelInstanceNumber', { viewModelPropertyId: T[name]!, propertyValue: TOKENS[name] ?? fail(name) });
+    f.add('ViewModelInstanceNumber', { viewModelPropertyId: T[name]!, propertyValue: th.tokens[name] ?? fail(name) });
   }
 
   // Building blocks. A layout's style is the object right after it; a bind binds the object before it.
@@ -253,44 +301,62 @@ export function editorialKit(font: Uint8Array): KitOutput {
     return { root, switches: { tone: (t) => [[c, K.color, 'color', color(t)]] } };
   };
   /** An interactive artboard: `root` fades on enter/exit, takes the pointer and draws the focus ring at the artboard
-   * edge, RING px around `body`, which dims when disabled. */
-  const control = (name: string, style = {}) => {
+   * edge, focus.gap px around `body`, which dims when disabled. Corners: `radius`, or Tokens.radius when not set. */
+  const control = (name: string, style = {}, radius?: number) => {
     const ab = artboard(name, ...SIZES[name]!);
-    const root = layout(name.toLowerCase(), ab, { ...FILL, ...pad(RING), cornerRadiusTL: TOKENS.radius });
-    token(K.radius, 'radius');
-    const ring = stroke(root, clear(FOCUS), 2).color;
-    const body = layout('body', root, { ...FILL, cornerRadiusTL: TOKENS.radius, ...style });
-    token(K.radius, 'radius');
-    const focus = (on: string): Key => [ring, K.color, 'color', on === 'true' ? FOCUS : clear(FOCUS)];
+    const corners = () => (radius === undefined ? token(K.radius, 'radius') : undefined);
+    const root = layout(name.toLowerCase(), ab, { ...FILL, ...pad(th.focus.gap),
+      cornerRadiusTL: radius ?? th.tokens.radius });
+    corners();
+    const { color: on, width } = th.focus;
+    const ring = stroke(root, clear(on), width).color;
+    const body = layout('body', root, { ...FILL, cornerRadiusTL: radius ?? th.tokens.radius, ...style });
+    corners();
+    const focus = (v: string): Key => [ring, K.color, 'color', v === 'true' ? on : clear(on)];
     return { root, body, focus };
   };
-  /** Hover and press darken `target` with veils drawn over its fill. */
+  /** Hover and press tint `target` with veils drawn over its fill. */
   const veils = (target: number) => {
-    const hover = fill(target, clear(VEIL.hover));
-    const pressed = fill(target, clear(VEIL.pressed));
+    const { veil } = th;
+    const hover = fill(target, clear(veil.hover));
+    const pressed = fill(target, clear(veil.pressed));
     return {
-      hover: (on: string): Key[] => [[hover, K.color, 'color', on === 'true' ? VEIL.hover : clear(VEIL.hover)]],
-      pressed: (on: string): Key[] => [[pressed, K.color, 'color', on === 'true' ? VEIL.pressed : clear(VEIL.pressed)]],
+      hover: (on: string): Key[] => [[hover, K.color, 'color', on === 'true' ? veil.hover : clear(veil.hover)]],
+      pressed: (on: string): Key[] => [[pressed, K.color, 'color', on === 'true' ? veil.pressed : clear(veil.pressed)]],
     };
   };
   const interactive = ({ root, body, focus }: ReturnType<typeof control>, switches: Look['switches'],
     layers?: Look['layers']): Look => ({ root, listen: root, layers, switches: {
     focused: (on) => [focus(on)],
-    disabled: (on) => [[body, K.opacity, 'double', on === 'true' ? DISABLED : 1]],
+    disabled: (on) => [[body, K.opacity, 'double', on === 'true' ? th.disabled : 1]],
     ...switches,
   } });
 
   const looks: Record<string, () => Look> = {
+    // Theme options: `drawOutline` trims the outline from 0 to 1 while entering; `edge` adds a toned stripe at the
+    // left (hidden with the rest by `clear`), the root clips it to the corners.
     Surface: () => {
       const ab = artboard('Surface', ...SIZES.Surface!);
-      const root = layout('surface', ab, { ...FILL, cornerRadiusTL: TOKENS.radius });
+      const root = layout('surface', ab, { ...FILL, cornerRadiusTL: th.tokens.radius }, th.edge ? { clip: true } : {});
       token(K.radius, 'radius');
       const bg = fill(root, surface('card').bg);
       const border = stroke(root, line('neutral'), surface('card').border);
-      return { root, switches: {
-        variant: (v) => [[bg, K.color, 'color', surface(v).bg], [border.stroke, K.thickness, 'double', surface(v).border]],
-        tone: (t) => [[border.color, K.color, 'color', line(t)]],
-      } };
+      const variant = (v: string): Key[] => [[bg, K.color, 'color', surface(v).bg],
+        [border.stroke, K.thickness, 'double', surface(v).border]];
+      const tone = (t: string): Key[] => [[border.color, K.color, 'color', line(t)]];
+      const look: Look = { root, switches: { variant, tone } };
+      if (th.drawOutline) {
+        const trim = f.add('TrimPath', { parentId: border.stroke, end: 1, modeValue: 1 });
+        look.enter = [[[], [{ object: trim, key: defs.TrimPath.props.end[0], field: 'double',
+          frames: [[0, 0], [th.motion.enter, 1]] }]]];
+      }
+      if (th.edge) {
+        const edge = layout('edge', root, { layoutHeightScaleType: 1 }, { width: th.edge });
+        const c = fill(edge, mark('neutral'));
+        look.switches = { variant: (v) => [...variant(v), [edge, K.opacity, 'double', v === 'clear' ? 0 : 1]],
+          tone: (t) => [...tone(t), [c, K.color, 'color', mark(t)]] };
+      }
+      return look;
     },
     // Hugs its height (KIT.md, Exception 1): the artboard and `box` measure the text at the width the host gives.
     // The text sits in a layout, not on the artboard, because only a layout hands its width to the text it draws.
@@ -298,17 +364,17 @@ export function editorialKit(font: Uint8Array): KitOutput {
       const ab = artboard('Text', ...SIZES.Text!, { flexDirectionValue: 0, intrinsicallySizedValue: true,
         layoutHeightScaleType: 2 });
       const box = layout('box', ab, { layoutWidthScaleType: 1, layoutHeightScaleType: 2, intrinsicallySizedValue: true });
-      const t = text(box, 'text', TEXT_STYLES.body!, INK, { sizingValue: 1, width: UNBOUNDED });
+      const t = text(box, 'text', th.type.body!, INK, { sizingValue: 1, width: UNBOUNDED });
       return { root: box, switches: {
-        style: (s) => [[t.paint, K.fontSize, 'double', TEXT_STYLES[s]!.size],
-          [t.paint, K.lineHeight, 'double', TEXT_STYLES[s]!.lineHeight]],
+        style: (s) => [[t.paint, K.fontSize, 'double', th.type[s]!.size],
+          [t.paint, K.lineHeight, 'double', th.type[s]!.lineHeight]],
         tone: (tn) => [[t.color, K.color, 'color', ink(tn)]],
       } };
     },
     Divider: () => toned('Divider', line),
     Tag: () => {
       const ab = artboard('Tag', ...SIZES.Tag!);
-      const root = layout('tag', ab, { ...FILL, cornerRadiusTL: TOKENS.radius, ...pad(SPACE, X) });
+      const root = layout('tag', ab, { ...FILL, cornerRadiusTL: th.tokens.radius, ...pad(SPACE, X) });
       token(K.radius, 'radius');
       token(K.padLeft, 'space');
       token(K.padRight, 'space');
@@ -319,14 +385,14 @@ export function editorialKit(font: Uint8Array): KitOutput {
     // The fill's width is `value` in percent of the track, through the ×100 converter.
     Progress: () => {
       const ab = artboard('Progress', ...SIZES.Progress!);
-      const track = layout('track', ab, { ...FILL, layoutAlignmentType: 3, cornerRadiusTL: TOKENS.radius });
+      const track = layout('track', ab, { ...FILL, layoutAlignmentType: 3, cornerRadiusTL: th.tokens.radius });
       token(K.radius, 'radius');
       fill(track, tone('neutral').tint);
       const bar = f.add('LayoutComponent', { name: 'fill', parentId: track, width: 100 * Number(DEFAULTS.Progress!.value),
         styleId: f.peek('slot') + 1 });
       f.add('DataBindContext', { propertyKey: K.width, converterId: percent, sourcePathIds: path(vm.id, vm.P.value!) });
       f.add('LayoutComponentStyle', { parentId: bar, widthUnitsValue: 2, layoutHeightScaleType: 1,
-        cornerRadiusTL: TOKENS.radius });
+        cornerRadiusTL: th.tokens.radius });
       token(K.radius, 'radius');
       fill(bar, mark('accent'));
       return { root: track };
@@ -338,16 +404,17 @@ export function editorialKit(font: Uint8Array): KitOutput {
       const root = f.add('LayoutComponent', { name: 'bar', parentId: ab, width: 100, height: 100,
         styleId: f.peek('slot') + 1 });
       const style = f.add('LayoutComponentStyle', { parentId: root, widthUnitsValue: 2, heightUnitsValue: 2,
-        linkCornerRadius: false, cornerRadiusTL: 2, cornerRadiusTR: 2 });
+        linkCornerRadius: false, cornerRadiusTL: th.barRadius, cornerRadiusTR: th.barRadius });
       const c = fill(root, mark('neutral'));
-      const grow = (key: number): Track[] => [{ object: root, key, field: 'double', frames: [[0, 0], [24, 100]] }];
+      const grow = (key: number): Track[] => [{ object: root, key, field: 'double',
+        frames: th.motion.grow.map(([frame, v]) => [frame, 100 * v]) }];
       return {
         root,
         switches: {
           tone: (t) => [[c, K.color, 'color', mark(t)]],
           // Rounded corners at the growing end: top when vertical, right when horizontal.
           horizontal: (h) => CORNERS.map((corner, i): Key => [style,
-            defs.LayoutComponentStyle.props[corner][0], 'double', (h === 'true' ? [1, 2] : [0, 1]).includes(i) ? 2 : 0]),
+            defs.LayoutComponentStyle.props[corner][0], 'double', (h === 'true' ? [1, 2] : [0, 1]).includes(i) ? th.barRadius : 0]),
         },
         enter: [[[{ prop: 'horizontal', is: false }], grow(K.height)], [[{ prop: 'horizontal', is: true }], grow(K.width)]],
       };
@@ -358,20 +425,20 @@ export function editorialKit(font: Uint8Array): KitOutput {
     Scrim: () => toned('Scrim', scrim),
     Fallback: () => {
       const ab = artboard('Fallback', ...SIZES.Fallback!);
-      const root = layout('fallback', ab, { ...FILL, cornerRadiusTL: TOKENS.radius, ...pad(SPACE, X) });
+      const root = layout('fallback', ab, { ...FILL, cornerRadiusTL: th.tokens.radius, ...pad(SPACE, X) });
       token(K.radius, 'radius');
       token(K.padLeft, 'space');
       token(K.padRight, 'space');
-      fill(root, SURFACES.panel!.bg);
-      stroke(root, LINE, 1);
+      fill(root, surface('panel').bg);
+      stroke(root, LINE, th.border);
       text(root, 'text', RUN_STYLES.Fallback!, MUTED, centered);
       return { root };
     },
     Button: () => {
-      const c = control('Button', { layoutAlignmentType: 4, ...pad(SPACE, X) });
+      const c = control('Button', { layoutAlignmentType: 4, ...pad(SPACE, X) }, th.buttonRadius);
       padX();
       const bg = fill(c.body, button('primary').bg);
-      const border = stroke(c.body, button('primary').border, 1);
+      const border = stroke(c.body, button('primary').border, th.border);
       const v = veils(c.body);
       const t = text(layout('label', c.body, FILL), 'label', RUN_STYLES.Button!, button('primary').ink, centered);
       return interactive(c, { ...v, variant: (x) => [[bg, K.color, 'color', button(x).bg],
@@ -384,7 +451,7 @@ export function editorialKit(font: Uint8Array): KitOutput {
       const c = control('Input', { ...pad(SPACE, X), ...pad(6, ['Top', 'Bottom']) });
       padX();
       fill(c.body, PAPER);
-      const border = stroke(c.body, LINE, 1);
+      const border = stroke(c.body, LINE, th.border);
       const v = veils(c.body);
       const line = layout('line', c.body, { ...FILL, layoutAlignmentType: 3 });
       const box = f.add('Text', { name: 'text', parentId: line, ...middle, wrapValue: 1, overflowValue: 2 });
@@ -431,8 +498,8 @@ export function editorialKit(font: Uint8Array): KitOutput {
             ...([K.padLeft, K.padRight, K.padTop, K.padBottom] as const).map((key): Key => [track + 1, key, 'double', p]),
             [dot, K.width, 'double', m], [dot, K.height, 'double', m], [dot + 1, K.radius, 'double', mr]];
         },
-        checked: (on) => [[bg, K.color, 'color', on === 'true' ? FOCUS : LINE],
-          [edge.color, K.color, 'color', on === 'true' ? FOCUS : mark('neutral')], [spacer, K.frac, 'double', on === 'true' ? 1 : 0]],
+        checked: (on) => [[bg, K.color, 'color', on === 'true' ? ACCENT : LINE],
+          [edge.color, K.color, 'color', on === 'true' ? ACCENT : mark('neutral')], [spacer, K.frac, 'double', on === 'true' ? 1 : 0]],
       }, { mark: [['knob', [isSwitch], shown(true)],
         ['checked', [{ ...isSwitch, not: true }, { prop: 'checked', is: true }], shown(true)],
         ['unchecked', [{ ...isSwitch, not: true }, { prop: 'checked', is: false }], shown(false)]] });
@@ -451,11 +518,11 @@ export function editorialKit(font: Uint8Array): KitOutput {
         f.add('LayoutComponentStyle', { parentId: id, layoutWidthScaleType: 1, cornerRadiusTL: 2 });
         fill(id, color);
       };
-      part('done', clamped, FOCUS);
+      part('done', clamped, ACCENT);
       const thumb = layout('thumb', rail, { cornerRadiusTL: PILL }, { width: 16, height: 16 });
       fill(thumb, PAPER);
       const v = veils(thumb);
-      stroke(thumb, FOCUS, 2);
+      stroke(thumb, ACCENT, 2);
       part('rest', flipped, LINE);
       return interactive(c, v);
     },
@@ -466,15 +533,15 @@ export function editorialKit(font: Uint8Array): KitOutput {
       const c = control('Select', { layoutAlignmentType: 3, ...pad(SPACE, X) });
       padX();
       fill(c.body, PAPER);
-      const border = stroke(c.body, LINE, 1);
+      const border = stroke(c.body, LINE, th.border);
       const v = veils(c.body);
       text(layout('label', c.body, FILL), 'label', RUN_STYLES.Select!, INK, middle);
       const glyph = layout('glyph', layout('chevron', c.body, { layoutHeightScaleType: 1, ...pad(9.8, ['Top']) },
         { width: 12 }), FILL);
       const box = f.add('Text', { name: 'chevron', parentId: glyph, ...centered });
       const chevron = run(box, { size: 28, lineHeight: 12 }, MUTED, undefined, '\u02c5');
-      return interactive(c, { ...v, open: (on) => [[border.color, K.color, 'color', on === 'true' ? FOCUS : LINE],
-        [chevron.color, K.color, 'color', on === 'true' ? FOCUS : MUTED]] });
+      return interactive(c, { ...v, open: (on) => [[border.color, K.color, 'color', on === 'true' ? ACCENT : LINE],
+        [chevron.color, K.color, 'color', on === 'true' ? ACCENT : MUTED]] });
     },
     MenuItem: () => {
       const c = control('MenuItem', { layoutAlignmentType: 3, ...pad(SPACE, X) });
@@ -484,15 +551,15 @@ export function editorialKit(font: Uint8Array): KitOutput {
       const v = veils(c.body);
       const t = text(layout('label', c.body, FILL), 'label', RUN_STYLES.MenuItem!, INK, middle);
       return interactive(c, { ...v, selected: (on) => [[bg, K.color, 'color', on === 'true' ? tint : clear(tint)],
-        [t.color, K.color, 'color', on === 'true' ? FOCUS : INK]] });
+        [t.color, K.color, 'color', on === 'true' ? ACCENT : INK]] });
     },
     Tab: () => {
       const c = control('Tab', { flexDirectionValue: 0 });
       const v = veils(c.body);
       const t = text(layout('label', c.body, FILL), 'label', RUN_STYLES.Tab!, MUTED, centered);
-      const indicator = fill(layout('indicator', c.body, { layoutWidthScaleType: 1 }, { height: 2 }), clear(FOCUS));
+      const indicator = fill(layout('indicator', c.body, { layoutWidthScaleType: 1 }, { height: 2 }), clear(ACCENT));
       return interactive(c, { ...v, active: (on) => [[t.color, K.color, 'color', on === 'true' ? INK : MUTED],
-        [indicator, K.color, 'color', on === 'true' ? FOCUS : clear(FOCUS)]] });
+        [indicator, K.color, 'color', on === 'true' ? ACCENT : clear(ACCENT)]] });
     },
     // prefix, the value and suffix are runs of one line; the value run counts up through the countUp converter.
     Number: () => {
@@ -535,15 +602,15 @@ export function editorialKit(font: Uint8Array): KitOutput {
       return { root: circle, switches: { tone: (t) => [[s.color, K.color, 'color', mark(t)]] } };
     },
     // A placeholder while a reference streams in: `block` one rounded box, `line` a bar of text, `chart` bars of
-    // several heights. The kinds not shown are `display: none`; the bars pulse between GHOST and GHOST_HI.
+    // several heights. The kinds not shown are `display: none`; the bars pulse between the theme's ghost colors.
     Ghost: () => {
       const ab = artboard('Ghost', ...SIZES.Ghost!);
       const root = layout('ghost', ab, FILL);
       const bars: number[] = [];
       const bar = (parentId: number, style = {}, props = {}) => {
-        const id = layout('bar', parentId, { cornerRadiusTL: TOKENS.radius, ...style }, props);
+        const id = layout('bar', parentId, { cornerRadiusTL: th.tokens.radius, ...style }, props);
         token(K.radius, 'radius');
-        bars.push(fill(id, GHOST));
+        bars.push(fill(id, th.ghost[0]));
       };
       const block = layout('block', root, FILL);
       bar(block, FILL);
@@ -556,15 +623,15 @@ export function editorialKit(font: Uint8Array): KitOutput {
       return { root, switches: { kind: (k) => Object.entries(kinds).map(([kind, id]): Key =>
         [id + 1, K.display, 'uint', kind === k ? 0 : 1]) },
       loop: bars.map((object) => ({ object, key: K.color, field: 'color' as const,
-        frames: [[0, GHOST], [PULSE / 2, GHOST_HI], [PULSE, GHOST]] })) };
+        frames: [[0, th.ghost[0]], [th.motion.pulse / 2, th.ghost[1]], [th.motion.pulse, th.ghost[0]]] })) };
     },
     // The placeholder panel shows until the host sets `src`; the image covers the rect (cropped, centered) and is
     // clipped to its rounded corners.
     Image: () => {
       const ab = artboard('Image', ...SIZES.Image!);
-      const root = layout('image', ab, { ...FILL, cornerRadiusTL: TOKENS.radius }, { clip: true });
+      const root = layout('image', ab, { ...FILL, cornerRadiusTL: th.tokens.radius }, { clip: true });
       token(K.radius, 'radius');
-      fill(root, SURFACES.inset!.bg);
+      fill(root, surface('inset').bg);
       f.add('Image', { name: 'src', parentId: root, originX: 0, originY: 0, fit: 2 });
       f.add('DataBindContext', { propertyKey: defs.Image.props.assetId[0], sourcePathIds: path(vm.id, vm.P.src!) });
       return { root };
@@ -573,8 +640,8 @@ export function editorialKit(font: Uint8Array): KitOutput {
 
   for (const name of names) {
     const look = looks[name]!();
-    const ease = f.add('CubicEaseInterpolator', { x1: 0.2, y1: 0, x2: 0, y2: 1 });
-    stateMachine(f, vm, look, ease, spec(name).enums);
+    const ease = f.add('CubicEaseInterpolator', { x1, y1, x2, y2 });
+    stateMachine(f, vm, look, ease, spec(name).enums, th.motion);
   }
 
   return { riv: f.bytes(), manifest: manifest(f), metrics };
@@ -598,11 +665,12 @@ function fail(msg: string): never {
 
 /**
  * Animations, then the SM: layer `life` fades `root` in on `enter` (or plays the look's enter variants) and out on
- * `exit`; `loop` plays the look's loop; one layer per switch prop jumps to the state of the prop's current value
- * (any-state transitions).
+ * `exit`, along the theme's curves; `loop` plays the look's loop; one layer per switch prop jumps to the state of the
+ * prop's current value (any-state transitions).
  */
 function stateMachine(f: RivFile, vm: { id: number; P: Record<string, number>; types: Record<string, string> },
-  look: Look, ease: number, enums: Record<string, string[]>) {
+  look: Look, ease: number, enums: Record<string, string[]>, m: Theme['motion']) {
+  const between = m.interpolation === 2 ? { interpolationType: 2, interpolatorId: ease } : { interpolationType: m.interpolation };
   const animation = (name: string, frames: number, tracks: Track[], loop = false) => {
     const id = f.add('LinearAnimation', { name, fps: FPS, duration: frames, loopValue: loop ? 1 : undefined });
     for (const t of tracks) {
@@ -610,7 +678,7 @@ function stateMachine(f: RivFile, vm: { id: number; P: Record<string, number>; t
       f.add('KeyedProperty', { propertyKey: t.key });
       t.frames.forEach(([frame, value], i) => {
         const last = i === t.frames.length - 1;
-        const kf = { frame, value, ...(last ? {} : { interpolationType: 2, interpolatorId: ease }) };
+        const kf = { frame, value, ...(last ? {} : between) };
         f.add(KEYFRAME[t.field], kf);
       });
     }
@@ -623,9 +691,9 @@ function stateMachine(f: RivFile, vm: { id: number; P: Record<string, number>; t
   const enters = look.enter ?? [[[], []]];
   const life: State[] = [{ anim: animation('shown', 1, [opacity([0, 1])]) }];
   enters.forEach(([when, tracks], i) => life.push({
-    anim: animation(`enter${i}`, 24, [opacity([0, 0], [18, 1]), ...tracks]),
+    anim: animation(`enter${i}`, m.enter, [opacity(...m.fade), ...tracks]),
     when: [{ prop: 'enter', is: 'fired' }, ...when], then: 0 }));
-  life.push({ anim: animation('exit', 12, [opacity([0, 1], [12, 0])]), when: [{ prop: 'exit', is: 'fired' }] });
+  life.push({ anim: animation('exit', m.exit, [opacity(...m.fadeOut)]), when: [{ prop: 'exit', is: 'fired' }] });
   layers.push(['life', life]);
   if (look.loop) {
     const frames = Math.max(...look.loop.flatMap((t) => t.frames.map(([frame]) => frame)));
@@ -639,7 +707,7 @@ function stateMachine(f: RivFile, vm: { id: number; P: Record<string, number>; t
       anim: animation(`${layer}-${name}`, 1, keys.map(([object, key, field, value]) => ({ object, key, field,
         frames: [[0, value]] }))),
       when,
-      duration: SWITCH_MS,
+      duration: m.switchMs,
     }))]);
   }
 

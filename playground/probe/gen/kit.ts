@@ -1,18 +1,26 @@
-// Loads the generated Editorial kit in the real runtime; window.kit opens one artboard at a time the way a host does
-// (its own SM and VM instance, rect set from outside) and reports frames (e2e ac-15-editorial).
+// Loads a generated kit in the real runtime: window.kit is kits/editorial.riv, window.loadKit(name) kits/<name>.riv.
+// A kit opens one artboard at a time the way a host does (its own SM and VM instance, rect set from outside) and
+// reports frames (e2e ac-15-editorial, ac-15-themes).
 import RiveCanvas from '@rive-app/webgl2-advanced';
 import wasmUrl from '@rive-app/webgl2-advanced/rive.wasm?url';
-import rivUrl from '../../../kits/editorial.riv?url';
 import { stage, type Frame } from './stage.ts';
+
+/** Kit name (kits/<name>.riv) → its URL. */
+const rivUrls = Object.fromEntries(Object.entries(import.meta.glob<string>('../../../kits/*.riv',
+  { query: '?url', import: 'default', eager: true })).map(([file, url]) => [file.replace(/^.*\/|\.riv$/g, ''), url]));
+const runtime = RiveCanvas({ locateFile: () => wasmUrl });
 
 const canvas = document.querySelector<HTMLCanvasElement>('#stage')!;
 const frame = ({ painted, box, hash }: Frame) => ({ painted, box, hash });
-// Frames to settle: longer than every kit animation but the Ghost pulse (enter 24, switches 9); Number's count-up (36) gets more.
+// Frames to settle: longer than every kit animation but the Ghost pulse (switches up to 15; enter up to 30, after the 6
+// frames the tests draw with the trigger); Number's count-up (up to 36) gets more.
 const settleFrames = (artboard: string) => (artboard === 'Number' ? 45 : 30);
 
-async function main() {
-  const rive = await RiveCanvas({ locateFile: () => wasmUrl });
-  const file = await rive.load(new Uint8Array(await (await fetch(rivUrl)).arrayBuffer()));
+async function load(kit: string) {
+  const rive = await runtime;
+  const url = rivUrls[kit];
+  if (!url) throw new Error(`no kits/${kit}.riv`);
+  const file = await rive.load(new Uint8Array(await (await fetch(url)).arrayBuffer()));
   const names = Array.from({ length: file.artboardCount() }, (_, i) => file.artboardByIndex(i).name);
 
   function open(name: string, w: number, h: number) {
@@ -58,6 +66,8 @@ async function main() {
       },
       /** `frames` more frames, nothing set. */
       step: draw,
+      /** The RGBA data of the last frame drawn. */
+      pixels: () => last!.px,
       /** [r, g, b, a] at canvas pixel (x, y) of the last frame drawn. */
       pixel: (x: number, y: number) => Array.from(last!.px.subarray((y * canvas.width + x) * 4, (y * canvas.width + x) * 4 + 4)),
       /** Sets the VM image `prop` to a w × h PNG, left half `left`, right half `right` (CSS colors), or clears it with
@@ -106,11 +116,17 @@ async function main() {
       const vm = file.viewModelByName('Tokens');
       return vm.getProperties().map((p) => p.name);
     })(),
+    /** The default values of the Tokens fields. */
+    tokenValues: (() => {
+      const vmi = file.viewModelByName('Tokens').defaultInstance();
+      return Object.fromEntries(vmi.getProperties().map((p) => [p.name, vmi.number(p.name).value]));
+    })(),
     open,
   };
 }
 
 declare global {
-  interface Window { kit: ReturnType<typeof main> }
+  interface Window { kit: ReturnType<typeof load>; loadKit: typeof load }
 }
-window.kit = main();
+window.kit = load('editorial');
+window.loadKit = load;
