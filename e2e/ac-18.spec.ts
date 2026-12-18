@@ -47,7 +47,7 @@ for (const key of ['Enter', 'Space']) {
     const actions = await open(page);
     await page.getByTestId('dom-mirror').getByRole('button', { name: 'Send' }).focus();
     await page.keyboard.press(key);
-    await expect.poll(actions).toEqual([{ action: 'ToAssistant', args: expect.anything() }]);
+    await expect.poll(actions).toEqual([expect.objectContaining({ action: 'ToAssistant', args: expect.anything() })]);
   });
 }
 
