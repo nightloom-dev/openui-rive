@@ -15,7 +15,8 @@ Source of truth for names. SPEC sections 4.2, 4.3, 6.4. `kits/kit-lint.ts` parse
 - Interaction: the host sends pointer events to the state machine (`pointerDown/Move/Up`) and Rive draws hover and press itself
   (SPEC 6.2). The VM booleans `hover`/`pressed` are the fallback if probe S5 fails. Interactive artboards support both paths.
 - The file has one global view model `Tokens` with number fields `space`, `radius`, `textScale`, `springStiffness`,
-  `springDamping`, `enterStagger` (`KitTokens`, `src/contracts`).
+  `springDamping`, `enterStagger` (`KitTokens`, `src/contracts`). Units: `enterStagger` is in ms; `springStiffness` is in
+  1/s² and `springDamping` in 1/s, with dt in seconds.
 - Artboards are built on Rive Layouts and stretch to any rect (`Fit.Layout`). No fixed size, no scale-to-fit.
 - Size rule: the host sets the artboard rect from the scene; the kit never reports its own size.
   Exception 1: `Text` height is read by `measure()` (SPEC 6.3), so the `Text` artboard should hug its content
@@ -75,6 +76,30 @@ angle = `SceneNode.rotate` (set by host, not a VM prop). `Number.value` is anima
 ## Fixed sizes
 
 None in v0.
+
+## Checking a redrawn primitive in the sandbox
+
+Run `npm run dev` and open the sandbox (the root page). Drop the `.riv` anywhere on the page, together with its
+`.metrics.json` if it has one (without it the base Editorial kit measures the text). The kit is swapped live over the base
+kit; the scene on screen stays.
+
+- The toast at the top reads `<file>: N/21 KIT.md artboards · from editorial: ... · skipped: ... · swap N ms`. `N/21` is
+  how many primitives the file defines, `from editorial` lists the ones the base kit still draws, `skipped` lists
+  artboards that are not primitives of the table above; each of these two parts shows only when its list is not empty.
+  A file that does not load leaves the current kit, and the toast says why.
+- The theme select gains the file's name: switch between it and `editorial` to compare the two on the same scene. The
+  canvas background follows the file name: a file named after a built-in theme (`arcade.riv`, `blueprint.riv` or
+  `hud.riv`) gets that theme's, any other name gets Editorial's white.
+- Pick a replay that uses the primitive (`settings` has inputs, tabs and buttons; `q4-revenue` has cards, a chart and a
+  table) and press Play: the old scene plays `exit`, the new one plays `enter`. Hover, press and type on the canvas to
+  see the interactive states.
+- The renderer select (`rive` / `2d`) shows the same scene in the 2D debug renderer, which uses no kit: the plain rects
+  to compare your drawing with.
+- `strict` turns ghosts off, from the next Play.
+- `?debug` in the address or the `` ` `` key shows the overlay: fps, node count, kit swap time.
+
+A dropped file is not linted. `npm run kit-lint -- <kit>.riv` checks names and property types from the manifest
+`<kit>.manifest.json` next to the file (kitgen writes it; its format is at the top of `kits/kit-lint.ts`).
 
 ## Trial .riv for the human (H1, PHASE0 section 5)
 
