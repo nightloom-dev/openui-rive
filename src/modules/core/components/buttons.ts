@@ -17,7 +17,6 @@ export const Button: ComponentFn = (el, ctx) => {
 
 export const Buttons: ComponentFn = (el, ctx) => ({
   id: '',
-  // ponytail: align start — обход bug openui_rive-0et.23 (двойная высота от float32), убрать после его посадки
-  style: el.props.direction === 'column' ? { dir: 'column', gap: 1 } : { dir: 'row', gap: 1, wrap: true, align: 'start' },
+  style: el.props.direction === 'column' ? { dir: 'column', gap: 1 } : { dir: 'row', gap: 1, wrap: true },
   children: ctx.children(el, 'buttons'),
 });

@@ -16,8 +16,7 @@ export const Tabs: ComponentFn = (el, ctx) => {
       text: { style: 'Tab', text: label }, style: { pad: [1, 2] }, on: { click: () => set(keys[i]!) },
     };
   });
-  // ponytail: align start — обход bug openui_rive-0et.23 (двойная высота от float32), убрать после его посадки
-  return column('', [{ id: 'tabs', style: { dir: 'row', gap: 1, wrap: true, align: 'start' }, children: tabs }, column('content', active ? ctx.children(active, 'content') : [])]);
+  return column('', [{ id: 'tabs', style: { dir: 'row', gap: 1, wrap: true }, children: tabs }, column('content', active ? ctx.children(active, 'content') : [])]);
 };
 
 export const TabItem: ComponentFn = (el, ctx) => column('', ctx.children(el, 'content'));
