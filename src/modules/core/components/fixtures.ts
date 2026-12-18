@@ -29,7 +29,7 @@ const Metric: ComponentFn = (el) => {
   const decimals = /e/.test(String(value)) ? 0 : Math.min(4, (String(value).split('.')[1] ?? '').length);
   return column('', [
     textLeaf('label', 'label', str(el.props.label)),
-    { id: 'value', primitive: 'Number', props: { value, prefix: '', suffix: '', decimals }, text: { style: 'h2', text: value.toFixed(decimals) } },
+    { id: 'value', primitive: 'Number', props: { value, prefix: '', suffix: '', decimals }, text: { style: 'Number', text: value.toFixed(decimals) } },
   ], 0.5);
 };
 

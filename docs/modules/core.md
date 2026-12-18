@@ -27,6 +27,7 @@
 - `layout/kit-stub.ts` — заглушка кита: токены по умолчанию и оценка текста по длине строки в любой среде, без
   `canvas.measureText` (SPEC §5.4 разрешает её только в браузере, а Core без DOM). `layout/probe.ts` — проба Y1
   (AC-0.3), живёт ради `tests/core/yoga.bench.test.ts`, из `index.ts` не экспортируется.
+- Узел с primitive `Number` меряется стилем `Number` кита (`text.style = 'Number'`, строка = нарисованный текст) и не переносится (layout меряет без предела ширины; в узком родителе rect обрезается по доступной ширине при любом выравнивании, рисует с обрезкой кит).
 - Помощники компонентов (`str`, `look`, `textLeaf`, `column`, `row`, `asArray`, `elsOf`, `cell`, `divider`) — в
   `components/render.ts`; копии в `data.ts` убирает egl.10.
 

@@ -69,11 +69,12 @@ export function layoutScene(root: VNode | null, width: number, kit: Kit): { scen
     if (v.text && !v.children?.some((c) => !detached(c))) { // measure только у листьев: Yoga падает на узле с measure и детьми
       const { style, text } = v.text;
       n.setMeasureFunc((w, wm) => {
-        const maxW = wm === MeasureMode.Undefined ? Infinity : w;
+        // ponytail: число не переносится — меряем без предела, а ширину при любом выравнивании обрезаем по доступной (кит рисует с обрезкой); шрифт по ширине не ужимаем
+        const maxW = wm === MeasureMode.Undefined || v.primitive === 'Number' ? Infinity : w;
         const k = `${style}\0${text}\0${maxW}`;
         let m = cache.get(k);
         if (!m) { const r = kit.measure(style, text, maxW); m = { width: r.w, height: r.h }; cache.set(k, m); }
-        return m;
+        return wm !== MeasureMode.Undefined && m.width > w ? { width: w, height: m.height } : m;
       });
     }
     // line/at/overlay вне потока: их Yoga-узлы строятся в walk, когда известен родитель

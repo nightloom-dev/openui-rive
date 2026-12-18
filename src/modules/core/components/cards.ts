@@ -17,7 +17,7 @@ const textAtom = (sizes: Record<string, string>): ComponentFn => (el, ctx) => {
   const m = el.props.variant === 'number' && v !== undefined ? NUM.exec(s) : null;
   const value: VNode[] = m
     ? [{ id: 'value', primitive: 'Number', props: { value: finite(Number(m[2]!.replace(/,/g, ''))), prefix: m[1]!, suffix: m[3]!, decimals: /\.(\d+)/.exec(m[2]!)?.[1]?.length ?? 0 },
-        text: { style, text: s }, style: { minW: 3, minH: 3 } }]
+        text: { style: 'Number', text: `${m[1]}${m[2]!.replace(/,/g, '')}${m[3]}` }, style: { minW: 3, minH: 3 } }]
     // variant number без цифр: пока стрим — узла нет; после конца — Text на своём id, путь Number primitive не меняет
     : s && (el.props.variant !== 'number' || !ctx.streaming) ? [textLeaf(el.props.variant === 'number' ? 'text' : 'value', style, s)] : [];
   return column('', [...value, ...(str(el.props.subtext) ? [textLeaf('subtext', 'caption', str(el.props.subtext))] : [])], 0.5);

@@ -1,6 +1,6 @@
 import type { Kit, KitTokens } from '../../../contracts/index';
 
-const SIZE: Record<string, number> = { h1: 32, h2: 24, h3: 20, body: 16, label: 14, caption: 12, code: 14 };
+const SIZE: Record<string, number> = { h1: 32, Number: 32, h2: 24, h3: 20, body: 16, label: 14, caption: 12, code: 14 };
 
 /** Заглушка кита без DOM: токены по умолчанию и оценка текста по длине строки. */
 export function stubKit(tokens: Partial<KitTokens> = {}): Kit {
