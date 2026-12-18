@@ -308,7 +308,7 @@ describe('устойчивость (AC-6)', () => {
       expect(c.errors()).toEqual([]);
       c.end();
       expect(c.layout(400).nodes.filter((n) => n.primitive === 'Fallback')).toHaveLength(1);
-      expect(c.errors()).toEqual([]); // BUG openui_rive-0et.13: должен быть код ошибки
+      expect(c.errors()).toEqual([{ code: 'render-error', statementId: 'root', message: 'boom' }]);
     } finally { boom.name = undefined; }
   });
 });
