@@ -26,6 +26,8 @@ export interface Handlers {
   click?(): void;
   input?(value: string, caret: number): void;
   change?(value: number | boolean | string): void;
+  /** Enter в однострочном поле формы. */
+  submit?(): void;
 }
 
 export interface VNode {
@@ -90,8 +92,10 @@ export interface Ctx {
   field(el: El, name: string, valueProp?: string): Field;
   /** UI-состояние компонента (активная вкладка, открыт ли Select, каретка): живёт в Core по `componentId`. */
   local<T>(el: El, name: string, initial: T): [value: T, set: (value: T) => void];
+  /** Отправка формы-предка; ставит `Form` через `within`, вне формы не определена. */
+  readonly submit?: () => void;
   /** Контекст для потомков формы. */
-  within(formName: string): Ctx;
+  within(formName: string, submit?: () => void): Ctx;
 }
 
 /** Компонент библиотеки: элемент → дерево примитивов. Корню ставит `id: ''`; `owner` проставит рендер. */

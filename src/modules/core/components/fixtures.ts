@@ -4,7 +4,7 @@ import { Tag as MainTag } from './content';
 import { Col, Table } from './data';
 import { Input, Select, SelectItem } from './forms';
 import { Card as MainCard, Stack } from './layout';
-import { column, look, str, textLeaf } from './render';
+import { column, FORM, firstClick, look, str, textLeaf } from './render';
 
 // Библиотека фикстур называет пропсы так же, как openuiLibrary (lang-core раскладывает позиционные аргументы по именам из library.json),
 // поэтому Stack, Input, Select, SelectItem, Table, Col — существующие компоненты как есть; обёртки только там, где имена или смысл разные.
@@ -37,7 +37,11 @@ const Metric: ComponentFn = (el) => {
 const Button: ComponentFn = (el, ctx) =>
   MainButton(withProps(el, { ...el.props, action: el.props.action ?? el.props.share }), ctx);
 
-const Form: ComponentFn = (el, ctx) => column('', ctx.within(str(el.props.name)).children(el, 'children'), 2);
+const Form: ComponentFn = (el, ctx) => {
+  const kids = ctx.within(str(el.props.name), () => go?.()).children(el, 'children');
+  const go = firstClick(kids);
+  return { ...column('', kids, 2), [FORM]: true };
+};
 
 export const fixtureRegistry: Record<string, ComponentFn> = {
   Stack, Card, Text, Tag, Metric, Button, Form, Input, Select, SelectItem, Table, Col,

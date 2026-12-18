@@ -1,16 +1,16 @@
 import type { ComponentFn, El, VNode } from '../types';
-import { keysOf, str, textLeaf } from './render';
+import { firstClick, keysOf, str, textLeaf } from './render';
 
 export const isEl = (x: unknown): x is El => typeof x === 'object' && x !== null && typeof (x as El).typeName === 'string';
 const wrap = (id: string, style: VNode['style'], children: VNode[]): VNode[] => (children.length ? [{ id, style, children }] : []);
 
 // Пути 'fields' / 'buttons' и 'label' / 'input' / 'hint' фиксированы: аргументы стрима приходят в любом порядке (AC-4).
 export const Form: ComponentFn = (el, ctx) => {
-  const inner = ctx.within(str(el.props.name));
-  return {
-    id: '', style: { dir: 'column', gap: 2 },
-    children: [...wrap('fields', { dir: 'column', gap: 2 }, inner.children(el, 'fields')), ...wrap('buttons', undefined, inner.children(el, 'buttons'))],
-  };
+  const inner = ctx.within(str(el.props.name), () => go?.()); // кнопки рисуются после inner: submit ленивый
+  const fields = inner.children(el, 'fields');
+  const buttons = inner.children(el, 'buttons');
+  const go = firstClick(buttons);
+  return { id: '', style: { dir: 'column', gap: 2 }, children: [...wrap('fields', { dir: 'column', gap: 2 }, fields), ...wrap('buttons', undefined, buttons)] };
 };
 
 export const FormControl: ComponentFn = (el, ctx) => {
@@ -40,7 +40,8 @@ export const Input: ComponentFn = (el, ctx) => {
       text: el.props.type === 'password' ? '•'.repeat(value.length) : value, placeholder,
       caret: Number.isFinite(caret) ? Math.min(Math.max(caret, 0), value.length) : value.length, invalid: false, multiline: false,
     },
-    on: { input: (v, c) => { field.set(v); setCaret(c); } },
+    // TextArea (asInput в forms2) — многострочный: Enter там перевод строки, submit не нужен
+    on: { input: (v, c) => { field.set(v); setCaret(c); }, ...(ctx.submit && el.typeName !== 'TextArea' && { submit: ctx.submit }) },
   };
 };
 
