@@ -1,5 +1,5 @@
 // Контракт Core ↔ Host. Модули импортируют друг друга только отсюда.
-// v0 = SPEC §4.1 дословно + дополнения ADR-0005 (помечены «v0+»). Владелец — naezo; изменение экспортов —
+// v0 = SPEC §4.1 дословно + дополнения ADR-0005 и ADR-0007 (помечены «v0+»). Владелец — naezo; изменение экспортов —
 // ADR naezo и approve лида unwinned (PHASE0 §3).
 
 /** v0+: рантайм-список примитивов — для kit-lint, отладочного рендерера и проверки сцен. */
@@ -44,7 +44,21 @@ export type HostEvent =
   | { type: 'click'; key: string }
   | { type: 'input'; key: string; value: string; caret: number }
   | { type: 'change'; key: string; value: number | boolean | string }
-  | { type: 'focus' | 'blur'; key: string };
+  | { type: 'focus' | 'blur'; key: string }
+  /** v0+ (ADR-0007): Enter в однострочном поле `key`; Core выполняет действие формы-предка, без формы — ничего. */
+  | { type: 'submit'; key: string };
+
+/** v0+ (ADR-0007): событие действия в том виде, в каком его выдаёт рантайм языка; сверяется в conformance L2. */
+export interface ActionEvent {
+  /** `continue_conversation`, `open_url` или имя кастомного действия. */
+  type: string;
+  params: Record<string, unknown>;
+  humanFriendlyMessage: string;
+  /** Значения полей на момент действия. */
+  formState?: Record<string, unknown>;
+  /** Форма, из которой пришло действие. */
+  formName?: string;
+}
 
 export interface KitTokens {   // глобальная view model `Tokens` в .riv
   space: number; radius: number; textScale: number;
@@ -69,7 +83,8 @@ export interface Core {
   layout(width: number): Scene;
   dispatch(e: HostEvent): void;
   onChange(cb: () => void): () => void;
-  onHostAction(cb: (a: { action: string; args: unknown[] }) => void): () => void; // ToAssistant, OpenUrl, кастомные
+  /** ToAssistant, OpenUrl, кастомные. v0+ (ADR-0007): `event` — исходное событие; хосту достаточно `action` и `args`. */
+  onHostAction(cb: (a: { action: string; args: unknown[]; event?: ActionEvent }) => void): () => void;
   focusedKey(): string | null;
   /** v0+: ошибки для отладочной панели; до `end()` — пустой список (SPEC §5.1 п.4). */
   errors(): CoreError[];
