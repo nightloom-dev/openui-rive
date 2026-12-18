@@ -216,7 +216,7 @@ is freed. Keys, `$state`, input text and caret, focus, the active tab, a slider'
 reason in a toast. An artboard the dropped kit does not define comes from `editorial`. To write your own kit, see
 "Making your own kit" and [kits/KIT.md](kits/KIT.md).
 
-<!-- hot-swap gif: docs/media/hot-swap.gif (to be recorded) -->
+![Hot-swap of four kits (hud, arcade, blueprint, editorial) during the trip-plan replay](docs/media/hot-swap.gif)
 
 ## Live model (BYOK): recording replays
 

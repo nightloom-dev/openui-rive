@@ -16,8 +16,8 @@ it('README relative links exist', () => {
   expect(links.filter((l) => !fs.existsSync(path.join(root, l)))).toEqual([]);
 });
 
-it('README has the AC-25 items (hot-swap gif pending)', () => {
-  const items = ['npm i && npm run dev', 'kits/KIT.md', 'Unsupported components', '## Honest deviations and limits', 'R-6'];
+it('README has the AC-25 items', () => {
+  const items = ['npm i && npm run dev', 'kits/KIT.md', 'Unsupported components', '## Honest deviations and limits', 'R-6', '(docs/media/hot-swap.gif)'];
   for (const s of items) expect(readme).toContain(s);
   expect(readme.split('\n## Conformance\n')[1]!.split('\n## ')[0]).toContain('(tests/conformance/report.json)');
   expect(readme.split('## Architecture')[1]!.split('```')[1]!.trim().split('\n').length).toBeLessThanOrEqual(5);
