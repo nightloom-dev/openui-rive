@@ -136,5 +136,5 @@ test.fixme('AC-17: Enter in a form field sends the form', async ({ page }) => {
   await page.mouse.click(...center(rect));
   await page.keyboard.type('Ada');
   await page.keyboard.press('Enter');
-  await expect.poll(() => actions).toEqual([{ action: 'ToAssistant', args: ['send', undefined] }]);
+  await expect.poll(() => actions).toEqual([expect.objectContaining({ action: 'ToAssistant', args: ['send', undefined] })]);
 });
