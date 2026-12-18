@@ -1,6 +1,7 @@
 {
   "name": "openui_rive",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -12,7 +13,7 @@
     "test": "vitest run --passWithNoTests",
     "e2e": "playwright test",
     "conformance": "REPORT=1 vitest run tests/conformance",
-    "bench": "BENCH=1 vitest run bench",
+    "bench": "BENCH=1 vitest run bench && node playground/bench/run.ts",
     "kit-lint": "node kits/kit-lint.ts",
     "kitgen": "node kits/kitgen/build.ts",
     "record": "node src/modules/llm/record.ts",

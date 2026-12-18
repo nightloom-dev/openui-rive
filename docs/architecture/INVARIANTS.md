@@ -14,3 +14,5 @@
 - **INV-7** Контракты не зависят от модулей. check: depcruise:contracts-are-leaves
 - **INV-8** Нет циклических зависимостей. check: depcruise:no-circular
 - **INV-9** Прод-код не импортирует тесты. check: depcruise:no-test-imports-in-src
+- **INV-10** Core и контракты переносимы: без DOM, `node:`, zod и Rive (SPEC §3.2). check: test:tests/core/arch.test.ts
+- **INV-11** Группы реестра компонентов не пересекаются, каждое имя есть в спеке библиотеки. check: test:tests/core/arch.test.ts

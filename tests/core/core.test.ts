@@ -59,7 +59,7 @@ describe('createCore', () => {
   it('T1 по чанкам: сцены валидны, ключи стабильны, финал = reset(всё)', () => {
     // 1 и 7 режут и посреди строки, и посреди строкового литерала
     for (const sizes of [[1], [7], [3, 11, 2], [40]]) {
-      const c = createCore();
+      const c = createCore({ ghosts: false }); // Ghost → узел с тем же префиксом проверяет ghosts.test.ts
       const seen = new Map<string, string>();
       for (const chunk of cut(T1, sizes)) {
         c.push(chunk);
