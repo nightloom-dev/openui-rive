@@ -21,6 +21,26 @@ export interface Runtime {
   dispose(): void;
 }
 
+/** Хвост стрима, который рисуется: без оборванного escape, оборванного оператора и незавершённого переопределения (ghostPlan разбирает тот же текст). */
+export function streamText(text: string): string {
+  // Оборванный escape (`\`, `\u00e`) ломает JSON.parse строки в токенизаторе lang-core, и вся строка уходит сырой: ключи
+  // Markdown-блоков пропадают (AC-4). Нечётное число слэшей в хвосте — последний начинает недописанный escape: срезаем.
+  const m = /(\\+)(u[0-9a-fA-F]{0,3})?$/.exec(text);
+  if (m && m[1]!.length % 2) text = text.slice(0, m.index + m[1]!.length - 1);
+  // Оборванный бинарный оператор после операнда (одиночный `/` — начало `//`): выражение не завершено, но root перестаёт быть вызовом (AC-4).
+  // Режем только оператор, пробелы остаются: иначе потоковый парсер lang-core сбрасывается на каждом кадре.
+  // ponytail: кавычки считаем без учёта `\"` и `'`; upgrade — tokenize
+  const op = /(?<=[\w)\]"])[ \t]*[-+*/%?&|.<>=!:]+[ \t]*$/.exec(text);
+  if (op) {
+    const cut = op.index + /^[ \t]*/.exec(op[0])![0].length;
+    if (text.slice(0, cut).split('"').length % 2) text = text.slice(0, cut);
+  }
+  // Незавершённое (без перевода строки) переопределение имени держит прежнее определение: последнее побеждает, только когда допишется.
+  // ponytail: потолок — statement, продолжающийся на следующих строках без скобок (bug openui_rive-0et.28); upgrade — границы из split(tokenize)
+  const nl = text.lastIndexOf('\n'), name = /^\s*([$\w]+)\s*=/.exec(text.slice(nl + 1))?.[1];
+  return name && text.slice(0, nl + 1).split('\n').some((l) => /^\s*([$\w]+)\s*=/.exec(l)?.[1] === name) ? text.slice(0, nl + 1) : text;
+}
+
 export function createRuntime({ spec, tools, functions, onAction }: RuntimeOptions): Runtime {
   let errors: CoreError[] = [];
   const rt = createRendererRuntime({
@@ -38,10 +58,7 @@ export function createRuntime({ spec, tools, functions, onAction }: RuntimeOptio
   let last: ReturnType<typeof rt.render> | null = null;
   return {
     draw(text, streaming) {
-      // Оборванный escape (`\`, `\u00e`) ломает JSON.parse строки в токенизаторе lang-core, и вся строка уходит сырой: ключи
-      // Markdown-блоков пропадают (AC-4). Нечётное число слэшей в хвосте — последний начинает недописанный escape: срезаем.
-      const m = streaming ? /(\\+)(u[0-9a-fA-F]{0,3})?$/.exec(text) : null;
-      if (m && m[1]!.length % 2) text = text.slice(0, m.index + m[1]!.length - 1);
+      if (streaming) text = streamText(text);
       rt.render(text, streaming);
       if (mounted) rt.commit();
       else {

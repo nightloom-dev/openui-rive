@@ -195,7 +195,7 @@ describe('стрим галереи (AC-4)', () => {
   }, 60_000);
 
   // Кейсы фикстур, красные из-за бага вне компонентов (id бага — значение); тест падает, когда баг починен (убери кейс отсюда).
-  const KNOWN: Record<string, string> = { 'grammar/004-comment-strip': 'openui_rive-0et.11', 'evaluation/004-duplicate-later-wins': 'openui_rive-0et.16' };
+  const KNOWN: Record<string, string> = {};
   const cases = fs.readdirSync(FIXTURES, { withFileTypes: true }).filter((d) => d.isDirectory())
     .flatMap((a) => fs.readdirSync(path.join(FIXTURES, a.name)).map((n) => `${a.name}/${n}`))
     .filter((id) => fs.existsSync(path.join(FIXTURES, id, 'input.oui')));
