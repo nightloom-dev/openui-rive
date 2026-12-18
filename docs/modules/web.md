@@ -22,15 +22,16 @@ Draws Core scenes with Rive on one WebGL2 canvas (SPEC §6). Done: the host (`ho
   `window.devicePixelRatio`, read every frame), `exitMs` (default 300), `height` (at most viewport CSS px, or a function
   read every frame; a taller scene scrolls; default the scene height), `core` (Core's `dispatch`, `focusedKey`; without
   it the host only draws). From `kit.kit.tokens`: the rect spring, `enterStagger` (ms).
-- `Host.setScene(scene)`: diff by key. New key: artboard from `kit.resolve(primitive)` (null: no instance), SM `SM`,
-  own VM instance, props; `enter` fires at `min(k, 12) × enterStagger` for the k-th new node of a frame (scene order),
-  undrawn and unhit until then. Gone key: trigger `exit`, removed after `exitMs`, drawn at its last z; gone at once
-  without an `exit` trigger or before its `enter`. Kept key: only changed props are written, the rect springs.
+- `Host.setScene(scene)`: diff by key. New key: artboard from `kit.resolve(primitive)` (null: no instance), SM `SM`, own
+  VM instance, props; `enter` fires at `min(k, 12) × enterStagger` for the k-th new node of a frame (scene order),
+  undrawn and unhit until then (`Host.entered(key)`: false). Gone key: trigger `exit`, removed after `exitMs`, drawn at
+  its last z; gone at once without an `exit` trigger or before its `enter`. Kept key: only changed props are written,
+  the rect springs.
 - `Host.setKit(kit)` (hot-swap, SPEC §6.3): every node of the current scene gets a new instance from `kit` (props
   from the scene, `enter` staggered); drawn rect and spring velocity carry over, the spring takes the new tokens. Keys,
   scene, scroll, Core focus, the hidden `<input>` and a slider drag (new instance pressed) stay; nodes playing `exit` go
   at once. Then the caller disposes the old kit. Timed in the sandbox overlay and `npm run bench -- --swap`.
-- `Host.frame(dt)`: advance by `dt` seconds and draw. The host's own rAF loop calls it; tests call it directly.
+- `Host.frame(dt)`: advance by `dt` seconds and draw. The rAF loop and tests call it.
 - `Host.stats()`: `instances`, `exiting`, `created` (new keys, `setKit`), `drawn` (last frame), `scrollY`.
 - `Host.destroy()`.
 - `createMirror(container, { dispatch, focusedKey }): Mirror` (`mirror/`): `setScene`, `setScroll`, `syncFocus`, `destroy`.

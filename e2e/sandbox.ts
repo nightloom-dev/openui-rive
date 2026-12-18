@@ -19,11 +19,23 @@ export const nodes = (page: Page) => page.evaluate(() => window.sandbox.then((s)
  * In one round trip: the first node of Core's current scene whose fields (`primitive`, `role`, `label`) or props (`text`)
  * equal `match`, scrolled into view: the page to its top, the host (a wheel on the canvas, the canvas is the viewport)
  * to put the node 200 px below the canvas top. Its key, its rect in viewport CSS px and the keys of the whole scene.
+ * Waits, frame by frame, until the host has entered the node: Core has it one frame before the sandbox hands the scene
+ * over, and the host neither draws it nor gives it the pointer before its stagger step (a click sent earlier is lost).
+ * A node that does not enter within 20 s (no match, or no artboard for it in the kit) is an error naming `match`.
  */
 export const inView = (page: Page, match: Record<string, unknown>) =>
-  page.evaluate((match) => window.sandbox.then((s) => {
-    const ns = s.core()!.layout(720).nodes;
-    const n = ns.find((x) => Object.entries(match).every(([k, v]) => (k in x ? (x as unknown as Record<string, unknown>)[k] : x.props[k]) === v))!;
+  page.evaluate((match) => window.sandbox.then(async (s) => {
+    const find = () => {
+      const ns = s.core()!.layout(720).nodes;
+      return { ns, n: ns.find((x) => Object.entries(match).every(([k, v]) => (k in x ? (x as unknown as Record<string, unknown>)[k] : x.props[k]) === v)) };
+    };
+    const t0 = performance.now();
+    let { ns, n } = find();
+    while (!n || !s.host()!.entered(n.key)) { // the host is read every frame: a renderer switch makes a new one
+      if (performance.now() - t0 > 20_000) throw new Error(`inView: no node entered the host for ${JSON.stringify(match)}`);
+      await new Promise(requestAnimationFrame);
+      ({ ns, n } = find());
+    }
     const c = document.querySelector('[data-testid="rive-stage"]')!;
     const host = s.host()!;
     window.scrollTo(0, 0);
