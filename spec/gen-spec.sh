@@ -6,7 +6,7 @@ tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 cd "$tmp"
 npm init -y >/dev/null
-npm i --silent --no-audit --no-fund --save-exact \
+DO_NOT_TRACK=1 npm i --silent --no-audit --no-fund --save-exact \
   react@19.3.1 react-dom@19.3.1 @openuidev/react-ui@0.20.6 @openuidev/cli@0.6.5 >/dev/null
 echo 'export { openuiLibrary as library } from "@openuidev/react-ui/genui-lib";' > lib.ts
 npx openui generate lib.ts --spec --no-telemetry --no-interactive --out raw.json >/dev/null
