@@ -1,0 +1,11 @@
+$sel = "all"
+root = Stack([head, md, tabs, form, actions], "column", "m")
+head = Card([CardHeader("Orders", "T1 reference"), TextContent("Weekly summary of **orders**.", "large")])
+md = MarkDownRenderer("# Title one\n\n## Title two\n\n### Title three\n\nA body paragraph.\n\n```\nlet x = 1\n```")
+tabs = Tabs([tSales, tOrders])
+tSales = TabItem("sales", "Sales", [BarChart(["Mon", "Tue", "Wed"], [Series("Sales", [3, 5, 2]), Series("Returns", [1, 0, 2])], "grouped", "Day", "Count")])
+tOrders = TabItem("orders", "Orders", [Table([Col("Name", ["Apple", "Pear"]), Col("Qty", [2, 1], "number")]), TextContent("Table above lists open orders.")])
+form = Form("order", Buttons([Button("Submit", @ToAssistant("Submit order", "order"), "primary"), Button("Clear", @Set($sel, "all"), "secondary")]), [fEmail, fSize])
+fEmail = FormControl("Email", Input("email", "you@example.com", "email"))
+fSize = FormControl("Size", Select("size", [SelectItem("s", "Small"), SelectItem("m", "Medium")], "Pick size"), "optional")
+actions = Buttons([Button("Docs", @OpenUrl("https://example.com/docs"), "tertiary"), Button("More")], "row")

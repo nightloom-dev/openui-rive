@@ -97,7 +97,7 @@ export const HorizontalBarChart: ComponentFn = (el) => {
       id: 'bars', style: { dir: 'column', gap: 0.5, grow: 1, w: 0, align: 'start' },
       children: series.map((vals, j): VNode => {
         const value = norm(vals[i] ?? 0, max);
-        return { id: keys[j]!, primitive: 'Bar', props: { value, tone: toneOf(j), horizontal: true }, style: { w: `${value * 100}%`, h: 2 } };
+        return { id: keys[j]!, primitive: 'Bar', props: { value, tone: toneOf(j), horizontal: true }, style: { w: `${value * 100}%`, minW: 0.25, h: 2 } };
       }),
     },
   ]));
@@ -108,7 +108,7 @@ export const SingleStackedBarChart: ComponentFn = (el) => {
   const vals = asArray(el.props.values).map(num);
   const total = vals.reduce((a, v) => a + v, 0);
   const bars = vals.map((v, i): VNode =>
-    ({ id: `bar/${i}`, primitive: 'Bar', props: { value: v > 0 ? 1 : 0, tone: toneOf(i), horizontal: true }, style: { w: `${norm(v, total) * 100}%` } }));
+    ({ id: `bar/${i}`, primitive: 'Bar', props: { value: v > 0 ? 1 : 0, tone: toneOf(i), horizontal: true }, style: { w: `${norm(v, total) * 100}%`, minW: 0.25, shrink: 1 } }));
   return card([{ id: 'stack', style: { dir: 'row', h: 3 }, children: bars }, legend(labelsOf(el.props.labels))]);
 };
 

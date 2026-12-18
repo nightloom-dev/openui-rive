@@ -7,6 +7,7 @@ import { stubKit } from '../../src/modules/core/layout/index';
 import { createRuntime } from '../../src/modules/core/runtime/index';
 import { isComponentName, unresolvedSlots } from '../../src/modules/core/scene/ghosts';
 import spec from '../../spec/openui-library.json';
+import { cut, hasPrefix, streamCheck } from './ac4';
 
 // Обёртка над tokenize: по умолчанию проходит насквозь, считает вызовы; отдельный тест подменяет реализацию.
 vi.mock('@openuidev/lang-core', async (orig) => {
@@ -93,65 +94,16 @@ const P3 = [
   '',
 ].join('\n');
 
-const cut = (s: string, n: number) => Array.from({ length: Math.ceil(s.length / n) }, (_, i) => s.slice(i * n, (i + 1) * n));
 const SIZES = [1, 7, 13, 64];
 const shifted = (s: string, n: number, k: number) => [s.slice(0, k), ...cut(s.slice(k), n)]; // чанки по n со сдвигом первой границы
-const hasPrefix = (s: Scene, x: string) => s.nodes.some((n) => n.key.replace(/#\d+$/, '') === x || n.key.startsWith(`${x}/`) || n.key.startsWith(`${x}.`));
 const ghosts = (s: Scene) => s.nodes.filter((n) => n.primitive === 'Ghost');
 
-/**
- * Узкое правило AC-4: `x/~ghost` исчезает, только если в том же кадре (а) есть узлы x (`x`, `x/`, `x.`), (б) появились узлы или призраки
- * детей x (ссылки из statement x) либо (в) значение x — не вызов компонента. Значение берём из полной программы.
- */
-function allowed(scene: Scene, x: string, program: string) {
-  if (hasPrefix(scene, x)) return true;
-  const m = new RegExp(`(?:^|\\n)${x} = (.*)`).exec(program);
-  if (!m) return false;
-  if (!/^[A-Z]\w*\(/.test(m[1]!)) return true;
-  const kids = [...m[1]!.matchAll(/\b([a-z]\w*)\b/g)].map((k) => k[1]!).filter((k) => new RegExp(`(?:^|\\n)${k} = `).test(program));
-  return kids.some((k) => hasPrefix(scene, k) || scene.nodes.some((n) => n.key.startsWith(`${k}/~ghost`)));
-}
-
-/** Инвариант AC-4 после каждого push; возвращает финал и максимальный прыжок узлов вверх. */
+/** Инвариант AC-4 после каждого push (общий чекер tests/core/ac4.ts); возвращает финал и максимальный прыжок узлов вверх. */
 function stream(program: string, chunks: string[], opts: { library?: unknown; ghosts?: boolean }, elements: boolean) {
-  const c = createCore(opts);
-  const seen = new Map<string, string>();
-  let prev: Scene | undefined, text = '', sawGhost = false, maxUp = 0;
-  for (const chunk of chunks) {
-    c.push(chunk);
-    text += chunk;
-    const scene = c.layout(400);
-    expect(sceneProblems(scene), JSON.stringify(text.slice(-30))).toEqual([]);
-    for (const [k, p] of [...seen]) {
-      const n = scene.nodes.find((x) => x.key === k);
-      if (n) { expect(n.primitive, `${k} сменил примитив`).toBe(p); continue; }
-      const m = /^(.+)\/~ghost(#\d+)?$/.exec(k);
-      expect(m, `${k} пропал (${JSON.stringify(text.slice(-30))})`).not.toBeNull();
-      seen.delete(k); // исчезновение проверяется один раз, в кадре, где оно случилось
-      expect(allowed(scene, m![1]!, program), `призрак ${k} исчез без содержимого (${JSON.stringify(text.slice(-40))}) ${scene.nodes.map((n) => n.key)}`).toBe(true);
-    }
-    sawGhost ||= ghosts(scene).length > 0;
-    for (const g of ghosts(scene)) {
-      expect(opts.ghosts, 'Ghost при ghosts:false').not.toBe(false);
-      if (elements) expect(hasPrefix({ ...scene, nodes: scene.nodes.filter((n) => n !== g) }, g.key.replace(/\/~ghost.*$/, '')), `${g.key} остался рядом с узлом ${JSON.stringify(text.slice(-40))}`).toBe(false);
-    }
-    if (prev) { // порядок ранее появившихся ключей не меняется
-      const keys = new Set(scene.nodes.map((n) => n.key)), old = new Set(prev.nodes.map((n) => n.key));
-      expect(prev.nodes.map((n) => n.key).filter((k) => keys.has(k))).toEqual(scene.nodes.map((n) => n.key).filter((k) => old.has(k)));
-      for (const n of prev.nodes) { // K2: узлы не подпрыгивают, когда призрак сменяется содержимым
-        const m = n.primitive === 'Ghost' ? undefined : scene.nodes.find((x) => x.key === n.key);
-        if (m && !n.key.includes('/bar/')) maxUp = Math.max(maxUp, n.rect.y - m.rect.y);
-      }
-    }
-    for (const n of scene.nodes) if (!seen.has(n.key)) seen.set(n.key, n.primitive);
-    prev = scene;
-  }
-  c.end();
-  const final = c.layout(400);
-  const ref = createCore(opts);
-  ref.reset(chunks.join(''));
-  expect(final).toEqual(ref.layout(400));
-  return { final, sawGhost, maxUp };
+  const r = streamCheck(program, chunks, { ...opts, elements });
+  expect(r.viol).toEqual([]);
+  expect(r.final).toEqual(r.ref);
+  return { final: r.final, sawGhost: r.sawGhost, maxUp: r.maxUp };
 }
 
 const fixtures = fs.readdirSync(STREAMING, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => ({
