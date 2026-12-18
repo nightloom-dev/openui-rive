@@ -21,12 +21,61 @@ export interface Runtime {
   dispose(): void;
 }
 
+const isHex = (c: string | undefined) => c !== undefined && /[0-9a-fA-F]/.test(c);
+const ASSIGN = /^\s*([$\w]+)\s*=(?!=)/;
+
+/** Срез оборванного escape: нечётная серия `\` в конце (возможно с `u` и до трёх hex) — последний слэш начинает недописанный escape. Линейно, в отличие от `/(\\+)(u[0-9a-fA-F]{0,3})?$/`. */
+function cutEscape(text: string): string {
+  let j = text.length, h = 0;
+  while (h < 3 && isHex(text[j - 1])) { j--; h++; }
+  const e = text[j - 1] === 'u' ? j - 1 : h ? -1 : text.length; // конец серии слэшей; hex без `u` — не escape
+  if (e < 0) return text;
+  let k = e;
+  while (k > 0 && text[k - 1] === '\\') k--;
+  return (e - k) % 2 ? text.slice(0, e - 1) : text;
+}
+
+/**
+ * Хвост незавершённого переопределения: начало последнего `имя =` (в пределах 50 последних строк), уже определённого выше, пока statement не закончился.
+ * Конец statement — как в split lang-core: перевод строки при нулевой глубине скобок и без открытого `?`, если дальше не начинается `?`.
+ * Перевод строки в самом конце текста решает следующий символ; исключение — statement без `?`, закончившийся на `)`, `]`, `}` или кавычку (дальше `?` не ждём).
+ */
+function heldFrom(text: string): number {
+  let s: number, end = text.length;
+  for (let n = 0; ; n++) {
+    s = end > 0 ? text.lastIndexOf('\n', end - 1) + 1 : 0;
+    if (ASSIGN.test(text.slice(s, end))) break;
+    if (s === 0 || n > 50) return -1;
+    end = s - 1;
+  }
+  const name = ASSIGN.exec(text.slice(s))![1]!;
+  const prev = new RegExp(`(^|\\n)[ \\t]*${name.replace(/\$/g, '\\$')}[ \\t]*=(?!=)`).exec(text); // самое раннее объявление имени
+  if (!prev || prev.index + prev[1]!.length >= s) return -1;
+  let depth = 0, tern = 0, q = false;
+  const ws = /\s*(\S?)/y;
+  for (let i = text.indexOf('=', s) + 1; i < text.length; i++) {
+    const c = text[i]!;
+    if (c === '"') { for (i++; i < text.length && text[i] !== '"'; i++) if (text[i] === '\\') i++; }
+    else if (c === '/' && text[i + 1] === '/') { i = text.indexOf('\n', i) - 1; if (i < 0) return s; }
+    else if ('([{'.includes(c)) depth++;
+    else if (')]}'.includes(c)) depth = Math.max(0, depth - 1);
+    else if (c === '?' && depth === 0) { tern++; q = true; }
+    else if (c === ':' && depth === 0 && tern > 0) tern--;
+    else if (c === '\n' && depth === 0 && tern === 0) {
+      ws.lastIndex = i;
+      const rest = ws.exec(text)![1]!;
+      if (rest === '?') continue;
+      return rest || (!q && /[)\]}"]\s*$/.test(text.slice(s, i))) ? -1 : s;
+    }
+  }
+  return s; // перевода строки ещё нет: statement дописывается
+}
+
 /** Хвост стрима, который рисуется: без оборванного escape, оборванного оператора и незавершённого переопределения (ghostPlan разбирает тот же текст). */
 export function streamText(text: string): string {
   // Оборванный escape (`\`, `\u00e`) ломает JSON.parse строки в токенизаторе lang-core, и вся строка уходит сырой: ключи
-  // Markdown-блоков пропадают (AC-4). Нечётное число слэшей в хвосте — последний начинает недописанный escape: срезаем.
-  const m = /(\\+)(u[0-9a-fA-F]{0,3})?$/.exec(text);
-  if (m && m[1]!.length % 2) text = text.slice(0, m.index + m[1]!.length - 1);
+  // Markdown-блоков пропадают (AC-4).
+  text = cutEscape(text);
   // Оборванный бинарный оператор после операнда (одиночный `/` — начало `//`): выражение не завершено, но root перестаёт быть вызовом (AC-4).
   // Режем только оператор, пробелы остаются: иначе потоковый парсер lang-core сбрасывается на каждом кадре.
   // ponytail: кавычки считаем без учёта `\"` и `'`; upgrade — tokenize
@@ -35,10 +84,10 @@ export function streamText(text: string): string {
     const cut = op.index + /^[ \t]*/.exec(op[0])![0].length;
     if (text.slice(0, cut).split('"').length % 2) text = text.slice(0, cut);
   }
-  // Незавершённое (без перевода строки) переопределение имени держит прежнее определение: последнее побеждает, только когда допишется.
-  // ponytail: потолок — statement, продолжающийся на следующих строках без скобок (bug openui_rive-0et.28); upgrade — границы из split(tokenize)
-  const nl = text.lastIndexOf('\n'), name = /^\s*([$\w]+)\s*=/.exec(text.slice(nl + 1))?.[1];
-  return name && text.slice(0, nl + 1).split('\n').some((l) => /^\s*([$\w]+)\s*=/.exec(l)?.[1] === name) ? text.slice(0, nl + 1) : text;
+  // Незавершённое переопределение уже определённого имени держит прежнее определение: последнее побеждает, только когда допишется.
+  // ponytail: statement продолжается только `?`/`:` на следующей строке (как split lang-core); кончившийся на `)`/`]`/`}`/`"` перед `?` на новой строке не ждём; `#`-комментарии, одинарные кавычки и строки `//` между строками продолжения не учитываются; окно 50 строк ограничивает только цепочки без скобок (скобочные statement lang-core держит сам); upgrade — границы из split(tokenize)
+  const h = heldFrom(text);
+  return h < 0 ? text : text.slice(0, h);
 }
 
 export function createRuntime({ spec, tools, functions, onAction }: RuntimeOptions): Runtime {

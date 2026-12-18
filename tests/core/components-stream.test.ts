@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { renderElement } from '../../src/modules/core/components/index';
 import { createRuntime, type LibrarySpec } from '../../src/modules/core/runtime/index';
 import type { VNode } from '../../src/modules/core/types';
@@ -13,6 +13,15 @@ function prims(n: VNode, path: string[] = [], out = new Map<string, VNode>()): M
   return out;
 }
 const texts = (n: VNode) => [n.props?.text, n.props?.label, n.props?.placeholder, n.text?.text].filter((v): v is string => typeof v === 'string');
+// Тексты, с которыми рантайм зовёт render парсера lang-core (проходит насквозь).
+const rendered = vi.hoisted(() => [] as string[]);
+vi.mock('@openuidev/lang-core/runtime', async (orig) => {
+  const mod = await orig<typeof import('@openuidev/lang-core/runtime')>();
+  return { ...mod, createRendererRuntime: (o: Parameters<typeof mod.createRendererRuntime>[0]) => {
+    const rt = mod.createRendererRuntime(o), render = rt.render.bind(rt);
+    return Object.assign(rt, { render: (t: string, st: boolean) => { rendered.push(t); return render(t, st); } });
+  } };
+});
 const make = () => createRuntime({ spec: spec as unknown as LibrarySpec, onAction() {} });
 
 // строки с \n, \", \\, \t и \u-escape; \\ всегда перед буквой (не \n, не \t)
@@ -59,10 +68,15 @@ describe('посимвольный стрим через runtime.draw (AC-4)', (
     rt.dispose();
   });
 
-  it('streaming false: текст не трогается, висящий слэш остаётся как раньше (сырая строка)', () => {
-    const t = (src: string, st: boolean) => make().draw(src, st).root?.props.text;
-    expect(t('root = TextContent("a\\', false)).toBe('a\\');
-    expect(t('root = TextContent("a\\n\\u00e', false)).toBe('a\\n\\u00e');
-    expect(t('root = TextContent("a\\', true)).toBe('a');
+  it('streaming false: текст уходит в парсер без изменений', () => {
+    for (const src of ['root = TextContent("a\\', 'root = TextContent("a\\n\\u00e', 'root = TextContent("x") /', 't = 1\nt = 2']) {
+      rendered.length = 0;
+      make().draw(src, false);
+      expect(rendered.length).toBeGreaterThan(0);
+      expect(new Set(rendered)).toEqual(new Set([src]));
+    }
+    rendered.length = 0;
+    make().draw('root = TextContent("a\\', true);
+    expect(rendered[0]).toBe('root = TextContent("a');
   });
 });
