@@ -19,7 +19,7 @@ Draws Core scenes with Rive on one WebGL2 canvas (SPEC §6). Done: the host (`ho
   `resolve(primitive)` (active → base → `Fallback` → null), `dispose()` (after the host is done with it). Bytes that
   are not a .riv throw.
 - `createHost(canvas, opts): Host`. `opts`: `rive` (runtime), `kit` (`LoadedKit`), `dpr` (default
-  `window.devicePixelRatio`, read every frame), `exitMs` (default 300), `height` (most viewport CSS px, or a function
+  `window.devicePixelRatio`, read every frame), `exitMs` (default 300), `height` (at most viewport CSS px, or a function
   read every frame; a taller scene scrolls; default the scene height), `core` (Core's `dispatch`, `focusedKey`; without
   it the host only draws). From `kit.kit.tokens`: the rect spring, `enterStagger` (ms).
 - `Host.setScene(scene)`: diff by key. New key: artboard from `kit.resolve(primitive)` (null: no instance), SM `SM`,

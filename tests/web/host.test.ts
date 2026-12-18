@@ -19,6 +19,8 @@ function fakeRive() {
   const draws: Draw[] = [];
   /** Pointer calls into state machines: `<call> <artboard label> <x>,<y>` in artboard px. */
   const pointers: string[] = [];
+  /** Artboard width and `enter` fired at each pointer `down`. */
+  const downs: string[] = [];
   /** VM triggers fired: `<trigger> <artboard label>`. */
   const fired: string[] = [];
   let deleted = 0;
@@ -77,7 +79,7 @@ function fakeRive() {
   class Mat2D { xx = 1; xy = 0; yx = 0; yy = 1; tx = 0; ty = 0; delete() {} }
   class StateMachineInstance {
     constructor(readonly def: { listens: boolean }, readonly ab: { label: string }) {}
-    log(call: string, x: number, y: number) { pointers.push(`${call} ${this.ab.label} ${+x.toFixed(3)},${+y.toFixed(3)}`); }
+    log(call: string, x: number, y: number) { if (call === 'down') downs.push(`${(this.ab as unknown as { width: number }).width} ${fired.includes(`enter ${this.ab.label}`)}`); pointers.push(`${call} ${this.ab.label} ${+x.toFixed(3)},${+y.toFixed(3)}`); }
     pointerMove(x: number, y: number) { this.log('move', x, y); }
     pointerDown(x: number, y: number) { this.log('down', x, y); }
     pointerUp(x: number, y: number) { this.log('up', x, y); }
@@ -99,7 +101,7 @@ function fakeRive() {
   };
   // The canvas sits at (100, 50) in the viewport.
   const canvas = Object.assign(new EventTarget(), { width: 0, height: 0, style: {}, getBoundingClientRect: () => ({ left: 100, top: 50 }), setPointerCapture() {} });
-  return { rive, riv, canvas, draws, pointers, fired, deleted: () => deleted };
+  return { rive, riv, canvas, draws, pointers, downs, fired, deleted: () => deleted };
 }
 
 const metrics = { unitsPerEm: 1000, advances: {}, fallback: 500, styles: {} };
@@ -494,6 +496,19 @@ test('setKit mid-drag: the slider keeps the pointer through its new instance, pr
   }
 });
 
+test('setKit mid-drag: the pressed node enters at once and has its size before the pointer goes down, not after its stagger step', async () => {
+  const { core } = fakeCore();
+  const f = await setup({ core }, { ...interactive, tokens: { enterStagger: 500 } });
+  const nodes = [node('a', { x: 0, y: 40, w: 10, h: 10 }), node('b', { x: 0, y: 60, w: 10, h: 10 }), node('s', { x: 0, y: 0, w: 200, h: 30 }, { primitive: 'Slider', role: 'slider' })];
+  f.host.setScene({ width: 300, height: 100, nodes });
+  f.host.frame(2); // everything has entered
+  f.canvas.dispatchEvent(ptr('pointerdown', 50, 10));
+  f.fired.splice(0);
+  f.host.setKit(await loadKit(f.rive, { riv: f.riv({ ...interactive, name: 'new', tokens: { enterStagger: 500 } }), metrics }));
+  expect(f.downs.at(-1)).toBe('200 true'); // the new artboard: sized, entered
+  expect(f.fired).toEqual(['enter s']); // the others wait for their steps
+});
+
 const staggered = (n: number) => ({ width: 100, height: 400, nodes: Array.from({ length: n }, (_, i) => node(`n${i}`, { x: 0, y: i * 20, w: 10, h: 10 })) });
 
 test('enter is staggered in scene order: node k of a frame fires at min(k, 12) × enterStagger ms; until then it is not drawn', async () => {
@@ -575,21 +590,21 @@ test('viewport: the canvas is min(scene height, height); a height function is re
   expect(f.host.stats().scrollY).toBe(150);
 });
 
-test('Core focus moving to a node out of the viewport (Tab in the mirror) scrolls it to the middle; a visible one stays', async () => {
+test('Core focus moving to a node out of the viewport (Tab in the mirror) scrolls it to the middle; a clipped one scrolls just enough to show it whole', async () => {
   const { core } = fakeCore();
   const f = await setup({ core, height: 100 }, interactive);
   const b = (key: string, y: number) => node(key, { x: 0, y, w: 50, h: 20 }, { role: 'button' });
   f.host.setScene({ width: 100, height: 1000, nodes: [b('top', 90), b('low', 500)] });
   f.host.frame(0);
-  core.dispatch({ type: 'focus', key: 'top' }); // partly visible
+  core.dispatch({ type: 'focus', key: 'top' }); // clipped by the bottom edge: 90..110 in 0..100
   f.host.frame(0);
-  expect(f.host.stats().scrollY).toBe(0);
+  expect(f.host.stats().scrollY).toBe(10);
   core.dispatch({ type: 'focus', key: 'low' });
   f.host.frame(0);
   expect(f.host.stats().scrollY).toBe(460); // 500 + (20 - 100) / 2
   core.dispatch({ type: 'focus', key: 'top' });
   f.host.frame(0);
-  expect(f.host.stats().scrollY).toBe(50); // 90 - 40
+  expect(f.host.stats().scrollY).toBe(50); // 90 - 40: out of view, centred
 });
 
 test('loadKit: bytes that are not a .riv (the runtime gives null) throw', async () => {

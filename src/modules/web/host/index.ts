@@ -18,7 +18,7 @@ export interface HostOptions {
   dpr?: number;
   /** How long a node that left the scene plays `exit` before its instance is removed. Default 300. */
   exitMs?: number;
-  /** Most viewport height in CSS px (a function is read every frame); a taller scene scrolls by wheel and touch, a
+  /** At most this height in CSS px (a function is read every frame); a taller scene scrolls by wheel and touch, a
    *  shorter one gets a canvas its own height. Default: the scene height (no scroll). */
   height?: number | (() => number);
   /** Input (SPEC §6.2): pointer, slider drag and text entry go to `core.dispatch`; the VM `focused` and the hidden
@@ -319,8 +319,15 @@ export function createHost(
       flag(byKey(focus), 'focused', false);
       flag(byKey(fk), 'focused', true);
       focus = fk;
-      // Focus moved (Tab in the mirror) to a node out of the viewport: scroll it to the middle. A press is on a drawn node.
-      if (n && (n.rect.y + n.rect.h <= scrollY || n.rect.y >= scrollY + viewH)) scrollBy(n.rect.y + (n.rect.h - viewH) / 2 - scrollY);
+      // Focus moved (Tab in the mirror) to a node not fully in the viewport: a hidden one scrolls to the middle, a
+      // clipped one that fits scrolls just enough to show it whole. A press is on a drawn node.
+      if (n) {
+        const top = n.rect.y, bot = top + n.rect.h;
+        const hidden = bot <= scrollY || top >= scrollY + viewH;
+        if (hidden || n.rect.h > viewH) scrollBy(top + (n.rect.h - viewH) / 2 - scrollY);
+        else if (top < scrollY) scrollBy(top - scrollY);
+        else if (bot > scrollY + viewH) scrollBy(bot - viewH - scrollY);
+      }
     }
     if (n?.role !== 'input') text!.sync(null, null);
     else {
@@ -426,6 +433,11 @@ export function createHost(
       if (!press || !i) press = null;
       else {
         press.i = i;
+        // The pressed node enters at once (no stagger step) and gets its size before the pointer goes down.
+        if (i.enterAt !== null) { fire(i, 'enter'); i.enterAt = null; }
+        const { d } = placed(i, 0);
+        i.ab.width = d.w / dpr;
+        i.ab.height = d.h / dpr;
         const p = at(i, press.x, press.y);
         i.sm?.pointerDown(p.x, p.y, press.id);
         if (!i.listens) flag(i, 'pressed', true);
