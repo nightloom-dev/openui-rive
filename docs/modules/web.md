@@ -61,7 +61,7 @@ Draws Core scenes with Rive on one WebGL2 canvas (SPEC §6). Done: the host (`ho
   pointer, 16px font) binds to the Input that has Core's focus; `input` and `selectionchange` send
   `HostEvent.input` {value, caret}. While bound it owns value and caret (IME-safe): scenes that echo what it sent do
   not write it back; other text (Core's own change) does, except mid-composition. Unbound it is `hidden` (out of the
-  Tab order) and keeps its value. Leaving it for the page sends `blur`. Enter does nothing yet (openui_rive-771).
+  Tab order) and keeps its value. Leaving it for the page sends `blur`. Enter (no Shift, no IME) sends `submit`.
 
 ## DOM mirror
 
