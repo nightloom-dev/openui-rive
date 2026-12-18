@@ -91,7 +91,7 @@ describe('взаимодействие', () => {
     c.dispatch({ type: 'click', key: 'btn' });
     expect(c.state()).toMatchObject({ $x: 1 });
     c.dispatch({ type: 'click', key: 'share' });
-    expect(events).toEqual([{ action: 'CopyToClipboard', args: [{ text: 'link' }] }]);
+    expect(events).toEqual([{ action: 'CopyToClipboard', args: [{ text: 'link' }], event: expect.objectContaining({ type: 'CopyToClipboard', params: { text: 'link' } }) }]);
     events.length = 0;
     c.dispatch({ type: 'click', key: 'act' });
     expect(events.map((e) => (e as { action: string }).action)).toEqual(['ToAssistant']); // оба заданы: только action, ровно одно событие

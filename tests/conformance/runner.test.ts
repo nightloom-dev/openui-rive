@@ -8,6 +8,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import type { LibrarySpec } from '../../src/modules/core/runtime';
 import { createHarness } from './canonical';
 import { buildReport, discover, judge, structureProblems } from './discover';
+import { writeReport } from './report';
 
 // OPENUI_FIXTURES — другая копия фикстур (как в эталоне; для проверки раннера на копии).
 const FIXTURES = path.resolve(process.env.OPENUI_FIXTURES ?? path.join(__dirname, 'fixtures/1.0'));
@@ -58,6 +59,6 @@ describe('OpenUI conformance L1', () => {
     if (!process.env.REPORT || process.env.OPENUI_FIXTURES) return;
     // Частичный прогон (-t, фильтр) не должен перезаписать отчёт ложным итогом.
     if (ran.size < found.cases.length) throw new Error(`REPORT: запущено ${ran.size} из ${found.cases.length} кейсов, report.json не тронут`);
-    fs.writeFileSync(REPORT, JSON.stringify(buildReport(found, passed, KNOWN_FAILURES), null, 2) + '\n');
+    writeReport(REPORT, buildReport(found, passed, KNOWN_FAILURES));
   });
 });

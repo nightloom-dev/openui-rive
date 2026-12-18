@@ -54,6 +54,8 @@
 - События: `VNode.on` → раскладка собирает `Map<key, Handlers>` → `Core.dispatch` вызывает обработчик по ключу.
 - `submit` (ADR-0007): `Form` кладёт в `ctx.submit` (через `within`) клик первой кнопки с действием (`firstClick` в render.ts); однострочный `Input` ставит его в `on.submit`, TextArea — нет. Нет обработчика — событие игнорируется.
 - Один `dispatch` — одно `onChange` в конце. `focus` запоминает только ключ из текущей сцены; `layout` сбрасывает `focusedKey()`, если узла в сцене больше нет.
+- `onHostAction` отдаёт `{action, args, event}`: `event` — событие рантайма как есть (ADR-0007); объект рантайма только для чтения (`formState` — живые данные стора, подписчик его не меняет). Поле формы пишется как
+  `{value, componentType}`, `componentType` — `typeName` в нижнем регистре (`Input` → `input`; для остальных видов эталона нет).
 
 ## Зависит от
 

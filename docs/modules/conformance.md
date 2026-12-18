@@ -19,8 +19,10 @@
 
 core (тесты склеивают модули, ADR-0003). L1 (`runner.test.ts`, `canonical.ts`) идёт не через `Core`, а через
 `createRuntime`/`makeLibrary`/`LibrarySpec` из `src/modules/core/runtime` плюс `lang-core` напрямую (`evaluate`,
-`jsonToOpenUI`, `mergeStatements`, `validate`) — это «отладочный снимок для L1» из SPEC §4.1. L2 и `focus.test.ts`
-через `core.dispatch` ещё нет (0et.4): отчёт пока только считает кейсы с `interactions.json`.
+`jsonToOpenUI`, `mergeStatements`, `validate`) — это «отладочный снимок для L1» из SPEC §4.1. L2 (`interactions.test.ts`) и `focus.test.ts` идут через настоящий `Core` (`createCore`, `dispatch`, `onHostAction`).
+L2: `click`/`type` — `dispatch`, `tool` — ответ инструмента; `events` сверяются по `event` из `onHostAction` (перечисленные
+ключи, отсутствующий formName равен null), `state` — по ключам `core.state()`, `toolCalls` — по журналу вызовов (подряд идущие
+одинаковые — один). Отчёт: ключ `l2` в `report.json`; `report.ts` сливает L1 и L2 под блокировкой.
 
 Фикстуры `tests/conformance/fixtures/1.0/` — копия `thesysdev/openui` на зафиксированном коммите
 (`tests/conformance/fixtures/SOURCE.md`, R-8).
