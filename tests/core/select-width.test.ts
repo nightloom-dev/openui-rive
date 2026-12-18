@@ -1,0 +1,102 @@
+// Select in a non-wrapping row sizes to fit its widest label (value, items, placeholder) plus artboard padding; wrapping rows divide width via wrap layout.
+import fs from 'node:fs';
+import path from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { sceneProblems, type Scene } from '../../src/contracts/index';
+import { createCore } from '../../src/index';
+import { createMeasure } from '../../src/modules/web/kit';
+import { cut, streamCheck } from './ac4';
+
+const root = path.resolve(import.meta.dirname, '../..');
+// kit space and focus.gap (kits/kitgen/themes.ts): horizontal chrome per side = space + gap, plus 12 px chevron
+const KITS = { atelier: [8, 4], blueprint: [10, 4], hardware: [8, 5] } as const;
+const kitOf = (name: keyof typeof KITS) => ({
+  tokens: { space: KITS[name][0], radius: 4, textScale: 1, springStiffness: 100, springDamping: 20, enterStagger: 30 },
+  measure: createMeasure(JSON.parse(fs.readFileSync(path.join(root, `kits/${name}.metrics.json`), 'utf8'))),
+});
+const chrome = (name: keyof typeof KITS) => 2 * (KITS[name][0] + KITS[name][1]) + 12;
+const LABELS = ['Base', 'Conservative', 'Aggressive', 'Choose scenario'];
+// the layout guard keeps the frozen Sonnet program (Select in a row with two sliders); the new Opus recording is streamed below
+const q4Row = fs.readFileSync(path.join(root, 'tests/core/fixtures/q4-revenue-sonnet.oui'), 'utf8');
+const q4 = fs.readFileSync(path.join(root, 'playground/streams/q4-revenue.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l).chunk as string);
+
+const ITEMS = 'SelectItem("conservative", "Conservative"), SelectItem("base", "Base"), SelectItem("aggressive", "Aggressive")';
+const row = `root = Stack([Stack([TextContent("Price", "small-heavy"), Slider("price", "discrete", -10, 20, 1, [0], null, null, $price)], "column", "s"), Stack([TextContent("Growth", "small-heavy"), Slider("growth", "discrete", 0, 25, 1, [5], null, null, $growth)], "column", "s"), Stack([TextContent("Scenario", "small-heavy"), Select("scenario", [${ITEMS}], "Choose scenario", null, $scenario)], "column", "s")], "row", "l")`;
+
+const outside = (s: Scene, w: number) => [...sceneProblems(s), ...s.nodes.flatMap((n) => n.primitive && (n.rect.x < -0.5 || n.rect.x + n.rect.w > w + 0.5 || n.rect.w <= 0 ? [`${n.key} @${w}`] : []))];
+const select = (s: Scene) => s.nodes.find((n) => n.primitive === 'Select')!;
+const open = (program: string, kit: keyof typeof KITS) => { const c = createCore(); c.setKit(kitOf(kit)); c.reset(program); return c; };
+
+describe('Select: label-driven width', () => {
+  for (const kit of Object.keys(KITS) as (keyof typeof KITS)[]) {
+    const need = Math.max(...LABELS.map((t) => kitOf(kit).measure('Select', t, Infinity).w)) + chrome(kit);
+    for (const w of [375, 720, 1280]) {
+      it(`${kit} @${w}: row with two Sliders keeps label unbroken within scene bounds`, () => {
+        const c = open(row, kit);
+        expect(c.errors()).toEqual([]);
+        const s = c.layout(w);
+        expect(select(s).rect.w).toBeGreaterThanOrEqual(need + 1);
+        expect(outside(s, w)).toEqual([]);
+      });
+      it(`${kit} @${w}: selecting a long item keeps width constant and label unbroken`, () => {
+        const c = open(row, kit);
+        const before = select(c.layout(w)).rect.w;
+        c.dispatch({ type: 'click', key: select(c.layout(w)).key });
+        c.dispatch({ type: 'click', key: c.layout(w).nodes.find((n) => n.label === 'Conservative')!.key });
+        const s = c.layout(w);
+        expect(select(s).props.label).toBe('Conservative');
+        expect(select(s).rect.w).toBe(before);
+        expect(select(s).rect.w).toBeGreaterThanOrEqual(need + 1);
+        expect(outside(s, w)).toEqual([]);
+      });
+    }
+  }
+
+  it('q4-revenue: replay Select fits its label and row stays within bounds at 375+', () => {
+    for (const kit of Object.keys(KITS) as (keyof typeof KITS)[]) for (const w of [375, 720, 1280]) {
+      const c = open(q4Row, kit);
+      const s = c.layout(w);
+      expect(select(s).rect.w, `${kit} @${w}`).toBeGreaterThanOrEqual(Math.max(...LABELS.map((t) => kitOf(kit).measure('Select', t, Infinity).w)) + chrome(kit) + 1);
+      expect(outside(s, w), `${kit} @${w}`).toEqual([]);
+    }
+  });
+
+  it('in a column, Select stretches to full width as before', () => {
+    const c = createCore();
+    c.reset(`root = Stack([Select("s", [${ITEMS}], "Choose")])`);
+    const s = c.layout(400);
+    expect(select(s).rect.w).toBe(400);
+  });
+
+  it('Select with no items or label does not crash: no measuring children, full column width', () => {
+    const c = createCore();
+    c.reset('root = Stack([Select("s", [])])');
+    expect(c.errors()).toEqual([]);
+    expect(select(c.layout(300)).rect.w).toBe(300);
+    expect(c.layout(300).nodes.map((n) => n.key).filter((k) => /\/w\d/.test(k))).toEqual([]);
+  });
+
+  for (const kit of Object.keys(KITS) as (keyof typeof KITS)[]) {
+    it(`${kit}: short placeholder, long items — width stays constant across selection and fits every label`, () => {
+      const items = 'SelectItem("w", "Wombat"), SelectItem("l", "Lillies"), SelectItem("b", "Base"), SelectItem("c", "Conservative"), SelectItem("n", "iiiiiiiiiiiiiiiiiiii"), SelectItem("m", "WWWWWWWWW")';
+      const c = open(`$scenario = "b"\nroot = Stack([Stack([TextContent("Scenario"), Select("scenario", [${items}], "Pick", null, $scenario)], "column", "s"), Stack([TextContent("x")], "column")], "row", "l")`, kit);
+      const m = kitOf(kit).measure;
+      const s0 = select(c.layout(720));
+      expect(s0.props.label).toBe('Base');
+      for (const t of ['Wombat', 'Lillies', 'Conservative', 'Pick', 'WWWWWWWWW']) expect(s0.rect.w, t).toBeGreaterThanOrEqual(m('Select', t, Infinity).w + chrome(kit) + 1);
+      c.dispatch({ type: 'click', key: s0.key });
+      c.dispatch({ type: 'click', key: c.layout(720).nodes.find((n) => n.label === 'Conservative')!.key });
+      const s1 = select(c.layout(720));
+      expect(s1.props.label).toBe('Conservative');
+      expect(s1.rect.w).toBe(s0.rect.w);
+    });
+  }
+
+  it('char-by-char stream of q4-revenue has 0 stability violations', () => {
+    const program = q4.join('');
+    for (const ghosts of [true, false]) {
+    const r = streamCheck(program, cut(program, 1), { width: 375, ghosts });
+    expect(r.viol, `ghosts ${ghosts}`).toEqual([]);
+    }
+  }, 120_000);
+});
