@@ -15,7 +15,7 @@ type Call = { params: { properties?: Dict } };
 export type Canonical = Dict & { tree: ElementNode | null };
 
 /** Реализации функций library.json — их даёт раннер. Позиционные args, порядок — по schema.functions. */
-const FUNCTIONS = { Upper: (text: unknown) => String(text ?? '').toUpperCase() };
+export const FUNCTIONS = { Upper: (text: unknown) => String(text ?? '').toUpperCase() };
 
 export function createHarness(spec: LibrarySpec) {
   const library: Library = makeLibrary(spec, FUNCTIONS);
@@ -149,5 +149,5 @@ export function createHarness(spec: LibrarySpec) {
     return [...diff(expected, c), ...roundtrip(c, '')];
   }
 
-  return { check };
+  return { check, same };
 }

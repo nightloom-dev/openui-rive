@@ -101,7 +101,7 @@ describe('createCore', () => {
     c.onHostAction(custom);
     click(c, 'Copy');
     click(c, 'One'); // действия нет — ничего не шлём
-    expect(custom.mock.calls).toEqual([[{ action: 'CopyToClipboard', args: [{ text: 'hello' }] }]]);
+    expect(custom.mock.calls).toEqual([[{ action: 'CopyToClipboard', args: [{ text: 'hello' }], event: expect.objectContaining({ type: 'CopyToClipboard', params: { text: 'hello' }, humanFriendlyMessage: '' }) }]]);
 
     const d = createCore();
     d.reset(T1 + 'docs = Button("Docs", @OpenUrl("https://example.com"))\nmore = Stack([docs, Button("Plain")])\n');
@@ -118,12 +118,12 @@ describe('createCore', () => {
     expect(after).not.toBe(before);
     expect(JSON.stringify(after)).not.toEqual(JSON.stringify(before));
     click(d, 'Save');
-    expect(host.mock.calls).toEqual([[{ action: 'ToAssistant', args: ['Save order', undefined] }]]);
+    expect(host.mock.calls).toEqual([[{ action: 'ToAssistant', args: ['Save order', undefined], event: expect.objectContaining({ type: 'continue_conversation', humanFriendlyMessage: 'Save order' }) }]]);
     const o = createCore();
     o.reset('root = Stack([Button("Docs", @OpenUrl("https://example.com"))])\n');
     o.onHostAction(host);
     click(o, 'Docs');
-    expect(host).toHaveBeenLastCalledWith({ action: 'OpenUrl', args: ['https://example.com'] });
+    expect(host).toHaveBeenLastCalledWith({ action: 'OpenUrl', args: ['https://example.com'], event: expect.objectContaining({ type: 'open_url', params: { url: 'https://example.com' }, humanFriendlyMessage: '' }) });
   });
 
   it('setKit меняет rect; layout без изменений отдаёт тот же объект; onChange синхронный', () => {

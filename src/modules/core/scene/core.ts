@@ -16,16 +16,18 @@ const safe = <A extends unknown[]>(cbs: Set<(...a: A) => void>, ...args: A) => {
   }
 };
 
-const toHost = (e: ActionEvent): { action: string; args: unknown[] } =>
-  e.type === 'continue_conversation' ? { action: 'ToAssistant', args: [e.humanFriendlyMessage, e.params.context] }
+const toHost = (e: ActionEvent): { action: string; args: unknown[]; event: ActionEvent } => ({
+  ...(e.type === 'continue_conversation' ? { action: 'ToAssistant', args: [e.humanFriendlyMessage, e.params.context] }
   : e.type === 'open_url' ? { action: 'OpenUrl', args: [e.params.url] }
-  : { action: e.type, args: [e.params] };
+  : { action: e.type, args: [e.params] }),
+  event: e,
+});
 
 export const createCore: CreateCore = (opts = {}) => {
   const library = (opts.library ?? spec) as LibrarySpec;
   const components = registryFor(library);
   const changeCbs = new Set<() => void>();
-  const hostCbs = new Set<(a: { action: string; args: unknown[] }) => void>();
+  const hostCbs = new Set<(a: { action: string; args: unknown[]; event: ActionEvent }) => void>();
   const locals = new Map<string, unknown>();
   let actionErrors: CoreError[] = [];
   let rt: Runtime;
@@ -84,7 +86,7 @@ export const createCore: CreateCore = (opts = {}) => {
       },
       field: (el, name, valueProp = 'value') => {
         const f = resolveStateField(name, el.props[valueProp], view.store, view.evaluationContext,
-          (n) => view.getFieldValue(formName, n), (n, v) => view.setFieldValue(formName, el.typeName, n, v));
+          (n) => view.getFieldValue(formName, n), (n, v) => view.setFieldValue(formName, el.typeName.toLowerCase(), n, v));
         return { get value() { return f.value; }, set: f.setValue };
       },
       local: <T,>(el: El, name: string, initial: T) => {

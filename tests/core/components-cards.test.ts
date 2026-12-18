@@ -263,8 +263,8 @@ describe('через настоящий Core', () => {
     expect(buttons.map((x) => x.label)).toEqual(['Alpha', 'Beta']);
     for (const b of buttons) c.dispatch({ type: 'click', key: b.key });
     expect(host.mock.calls).toEqual([
-      [{ action: 'ToAssistant', args: ['picked', 'Selected item: {"itemIndex":0,"itemId":"id-a","itemTitle":"Alpha"}'] }],
-      [{ action: 'ToAssistant', args: ['picked', 'Selected item: {"itemIndex":1,"itemId":"id-b","itemTitle":"Beta"}'] }],
+      [{ action: 'ToAssistant', args: ['picked', 'Selected item: {"itemIndex":0,"itemId":"id-a","itemTitle":"Alpha"}'], event: expect.objectContaining({ type: 'continue_conversation', humanFriendlyMessage: 'picked' }) }],
+      [{ action: 'ToAssistant', args: ['picked', 'Selected item: {"itemIndex":1,"itemId":"id-b","itemTitle":"Beta"}'], event: expect.objectContaining({ type: 'continue_conversation', humanFriendlyMessage: 'picked' }) }],
     ]);
   });
   it('существующий context сохраняется и дополняется; не ToAssistant (@OpenUrl, @Set) не меняется', () => {
@@ -280,8 +280,8 @@ describe('через настоящий Core', () => {
     c.dispatch({ type: 'click', key: nodes[3]!.key });
     c.dispatch({ type: 'click', key: nodes[4]!.key });
     expect(host.mock.calls).toEqual([
-      [{ action: 'ToAssistant', args: ['m', 'ctx\nSelected item: {"itemIndex":1,"itemId":"id-b","itemTitle":"Beta"}'] }],
-      [{ action: 'OpenUrl', args: ['https://e.x'] }],
+      [{ action: 'ToAssistant', args: ['m', 'ctx\nSelected item: {"itemIndex":1,"itemId":"id-b","itemTitle":"Beta"}'], event: expect.objectContaining({ type: 'continue_conversation' }) }],
+      [{ action: 'OpenUrl', args: ['https://e.x'], event: expect.objectContaining({ type: 'open_url', params: { url: 'https://e.x' } }) }],
     ]);
     expect(c.state().$x).toBe(5);
   });

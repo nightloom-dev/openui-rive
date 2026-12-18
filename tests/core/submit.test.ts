@@ -86,7 +86,7 @@ describe('submit', () => {
     expect(run(set, submit, {}, '').c.state()).toMatchObject({ $x: 5 });
     const url = 'root = Form("f", Buttons([Button("Go", @OpenUrl("https://x.y"))]), [Input("e", "em", "text")])\n';
     expect(run(url, submit, {}, '').got).toEqual(run(url, clickOf('Go'), {}, '').got);
-    expect(run(url, submit, {}, '').got).toEqual([{ action: 'OpenUrl', args: ['https://x.y'] }]);
+    expect(run(url, submit, {}, '').got).toEqual([{ action: 'OpenUrl', args: ['https://x.y'], event: expect.objectContaining({ type: 'open_url', params: { url: 'https://x.y' } }) }]);
     const tool = vi.fn(async () => ({ ok: 1 }));
     const mut = 'm = Mutation("save", {})\nroot = Form("f", Buttons([Button("Go", @Run(m))]), [Input("e", "em", "text")])\n';
     run(mut, submit, { tools: { save: tool } }, '');

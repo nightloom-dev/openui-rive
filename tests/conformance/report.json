@@ -35,6 +35,22 @@
   },
   "failed": [],
   "knownFailures": {},
+  "l2": {
+    "areas": {
+      "actions": {
+        "passed": 9,
+        "total": 9
+      },
+      "state": {
+        "passed": 3,
+        "total": 3
+      }
+    },
+    "failed": [],
+    "knownFailures": {},
+    "passed": 12,
+    "total": 12
+  },
   "l2WithInteractions": 12,
   "passed": 59,
   "skipped": [],
