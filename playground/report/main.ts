@@ -1,0 +1,23 @@
+// Report page (AC-22): tests/conformance/report.json imported statically, so the page cannot differ from the file.
+import report from '../../tests/conformance/report.json';
+import { summarize, tally, type Report } from './summary';
+
+const sum = summarize(report as Report);
+const q = (id: string) => document.querySelector<HTMLElement>(`[data-testid="${id}"]`)!;
+const ok = (t: { pass: number; total: number; clean?: boolean } | null) => (t && t.pass === t.total && t.clean !== false ? 'ok' : 'bad');
+
+for (const [id, label, t] of [['l1', 'L1', sum.l1], ['l2', 'L2', sum.l2]] as const) {
+  q(id).textContent = tally(label, t);
+  q(id).className = ok(t);
+}
+const cell = (text: string, className = '') => Object.assign(document.createElement('td'), { textContent: text, className });
+for (const [id, rows] of [['groups', sum.groups], ['l2-groups', sum.l2Groups]] as const) {
+  q(id).querySelector('tbody')!.replaceChildren(...rows.map((g) => {
+    const tr = document.createElement('tr');
+    tr.append(cell(g.name), cell(`${g.pass}/${g.total}`, ok(g)));
+    return tr;
+  }));
+}
+q('notes').textContent = sum.notes.length ? `${sum.notes.length} skipped: ${sum.notes.join('; ')}` : '';
+q('failed').replaceChildren(...(sum.failed.length ? sum.failed : ['none']).map((id) => Object.assign(document.createElement('li'), { textContent: id })));
+document.body.dataset.ready = '1';
