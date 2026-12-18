@@ -1,5 +1,5 @@
 import type { ComponentFn, El, Handlers, Ctx, VNode, VStyle } from '../types';
-import { Input } from './forms';
+import { fieldBox, Input } from './forms';
 import { asArray, column, isEl, obj, keysOf, look, str, textLeaf } from './render';
 
 /** Число из пропса или поля: конечное число или числовая строка, иначе запасное. */
@@ -23,7 +23,7 @@ export const Slider: ComponentFn = (el, ctx) => {
   const value = num(first(f.value), num(first(el.props.defaultValue), min));
   const label = str(el.props.label);
   return {
-    id: '', primitive: 'Slider', role: 'slider', label: label || name, style: { h: 4 },
+    id: '', primitive: 'Slider', role: 'slider', label: label || name, style: fieldBox(4),
     props: { value: span ? clamp01((value - min) / span) : 0, label },
     on: name ? { change: (v) => {
       if (typeof v !== 'number' || !Number.isFinite(v)) return;
@@ -120,7 +120,7 @@ const asInput = (el: El, ctx: Ctx, patch: (n: VNode) => VNode, props: Record<str
 
 export const TextArea: ComponentFn = (el, ctx) => {
   const h = Math.max(num(el.props.rows, 3) * 3, 9);
-  return asInput(el, ctx, (n) => ({ ...n, style: { h }, props: { ...n.props, multiline: true } }));
+  return asInput(el, ctx, (n) => ({ ...n, style: fieldBox(h), props: { ...n.props, multiline: true } }));
 };
 // ponytail: DatePicker — Input с ISO-датой (ГГГГ-ММ-ДД), без календаря; mode range ведёт себя как single (в спеке value: any, тип диапазона не задан); апгрейд: календарь из T3
 export const DatePicker: ComponentFn = (el, ctx) =>
