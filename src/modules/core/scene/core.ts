@@ -1,5 +1,5 @@
 // Склейка: текст -> runtime -> components -> layout -> Scene; dispatch, фокус, ошибки после end().
-import { mergeStatements, resolveStateField, type ActionEvent } from '@openuidev/lang-core';
+import { mergeStatements, resolveStateField, split, tokenize, type ActionEvent } from '@openuidev/lang-core';
 import type { RendererView } from '@openuidev/lang-core/runtime';
 import spec from '../../../../spec/openui-library.json';
 import type { Core, CoreError, CreateCore, Kit, Scene } from '../../../contracts/index.js';
@@ -31,6 +31,11 @@ export const createCore: CreateCore = (opts = {}) => {
   let rt: Runtime;
   let text = '';
   let patch = '';
+  let base = ''; // текст на начало патча
+  let lastPart = ''; // уже слитая часть патча
+  let armed = false; // после `=` в патче тело следующего statement ещё не началось
+  let seen = 0; // число statements патча на прошлом разборе
+  let applied = ''; // text после последнего merge патча
   let ended = false;
   let focused: string | null = null;
   let sticky = new Set<string>(); // имена призраков прошлого кадра: держатся, пока ссылка не отрисуется
@@ -113,15 +118,38 @@ export const createCore: CreateCore = (opts = {}) => {
     push: (chunk) => { text += chunk; changed(); },
     end: () => { ended = true; changed(); },
     reset: (program = '') => { start(program); ended = true; changed(); },
-    // ponytail: патч копится до done и сливается целиком; построчный merge во время стрима — N12
+    // SPEC §5.6. Всегда mergeStatements(base, часть патча), а не поверх уже слитого: итог не зависит от разбиения
+    // на чанки. Границы statements даёт сам язык: mergeStatements('', патч) снимает ограду, split(tokenize()) режет
+    // (скобки, строки, многострочный тернарный оператор). Сливаются все statements, кроме последнего: его граница
+    // предварительная, пока не начался следующий (или не пришёл done), поэтому слияние отстаёт на один statement.
+    // Push посреди патча дописывается в base; патч применяется к тексту на этот момент (ended не трогаем).
+    // ponytail: разбор всего патча, O(патч), на непробельные чанки между `=` и началом тела statement (весь патч одним statement или `=` в одном чанке с телом — на каждом чанке); merge от base — когда завершённая часть изменилась. Инкрементальный разбор, если патчи станут большими
     applyPatch: (chunk, done) => {
+      if (patch === '') { base = applied = text; lastPart = ''; armed = false; seen = 0; }
+      else if (text !== applied) { base += text.slice(applied.length); applied = text; }
       patch += chunk;
-      if (!done) return;
-      const merged = mergeStatements(text, patch);
+      let part = patch;
+      if (!done) {
+        // Завершённая часть растёт, когда у следующего statement появилось тело, то есть после его `=`: разбираем патч
+        // на каждом непробельном чанке от `=` (или ограды) до чанка без `=`, на котором число statements выросло.
+        // Взводит только непробельный чанк, поэтому `seen` на момент взвода всегда свежий.
+        const eq = /[=`]/.test(chunk);
+        if (eq) armed = true;
+        if (!armed || !/\S/.test(chunk)) return;
+        const clean = mergeStatements('', patch), stmts = split(tokenize(clean));
+        if (!eq && stmts.length > seen) armed = false;
+        seen = stmts.length;
+        part = stmts.length > 1 ? clean.slice(0, stmts[stmts.length - 1]!.start) : '';
+        if (!part || part === lastPart) return;
+        lastPart = part;
+      }
+      const merged = mergeStatements(base, part);
       // mergeStatements отдаёт текст без завершающего "\n": следующий push склеился бы со строкой
-      text = (text === '' || text.endsWith('\n')) && !merged.endsWith('\n') ? merged + '\n' : merged;
-      patch = '';
-      changed();
+      const next = (base === '' || base.endsWith('\n')) && !merged.endsWith('\n') ? merged + '\n' : merged;
+      const was = text;
+      text = applied = next;
+      if (done) patch = '';
+      if (done || next !== was) changed();
     },
     setKit: (k) => { kit = k; changed(); },
     layout,
