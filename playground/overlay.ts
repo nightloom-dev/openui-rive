@@ -15,14 +15,19 @@ export function createFps(window = 60) {
   };
 }
 
-/** Time of a kit swap: from calling `swap` until two frames after it settles (the new kit has been drawn). */
-export async function measureSwap(swap: () => unknown): Promise<number> {
+/**
+ * Time of a kit swap: `ms` from calling `swap` until two frames after it settles (the new kit has been drawn), `cpuMs`
+ * until it settles (its own work: load, re-create, layout). The frames are left out of `cpuMs`: headless software GL
+ * takes hundreds of ms per frame, seconds when the new layout resizes a tall canvas; e2e checks `cpuMs` (R-18).
+ */
+export async function measureSwap(swap: () => unknown): Promise<{ ms: number; cpuMs: number }> {
   const t = performance.now();
   await swap();
+  const cpuMs = performance.now() - t;
   const frame = () => new Promise<void>((r) => requestAnimationFrame(() => r()));
   await frame();
   await frame();
-  return performance.now() - t;
+  return { ms: performance.now() - t, cpuMs };
 }
 
 const fmt = (ms: number | null) => (ms === null ? '—' : `${ms.toFixed(1)} ms`);
@@ -34,7 +39,7 @@ export function createOverlay() {
   document.body.append(el);
   const fps = createFps();
   let nodes = 0;
-  let swapMs: number | null = null;
+  let swapped: { ms: number; cpuMs: number } | null = null;
   let streamAt: number | null = null; // first chunk of the current stream
   let pendingAt: number | null = null; // oldest Core change not yet handed to the renderer
   let ghostMs: number | null = null; // from the chunk that brought the ghost to its first frame (info only; -1 while armed)
@@ -45,7 +50,7 @@ export function createOverlay() {
 
   const render = () => {
     if (el.hidden) return;
-    el.textContent = `fps ${fps.fps().toFixed(0)}\nnodes ${nodes}\nkit swap ${fmt(swapMs)}\nfirst ghost ${fmt(ghostFromStartMs)} (${fmt(ghostMs !== null && ghostMs < 0 ? null : ghostMs)} from its chunk)`;
+    el.textContent = `fps ${fps.fps().toFixed(0)}\nnodes ${nodes}\nkit swap ${fmt(swapped?.ms ?? null)} (cpu ${fmt(swapped?.cpuMs ?? null)})\nfirst ghost ${fmt(ghostFromStartMs)} (${fmt(ghostMs !== null && ghostMs < 0 ? null : ghostMs)} from its chunk)`;
     el.dataset.ghostMs = ghostFromStartMs === null ? '' : String(ghostFromStartMs);
     el.dataset.ghostChunkMs = ghostMs === null || ghostMs < 0 ? '' : String(ghostMs);
     el.dataset.nodes = String(nodes);
@@ -69,7 +74,11 @@ export function createOverlay() {
       ghostMs = -1; // armed, so one frame is not counted twice
       requestAnimationFrame(() => { const t = performance.now(); ghostMs = t - t0; ghostFromStartMs = t - streamAt!; });
     },
-    /** Time a kit swap (U9 calls this around its swap). */
-    async swap(fn: () => unknown) { swapMs = await measureSwap(fn); return swapMs; },
+    /** Time a kit swap (the sandbox calls this around its swap); also in `data-swap-ms` and `data-swap-cpu-ms`. */
+    async swap(fn: () => unknown) {
+      swapped = await measureSwap(fn);
+      Object.assign(el.dataset, { swapMs: String(swapped.ms), swapCpuMs: String(swapped.cpuMs) });
+      return swapped;
+    },
   };
 }

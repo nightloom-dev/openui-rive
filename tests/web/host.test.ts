@@ -19,6 +19,8 @@ function fakeRive() {
   const draws: Draw[] = [];
   /** Pointer calls into state machines: `<call> <artboard label> <x>,<y>` in artboard px. */
   const pointers: string[] = [];
+  /** VM triggers fired: `<trigger> <artboard label>`. */
+  const fired: string[] = [];
   let deleted = 0;
   const state = { tx: 0, ty: 0, clip: null as number[] | null };
   const renderer = {
@@ -63,7 +65,7 @@ function fakeRive() {
           return {
             string: () => ({ set value(v: string) { ab.label = v; } }),
             boolean: (k: string) => ({ set value(v: boolean) { ab.flags[k] = v; } }),
-            trigger: () => ({ trigger() {} }),
+            trigger: (k: string) => ({ trigger: () => fired.push(`${k} ${ab.label}`) }),
             unref() {},
           };
         },
@@ -97,7 +99,7 @@ function fakeRive() {
   };
   // The canvas sits at (100, 50) in the viewport.
   const canvas = Object.assign(new EventTarget(), { width: 0, height: 0, style: {}, getBoundingClientRect: () => ({ left: 100, top: 50 }), setPointerCapture() {} });
-  return { rive, riv, canvas, draws, pointers, deleted: () => deleted };
+  return { rive, riv, canvas, draws, pointers, fired, deleted: () => deleted };
 }
 
 const metrics = { unitsPerEm: 1000, advances: {}, fallback: 500, styles: {} };
@@ -424,4 +426,67 @@ test('VM focused follows core.focusedKey(); hover and pressed come from SM liste
     host.setScene({ width: 100, height: 100, nodes: [a, b, node('c', { x: 50, y: 0, w: 10, h: 10 }, { role: 'button' })] });
     expect(flags()).toMatchObject({ a: { focused: false }, c: { focused: true } });
   }
+});
+
+test('setKit: every node of the scene is re-created from the new kit (props, Core focus, enter); no instance of the old kit is left', async () => {
+  const { core } = fakeCore();
+  const f = await setup({ core }, { name: 'old', artboards: ['Button'] }); // its Button VM has no `focused`: the new one has
+  const a = node('a', { x: 0, y: 0, w: 100, h: 40 }, { role: 'button' });
+  const t = node('t', { x: 0, y: 50, w: 100, h: 20 }, { primitive: 'Tag' }); // the old kit has no Tag, no Fallback
+  f.host.setScene({ width: 300, height: 100, nodes: [a, t, node('gone', { x: 200, y: 0, w: 10, h: 10 })] });
+  f.host.setScene({ width: 300, height: 100, nodes: [a, t] }); // `gone` plays exit
+  core.dispatch({ type: 'focus', key: 'a' });
+  f.host.frame(0);
+  expect(f.host.stats()).toMatchObject({ instances: 1, exiting: 1, created: 2 });
+  const next = await loadKit(f.rive, { riv: f.riv({ name: 'new', artboards: ['Button', 'Tag'], sm: 'listeners' }), metrics });
+  const deleted = f.deleted();
+  f.fired.splice(0);
+  f.host.setKit(next);
+  expect(f.deleted() - deleted).toBe(2); // a, and gone mid-exit
+  expect(f.fired).toEqual(['enter a', 'enter t']);
+  f.host.frame(0);
+  expect(f.draws.map((d) => [d.from, d.label, d.flags.focused])).toEqual([['new/Button', 'a', true], ['new/Tag', 't', undefined]]);
+  expect(f.host.stats()).toMatchObject({ instances: 2, exiting: 0, created: 4 });
+  f.host.setScene({ width: 300, height: 100, nodes: [a, t] }); // the same scene again: nothing re-created
+  expect(f.host.stats().created).toBe(4);
+});
+
+test('setKit keeps each drawn rect, its spring velocity and the scroll; the spring takes the new kit\'s tokens', async () => {
+  const run = async (tokens?: Partial<KitTokens>) => {
+    const f = await setup({ height: 100 }, { name: 'old', artboards: ['Button'], tokens: { springStiffness: 170, springDamping: 26 } });
+    const at = (x: number): Scene => ({ width: 400, height: 200, nodes: [node('a', { x, y: 50, w: 40, h: 20 })] });
+    f.host.setScene(at(0));
+    f.host.frame(0);
+    f.canvas.dispatchEvent(wheel(30));
+    f.host.setScene(at(300));
+    for (let i = 0; i < 5; i++) f.host.frame(1 / 60); // mid-glide
+    if (tokens) f.host.setKit(await loadKit(f.rive, { riv: f.riv({ name: 'new', artboards: ['Button'], tokens }), metrics }));
+    return Array.from({ length: 10 }, () => (f.host.frame(1 / 60), [f.draws[0]!.from, f.draws[0]!.tx, f.draws[0]!.ty] as const));
+  };
+  const kept = await run();
+  const same = await run({ springStiffness: 170, springDamping: 26 });
+  expect(same.map(([from]) => from)).toEqual(Array(10).fill('new/Button'));
+  expect(same.map(([, x, y]) => [x, y])).toEqual(kept.map(([, x, y]) => [x, y])); // y 50 - 30 scrolled
+  expect(kept[0]![1]).toBeGreaterThan(0);
+  expect(kept[0]![1]).toBeLessThan(300);
+  const stiff = await run({ springStiffness: 600, springDamping: 49 });
+  expect(stiff[4]![1]).toBeGreaterThan(kept[4]![1] + 10);
+});
+
+test('setKit mid-drag: the slider keeps the pointer through its new instance', async () => {
+  const { events, core } = fakeCore();
+  const f = await setup({ core }, interactive);
+  f.host.setScene({ width: 300, height: 100, nodes: [node('s', { x: 0, y: 0, w: 200, h: 30 }, { primitive: 'Slider', role: 'slider' })] });
+  f.host.frame(0);
+  f.canvas.dispatchEvent(ptr('pointerdown', 50, 10));
+  f.host.setKit(await loadKit(f.rive, { riv: f.riv({ ...interactive, name: 'new' }), metrics }));
+  f.canvas.dispatchEvent(ptr('pointermove', 150, 10));
+  f.canvas.dispatchEvent(ptr('pointerup', 150, 10));
+  expect(events).toEqual([{ type: 'focus', key: 's' }, { type: 'change', key: 's', value: 0.25 }, { type: 'change', key: 's', value: 0.75 }]);
+  expect(f.pointers.slice(-2)).toEqual(['move s 150,10', 'up s 150,10']);
+});
+
+test('loadKit: bytes that are not a .riv (the runtime gives null) throw', async () => {
+  const f = fakeRive();
+  await expect(loadKit(f.rive, { riv: f.riv({ name: 'base', artboards: ['Button'] }), metrics }, { riv: new Uint8Array(3) })).rejects.toThrow('not a .riv');
 });

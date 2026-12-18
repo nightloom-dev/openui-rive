@@ -12,6 +12,8 @@ export interface KitSource { riv: Uint8Array; metrics?: KitMetrics }
 export interface LoadedKit {
   kit: Kit;
   files: { base: File; active: File | null };
+  /** Artboard names in each file (a user kit may carry names KIT.md does not know: they are never drawn). */
+  artboards: { base: ReadonlySet<string>; active: ReadonlySet<string> };
   /** Where a primitive is drawn from, or null: skip the node. */
   resolve(primitive: Primitive): (Pick & { file: File }) | null;
   /** Releases both files; call after the host is destroyed. */
@@ -47,14 +49,21 @@ function readTokens(...files: (File | null)[]): KitTokens {
   return out;
 }
 
-/** A user kit may carry unknown artboards and lack primitives: both are fine (nothing here throws on them). */
+// The runtime resolves null for bytes that are not a .riv (and logs "Bad header").
+async function open(rive: RiveCanvas, riv: Uint8Array): Promise<File> {
+  const file = (await rive.load(riv)) as File | null;
+  if (!file) throw new Error('not a .riv file');
+  return file;
+}
+
+/** A user kit may carry unknown artboards and lack primitives: both are fine. Bytes that are not a .riv throw. */
 export async function loadKit(rive: RiveCanvas, base: KitSource, active?: KitSource): Promise<LoadedKit> {
   const metrics = active?.metrics ?? base.metrics;
   if (!metrics) throw new Error('kit loader: metrics.json is required for measure');
-  const baseFile = await rive.load(base.riv);
+  const baseFile = await open(rive, base.riv);
   let activeFile: File | null = null;
   try {
-    activeFile = active ? await rive.load(active.riv) : null;
+    activeFile = active ? await open(rive, active.riv) : null;
   } catch (e) {
     baseFile.unref();
     throw e;
@@ -63,6 +72,7 @@ export async function loadKit(rive: RiveCanvas, base: KitSource, active?: KitSou
   return {
     kit: { tokens: readTokens(activeFile, baseFile), measure: createMeasure(metrics) },
     files: { base: baseFile, active: activeFile },
+    artboards: names,
     resolve(primitive) {
       const p = pickArtboard(primitive, names.active, names.base);
       return p && { ...p, file: p.source === 'active' ? activeFile! : baseFile };
