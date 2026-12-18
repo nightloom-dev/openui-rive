@@ -12,7 +12,10 @@
 
 ## Публичный API
 
-`drawScene(ctx, scene)` из `src/modules/debug/index.ts`.
+`drawScene(ctx, scene)` из `src/modules/debug/index.ts`. В `src/index.ts` (пакет) не входит.
+
+Потребителей в коде пока нет: песочница рисует своим `playground/render2d.ts` (с hit-test и темами). Замена его
+на `drawScene` — l9z.16 (unwinned); `playground/` — склейка и может импортировать `src/modules/debug` напрямую.
 
 ## Зависит от
 

@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
+import { SCENARIOS } from '../src/modules/llm/scenario-list';
 
-// AC-20: sandbox works without a key. Runs real Core on OpenUI Lang replays; the temporary Canvas2D renderer stands in for the Rive host.
+// AC-20: sandbox works without a key. Runs real Core on OpenUI Lang replays (recorded streams and fixtures).
 const duration = (page: import('@playwright/test').Page) =>
   page.getByTestId('duration').innerText().then(Number);
 
@@ -47,12 +48,12 @@ test('AC-20: no requests to LLM providers', async ({ page }) => {
   page.on('request', (r) => { if (!r.url().startsWith('http://localhost')) external.push(r.url()); });
   await page.goto('/');
   await page.getByTestId('play-button').click();
-  await expect(page.getByTestId('source')).toHaveAttribute('data-ended', '1');
+  // the default replay is the recorded q4-revenue: 7.3 s at x1
+  await expect(page.getByTestId('source')).toHaveAttribute('data-ended', '1', { timeout: 15_000 });
   expect(external).toEqual([]);
 });
 
-test.fixme('AC-20: strict drops ghosts from the first frame', async ({ page }) => {
-  // Ghost not yet in Core, l9z.14
+test('AC-20: strict drops ghosts from the first frame', async ({ page }) => {
   const firstFrameNodes = async (strict: boolean) => {
     await page.goto('/');
     await page.getByTestId('replay-select').selectOption('stream-ghosts');
@@ -60,12 +61,26 @@ test.fixme('AC-20: strict drops ghosts from the first frame', async ({ page }) =
     await page.getByTestId('strict-toggle').setChecked(strict);
     await page.getByTestId('play-button').click();
     await expect(page.getByTestId('source')).not.toBeEmpty();
-    return Number(await page.getByTestId('node-count').innerText());
+    // Core's scene right after the first chunk (the next chunk is 800 ms away), not the drawn frame
+    return page.evaluate(() => window.sandbox.then((x) => x.core()!.layout(720).nodes.length));
   };
   const loose = await firstFrameNodes(false);
   expect(await firstFrameNodes(true)).toBeLessThan(loose);
 });
 
-test.fixme('AC-20: exactly 8 recorded replays', async () => {
-  // Waits for recorded streams (playground/streams); v0 ships 5 fixture-based replays.
+test('AC-20: exactly 8 recorded replays (probe is extra), fixtures after them', async ({ page }) => {
+  await page.goto('/');
+  const options = await page.getByTestId('replay-select').locator('option').allTextContents();
+  const recorded = SCENARIOS.map((s) => s.name);
+  expect(options.filter((o) => recorded.includes(o))).toHaveLength(8);
+  expect(options.slice(0, 9).sort()).toEqual([...recorded, 'probe'].sort());
+  expect(options[0]).toBe('q4-revenue');
+});
+
+test('AC-20: nodes-300 draws 300 items', async ({ page }) => {
+  await page.goto('/');
+  await page.getByTestId('replay-select').selectOption('nodes-300');
+  await page.getByTestId('play-button').click();
+  await expect(page.getByTestId('source')).toHaveAttribute('data-ended', '1');
+  await expect.poll(async () => Number(await page.getByTestId('node-count').innerText())).toBeGreaterThanOrEqual(300);
 });

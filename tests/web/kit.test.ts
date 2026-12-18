@@ -1,0 +1,54 @@
+import { readFileSync } from 'node:fs';
+import { expect, test } from 'vitest';
+import { createMeasure, imageReady, pickArtboard, type KitMetrics } from '../../src/modules/web/kit';
+
+const metrics = JSON.parse(readFileSync('playground/probe/gen/button.metrics.json', 'utf8')) as KitMetrics;
+const measure = createMeasure(metrics);
+
+test('artboard choice: active, then base, then Fallback, else skip', () => {
+  const active = new Set(['Button']);
+  const base = new Set(['Button', 'Text', 'Fallback']);
+  expect(pickArtboard('Button', active, base)).toEqual({ source: 'active', artboard: 'Button' });
+  expect(pickArtboard('Text', active, base)).toEqual({ source: 'base', artboard: 'Text' });
+  expect(pickArtboard('Tag', active, base)).toEqual({ source: 'base', artboard: 'Fallback' });
+  expect(pickArtboard('Tag', new Set(['Fallback']), new Set())).toEqual({ source: 'active', artboard: 'Fallback' });
+  expect(pickArtboard('Tag', active, new Set(['Text']))).toBeNull();
+  // Fallback order: active before base; a primitive in base beats Fallback in active
+  expect(pickArtboard('Tag', new Set(['Fallback']), new Set(['Fallback']))).toEqual({ source: 'active', artboard: 'Fallback' });
+  expect(pickArtboard('Tag', new Set(['Fallback']), new Set(['Tag']))).toEqual({ source: 'base', artboard: 'Tag' });
+  // a designer helper artboard is simply never asked for
+  expect(pickArtboard('Text', new Set(['Guides']), new Set(['Text']))?.source).toBe('base');
+});
+
+test('measure: one line is firstLine high, width is the sum of advances', () => {
+  const r = measure('body', 'AB', 1000);
+  const s = metrics.styles.body!;
+  expect(r.h).toBe(s.firstLine);
+  expect(r.w).toBeCloseTo(((metrics.advances.A! + metrics.advances.B!) * s.size) / metrics.unitsPerEm, 6);
+});
+
+test('measure: width matches the formula by hand (advance * size / upm, no kerning)', () => {
+  // body = 16px, Noto Sans advances A=639, B=650: (639 + 650) * 16 / 1000. Real width is up to ~2% narrower (kerning).
+  expect(measure('body', 'AB', 1000).w).toBeCloseTo(20.624, 6);
+  expect(measure('body', 'A B', 1000).w).toBeCloseTo(20.624 + (260 * 16) / 1000, 6);
+});
+
+test('measure: wraps greedily, adds lineHeight per line, respects newlines and long words', () => {
+  const s = metrics.styles.body!;
+  const one = measure('body', 'hello', 1000);
+  const two = measure('body', 'hello hello', one.w + 1);
+  expect(two.h).toBeCloseTo(s.firstLine + s.lineHeight, 6);
+  expect(two.w).toBeLessThanOrEqual(one.w + 1);
+  expect(measure('body', 'a\nb', 1000).h).toBeCloseTo(s.firstLine + s.lineHeight, 6);
+  expect(measure('body', 'hello', one.w / 2).h).toBeGreaterThan(s.firstLine);
+  expect(measure('toString', 'hi', 100).h).toBe(s.firstLine); // prototype keys are not styles
+  expect(measure('nope', 'hi', 100).h).toBe(s.firstLine); // unknown style -> body
+  expect(measure('body', '', 100)).toEqual({ w: 0, h: s.firstLine });
+});
+
+test('image src loads only when stable or after end', () => {
+  expect(imageReady('h', 'ht', false)).toBe(false);
+  expect(imageReady('ht', 'ht', false)).toBe(true);
+  expect(imageReady('h', 'ht', true)).toBe(true);
+  expect(imageReady(undefined, '', true)).toBe(false);
+});

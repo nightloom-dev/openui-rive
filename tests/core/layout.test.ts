@@ -275,6 +275,16 @@ describe('layoutScene', () => {
       expect(handlers.has('root/m#2')).toBe(true);
     });
 
+    it('overlay ниже страницы растит scene.height; выше или без overlay — высота прежняя', () => {
+      const tall = box('m', { h: '300px', absolute: { top: 0, left: 0, right: 0 } }, { overlay: true });
+      const short = box('m', { h: '20px' }, { overlay: true });
+      expect(run(parent([tall]), 200).scene.height).toBe(300);
+      const offset = box('m', { h: '300px', absolute: { top: '50px', left: 0, right: 0 } }, { overlay: true });
+      expect(run(parent([offset]), 200).scene.height).toBe(350);
+      expect(run(parent([short]), 200).scene.height).toBe(100);
+      expect(run(parent([box('a', { h: '10px' })]), 200).scene.height).toBe(100);
+    });
+
     it('overlay: rect от корня сцены, z выше всех, clip предка не применяется, свой clip работает', () => {
       const modal = box('m', undefined, { overlay: true, children: [
         box('body', { w: '50px', h: '20px', pad: 0 }, { clip: true, children: [box('t', { h: '30px' })] }),

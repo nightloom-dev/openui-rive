@@ -1,0 +1,140 @@
+// Призраки неразрешённых ссылок (R-6 вариант б): lang-core выбрасывает ссылку из массива, позицию выводим переразбором.
+import { autoClose, isElementNode, parseExpression, split, tokenize, walkAST, type ASTNode, type LibraryJSONSchema } from '@openuidev/lang-core';
+import type { El, VNode } from '../types';
+
+type Kind = 'block' | 'line' | 'chart';
+/** Элемент массива (или сам пропс): `id` — componentId настоящего ребёнка; `ref` — имя призрака, если ребёнка нет; `at` — позиция в массиве. */
+export interface Entry { id?: string; ref?: string; kind: Kind; at: number; any?: boolean }
+/** Слоты по `${componentId}:${prop}`; `seen` — имена поставленных призраков (липкие для следующего кадра), `live` — ссылки с настоящим ребёнком. */
+export interface GhostPlan { slots: Map<string, Entry[]>; lost: string[]; seen: Set<string>; live: Set<string> }
+
+// Недописанный хвост стрима (`Stack([hea`): его имя ещё растёт, ключ призрака исчез бы на следующем символе (AC-4).
+const tailIdent = (text: string) => /[A-Za-z_]\w*$/.exec(text)?.[0];
+const hasPrim = (v: VNode): boolean => !!v.primitive || !!v.children?.some(hasPrim);
+// Аналог isComponentCall из lang-core (наружу не экспортируется): встроенные вызовы (функции, шаги) парсятся не в Comp, а в Ref;
+// Action, Query, Mutation парсятся в Comp, но компонентами не считаются. Кеш — чистая функция имени, не состояние программы.
+const compNames = new Map<string, boolean>();
+export const isComponentName = (name: string): boolean => {
+  if (!compNames.has(name)) {
+    let ok = false;
+    try { ok = !['Action', 'Query', 'Mutation'].includes(name) && parseExpression(tokenize(`${name}()`)).k === 'Comp'; } catch { /* не вызов */ }
+    compNames.set(name, ok);
+  }
+  return compNames.get(name)!;
+};
+type Call = Extract<ASTNode, { k: 'Comp' }>;
+const isCall = (n: ASTNode): n is Call => n.k === 'Comp' && !n.fn && isComponentName(n.name);
+const TEXTY = /title|head|text|label|note|caption|status|desc|sub/i, NEIGH = /^(TextContent|CardHeader|InlineHeader|Text|BoldText|Tag|Button|IconButton)$/;
+
+/** Слоты-дети с неразрешёнными (и «липкими») ссылками: переразбор только statements, где эти имена встречаются. */
+export function unresolvedSlots(text: string, unresolved: string[], schema: LibraryJSONSchema, streaming = false, sticky: string[] = [], refs = new Set<string>()): Map<string, Entry[]> {
+  const open = new Set(unresolved), names = new Set([...unresolved, ...sticky]), tail = streaming ? tailIdent(text) : undefined;
+  const slots = new Map<string, Entry[]>();
+  const stmts = split(tokenize(autoClose(text).text)), byId = new Map(stmts.map((s) => [s.id, s]));
+  const exprs = new Map<string, ASTNode | undefined>();
+  const expr = (id: string) => (exprs.has(id) || exprs.set(id, byId.has(id) ? parseExpression(byId.get(id)!.tokens) : undefined), exprs.get(id));
+  // ссылка → {id настоящего ребёнка, имя призрака}; алиасы `x = y` ведут к y, самоссылка и не-вызов компонента призрака не дают
+  const classify = (r: string, own: string): Pick<Entry, 'id' | 'ref'> | null => {
+    if (!open.has(r) && !sticky.includes(r)) return { id: r }; // обычная ссылка: не парсим её statement (бюджет); ponytail: алиас/не-элемент сюда не попадает
+    const chain = [r];
+    let ex = expr(r);
+    while (ex?.k === 'Ref' && chain.length < 8 && !chain.includes(ex.n)) { chain.push(ex.n); ex = expr(ex.n); }
+    if (chain.includes(own)) return null;
+    if (ex && !isCall(ex)) return {};
+    return { id: ex ? chain.at(-1) : undefined, ref: chain.some((n) => open.has(n) || sticky.includes(n)) ? r : undefined };
+  };
+  let lastFound: Entry[] = [];
+  stmts.forEach((st, si) => {
+    if (byId.get(st.id) !== st || !st.tokens.some((t) => typeof t.v === 'string' && names.has(t.v))) return;
+    const top = expr(st.id)!, ids = new Map<ASTNode, string>(), found: Entry[] = [];
+    let n = 0;
+    walkAST(top, (node) => { // нумерация как в lang-core: preorder внутри statement
+      if (node.k === 'Ref' && names.has(node.n)) refs.add(node.n); // ссылка вне слота-ребёнка (скаляр, Member): призрака нет
+      if (isCall(node)) ids.set(node, node === top ? st.id : `${st.id}.${n++}`);
+    });
+    for (const [node, id] of ids) {
+      const keys = Object.keys(schema.$defs?.[(node as Call).name]?.properties ?? {});
+      (node as Call).args.forEach((a, i) => {
+        const els = a.k === 'Arr' ? a.els : [a], entries: Entry[] = [];
+        els.forEach((e, at) => {
+          const c = e.k === 'Ref' ? classify(e.n, st.id) : isCall(e) ? { id: ids.get(e) } : /^(Str|Num|Bool|Null|Obj)$/.test(e.k) ? null : {};
+          // any: алиас или тернарник — ребёнок с другим componentId, берём следующий неиспользованный по порядку
+          if (c) entries.push({ ...c, kind: 'block', at, any: e.k !== 'Comp' && (e.k !== 'Ref' || c.id !== undefined) });
+        });
+        if (keys[i] === undefined || !entries.some((e) => e.ref)) return;
+        const texty = els.some((e) => isCall(e) && NEIGH.test(e.name)) || /^(Buttons|TagBlock|Chips)$/.test((node as Call).name);
+        for (const e of entries) if (e.ref) { e.kind = /chart|graph|plot/i.test(e.ref) ? 'chart' : texty || TEXTY.test(e.ref) ? 'line' : 'block'; found.push(e); }
+        slots.set(`${id}:${keys[i]}`, [...(slots.get(`${id}:${keys[i]}`) ?? []), ...entries]);
+      });
+    }
+    if (si === stmts.length - 1) lastFound = found;
+  });
+  // Токен в конце текста внутри последнего statement (у `@Co` смещения нет); одинокая строка `intro` без `=` — начало нового statement, не ссылка.
+  // ponytail: хвост = последняя ссылка с этим именем в последнем statement; upgrade — сравнивать смещение токена
+  const last = stmts.at(-1);
+  if (tail && last && last.tokens.some((t) => t.v === tail && (t.start === undefined || t.start === text.length - tail.length))) {
+    const e = lastFound.findLast((x) => x.ref === tail);
+    if (e) e.ref = undefined;
+  }
+  return slots;
+}
+
+const HEIGHT = { block: 6, line: 3, chart: 25 };
+const ghost = (plan: GhostPlan, ref: string, id: string, kind: Kind): VNode => {
+  plan.seen.add(ref);
+  return { id, owner: `${ref}/~ghost`, primitive: 'Ghost', props: { kind }, style: { h: HEIGHT[kind], minW: 8 } }; // ponytail: в ряду без grow ширина 0, поэтому minW; upgrade — grow от родителя
+};
+
+/**
+ * `Ctx.children`: настоящие дети и призраки в порядке исходного массива; ребёнок сопоставляется со слотом по componentId.
+ * `plan` не задан — призраки выключены (strict).
+ */
+export function childrenOf(plan: GhostPlan | undefined, el: El, prop: string, render: (c: El) => VNode): VNode[] {
+  const v = el.props[prop], arr = (Array.isArray(v) ? v : v === undefined ? [] : [v]).filter(isElementNode) as El[];
+  const entries = plan?.slots.get(`${el.componentId}:${prop}`) ?? arr.map((a, at): Entry => ({ id: a.componentId, kind: 'line', at }));
+  const claimed = new Set(entries.map((e) => e.id)), queue = new Map<string, El[]>(), used = new Set<El>(), out: VNode[] = [];
+  for (const a of arr) queue.set(a.componentId!, [...(queue.get(a.componentId!) ?? []), a]);
+  const real = (a: El, id: string) => {
+    used.add(a);
+    const node = render(a);
+    // Ссылка уже элемент (componentId без точки), но пока рисует пустоту (`x = Stack(`): призрак держится до первого узла (AC-4).
+    return plan && !a.componentId?.includes('.') && !hasPrim(node) ? ghost(plan, a.componentId!, id, 'line') : { ...node, id };
+  };
+  for (const e of entries) {
+    let a = e.id === undefined ? undefined : queue.get(e.id)?.shift();
+    if (!a && e.any && !e.ref) a = arr.find((x) => !used.has(x) && !claimed.has(x.componentId!));
+    if (a) { if (e.ref) plan?.live.add(e.ref); out.push(real(a, String(e.at))); }
+    else if (plan && e.ref) out.push(ghost(plan, e.ref, String(e.at), e.kind));
+  }
+  arr.forEach((a, i) => { if (!used.has(a)) out.push(real(a, String(entries.length + i))); }); // ponytail: не найденные в слотах (тернарники) — в конец
+  return out;
+}
+
+/** План призраков для кадра; пусто unresolved и липких — переразбор не вызывается. Сбой — вариант «в» R-6. */
+export function ghostPlan(text: string, unresolved: string[], sticky: Set<string>, schema: LibraryJSONSchema): GhostPlan {
+  const plan: GhostPlan = { slots: new Map(), lost: [], seen: new Set(), live: new Set() };
+  if (!unresolved.length && !sticky.size) return plan;
+  const tail = tailIdent(text), refs = new Set<string>();
+  try {
+    plan.slots = unresolvedSlots(text, unresolved, schema, true, [...sticky], refs);
+    plan.lost = unresolved.filter((r) => !refs.has(r)); // имени нет ни в одном statement
+  } catch {
+    plan.lost = unresolved;
+  }
+  plan.lost = plan.lost.filter((r) => r !== tail);
+  return plan;
+}
+
+/** Вариант «в»: имена, которые не нашлись или чей родитель не отрисован (lang-core выбросил), — Ghost block в конце root. */
+export function finishPlan(plan: GhostPlan, root: El | null): VNode[] {
+  const placed = new Set<string>([...plan.seen, ...plan.live]), present = new Set<string>();
+  const visit = (v: unknown): void => {
+    if (Array.isArray(v)) v.forEach(visit);
+    else if (isElementNode(v)) { present.add(v.componentId!); Object.values(v.props).forEach(visit); }
+  };
+  if (plan.slots.size) visit(root);
+  // Родитель есть в дереве, но не читает детей через ctx.children (Tabs.items) — призрак ему не нужен;
+  // родитель — ссылка, у которой свой призрак (`form = Form(…)`), — дети живут под ним.
+  const slotRefs = [...plan.slots].filter(([k]) => { const p = k.split(':')[0]!; return !present.has(p) && !plan.seen.has(p.split('.')[0]!); }).flatMap(([, es]) => es).filter((e) => e.ref).map((e) => e.ref!);
+  return [...new Set([...plan.lost, ...slotRefs])].filter((n) => !placed.has(n)).map((n) => ghost(plan, n, '', 'block'));
+}

@@ -1,0 +1,114 @@
+// Hidden DOM <input> for text entry (SPEC §3.2 item 5, §6.2): the browser edits (typing, paste, arrows, IME, mobile
+// keyboard), every change goes to Core as `HostEvent.input` {value, caret}, and Rive draws `text` and `caret` from the
+// VM. One element for the host's lifetime, rebound to whichever Input has focus: redraws never recreate it.
+import type { HostEvent, Rect, SceneNode } from '../../../contracts';
+
+export interface TextField {
+  /** Bind to the focused Input `node` (null: unbind) and place the element over `at` (viewport CSS px). */
+  sync(node: SceneNode | null, at: Rect | null): void;
+  destroy(): void;
+}
+
+// ponytail: Core masks a password Input's text with bullets; a masked echo is matched by length. Goes with the
+// password task (the real value from Core).
+const echoes = (text: string, sent: string) => text === sent || (text.length === sent.length && /^•+$/.test(text));
+
+export function createTextField(doc: Document, dispatch: (e: HostEvent) => void, focusedKey: () => string | null): TextField {
+  let el: HTMLInputElement | null = null; // created on the first bind
+  let key: string | null = null;
+  let sent = { value: '', caret: 0 };
+  let pending: string[] = []; // values sent to Core that no scene has shown yet
+  let seen = ''; // the bound node's text in the last scene
+  let composing = false;
+
+  // `input` and `selectionchange` both land here; one event per real change of value or caret.
+  const send = () => {
+    if (!el || key === null || doc.activeElement !== el) return;
+    const value = el.value;
+    const caret = el.selectionStart ?? value.length;
+    if (value === sent.value && caret === sent.caret) return;
+    if (value !== sent.value) pending.push(value);
+    sent = { value, caret };
+    dispatch({ type: 'input', key, value, caret });
+  };
+
+  // Core's text and caret into the field, as already sent.
+  function write(text: string, node: SceneNode) {
+    const caret = Math.min(Math.max(Number(node.props.caret) || 0, 0), text.length);
+    sent = { value: text, caret };
+    seen = text;
+    pending = [];
+    el!.value = text;
+    el!.setSelectionRange(caret, caret);
+  }
+
+  function make() {
+    const i = doc.createElement('input');
+    i.type = 'text';
+    i.dataset.testid = 'host-text-input';
+    // Invisible but laid out at the field: the IME window and the mobile keyboard follow it. The canvas keeps the pointer.
+    i.setAttribute('style', 'position:fixed;margin:0;padding:0;border:0;opacity:0;pointer-events:none');
+    i.addEventListener('input', send);
+    i.addEventListener('compositionstart', () => { composing = true; });
+    i.addEventListener('compositionend', () => { composing = false; });
+    // Tab goes on from the Input's place in the DOM mirror: focus moves to the node's element there (same `data-key`,
+    // no blur either way) and the browser's Tab moves on from it.
+    i.addEventListener('keydown', (e) => {
+      if (e.key !== 'Tab' || key === null) return;
+      [...doc.querySelectorAll<HTMLElement>(`[data-key="${CSS.escape(key)}"]`)].find((x) => x !== i)?.focus();
+    });
+    // Focus left the field for something else (a click outside the canvas, Tab with no mirror). The host's own focus
+    // moves change Core first, a window switch keeps activeElement, and the node's mirror element is the same node.
+    i.addEventListener('blur', (e) => {
+      if (key === null || doc.activeElement === i || focusedKey() !== key) return;
+      if ((e.relatedTarget as HTMLElement | null)?.dataset?.key !== key) dispatch({ type: 'blur', key });
+    });
+    doc.addEventListener('selectionchange', send);
+    doc.body.append(i);
+    return i;
+  }
+
+  return {
+    sync(node, at) {
+      if (!node) {
+        if (key === null) return;
+        key = null;
+        delete el!.dataset.key;
+        if (doc.activeElement === el) el!.blur();
+        el!.hidden = true; // out of the Tab order and the accessibility tree until the next bind; the value stays
+        return;
+      }
+      el ??= make();
+      if (at) Object.assign(el.style, { left: `${at.x}px`, top: `${at.y}px`, width: `${at.w}px`, height: `${at.h}px` });
+      const text = String(node.props.text ?? '');
+      if (node.key === key) {
+        // While bound the element owns value and caret. Scenes echo what it sent (maybe several sends late); any other
+        // new text is Core's own change (a reset, a patch) and replaces the field, unless an IME is composing.
+        if (text === seen) return;
+        // A value sent twice is ambiguous: take the latest (a stale scene is replaced by the next one).
+        const echo = pending.findLastIndex((v) => echoes(text, v));
+        if (echo >= 0) pending = pending.slice(echo + 1);
+        else if (composing) return; // taken once the IME is done
+        else if (!echoes(text, el.value)) return write(text, node);
+        seen = text;
+        return;
+      }
+      key = node.key;
+      el.dataset.key = key; // the node's element, like its DOM mirror element
+      // ponytail: a password Input's scene text is bullets, so refocusing a typed password restarts from bullets;
+      // fix needs the real value from Core (contract).
+      el.setAttribute('aria-label', node.label ?? String(node.props.label ?? node.props.placeholder ?? ''));
+      el.hidden = false;
+      composing = false;
+      el.focus({ preventScroll: true });
+      write(text, node);
+    },
+    destroy() {
+      if (el) doc.removeEventListener('selectionchange', send);
+      el?.remove();
+      el = null;
+      key = null;
+      composing = false;
+    },
+  };
+}
