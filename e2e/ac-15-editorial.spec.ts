@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { parseKitMd, TOKEN_FIELDS } from '../kits/kit-lint.ts';
+import { EDITORIAL } from '../kits/kitgen/editorial.ts';
 import type { Metrics } from '../kits/kitgen/metrics.ts';
 
 // AC-15 (K1 openui_rive-l9z.20, K2 openui_rive-l9z.21, K3 openui_rive-l9z.22): kits/editorial.riv, written by
@@ -175,15 +176,14 @@ test('AC-15 kitgen: Text hugs its height, Surface clear and Tokens.radius, Bar a
   expect([r.hGrowing.box.y, r.hGrowing.box.h]).toEqual([r.horizontal.box.y, r.horizontal.box.h]);
 });
 
-test('AC-15 kitgen: every VM prop and state of each interactive artboard changes its frame', async ({ page }) => {
-  for (const [name, , , changes] of INTERACTIVE) {
+// One test per artboard: all seven in one ran close to the timeout on a loaded machine.
+for (const [name, w, h, changes] of INTERACTIVE) {
+  test(`AC-15 kitgen: every VM prop and state of ${name} changes its frame`, async ({ page }) => {
     const covered = new Set([...changes.map(([prop]) => prop), ...(name === 'Input' ? ['caret'] : [])]);
     expect([...covered].sort(), name).toEqual(Object.keys(kit[name]!.props).sort());
-  }
-  const errors = await load(page);
-  const r = await page.evaluate(async ([cases, states]) => {
-    const k = await window.kit;
-    return cases.map(([name, w, h, changes]) => {
+    const errors = await load(page);
+    const r = await page.evaluate(async ([name, w, h, changes, states]) => {
+      const k = await window.kit;
       const a = k.open(name, w, h);
       const idle = a.settle();
       // Each change from the default, then the default again.
@@ -193,13 +193,86 @@ test('AC-15 kitgen: every VM prop and state of each interactive artboard changes
         const back = a.set(prop, before).hash;
         return { prop: `${name}.${prop}=${value}`, idle: idle.hash, changed, back };
       });
-    }).flat();
-  }, [INTERACTIVE, STATES] as const);
+    }, [name, w, h, changes, STATES] as const);
+    expect(errors).toEqual([]);
+    for (const c of r) {
+      expect(c.changed, c.prop).not.toBe(c.idle);
+      expect(c.back, c.prop).toBe(c.idle);
+    }
+  });
+
+  test(`AC-15 kitgen: disabled ${name} draws no hover or press, set by the VM or by the pointer`, async ({ page }) => {
+    const errors = await load(page);
+    const r = await page.evaluate(async ([name, w, h]) => {
+      const k = await window.kit;
+      const a = k.open(name, w, h);
+      const disabled = a.set('disabled', true);
+      // Fallback path: the host writes the VM booleans; main path: pointer events into the SM (the host sends none to
+      // a disabled control, the kit ignores them too).
+      const vm = [a.set('hover', true), a.set('pressed', true)];
+      a.set('pressed', false, 0);
+      a.set('hover', false, 0);
+      const pointer = [a.pointer('pointerMove', w / 2, h / 2), a.pointer('pointerDown', w / 2, h / 2)];
+      // A hovered, pressed control that turns disabled drops both looks.
+      const b = k.open(name, w, h);
+      b.set('hover', true, 0);
+      b.set('pressed', true);
+      const turned = b.set('disabled', true);
+      return { disabled: disabled.hash, hashes: [...vm, ...pointer, turned].map((f) => f.hash) };
+    }, [name, w, h] as const);
+    expect(errors).toEqual([]);
+    expect(r.hashes, name).toEqual(r.hashes.map(() => r.disabled));
+  });
+}
+
+test('AC-15 kitgen: the focus ring shows its full width inside the artboard edge; a long single line Input scrolls to the caret while focused', async ({ page }) => {
+  const errors = await load(page);
+  const long = 'The quick brown fox jumps over the lazy dog and keeps on running far away';
+  const r = await page.evaluate(async (text) => {
+    const k = await window.kit;
+    // Pixels that differ between two frames.
+    const diff = (a: Uint8ClampedArray, b: Uint8ClampedArray) => {
+      let n = 0;
+      for (let i = 0; i < a.length; i += 4) if ([0, 1, 2, 3].some((c) => a[i + c] !== b[i + c])) n++;
+      return n;
+    };
+    // Button 120 × 40 at (140, 80): two pixels of ring from each edge, then the gap before the body (focus.gap 3).
+    const b = k.open('Button', 120, 40);
+    b.set('focused', true);
+    const ring = [[140, 100], [141, 100], [259, 100], [258, 100], [200, 80], [200, 81], [200, 119], [200, 118]]
+      .map(([x, y]) => b.pixel(x!, y!));
+    const gap = [b.pixel(142, 100), b.pixel(200, 82)];
+    // Pixels that change when the caret goes from `from` to `to`.
+    const caretMoves = (a: ReturnType<typeof k.open>, from: number, to: number) => {
+      a.set('caret', from);
+      const px = a.pixels();
+      a.set('caret', to);
+      return diff(px, a.pixels());
+    };
+    const i = k.open('Input', 240, 40);
+    i.set('text', text);
+    const blurred = [i.set('caret', 0).hash, i.set('caret', text.length).hash];
+    i.set('focused', true);
+    const single = [caretMoves(i, 1, 0), caretMoves(i, text.length, text.length - 1)];
+    const m = k.open('Input', 240, 64);
+    m.set('text', text, 0);
+    m.set('multiline', true, 0);
+    m.set('focused', true, 0);
+    const multi = [caretMoves(m, 1, 0), caretMoves(m, text.length, 0)];
+    return { ring, gap, blurred, single, multi };
+  }, long);
   expect(errors).toEqual([]);
-  for (const c of r) {
-    expect(c.changed, c.prop).not.toBe(c.idle);
-    expect(c.back, c.prop).toBe(c.idle);
-  }
+  const color = EDITORIAL.focus.color;
+  const rgb = [(color >> 16) & 255, (color >> 8) & 255, color & 255, 255];
+  expect(r.ring).toEqual(r.ring.map(() => rgb));
+  expect(r.gap.map((px) => px[3])).toEqual([0, 0]);
+  // Blurred, the text shows from its start wherever the caret is. Focused, a caret past the field's width scrolls
+  // the text (the whole line changes), not only the caret. Multiline, the text wraps at the field's width wherever the
+  // caret is: from its end to its start only the caret changes.
+  expect(r.blurred[1]).toBe(r.blurred[0]);
+  expect(r.single[1]).toBeGreaterThan(5 * r.single[0]!);
+  expect(r.multi[0]).toBeGreaterThan(0);
+  expect(r.multi[1]).toBeLessThanOrEqual(r.multi[0]!);
 });
 
 test('AC-15 kitgen: Input caret moves only while focused, Slider value is clamped, Toggle switch slides', async ({ page }) => {
