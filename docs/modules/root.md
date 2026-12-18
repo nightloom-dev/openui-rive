@@ -8,13 +8,19 @@
 
 ## Назначение
 
-Сборка, скрипты, CI, деплой, точка входа пакета и README. Конфиги из списка воркерам закрыты — правит лид.
+Сборка, скрипты, CI, деплой, точка входа пакета и README. Воркерам закрыты машиной (`verify:protected-paths`)
+`tsconfig.json`, `eslint.config.js`, `vitest.config.ts`, `playwright.config.ts`, `.dependency-cruiser.cjs`,
+`.longhaul/`, `.github/` — правит лид. `vite.config.ts`, `src/index.ts`, `README.md` закрыты только чужой машине
+(INV-1): задача naezo может добавить в `src/index.ts` экспорт своей фабрики (так `createCore`, l9z.13).
+`package.json` — общий файл: npm-скрипты добавляют задачи обеих машин, зависимости — только через ADR (INV-3).
 
 ## Публичный API
 
-- `src/index.ts` — точка входа npm-пакета: реэкспорт `src/contracts` и фабрик модулей.
+- `src/index.ts` — точка входа npm-пакета: `export *` из `src/contracts/index.ts` и `createCore`. JSON-сцены
+  (`src/contracts/fixtures`) и `drawScene` (debug) в пакет не входят. `exports`, типы и README — N13 (0et.6);
+  `README.md` пока нет.
 - npm-скрипты: `dev`, `build`, `build:lib`, `preview`, `lint`, `arch`, `test`, `e2e`, `conformance`, `bench`,
-  `kit-lint`, `record`, `gen-spec`.
+  `kit-lint`, `kitgen` (ADR-0012), `record`, `gen-spec`.
 
 ## Зависит от
 

@@ -1,0 +1,145 @@
+{"t":4426,"chunk":"root"}
+{"t":4460,"chunk":" = Stack([card"}
+{"t":4496,"chunk":"])\ncard = Card([header"}
+{"t":4531,"chunk":", summary, table])\nheader"}
+{"t":4568,"chunk":" = CardHeader(\""}
+{"t":4605,"chunk":"Employee"}
+{"t":4639,"chunk":" Directory\", \"Current"}
+{"t":4676,"chunk":" sta"}
+{"t":4710,"chunk":"ff overview\")\nsummary ="}
+{"t":4747,"chunk":" TextContent(\""}
+{"t":4779,"chunk":"Showing \""}
+{"t":4818,"chunk":" + @Count(names) +"}
+{"t":4851,"chunk":" \" employees across 5 depart"}
+{"t":4888,"chunk":"ments. Average salary: $"}
+{"t":4921,"chunk":"\" + @Round(@"}
+{"t":4959,"chunk":"Avg(salaries)"}
+{"t":4993,"chunk":"),"}
+{"t":5031,"chunk":" \""}
+{"t":5065,"chunk":"small\")\ntable = Table(["}
+{"t":5106,"chunk":"colName, colDept, col"}
+{"t":5138,"chunk":"Role, colSalary,"}
+{"t":5171,"chunk":" colStart])\ncolName ="}
+{"t":5206,"chunk":" Col(\"Name\", names)"}
+{"t":5241,"chunk":"\ncolDept = Col(\""}
+{"t":5278,"chunk":"Department\", @Each(dep"}
+{"t":5315,"chunk":"ts, \"d\", Tag"}
+{"t":5348,"chunk":"(d, null, \"sm"}
+{"t":5387,"chunk":"\", d == \"Engineering"}
+{"t":5419,"chunk":"\" ? \"info\" : d"}
+{"t":5455,"chunk":" == \"Design\" ? \""}
+{"t":5493,"chunk":"success\" : d == \"Mar"}
+{"t":5526,"chunk":"keting\" ? \"warning"}
+{"t":5563,"chunk":"\" : d == \"H"}
+{"t":5596,"chunk":"R\" ? \"danger\""}
+{"t":5634,"chunk":" : \"neutral\")))"}
+{"t":5667,"chunk":"\ncolRole = Col(\""}
+{"t":5702,"chunk":"Role\", roles)\ncolS"}
+{"t":5738,"chunk":"alary = Col(\"Sal"}
+{"t":5774,"chunk":"ary "}
+{"t":5809,"chunk":"($)\", salaries, \""}
+{"t":5845,"chunk":"number\")\ncolStart ="}
+{"t":5881,"chunk":" Col(\"Start Date\", star"}
+{"t":5916,"chunk":"ts)\nnames = [\""}
+{"t":5954,"chunk":"Al"}
+{"t":5991,"chunk":"ice Johnson\", \""}
+{"t":6027,"chunk":"Br"}
+{"t":6060,"chunk":"ian Sm"}
+{"t":6093,"chunk":"ith\", \"Carla G"}
+{"t":6129,"chunk":"omez\", \"David"}
+{"t":6169,"chunk":" L"}
+{"t":6199,"chunk":"ee\", \"Emma"}
+{"t":6236,"chunk":" Br"}
+{"t":6270,"chunk":"own\", \"Fr"}
+{"t":6306,"chunk":"ank Mi"}
+{"t":6344,"chunk":"ller\", \"Grace K"}
+{"t":6379,"chunk":"im\", \"Henry Dav"}
+{"t":6414,"chunk":"is\", \"Is"}
+{"t":6449,"chunk":"abel"}
+{"t":6483,"chunk":" C"}
+{"t":6521,"chunk":"ruz\", \"Jack"}
+{"t":6553,"chunk":" Wilson\", \"Kar"}
+{"t":6591,"chunk":"en Pat"}
+{"t":6625,"chunk":"el\", \"Liam O"}
+{"t":6660,"chunk":"'Brien\", \"Ma"}
+{"t":6696,"chunk":"ya Ch"}
+{"t":6731,"chunk":"en\", \"No"}
+{"t":6767,"chunk":"ah Taylor\", \""}
+{"t":6802,"chunk":"Olivia Martin"}
+{"t":6839,"chunk":"\"]\ndepts = [\""}
+{"t":6873,"chunk":"Engineering\", \"Eng"}
+{"t":6909,"chunk":"ineering\", \"Design\", \""}
+{"t":6948,"chunk":"Marketing\", \"S"}
+{"t":6979,"chunk":"ales\", \"Engineering\","}
+{"t":7016,"chunk":" \"Design\", \"S"}
+{"t":7050,"chunk":"ales\", \"HR\", \""}
+{"t":7087,"chunk":"Marketing\", \"Eng"}
+{"t":7123,"chunk":"ineering\", \"Sales\","}
+{"t":7159,"chunk":" \""}
+{"t":7192,"chunk":"Design\", \"HR\", \""}
+{"t":7228,"chunk":"Marketing\"]\nroles"}
+{"t":7263,"chunk":" = [\"Sta"}
+{"t":7300,"chunk":"ff Engineer\", \""}
+{"t":7335,"chunk":"Backend Developer\", \""}
+{"t":7371,"chunk":"Product Designer\", \"Content"}
+{"t":7406,"chunk":" Str"}
+{"t":7441,"chunk":"ategist\", \"Account Execut"}
+{"t":7481,"chunk":"ive\", \"Frontend"}
+{"t":7515,"chunk":" Developer\", \"UX"}
+{"t":7559,"chunk":" Resear"}
+{"t":7584,"chunk":"cher\", \"S"}
+{"t":7619,"chunk":"ales Manager\", \"HR"}
+{"t":7655,"chunk":" Gener"}
+{"t":7691,"chunk":"alist\", \"SEO"}
+{"t":7726,"chunk":" Specialist\", \"Engine"}
+{"t":7762,"chunk":"ering Manager\", \"S"}
+{"t":7796,"chunk":"ales Associate\", \"Design"}
+{"t":7832,"chunk":" L"}
+{"t":7867,"chunk":"ead\", \"Recruiter"}
+{"t":7903,"chunk":"\", \"Mar"}
+{"t":7938,"chunk":"keting Director\"]\nsal"}
+{"t":7974,"chunk":"aries = [145000, "}
+{"t":8010,"chunk":"118"}
+{"t":8044,"chunk":"000, 105"}
+{"t":8080,"chunk":"000, 82"}
+{"t":8124,"chunk":"000, 92000, 112"}
+{"t":8155,"chunk":"000, 98"}
+{"t":8186,"chunk":"000, 108"}
+{"t":8228,"chunk":"000, 76000, 79"}
+{"t":8264,"chunk":"000, 160000, 68"}
+{"t":8303,"chunk":"000, 128000, 71"}
+{"t":8327,"chunk":"000, 135"}
+{"t":8363,"chunk":"000]\nstarts = [\""}
+{"t":8399,"chunk":"2018-03-12"}
+{"t":8437,"chunk":"\", \"2020"}
+{"t":8472,"chunk":"-07-01"}
+{"t":8507,"chunk":"\", \"2019"}
+{"t":8543,"chunk":"-11-18"}
+{"t":8576,"chunk":"\", \"2021-02-22"}
+{"t":8612,"chunk":"\", \"2020"}
+{"t":8649,"chunk":"-09"}
+{"t":8683,"chunk":"-14"}
+{"t":8717,"chunk":"\", \"2022-01-10"}
+{"t":8755,"chunk":"\", \"2021-06"}
+{"t":8788,"chunk":"-07"}
+{"t":8825,"chunk":"\", \"2017-05-30"}
+{"t":8859,"chunk":"\", \"2022"}
+{"t":8896,"chunk":"-08"}
+{"t":8930,"chunk":"-15"}
+{"t":8966,"chunk":"\", \"2023"}
+{"t":9002,"chunk":"-03"}
+{"t":9039,"chunk":"-06"}
+{"t":9075,"chunk":"\", \"2016"}
+{"t":9107,"chunk":"-10-24"}
+{"t":9144,"chunk":"\", \"2023"}
+{"t":9180,"chunk":"-09"}
+{"t":9215,"chunk":"-18"}
+{"t":9249,"chunk":"\", \"2018"}
+{"t":9285,"chunk":"-12"}
+{"t":9319,"chunk":"-03"}
+{"t":9355,"chunk":"\", \"2021"}
+{"t":9391,"chunk":"-11"}
+{"t":9427,"chunk":"-29"}
+{"t":9463,"chunk":"\", \"2015"}
+{"t":9501,"chunk":"-04-13"}
+{"t":9538,"chunk":"\"]"}

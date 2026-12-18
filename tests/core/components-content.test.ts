@@ -130,8 +130,14 @@ describe('ListBlock / ListItem / EntityList', () => {
   it('один пункт дважды: id соседей уникальны', () => {
     const a = item({}, 'a');
     const ids = kids(r(el('ListBlock', { items: [a, a] }))).map((c) => c.id);
-    expect(ids).toEqual(['r:a', 'dr:a~1', 'r:a~1']);
+    expect(ids).toEqual(['r:a', 'dr:a~2', 'r:a~2']);
     expect(new Set(ids).size).toBe(3);
+  });
+  it('повтор нумеруется по счёту появлений: ссылка вперёд перед ним не меняет путь второго пункта', () => {
+    const [a, x] = [item({}, 'a'), item({ title: 'X' }, 'x')];
+    const paths = (items: unknown[]) => kids(r(el('ListBlock', { items }))).map((c) => c.id);
+    expect(paths([a, a])).toEqual(['r:a', 'dr:a~2', 'r:a~2']);
+    expect(paths([x, a, a])).toEqual(expect.arrayContaining(['r:a~2', 'dr:a~2']));
   });
   it('подзаголовок — caption', () => {
     expect(at(r(item({ subtitle: 'S' })), 'i/text/subtitle')).toMatchObject({ props: { text: 'S', style: 'caption' } });
@@ -215,18 +221,23 @@ describe('раскладка', () => {
 });
 
 describe('посимвольный стрим через runtime.draw (AC-4)', () => {
-  const PROGRAMS = [
-    'root = Stack([c, tc, cb, ih, sp, tg, tb, ic, ib])\nc = Callout("warning", "Title", "Body text", true)\ntc = TextCallout("danger", "T2", "D2")\n' +
+  // [нижняя граница числа узлов с primitive в конце стрима, программа]
+  const PROGRAMS: [number, string][] = [
+    [15,
+      'root = Stack([c, tc, cb, ih, sp, tg, tb, ic, ib])\nc = Callout("warning", "Title", "Body text", true)\ntc = TextCallout("danger", "T2", "D2")\n' +
       'cb = CodeBlock("ts", "let x = 1")\nih = InlineHeader("Head", "Sub")\nsp = Separator("vertical", true)\ntg = Tag("new", ic, "md", "success")\n' +
-      'tb = TagBlock(["a", "bb"], "sm")\nic = Icon("star", "x")\nib = IconButton("Save", ic, @ToAssistant("go"), "primary", "small", "circle")\n',
-    'root = Stack([lb, en, im])\nlb = ListBlock([a, b], "number", "small")\na = ListItem("One", "sub", {src: "u1", alt: "A"}, "Open", @ToAssistant("go"))\n' +
+      'tb = TagBlock(["a", "bb"], "sm")\nic = Icon("star", "x")\nib = IconButton("Save", ic, @ToAssistant("go"), "primary", "small", "circle")\n'],
+    [19,
+      'root = Stack([lb, en, im])\nlb = ListBlock([a, b], "number", "small")\na = ListItem("One", "sub", {src: "u1", alt: "A"}, "Open", @ToAssistant("go"))\n' +
       'b = ListItem("Two", "s2")\nen = EntityList([{left: "k", right: "v", rightVariant: "number"}, {left: "k2", right: "v2"}], "default", {left: "H", right: "V"}, {left: "F", right: "9"})\n' +
-      'im = Image("alt text", "https://x.y/z.png")\n',
+      'im = Image("alt text", "https://x.y/z.png")\n'],
     // пункт-ссылка и inline-пункт: невыданная ссылка выпадает из массива и пункты не должны сдвигаться
-    'root = Stack([lb])\nlb = ListBlock([a, ListItem("Three", "s3")], "number")\na = ListItem("One")\n',
-    'root = Stack([lb])\nlb = ListBlock([a, b])\nb = ListItem("Bee", "s")\na = ListItem("One", "sub", {src: "u", alt: "A"}, "Open", @ToAssistant("go"))\n',
+    [5,
+      'root = Stack([lb])\nlb = ListBlock([a, ListItem("Three", "s3")], "number")\na = ListItem("One")\n'],
+    [5,
+      'root = Stack([lb])\nlb = ListBlock([a, b])\nb = ListItem("Bee", "s")\na = ListItem("One", "sub", {src: "u", alt: "A"}, "Open", @ToAssistant("go"))\n'],
   ];
-  for (const src of PROGRAMS) it(src.slice(0, 40), () => {
+  for (const [min, src] of PROGRAMS) it(src.slice(0, 40), () => {
     const rt = createRuntime({ spec: spec as unknown as LibrarySpec, onAction() {} });
     const { ctx } = fakeCtx({ streaming: true });
     let prev = new Map<string, string>();
@@ -240,7 +251,7 @@ describe('посимвольный стрим через runtime.draw (AC-4)', (
       sawImage ||= [...cur.values()].includes('Image');
       prev = cur;
     }
-    expect(prev.size).toBeGreaterThan(src.includes('ListBlock([a') ? 2 : 5);
+    expect(prev.size).toBeGreaterThan(min);
     expect(sawImage).toBe(src.includes('Image(') || src.includes('src:'));
     rt.dispose();
   });
