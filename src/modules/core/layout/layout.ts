@@ -54,6 +54,8 @@ function intersect(a: Rect, b: Rect): Rect {
   return { x: r2(x), y: r2(y), w: r2(Math.max(0, Math.min(a.x + a.w, b.x + b.w) - x)), h: r2(Math.max(0, Math.min(a.y + a.h, b.y + b.h) - y)) };
 }
 
+const MEASURE_EPS = 0.01; // ponytail: запас 0.005…0.015 px после округления до сотых; шум float32 (полшага) превысит 0.005 на ширинах ≥ 131072 px — тогда допуск брать от ulp(w)
+
 /** VNode → Yoga → плоская Scene + обработчики по ключу (SPEC §5.4). */
 export function layoutScene(root: VNode | null, width: number, kit: Kit): { scene: Scene; handlers: Map<string, Handlers> } {
   const nodes: SceneNode[] = [];
@@ -70,7 +72,8 @@ export function layoutScene(root: VNode | null, width: number, kit: Kit): { scen
       const { style, text } = v.text;
       n.setMeasureFunc((w, wm) => {
         // ponytail: число не переносится — меряем без предела, а ширину при любом выравнивании обрезаем по доступной (кит рисует с обрезкой); шрифт по ширине не ужимаем
-        const maxW = wm === MeasureMode.Undefined || v.primitive === 'Number' ? Infinity : w;
+        // допуск float32: Yoga перемеряет лист на его же ширине, округлённой до float32 вниз (61.599998 вместо 61.6); +MEASURE_EPS и округление до сотых дают запас 0.005…0.015 px; w = 0 не трогаем — заглушка считает 0 «без предела»
+        const maxW = wm === MeasureMode.Undefined || v.primitive === 'Number' ? Infinity : w > 0 ? r2(w + MEASURE_EPS) : w;
         const k = `${style}\0${text}\0${maxW}`;
         let m = cache.get(k);
         if (!m) { const r = kit.measure(style, text, maxW); m = { width: r.w, height: r.h }; cache.set(k, m); }
