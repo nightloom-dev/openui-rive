@@ -1,0 +1,79 @@
+import { expect, test, type Page } from '@playwright/test';
+import type { Scene } from '../src/contracts';
+
+// AC-18 / AC-17 host input details on a real DOM: the text field's font size and Tab scope, the mirror's page scroll memory.
+
+declare global { interface Window { hm: { setScene(s: Scene): void }; hbox: HTMLElement } }
+
+const MIRROR = '/src/modules/web/mirror/index.ts';
+const TEXT = '/src/modules/web/input/text.ts';
+
+async function tall(page: Page) {
+  await page.goto('/');
+  await page.evaluate(async (url) => {
+    const { createMirror } = await import(/* @vite-ignore */ url);
+    document.body.replaceChildren(); // the sandbox's own page logic stays out of the way
+    const spacer = document.createElement('div');
+    spacer.style.height = '4000px';
+    window.hbox = document.createElement('div');
+    window.hbox.style.cssText = 'position:absolute;top:100px;left:0;width:300px;height:200px;overflow:clip';
+    document.body.append(spacer, window.hbox);
+    window.hm = createMirror(window.hbox, { dispatch() {}, focusedKey: () => null });
+    window.hm.setScene({ width: 300, height: 200, nodes: [{ key: 'a', primitive: 'Button', role: 'button', rect: { x: 0, y: 0, w: 100, h: 20 }, z: 0, props: { label: 'a' } }] });
+  }, MIRROR);
+}
+const tab = (page: Page) => page.evaluate(() => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true })));
+
+test('the hidden text field is at least 16px, so iOS does not zoom into it', async ({ page }) => {
+  await page.goto('/');
+  const size = await page.evaluate(async (url) => {
+    const { createTextField } = await import(/* @vite-ignore */ url);
+    createTextField(document, () => {}, () => null).sync({ key: 'k', primitive: 'Input', role: 'input', rect: { x: 0, y: 0, w: 50, h: 20 }, z: 0, props: { text: '' } }, null);
+    return parseFloat(getComputedStyle(document.querySelector('[data-testid="host-text-input"]')!).fontSize);
+  }, TEXT);
+  expect(size).toBeGreaterThanOrEqual(16);
+});
+
+test('Tab from the text field goes to the mirror element of its own host, not another host with the same key', async ({ page }) => {
+  await page.goto('/');
+  const hit = await page.evaluate(async (url) => {
+    const { createTextField } = await import(/* @vite-ignore */ url);
+    const mk = (id: string) => {
+      const d = document.createElement('div');
+      d.id = id;
+      const b = document.createElement('button');
+      b.dataset.key = 'k';
+      d.append(b);
+      document.body.append(d);
+      return d;
+    };
+    const one = mk('one'), two = mk('two'); // `one` comes first in the document
+    const f = createTextField(document, () => {}, () => 'k', two);
+    f.sync({ key: 'k', primitive: 'Input', role: 'input', rect: { x: 0, y: 0, w: 50, h: 20 }, z: 0, props: { text: '' } }, null);
+    document.querySelector<HTMLElement>('[data-testid="host-text-input"]')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
+    return document.activeElement === two.firstElementChild && document.activeElement !== one.firstElementChild;
+  }, TEXT);
+  expect(hit).toBe(true);
+});
+
+test('page scroll memory: a Tab keeps the page still while the canvas is in view; a later focus does not restore it', async ({ page }) => {
+  await tall(page);
+  await page.evaluate(() => window.scrollTo({ top: 50, behavior: 'instant' }));
+  await tab(page);
+  await page.evaluate(() => { window.scrollTo({ top: 80, behavior: 'instant' }); document.querySelector<HTMLElement>('[data-key="a"]')!.focus({ preventScroll: true }); });
+  expect(await page.evaluate(() => window.scrollY)).toBe(50); // restored
+  await page.evaluate(() => { (document.activeElement as HTMLElement).blur(); window.scrollTo({ top: 50, behavior: 'instant' }); });
+  await tab(page);
+  await page.waitForTimeout(250); // no mirror focus followed: the memory is stale
+  await page.evaluate(() => { window.scrollTo({ top: 80, behavior: 'instant' }); document.querySelector<HTMLElement>('[data-key="a"]')!.focus({ preventScroll: true }); });
+  expect(await page.evaluate(() => window.scrollY)).toBe(80);
+});
+
+test('Tab with the canvas wholly out of the window: the page is not held, the canvas is brought into view', async ({ page }) => {
+  await tall(page);
+  await page.evaluate(() => window.scrollTo({ top: 2000, behavior: 'instant' }));
+  await tab(page);
+  await page.evaluate(() => document.querySelector<HTMLElement>('[data-key="a"]')!.focus({ preventScroll: true }));
+  const inView = await page.evaluate(() => { const r = window.hbox.getBoundingClientRect(); return r.bottom > 0 && r.top < innerHeight; });
+  expect(inView).toBe(true);
+});

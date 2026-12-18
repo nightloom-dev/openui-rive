@@ -31,10 +31,10 @@ Draws Core scenes with Rive on one WebGL2 canvas (SPEC §6). Done: the host (`ho
   scene, scroll, Core focus, the hidden `<input>` and a slider drag (new instance pressed) stay; nodes playing `exit` go
   at once. Then the caller disposes the old kit. Timed in the sandbox overlay and `npm run bench -- --swap`.
 - `Host.frame(dt)`: advance by `dt` seconds and draw. The host's own rAF loop calls it; tests call it directly.
-- `Host.stats()`: `instances`, `exiting`, `created` (grows with new keys and `setKit`), `drawn` (last frame), `scrollY`.
+- `Host.stats()`: `instances`, `exiting`, `created` (new keys, `setKit`), `drawn` (last frame), `scrollY`.
 - `Host.destroy()`.
-- `createMirror(container, { dispatch, focusedKey }): Mirror` (`mirror/`): `setScene(scene)`, `setScroll(y)`, `syncFocus()`, `destroy()`.
-  `dispatch` / `focusedKey` are the Core's. See "DOM mirror".
+- `createMirror(container, { dispatch, focusedKey }): Mirror` (`mirror/`): `setScene`, `setScroll`, `syncFocus`, `destroy`.
+  `dispatch` / `focusedKey` are the Core's.
 
 ## Behaviour
 
@@ -56,11 +56,12 @@ Draws Core scenes with Rive on one WebGL2 canvas (SPEC §6). Done: the host (`ho
   dragged (pointer x / artboard width, 0..1, once per new value). VM `focused` follows `core.focusedKey()`. While a
   Slider is pressed `touchmove` is prevented (no scroll, no page pan to cancel the drag). A press on the canvas keeps
   DOM focus where it is when that is a scene element (`data-key`: the mirror's, the text field), else it goes as usual.
-- Text (`input/text.ts`): one hidden `<input>` (`data-testid="host-text-input"`, fixed over the focused Input's rect,
-  `opacity: 0`, no pointer) binds to the Input that has Core's focus; `input` and `selectionchange` send
+- `mirrorScope` option: the mirror container; the field's Tab looks for its key's element only there.
+- Text (`input/text.ts`): one hidden `<input>` (`data-testid="host-text-input"`, fixed over the focused Input, `opacity: 0`, no
+  pointer, 16px font) binds to the Input that has Core's focus; `input` and `selectionchange` send
   `HostEvent.input` {value, caret}. While bound it owns value and caret (IME-safe): scenes that echo what it sent do
   not write it back; other text (Core's own change) does, except mid-composition. Unbound it is `hidden` (out of the
-  Tab order) and keeps its value. Leaving it for the page sends `blur`. Enter does nothing yet (decision openui_rive-771).
+  Tab order) and keeps its value. Leaving it for the page sends `blur`. Enter does nothing yet (openui_rive-771).
 
 ## DOM mirror
 
@@ -76,14 +77,14 @@ Draws Core scenes with Rive on one WebGL2 canvas (SPEC §6). Done: the host (`ho
 - Input: DOM focus -> `focus` (not when Core already focuses that key), blur -> `blur` (not when focus goes to another
   element with the same `data-key`), click (a `<button>`'s own Enter/Space; the option's keydown) -> `click`, arrows
   move focus (slider: `change` +-0.05, clamped to 0..1; combobox: Down/Up/Alt+Down send `click`, i.e. open the list,
-  focus stays). A kept node whose `label` changed gets its attributes again (`diffScene` does not compare labels). `focusedKey()` moves DOM focus after every `setScene`, never away from an
-  element outside the mirror.
+  focus stays). A kept node whose `label` changed gets its attributes again (`diffScene` does not compare labels).
+  `focusedKey()` moves DOM focus after every `setScene`, never away from an element outside the mirror.
 - Text entry with the mirror: Tab onto an Input's element -> `focus` -> the host binds its field (which takes that
   `data-key`) and focuses it; Tab or Shift+Tab in the field focuses the mirror element of its key first, and the browser
   moves on from there. Each move is one `blur` and one `focus` (e2e AC-18).
 - Scroll: `mirror.setScroll(host.stats().scrollY)` (the sandbox calls it every frame and clips the container to the
   canvas, which is the window height) moves the layer by `translateY(-y)`: each element stays on its drawn node.
-- Not done: rotation of the element (a turned node keeps its axis-aligned rect), exit animations.
+- Not done: rotation of the element (a turned node keeps its rect), exit animations.
 
 ## Depends on
 

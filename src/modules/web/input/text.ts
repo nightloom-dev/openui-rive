@@ -13,7 +13,7 @@ export interface TextField {
 // password task (the real value from Core).
 const echoes = (text: string, sent: string) => text === sent || (text.length === sent.length && /^•+$/.test(text));
 
-export function createTextField(doc: Document, dispatch: (e: HostEvent) => void, focusedKey: () => string | null): TextField {
+export function createTextField(doc: Document, dispatch: (e: HostEvent) => void, focusedKey: () => string | null, scope: ParentNode = doc): TextField {
   let el: HTMLInputElement | null = null; // created on the first bind
   let key: string | null = null;
   let sent = { value: '', caret: 0 };
@@ -47,7 +47,7 @@ export function createTextField(doc: Document, dispatch: (e: HostEvent) => void,
     i.type = 'text';
     i.dataset.testid = 'host-text-input';
     // Invisible but laid out at the field: the IME window and the mobile keyboard follow it. The canvas keeps the pointer.
-    i.setAttribute('style', 'position:fixed;margin:0;padding:0;border:0;opacity:0;pointer-events:none');
+    i.setAttribute('style', 'position:fixed;margin:0;padding:0;border:0;opacity:0;pointer-events:none;font-size:16px') // 16px: iOS does not zoom into it;
     i.addEventListener('input', send);
     i.addEventListener('compositionstart', () => { composing = true; });
     i.addEventListener('compositionend', () => { composing = false; });
@@ -55,7 +55,7 @@ export function createTextField(doc: Document, dispatch: (e: HostEvent) => void,
     // no blur either way) and the browser's Tab moves on from it.
     i.addEventListener('keydown', (e) => {
       if (e.key !== 'Tab' || key === null) return;
-      [...doc.querySelectorAll<HTMLElement>(`[data-key="${CSS.escape(key)}"]`)].find((x) => x !== i)?.focus();
+      [...scope.querySelectorAll<HTMLElement>(`[data-key="${CSS.escape(key)}"]`)].find((x) => x !== i)?.focus();
     });
     // Focus left the field for something else (a click outside the canvas, Tab with no mirror). The host's own focus
     // moves change Core first, a window switch keeps activeElement, and the node's mirror element is the same node.

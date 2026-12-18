@@ -130,7 +130,7 @@ async function setRenderer() {
   if (rt && kit && rendererSel.value === 'rive') {
     // The canvas is at most the window below the bar: a taller scene scrolls inside it (wheel, touch), not the page.
     const height = () => Math.max(200, innerHeight - riveStage.offsetTop);
-    try { host = createHost(riveStage, { rive: rt, kit, core: input, height }); } catch (e) { // no WebGL2
+    try { host = createHost(riveStage, { rive: rt, kit, core: input, height, mirrorScope: mirrorBox }); } catch (e) { // no WebGL2
       console.warn('Rive host failed, 2D debug only', e);
       rendererSel.value = '2d';
     }

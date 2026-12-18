@@ -611,3 +611,44 @@ test('loadKit: bytes that are not a .riv (the runtime gives null) throw', async 
   const f = fakeRive();
   await expect(loadKit(f.rive, { riv: f.riv({ name: 'base', artboards: ['Button'] }), metrics }, { riv: new Uint8Array(3) })).rejects.toThrow('not a .riv');
 });
+
+test('a press on a slider does not send a change equal to its current value', async () => {
+  const { events, core } = fakeCore();
+  const { host, canvas } = await setup({ core }, interactive);
+  host.setScene({ width: 300, height: 100, nodes: [node('s', { x: 20, y: 0, w: 200, h: 30 }, { primitive: 'Slider', role: 'slider', props: { value: 0.25 } })] });
+  host.frame(0);
+  canvas.dispatchEvent(ptr('pointerdown', 70, 10)); // 50 / 200 = 0.25
+  canvas.dispatchEvent(ptr('pointermove', 120, 10));
+  canvas.dispatchEvent(ptr('pointerup', 120, 10));
+  expect(events.filter((e) => e.type === 'change').map((e) => (e as { value: number }).value)).toEqual([0.5]);
+});
+
+test('Core focus on a disabled Input (Tab in the mirror) does not bind the hidden text field', async () => {
+  const { core } = fakeCore();
+  const f = await setup({ core }, interactive); // the stand-in canvas has no document: binding would throw
+  f.host.setScene({ width: 100, height: 100, nodes: [node('in', { x: 0, y: 0, w: 50, h: 20 }, { primitive: 'Input', role: 'input', props: { disabled: true, text: '' } })] });
+  f.host.frame(0);
+  core.dispatch({ type: 'focus', key: 'in' });
+  expect(() => f.host.frame(0)).not.toThrow();
+});
+
+test('Core focus on a node cut by the viewport top scrolls it to its top; one taller than the view is centred even when partly in view', async () => {
+  const { core } = fakeCore();
+  const f = await setup({ core, height: 100 }, interactive);
+  f.host.setScene({ width: 100, height: 1000, nodes: [
+    node('cut', { x: 0, y: 190, w: 50, h: 20 }, { role: 'button' }),
+    node('tall', { x: 0, y: 400, w: 50, h: 300 }, { role: 'button' }),
+  ] });
+  f.host.frame(0);
+  f.canvas.dispatchEvent(wheel(200));
+  f.host.frame(0);
+  core.dispatch({ type: 'focus', key: 'cut' }); // 190..210 in 200..300: its top is cut off
+  f.host.frame(0);
+  expect(f.host.stats().scrollY).toBe(190);
+  f.canvas.dispatchEvent(wheel(-190));
+  f.canvas.dispatchEvent(wheel(350)); // 350..450: the tall node's top 50 px are in view
+  f.host.frame(0);
+  core.dispatch({ type: 'focus', key: 'tall' });
+  f.host.frame(0);
+  expect(f.host.stats().scrollY).toBe(500); // 400 + (300 - 100) / 2
+});
