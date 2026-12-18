@@ -1,4 +1,93 @@
-import type { ComponentFn } from '../types';
+import type { ComponentFn, El, VNode } from '../types';
+import { obj, picture, tag } from './content';
+import { Table } from './data';
+import { isEl } from './forms';
+import { asArray, column, elsOf, keysOf, row, str, textLeaf } from './render';
 
-/** T3 (Accordion, Steps, Carousel, Modal, ImageBlock, ImageGallery, EditableTable). Задача заполняет только этот файл: в index.ts он уже подключён. */
-export const layout3: Record<string, ComponentFn> = {};
+const button = (id: string, label: string, click: () => void, disabled?: boolean, variant = 'tertiary'): VNode => ({
+  id, primitive: 'Button', props: { label, variant, ...(disabled !== undefined && { disabled }) }, role: 'button', label,
+  text: { style: 'Button', text: label }, style: { pad: [1, 2] }, on: { click },
+});
+
+// ponytail: все пункты закрыты, пока не выбран; открыт один (как Tabs: ключ элемента в ctx.local). upgrade — несколько открытых
+export const Accordion: ComponentFn = (el, ctx) => {
+  const items = elsOf(el.props.items, 'AccordionItem'), keys = keysOf(items);
+  const [open, set] = ctx.local(el, 'open', '');
+  return column('', items.map((it, i) => {
+    const k = keys[i]!, label = str(it.props.trigger), on = open === k;
+    return column(`i:${k}`, [
+      {
+        id: 'head', primitive: 'Surface', props: { variant: 'header', tone: 'neutral' }, role: 'button', label,
+        style: { dir: 'row', pad: [1, 2] }, on: { click: () => set(on ? '' : k) }, children: [textLeaf('label', 'label', label)],
+      },
+      ...(on ? [column('content', ctx.children(it, 'content'))] : []),
+    ], 0.5);
+  }));
+};
+export const AccordionItem: ComponentFn = (el, ctx) => column('', ctx.children(el, 'content'));
+
+const step = (it: El, id: string, n?: number): VNode => row(id, [
+  ...(n === undefined ? [] : [tag('num', String(n), 'accent')]),
+  { id: 'text', style: { dir: 'column', gap: 0.5, grow: 1, w: 0 }, children: [textLeaf('title', 'label', str(it.props.title)), textLeaf('details', 'body', str(it.props.details))] },
+]);
+export const Steps: ComponentFn = (el) => {
+  const items = elsOf(el.props.items, 'StepsItem'), keys = keysOf(items);
+  return column('', items.map((it, i) => step(it, `s:${keys[i]}`, i + 1)), 2);
+};
+export const StepsItem: ComponentFn = (el) => step(el, '');
+
+// ponytail: без анимации и свайпа, variant игнорируется; слайд опознаётся по ключу первого элемента
+export const Carousel: ComponentFn = (el, ctx) => {
+  const slides = asArray(el.props.children).map(asArray);
+  const keys = keysOf(slides.map((s): El => s.find(isEl) ?? { typeName: '', props: {} }));
+  // {key, i}: ключ первого элемента стабилен для слайдов-ссылок, индекс — для литеральных (пустые внутренние массивы остаются на местах)
+  const [stored, set] = ctx.local(el, 'slide', { key: '', i: 0 });
+  const n = slides.length, found = keys.indexOf(stored.key);
+  const at = Math.max(0, Math.min(found >= 0 ? found : stored.i, n - 1));
+  const go = (to: number) => () => { if (to >= 0 && to < n) set({ key: keys[to]!, i: to }); }; // за границей остаёмся
+  return column('', [
+    { id: 'frame', clip: true, style: { dir: 'column' }, children: n ? [column(`s:${keys[at]}`, ctx.children({ ...el, props: { slide: slides[at] } }, 'slide'))] : [] },
+    { id: 'bar', style: { dir: 'row', gap: 1, align: 'center', justify: 'center' }, children: [
+      button('prev', '‹', go(at - 1), at <= 0), textLeaf('caption', 'caption', `${Math.min(at + 1, n)} / ${n}`), button('next', '›', go(at + 1), at >= n - 1),
+    ] },
+  ]);
+};
+
+// Scrim — overlay на всю сцену; Surface — его потомок (z выше), по центру через justify/align Scrim.
+export const Modal: ComponentFn = (el, ctx) => {
+  const open = ctx.field(el, `${el.componentId}:open`, 'open'); // литерал или $binding; undefined (стрим) — закрыта
+  if (open.value !== true) return { id: '' };
+  const close = () => open.set(false);
+  // ponytail: size sm/md/lg игнорируется, maxW 60; upgrade — карта размеров
+  return { id: '', children: [{
+    id: 'scrim', primitive: 'Scrim', props: { tone: 'neutral' }, overlay: true, role: 'button', label: 'Dismiss', on: { click: close },
+    style: { dir: 'column', justify: 'center', align: 'center', pad: 2, absolute: { top: 0, left: 0, right: 0 }, minH: '100%' },
+    children: [{
+      id: 'modal', primitive: 'Surface', props: { variant: 'modal', tone: 'neutral' }, style: { dir: 'column', gap: 1, pad: 2, w: '100%', maxW: 60, shrink: 0 },
+      children: [textLeaf('title', 'h2', str(el.props.title)), column('body', ctx.children(el, 'children')), button('close', 'Close', close, undefined, 'secondary')],
+    }],
+  }] };
+};
+
+const caption = (text: string): VNode[] => (text ? [textLeaf('caption', 'caption', text)] : []);
+export const ImageBlock: ComponentFn = (el) =>
+  column('', [picture(str(el.props.src), str(el.props.alt), { aspect: 16 / 9, w: '100%' }), ...caption(str(el.props.alt))]);
+// ponytail: сетка без лайтбокса; upgrade — Modal-просмотр по клику
+export const ImageGallery: ComponentFn = (el) => ({
+  id: '', style: { dir: 'row', wrap: true, gap: 1 },
+  children: asArray(el.props.images).map((v, i) => {
+    const im = obj(v);
+    return { ...column(`g${i}`, [picture(str(im.src), str(im.alt), { aspect: 4 / 3, w: '100%' }), ...caption(str(im.details))], 0.5), style: { dir: 'column', gap: 0.5, w: 20 } } satisfies VNode;
+  }),
+});
+
+// ponytail: только чтение — рисуется как Table; upgrade — Input в ячейках и запись в поле формы
+export const EditableTable: ComponentFn = (el, ctx) => {
+  const rows = asArray(el.props.data).map((r) => asArray(obj(r).values));
+  const columns = asArray(el.props.columns).map((c, j): El => ({
+    typeName: 'Col', componentId: `c${j}`, props: { label: str(obj(c).header), data: rows.map((r) => r[j]) },
+  }));
+  return Table({ ...el, typeName: 'Table', props: { columns } }, ctx);
+};
+
+export const layout3: Record<string, ComponentFn> = { Accordion, AccordionItem, Steps, StepsItem, Carousel, Modal, ImageBlock, ImageGallery, EditableTable };
