@@ -36,6 +36,7 @@ export const createCore: CreateCore = (opts = {}) => {
   let sticky = new Set<string>(); // имена призраков прошлого кадра: держатся, пока ссылка не отрисуется
   let kit: Kit = stubKit();
   let dirty = true;
+  let busy = 0; // внутри dispatch: изменения копятся, подписчик получает одно уведомление в конце
   let drawing = false; // подписка runtime во время перерисовки не должна ни грязнить, ни звать onChange
   let width = 360;
   let cache: { scene: Scene; handlers: Map<string, Handlers>; width: number; kit: Kit } | null = null;
@@ -43,7 +44,7 @@ export const createCore: CreateCore = (opts = {}) => {
   const changed = () => {
     if (drawing) return;
     dirty = true;
-    safe(changeCbs);
+    if (!busy) safe(changeCbs);
   };
   const start = (program: string) => {
     rt?.dispose();
@@ -59,10 +60,11 @@ export const createCore: CreateCore = (opts = {}) => {
     sticky = new Set();
   };
 
-  const makeCtx = (view: RendererView, streaming: boolean, formName?: string, plan?: GhostPlan): Ctx => {
+  const makeCtx = (view: RendererView, streaming: boolean, formName?: string, plan?: GhostPlan, submit?: () => void): Ctx => {
     const ctx: Ctx = {
       streaming,
       formName,
+      submit,
       children: (el, prop) => childrenOf(plan, el, prop, (c) => renderElement(c, ctx, components)),
       action: (el, prop, label) => {
         const plan = el.props[prop];
@@ -84,7 +86,7 @@ export const createCore: CreateCore = (opts = {}) => {
         const key = `${el.componentId}:${name}`;
         return [(locals.has(key) ? locals.get(key) : initial) as T, (v: T) => { locals.set(key, v); changed(); }];
       },
-      within: (name) => makeCtx(view, streaming, name, plan),
+      within: (name, go) => makeCtx(view, streaming, name, plan, go),
     };
     return ctx;
   };
@@ -102,6 +104,7 @@ export const createCore: CreateCore = (opts = {}) => {
       const vnode = top && extra.length ? { ...top, children: [...(top.children ?? []), ...extra] } : top;
       cache = { ...layoutScene(vnode, w, kit), width: w, kit };
       dirty = false;
+      if (focused !== null && !cache.scene.nodes.some((n) => n.key === focused)) focused = null; // узел пропал (патч, вкладка)
     } finally {
       drawing = false;
     }
@@ -126,15 +129,18 @@ export const createCore: CreateCore = (opts = {}) => {
     setKit: (k) => { kit = k; changed(); },
     layout,
     dispatch: (e) => {
-      if (e.type === 'focus') focused = e.key;
-      else if (e.type === 'blur') focused = focused === e.key ? null : focused;
-      else {
-        const h = cache?.handlers.get(e.key);
-        if (e.type === 'click') h?.click?.();
-        else if (e.type === 'input') h?.input?.(e.value, e.caret);
-        else if (e.type === 'change') h?.change?.(e.value);
-      }
-      changed();
+      busy++;
+      try {
+        if (e.type === 'focus') { if (cache?.scene.nodes.some((n) => n.key === e.key)) focused = e.key; }
+        else if (e.type === 'blur') focused = focused === e.key ? null : focused;
+        else {
+          const h = cache?.handlers.get(e.key);
+          if (e.type === 'click') h?.click?.();
+          else if (e.type === 'input') h?.input?.(e.value, e.caret);
+          else if (e.type === 'change') h?.change?.(e.value);
+          else if (e.type === 'submit') h?.submit?.();
+        }
+      } finally { busy--; changed(); }
     },
     onChange: (cb) => { changeCbs.add(cb); return () => void changeCbs.delete(cb); },
     onHostAction: (cb) => { hostCbs.add(cb); return () => void hostCbs.delete(cb); },

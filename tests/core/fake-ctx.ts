@@ -6,19 +6,20 @@ const isEl = (x: unknown): x is El => typeof x === 'object' && x !== null && typ
 /** Поддельный Ctx для тестов компонентов: action пишет вызовы, field/local — Map-хранилища. */
 export function fakeCtx(opts: { streaming?: boolean; formName?: string; components?: Record<string, ComponentFn> } = {}) {
   const components = opts.components ?? registry;
-  const calls: { prop: string; label: string; el: El }[] = [];
+  const calls: { prop: string; label: string; el: El; formName?: string }[] = [];
   const fields = new Map<string, unknown>();
   const locals = new Map<string, unknown>();
-  const make = (formName?: string): Ctx => {
+  const make = (formName?: string, submit?: () => void): Ctx => {
     const ctx: Ctx = {
       streaming: opts.streaming ?? false,
       formName,
+      submit,
       // одиночный элемент в пропсе (FormControl.input) тоже ребёнок
       children: (el, prop) => {
         const v = el.props[prop];
         return (Array.isArray(v) ? v : [v]).filter(isEl).map((c, i) => ({ ...renderElement(c, ctx, components), id: String(i) }));
       },
-      action: (el, prop, label) => (el.props[prop] === undefined ? undefined : () => void calls.push({ prop, label, el })),
+      action: (el, prop, label) => (el.props[prop] === undefined ? undefined : () => void calls.push({ prop, label, el, formName })),
       field: (el, name, valueProp = 'value'): Field => {
         const key = `${formName ?? ''}/${name}`;
         return { get value() { return fields.has(key) ? fields.get(key) : el.props[valueProp]; }, set: (v) => void fields.set(key, v) };
@@ -27,7 +28,7 @@ export function fakeCtx(opts: { streaming?: boolean; formName?: string; componen
         const key = `${el.componentId ?? ''}/${name}`;
         return [(locals.has(key) ? locals.get(key) : initial) as never, (v) => void locals.set(key, v)];
       },
-      within: (name) => make(name),
+      within: (name, go) => make(name, go),
     };
     return ctx;
   };

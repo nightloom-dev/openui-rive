@@ -34,6 +34,18 @@ export const look = <T>(table: Record<string, T>, key: unknown): T | undefined =
 export const textLeaf = (id: string, style: string, text: string): VNode =>
   ({ id, primitive: 'Text', props: { text, style, tone: 'neutral' }, text: { style, text } });
 
+/** Клик первой кнопки с действием в поддереве (обход в глубину): действие отправки формы. */
+export const FORM = Symbol('form');
+export const firstClick = (nodes: VNode[]): (() => void) | undefined => {
+  for (const n of nodes) {
+    if ((n as { [FORM]?: true })[FORM]) continue; // вложенная форма — своя кнопка отправки
+    const c = n.primitive === 'Button' ? n.on?.click : undefined;
+    if (c) return c;
+    const d = n.children && firstClick(n.children);
+    if (d) return d;
+  }
+};
+
 /** Контейнер раскладки без примитива. */
 export const column = (id: string, children: VNode[], gap: Len = 1): VNode => ({ id, style: { dir: 'column', gap }, children });
 export const row = (id: string, children: VNode[], gap: Len = 1): VNode => ({ id, style: { dir: 'row', gap }, children });
