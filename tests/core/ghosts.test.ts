@@ -9,6 +9,9 @@ import { isComponentName, unresolvedSlots } from '../../src/modules/core/scene/g
 import spec from '../../spec/openui-library.json';
 import { cut, hasPrefix, streamCheck } from './ac4';
 
+// Посимвольный стрим всех программ под нагрузкой (verify рядом с воркерами) не укладывается в 5 с; порогов времени здесь нет.
+vi.setConfig({ testTimeout: 30_000 });
+
 // Обёртка над tokenize: по умолчанию проходит насквозь, считает вызовы; отдельный тест подменяет реализацию.
 vi.mock('@openuidev/lang-core', async (orig) => {
   const mod = await orig<typeof import('@openuidev/lang-core')>();
