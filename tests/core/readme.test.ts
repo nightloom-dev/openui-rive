@@ -22,3 +22,7 @@ it('README has the AC-25 items', () => {
   expect(readme.split('\n## Conformance\n')[1]!.split('\n## ')[0]).toContain('(tests/conformance/report.json)');
   expect(readme.split('## Architecture')[1]!.split('```')[1]!.trim().split('\n').length).toBeLessThanOrEqual(5);
 });
+
+it('KIT.md keeps the redrawn-primitive checklist (AC-25)', () => {
+  expect(fs.readFileSync(path.join(root, 'kits/KIT.md'), 'utf8')).toContain('\n## Checking a redrawn primitive in the sandbox\n');
+});
