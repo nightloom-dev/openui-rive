@@ -9,7 +9,7 @@ export const FONT = new URL('./fonts/NotoSans-Regular.ttf', import.meta.url);
 
 export const KITS: { out: URL; build: (font: Uint8Array) => KitOutput }[] = [
   { out: new URL('../../playground/probe/gen/button', import.meta.url), build: buttonKit },
-  { out: new URL('../editorial-wip', import.meta.url), build: editorialKit },
+  { out: new URL('../editorial', import.meta.url), build: editorialKit },
 ];
 
 /** Path → bytes of everything the kits write. */

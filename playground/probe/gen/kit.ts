@@ -2,12 +2,13 @@
 // (its own SM and VM instance, rect set from outside) and reports frames (e2e ac-15-editorial).
 import RiveCanvas from '@rive-app/webgl2-advanced';
 import wasmUrl from '@rive-app/webgl2-advanced/rive.wasm?url';
-import rivUrl from '../../../kits/editorial-wip.riv?url';
+import rivUrl from '../../../kits/editorial.riv?url';
 import { stage, type Frame } from './stage.ts';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#stage')!;
 const frame = ({ painted, box, hash }: Frame) => ({ painted, box, hash });
-const SETTLE = 30; // frames: longer than every kit animation (enter 24, switches 9)
+// Frames to settle: longer than every kit animation but the Ghost pulse (enter 24, switches 9); Number's count-up (36) gets more.
+const settleFrames = (artboard: string) => (artboard === 'Number' ? 45 : 30);
 
 async function main() {
   const rive = await RiveCanvas({ locateFile: () => wasmUrl });
@@ -15,6 +16,7 @@ async function main() {
   const names = Array.from({ length: file.artboardCount() }, (_, i) => file.artboardByIndex(i).name);
 
   function open(name: string, w: number, h: number) {
+    const SETTLE = settleFrames(name);
     const artboard = file.artboardByName(name);
     const smDef = artboard.stateMachineByName('SM');
     const sm = new rive.StateMachineInstance(smDef, artboard);
@@ -25,18 +27,20 @@ async function main() {
     artboard.width = w;
     artboard.height = h;
     const types = Object.fromEntries(vm.getProperties().map((p) => [p.name, p.type]));
+    let last: Frame | undefined;
+    const draw = (frames: number) => frame((last = view.step(frames)));
     return {
       structure: { stateMachine: smDef.name, viewModel: vm.name, props: vm.getProperties() },
-      settle: () => frame(view.step(SETTLE)),
-      /** Sets a VM property the way the host does, by its type, then settles. */
-      set(prop: string, value: string | number | boolean) {
+      settle: () => draw(SETTLE),
+      /** Sets a VM property the way the host does, by its type, then draws `frames` frames (settles by default). */
+      set(prop: string, value: string | number | boolean, frames = SETTLE) {
         const t = types[prop];
         if (t === 'enumType') vmi.enum(prop).value = String(value);
         else if (t === 'string') vmi.string(prop).value = String(value);
         else if (t === 'number') vmi.number(prop).value = Number(value);
         else if (t === 'boolean') vmi.boolean(prop).value = Boolean(value);
         else throw new Error(`${name}.${prop}: ${t}`);
-        return frame(view.step(SETTLE));
+        return draw(frames);
       },
       /** A VM property's current value (hover and pressed are written by the artboard's pointer listeners). */
       get(prop: string) {
@@ -50,20 +54,44 @@ async function main() {
       /** A pointer event at (x, y) in artboard coordinates, sent to the SM as a host does (SPEC §6.2), then settles. */
       pointer(event: 'pointerMove' | 'pointerDown' | 'pointerUp', x: number, y: number) {
         sm[event](x, y, 0);
-        return frame(view.step(SETTLE));
+        return draw(SETTLE);
+      },
+      /** `frames` more frames, nothing set. */
+      step: draw,
+      /** [r, g, b, a] at canvas pixel (x, y) of the last frame drawn. */
+      pixel: (x: number, y: number) => Array.from(last!.px.subarray((y * canvas.width + x) * 4, (y * canvas.width + x) * 4 + 4)),
+      /** Sets the VM image `prop` to a w × h PNG, left half `left`, right half `right` (CSS colors), or clears it with
+       * null; settles once the browser has decoded it. */
+      async image(prop: string, picture: { w: number; h: number; left: string; right: string } | null) {
+        if (!picture) {
+          vmi.image(prop).value(null);
+          return draw(SETTLE);
+        }
+        const c = document.createElement('canvas');
+        [c.width, c.height] = [picture.w, picture.h];
+        const g = c.getContext('2d')!;
+        g.fillStyle = picture.left;
+        g.fillRect(0, 0, picture.w / 2, picture.h);
+        g.fillStyle = picture.right;
+        g.fillRect(picture.w / 2, 0, picture.w / 2, picture.h);
+        const blob = await new Promise<Blob>((done) => c.toBlob((b) => done(b!), 'image/png'));
+        const bytes = new Uint8Array(await blob.arrayBuffer());
+        await new Promise<void>((done, fail) => rive.decodeImage(bytes, (img) => vmi.image(prop).value(img as never),
+          null, (ok) => (ok ? done() : fail(new Error('not an image')))));
+        return draw(SETTLE);
       },
       fire(trigger: string, frames: number) {
         vmi.trigger(trigger).trigger();
-        return frame(view.step(frames));
+        return draw(frames);
       },
       /** Sets a field of the global `Tokens` instance this SM reads. */
       token(field: string, value: number) {
         sm.globalViewModelInstance('Tokens')!.number(field).value = value;
-        return frame(view.step(SETTLE));
+        return draw(SETTLE);
       },
       resize(width: number) {
         artboard.width = width;
-        return frame(view.step(SETTLE));
+        return draw(SETTLE);
       },
       /** The artboard's laid out size (Text hugs its height). */
       size: () => ({ w: artboard.bounds.maxX - artboard.bounds.minX, h: artboard.bounds.maxY - artboard.bounds.minY }),

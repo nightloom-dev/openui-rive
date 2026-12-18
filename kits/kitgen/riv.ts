@@ -42,6 +42,8 @@ const inText = { parentId: ['Text'] };
 const paint = { parentId: [...LAYOUTS, 'TextStylePaint'] };
 const vmValueOf = (kind: string) => ({ viewModelPropertyId: [kind] });
 const eased = { interpolatorId: ['CubicEaseInterpolator'] };
+const CONVERTERS = ['DataConverterOperationValue', 'DataConverterRangeMapper', 'DataConverterToString',
+  'DataConverterInterpolator', 'DataConverterGroup'];
 
 export const defs = {
   Backboard: { type: 23, props: {} },
@@ -57,6 +59,7 @@ export const defs = {
   ViewModelPropertyString: { type: 443, props: vmComponent, id: vmProperty, vmType: 'string' },
   ViewModelPropertyNumber: { type: 431, props: vmComponent, id: vmProperty, vmType: 'number' },
   ViewModelPropertyTrigger: { type: 502, props: vmComponent, id: vmProperty, vmType: 'trigger' },
+  ViewModelPropertyAssetImage: { type: 585, props: vmComponent, id: vmProperty, vmType: 'image' },
   ViewModelPropertyEnumCustom: { type: 439, props: { ...vmComponent, enumId: [574, 'uint'] }, id: vmProperty,
     vmType: 'enum', refs: { enumId: ['DataEnumCustom'] } },
   // operationType 2 = multiply (arithmetic_operation.hpp). File level, before the artboards; binds name it by index.
@@ -65,6 +68,14 @@ export const defs = {
   // Maps [minInput, maxInput] linearly to [minOutput, maxOutput]; flags 1 | 2 clamp the input to that range.
   DataConverterRangeMapper: { type: 519, props: { flags: [715, 'uint'], minInput: [716, 'double'],
     maxInput: [717, 'double'], minOutput: [718, 'double'], maxOutput: [719, 'double'] }, id: 'converter' },
+  // Number to text: flags 1 rounds to `decimals` places (data_converter_to_string_flags.hpp).
+  DataConverterToString: { type: 490, props: { flags: [764, 'uint'], decimals: [765, 'uint'] }, id: 'converter' },
+  // Eases a new value in over `duration` seconds; interpolatorId: index of a file level KeyFrameInterpolator.
+  DataConverterInterpolator: { type: 534, props: { duration: [756, 'double'], interpolatorId: [758, 'uint'] },
+    id: 'converter' },
+  // Runs the converters of the DataConverterGroupItems that follow it, in order.
+  DataConverterGroup: { type: 499, props: {}, id: 'converter' },
+  DataConverterGroupItem: { type: 498, props: { converterId: [679, 'uint'] }, refs: { converterId: CONVERTERS } },
   // Instances are Components: inside an artboard they would take its slots, so they too go before the artboards.
   // Values name a property of the view model of the instance they follow.
   ViewModelInstance: { type: 437, props: { ...component, viewModelId: [566, 'uint'] }, id: slot,
@@ -78,6 +89,8 @@ export const defs = {
   ViewModelInstanceTrigger: { type: 501, props: vmValue, id: slot, refs: vmValueOf('ViewModelPropertyTrigger') },
   ViewModelInstanceEnum: { type: 432, props: { ...vmValue, propertyValue: [560, 'uint'] }, id: slot,
     refs: vmValueOf('ViewModelPropertyEnumCustom') },
+  // No propertyValue (a file asset index): the host sets the image (ViewModelInstanceAssetImage.value).
+  ViewModelInstanceAssetImage: { type: 587, props: vmValue, id: slot, refs: vmValueOf('ViewModelPropertyAssetImage') },
 
   Artboard: { type: 1, props: { ...layoutComponent, originX: [11, 'double'], originY: [12, 'double'],
     defaultStateMachineId: [236, 'uint'], viewModelId: [583, 'uint'] }, id: slot, resets: [slot, 'animation'],
@@ -86,8 +99,14 @@ export const defs = {
     refs: { ...inLayout, styleId: ['LayoutComponentStyle'] } },
   // Units (Yoga): 1 points, 2 percent, 3 auto. Scale types: 0 fixed, 1 fill, 2 hug. Alignment: 4 center (layout_enums.hpp).
   // flexDirectionValue: 0 column, 2 row (default). intrinsicallySizedValue: hug axes measure their content.
+  // displayValue: 0 flex, 1 none (Yoga display).
   LayoutComponentStyle: { type: 420, props: { ...component, flexDirectionValue: [598, 'uint'],
-    intrinsicallySizedValue: [606, 'bool'],
+    intrinsicallySizedValue: [606, 'bool'], displayValue: [596, 'uint'], aspectRatio: [524, 'double'],
+    maxWidth: [500, 'double'],
+    maxHeight: [501, 'double'], maxWidthUnitsValue: [629, 'uint'], maxHeightUnitsValue: [630, 'uint'],
+    marginLeft: [508, 'double'], marginRight: [509, 'double'], marginTop: [510, 'double'],
+    marginBottom: [511, 'double'], marginLeftUnitsValue: [613, 'uint'], marginRightUnitsValue: [614, 'uint'],
+    marginTopUnitsValue: [615, 'uint'], marginBottomUnitsValue: [616, 'uint'],
     layoutAlignmentType: [632, 'uint'], paddingLeft: [512, 'double'], paddingRight: [513, 'double'],
     paddingTop: [514, 'double'], paddingBottom: [515, 'double'], gapHorizontal: [498, 'double'],
     // Units of padding and gap default to 0, undefined: Yoga ignores the value until they are set (1 points).
@@ -99,6 +118,9 @@ export const defs = {
     refs: inLayout },
   Fill: { type: 20, props: component, id: slot, refs: paint },
   Stroke: { type: 24, props: { ...component, thickness: [47, 'double'] }, id: slot, refs: paint },
+  // A stroke effect: draws only start..end (0..1) of its stroke's path; modeValue 1 sequential (trim_path.hpp).
+  TrimPath: { type: 47, props: { ...component, start: [114, 'double'], end: [115, 'double'], offset: [116, 'double'],
+    modeValue: [117, 'uint'] }, id: slot, refs: { parentId: ['Stroke'] } },
   SolidColor: { type: 18, props: { ...component, colorValue: [37, 'color'] }, id: slot,
     refs: { parentId: ['Fill', 'Stroke'] } },
   // align: 0 left, 1 right, 2 center. verticalAlign: 0 top, 1 bottom, 2 middle. sizing: 0 auto width, 1 auto height,
@@ -106,6 +128,9 @@ export const defs = {
   Text: { type: 134, props: { ...node, alignValue: [281, 'uint'], sizingValue: [284, 'uint'],
     overflowValue: [287, 'uint'], width: [285, 'double'], height: [286, 'double'],
     verticalAlignValue: [685, 'uint'], wrapValue: [683, 'uint'] }, id: slot, refs: inLayout },
+  // Drawn from the image the VM sets (no file asset); in a layout, sized to it by `fit` (2 cover, image.hpp).
+  Image: { type: 100, props: { ...node, assetId: [206, 'uint'], originX: [380, 'double'], originY: [381, 'double'],
+    fit: [974, 'uint'] }, id: slot, refs: inLayout },
   // lineHeight in px; -1 (default) derives it from the font.
   TextStylePaint: { type: 137, props: { ...component, fontSize: [274, 'double'], lineHeight: [370, 'double'],
     fontAssetId: [279, 'uint'] }, id: slot, refs: { ...inText, fontAssetId: ['FontAsset'] } },
@@ -114,7 +139,7 @@ export const defs = {
   // Binds the last object before it that is not a DataBindContext (File::read, lastBindableObject).
   // Flags 0 = source (view model) to target, 1 = target to source. converterId: index of a file level converter.
   DataBindContext: { type: 447, props: { ...dataBind, converterId: [660, 'uint'] },
-    refs: { converterId: ['DataConverterOperationValue', 'DataConverterRangeMapper'] } },
+    refs: { converterId: CONVERTERS } },
   BindablePropertyBoolean: { type: 472, props: { propertyValue: [634, 'bool'] } },
   BindablePropertyString: { type: 471, props: { propertyValue: [635, 'string'] } },
   BindablePropertyEnum: { type: 474, props: { propertyValue: [637, 'uint'] } },
@@ -209,6 +234,7 @@ export class RivFile {
     let keyedField: Field | undefined;
     const fieldOf = (kind: Kind | undefined, key: unknown) =>
       kind && Object.entries((defs[kind] as Def).props).find(([, [k]]) => k === key)?.[1][1];
+    const converterOut: (Field | undefined)[] = []; // per converter: the field type it outputs, if not its input's
     this.objects.forEach((o, i) => {
       const def: Def = defs[o.kind];
       const p = o.props as Record<string, Value | undefined>;
@@ -224,6 +250,9 @@ export class RivFile {
       } else if (def.vmType) {
         vmProps.at(-1)?.push(o.kind);
         vmEnums.at(-1)?.push(o.kind === 'ViewModelPropertyEnumCustom' ? enumSizes[Number(p.enumId)] : undefined);
+      } else if (def.id === 'converter') converterOut.push(o.kind === 'DataConverterToString' ? 'string' : undefined);
+      else if (o.kind === 'DataConverterGroupItem') { // a group outputs what its last typed item does
+        converterOut[converterOut.length - 1] = converterOut[Number(p.converterId)] ?? converterOut.at(-1);
       } else if (o.kind === 'ViewModelInstance') instanceVm = Number(p.viewModelId);
       else if (o.kind === 'ViewModelInstanceEnum') {
         outOfRange(p.propertyValue, vmEnums[instanceVm]?.[Number(p.viewModelPropertyId)]);
@@ -254,8 +283,12 @@ export class RivFile {
       const source = vmProps[vm]?.[prop];
       comparedEnum = bound?.kind === 'BindablePropertyEnum' ? vmEnums[vm]?.[prop] : undefined;
       const want = BIND_SOURCE[bound?.kind ?? ''] ?? BIND_SOURCE[field ?? ''];
+      const out = p.converterId === undefined ? undefined : converterOut[Number(p.converterId)];
       if (!field) fail(`${bound?.kind} has no property ${p.propertyKey}`);
-      else if (source !== want) fail(`binds ${bound?.kind} ${field} to ${source ?? 'nothing'} at [${vm}, ${prop}]`);
+      else if (!source || (out ? field !== out : source !== want)) {
+        const through = out ? ` through a ${out} converter` : '';
+        fail(`binds ${bound?.kind} ${field} to ${source ?? 'nothing'}${through} at [${vm}, ${prop}]`);
+      }
     });
     return errors;
   }
@@ -272,7 +305,8 @@ const KEYFRAME_FIELD: Record<string, Field> = { KeyFrameDouble: 'double', KeyFra
 /** The view model property a bind may read: by bindable kind, else by the field type of the bound property. */
 const BIND_SOURCE: Record<string, Kind> = {
   BindablePropertyTrigger: 'ViewModelPropertyTrigger', BindablePropertyEnum: 'ViewModelPropertyEnumCustom',
-  double: 'ViewModelPropertyNumber', string: 'ViewModelPropertyString', bool: 'ViewModelPropertyBoolean',
+  Image: 'ViewModelPropertyAssetImage', double: 'ViewModelPropertyNumber', uint: 'ViewModelPropertyNumber',
+  string: 'ViewModelPropertyString', bool: 'ViewModelPropertyBoolean',
 };
 
 class Bytes {
