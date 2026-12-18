@@ -1,7 +1,7 @@
 import type { ComponentFn, El, VNode } from '../types';
-import { str, textLeaf } from './render';
+import { keysOf, str, textLeaf } from './render';
 
-const isEl = (x: unknown): x is El => typeof x === 'object' && x !== null && typeof (x as El).typeName === 'string';
+export const isEl = (x: unknown): x is El => typeof x === 'object' && x !== null && typeof (x as El).typeName === 'string';
 const wrap = (id: string, style: VNode['style'], children: VNode[]): VNode[] => (children.length ? [{ id, style, children }] : []);
 
 // Пути 'fields' / 'buttons' и 'label' / 'input' / 'hint' фиксированы: аргументы стрима приходят в любом порядке (AC-4).
@@ -49,6 +49,7 @@ export const Select: ComponentFn = (el, ctx) => {
   const field = ctx.field(el, name);
   const [open, setOpen] = ctx.local(el, 'open', false);
   const items = (Array.isArray(el.props.items) ? el.props.items : []).filter(isEl);
+  const keys = keysOf(items);
   const label = str(items.find((i) => i.props.value === field.value)?.props.label) || str(el.props.placeholder);
   return {
     id: '', style: { dir: 'column', gap: 0.5 },
@@ -57,7 +58,7 @@ export const Select: ComponentFn = (el, ctx) => {
       ...(open ? items.map((item, i): VNode => {
         const text = str(item.props.label);
         return {
-          id: `item${i}`, primitive: 'MenuItem', role: 'button', label: text, props: { label: text, selected: item.props.value === field.value },
+          id: `i:${keys[i]}`, primitive: 'MenuItem', role: 'button', label: text, props: { label: text, selected: item.props.value === field.value },
           text: { style: 'MenuItem', text }, style: { pad: [1, 2] },
           on: { click: () => { field.set(item.props.value); setOpen(false); } },
         };

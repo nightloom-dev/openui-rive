@@ -1,4 +1,43 @@
-{"t":0,"chunk":"# Q4 revenue\n"}
-{"t":120,"chunk":"Revenue: $1.2M\n"}
-{"t":260,"chunk":"Growth: +14%\n"}
-{"t":410,"chunk":"Solid quarter, driven by renewals."}
+{"t":913,"chunk":"root = Stack([header,"}
+{"t":1132,"chunk":" kpis, commentary],"}
+{"t":1132,"chunk":" \"column\", \"l\")\nheader"}
+{"t":1132,"chunk":" = CardHeader(\""}
+{"t":1132,"chunk":"Q4 Revenue"}
+{"t":1132,"chunk":" Summary\", \"October"}
+{"t":1132,"chunk":" –"}
+{"t":1138,"chunk":" December\")"}
+{"t":1175,"chunk":"\nkpis = Stack"}
+{"t":1207,"chunk":"([rev"}
+{"t":1244,"chunk":"Card, growthCard],"}
+{"t":1280,"chunk":" \"row\", \"m"}
+{"t":1312,"chunk":"\", \"st"}
+{"t":1372,"chunk":"retch\", \"start"}
+{"t":1385,"chunk":"\", true)\nrevCard ="}
+{"t":1422,"chunk":" Card([revLabel,"}
+{"t":1458,"chunk":" revValue])\nrevLab"}
+{"t":1494,"chunk":"el = TextContent(\""}
+{"t":1530,"chunk":"Total Revenue\", \"small"}
+{"t":1567,"chunk":"\")\nrevValue = Text"}
+{"t":1601,"chunk":"Content(\"$4.82"}
+{"t":1639,"chunk":"M\", \"large-heavy"}
+{"t":1673,"chunk":"\")\ngrowthCard ="}
+{"t":1709,"chunk":" Card([growthLabel,"}
+{"t":1747,"chunk":" growthValue])\ngrowth"}
+{"t":1782,"chunk":"Label = TextContent"}
+{"t":1815,"chunk":"(\"Growth v"}
+{"t":1851,"chunk":"s. Q3\", \"small"}
+{"t":1888,"chunk":"\")\ngrowthValue = T"}
+{"t":1923,"chunk":"extContent(\"+12.4"}
+{"t":1960,"chunk":"%\", \"large-heavy"}
+{"t":1994,"chunk":"\")\ncommentary = Text"}
+{"t":2030,"chunk":"Content(\"Q4 rev"}
+{"t":2065,"chunk":"enue closed str"}
+{"t":2101,"chunk":"ong at"}
+{"t":2135,"chunk":" $4.82M, up"}
+{"t":2171,"chunk":" 12.4% over"}
+{"t":2207,"chunk":" Q3, driven by se"}
+{"t":2242,"chunk":"asonal dem"}
+{"t":2277,"chunk":"and and ste"}
+{"t":2313,"chunk":"ady sub"}
+{"t":2348,"chunk":"scription ren"}
+{"t":2382,"chunk":"ewals.\")"}

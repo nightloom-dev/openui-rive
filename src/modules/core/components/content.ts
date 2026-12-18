@@ -1,12 +1,12 @@
 import type { ComponentFn, Ctx, El, VNode, VStyle } from '../types';
-import { asArray, cell, column, divider, elsOf, look, row, str, textLeaf } from './render';
+import { asArray, cell, column, divider, elsOf, keysOf, look, row, str, textLeaf } from './render';
 
 type Tone = 'neutral' | 'accent' | 'positive' | 'negative' | 'warning';
 const TONE: Record<string, Tone> = {
   neutral: 'neutral', info: 'accent', success: 'positive', warning: 'warning', error: 'negative', danger: 'negative',
 };
 const BTN: Record<string, string> = { primary: 'primary', secondary: 'secondary', tertiary: 'tertiary' };
-const obj = (v: unknown): Record<string, unknown> => (typeof v === 'object' && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
+export const obj = (v: unknown): Record<string, unknown> => (typeof v === 'object' && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
 /** Divider перед каждым узлом, кроме первого; id разделителя — по id следующего узла, чтобы не прыгал. */
 const separated = (nodes: VNode[]): VNode[] => nodes.flatMap((n, i) => (i ? [divider(`d${n.id}`), n] : [n]));
 
@@ -44,7 +44,7 @@ export const Separator: ComponentFn = (el) => ({
   style: el.props.orientation === 'vertical' ? { w: '1px', self: 'stretch' } : { h: '1px', minH: '1px', w: '100%', shrink: 1 },
 });
 
-const tag = (id: string, text: string, tone: Tone): VNode => ({
+export const tag = (id: string, text: string, tone: Tone): VNode => ({
   id, primitive: 'Tag', props: { label: text, tone }, text: { style: 'Tag', text }, style: { pad: [0.5, 1], self: 'start' },
 });
 // ponytail: size и icon игнорируются, пока кит не различает размеры Tag и не умеет иконки
@@ -83,13 +83,9 @@ const listItem = (el: El, ctx: Ctx, id: string, n?: number): VNode => {
 };
 export const ListItem: ComponentFn = (el, ctx) => listItem(el, ctx, '');
 export const ListBlock: ComponentFn = (el, ctx) => {
-  const seen = new Set<string>();
-  return column('', separated(elsOf(el.props.items, 'ListItem').map((it, i) => {
-    let id = `r:${it.componentId ?? i}`;
-    if (seen.has(id)) id += `~${i}`; // один пункт дважды в списке: id среди соседей уникален
-    seen.add(id);
-    return listItem(it, ctx, id, el.props.variant === 'number' ? i + 1 : undefined);
-  })));
+  const items = elsOf(el.props.items, 'ListItem');
+  const keys = keysOf(items); // один пункт дважды в списке: id среди соседей уникален
+  return column('', separated(items.map((it, i) => listItem(it, ctx, `r:${keys[i]}`, el.props.variant === 'number' ? i + 1 : undefined))));
 };
 
 // ponytail: rightVariant number не меняет вид (нет табличных цифр в ките); size игнорируется
@@ -104,7 +100,7 @@ export const EntityList: ComponentFn = (el) => {
 
 // Image и Ghost на разных путях (image/ghost): alt раньше src не даёт одному пути два примитива.
 // ponytail: недописанный src ("ht") уходит в Image; El.partial не годится — в стриме он снова становится true у уже дописанного элемента (проверено), Image→Ghost нарушил бы AC-4
-const picture = (src: string, alt: string, style: VStyle): VNode =>
+export const picture = (src: string, alt: string, style: VStyle): VNode =>
   src
     ? { id: 'image', primitive: 'Image', props: { src }, label: alt, style }
     : { id: 'ghost', primitive: 'Ghost', props: { kind: 'block' }, style };

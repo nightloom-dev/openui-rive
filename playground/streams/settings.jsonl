@@ -1,0 +1,157 @@
+{"t":7995,"chunk":"root"}
+{"t":8027,"chunk":" = Stack([header,"}
+{"t":8062,"chunk":" savedCallout, t"}
+{"t":8096,"chunk":"abs])\n$name ="}
+{"t":8130,"chunk":" \"\"\n$email = "}
+{"t":8164,"chunk":"\"\"\n$theme = \""}
+{"t":8200,"chunk":"system\"\n$volume ="}
+{"t":8235,"chunk":" [50]\n$saved"}
+{"t":8269,"chunk":" = false\nheader = Card"}
+{"t":8304,"chunk":"Header(\"Settings"}
+{"t":8337,"chunk":"\", \"Manage your prof"}
+{"t":8380,"chunk":"ile, notifications and privac"}
+{"t":8421,"chunk":"y\")\nsavedCallout"}
+{"t":8456,"chunk":" = Callout(\"success\", \""}
+{"t":8492,"chunk":"Saved\", \"Your sett"}
+{"t":8528,"chunk":"ings have been updated.\", $"}
+{"t":8564,"chunk":"saved)\ntabs ="}
+{"t":8601,"chunk":" Tabs([profileT"}
+{"t":8636,"chunk":"ab, notifTab, priv"}
+{"t":8671,"chunk":"acyTab])\nprofile"}
+{"t":8709,"chunk":"Tab = TabItem(\""}
+{"t":8742,"chunk":"profile\", \"Profile\","}
+{"t":8778,"chunk":" [profileForm])\nnot"}
+{"t":8815,"chunk":"ifTab = TabItem"}
+{"t":8850,"chunk":"(\"notifications\", \"Not"}
+{"t":8887,"chunk":"ifications\", [notifForm"}
+{"t":8922,"chunk":"])\nprivacyTab ="}
+{"t":8960,"chunk":" TabItem(\"privacy"}
+{"t":8993,"chunk":"\", \"Privacy\", ["}
+{"t":9028,"chunk":"privacyForm])\nsa"}
+{"t":9066,"chunk":"veBtn = Button(\""}
+{"t":9100,"chunk":"Save\", Action([@"}
+{"t":9136,"chunk":"Set($saved, true)]"}
+{"t":9171,"chunk":"), \"primary\")\ncanc"}
+{"t":9206,"chunk":"elBtn = Button(\""}
+{"t":9243,"chunk":"Cancel\", Action(["}
+{"t":9281,"chunk":"@Reset($name, $"}
+{"t":9313,"chunk":"email, $theme, $"}
+{"t":9350,"chunk":"volume, $saved)"}
+{"t":9384,"chunk":"]), \"secondary\")"}
+{"t":9420,"chunk":"\nactions = Butt"}
+{"t":9456,"chunk":"ons([saveBtn"}
+{"t":9490,"chunk":", cancelBtn"}
+{"t":9525,"chunk":"])\nprofileForm ="}
+{"t":9560,"chunk":" Form(\"profileForm"}
+{"t":9597,"chunk":"\", actions, [name"}
+{"t":9630,"chunk":"Field, emailField, them"}
+{"t":9668,"chunk":"eField])\nnameIn"}
+{"t":9714,"chunk":"put = Input(\"name\", \""}
+{"t":9759,"chunk":"Your full name\", \""}
+{"t":9777,"chunk":"text\", {required: true"}
+{"t":9812,"chunk":", minLength: "}
+{"t":9848,"chunk":"2}, $name)"}
+{"t":9884,"chunk":"\nnameField = F"}
+{"t":9916,"chunk":"ormControl(\"Full"}
+{"t":9955,"chunk":" name\", nameInput"}
+{"t":9986,"chunk":")\nemailInput"}
+{"t":10021,"chunk":" = Input(\"email\","}
+{"t":10054,"chunk":" \"you@example.com"}
+{"t":10096,"chunk":"\", \"email\", {required:"}
+{"t":10138,"chunk":" true, email: true},"}
+{"t":10171,"chunk":" $email)\nemailField"}
+{"t":10205,"chunk":" = FormControl(\""}
+{"t":10241,"chunk":"Email\", emailInput,"}
+{"t":10275,"chunk":" \"We'll use this for"}
+{"t":10309,"chunk":" account notices.\")\nthem"}
+{"t":10344,"chunk":"eSelect = Select"}
+{"t":10380,"chunk":"(\"theme\", themeIt"}
+{"t":10413,"chunk":"ems, \"Choose the"}
+{"t":10449,"chunk":"me\", null, $theme"}
+{"t":10482,"chunk":")\nthemeItems ="}
+{"t":10525,"chunk":" [SelectItem(\"system"}
+{"t":10568,"chunk":"\", \"System\"), Select"}
+{"t":10600,"chunk":"Item(\"light\", \""}
+{"t":10639,"chunk":"Light\"), SelectIt"}
+{"t":10668,"chunk":"em(\"dark\", \""}
+{"t":10707,"chunk":"Dark\")]\ntheme"}
+{"t":10738,"chunk":"Field = FormControl(\""}
+{"t":10773,"chunk":"Theme\", themeS"}
+{"t":10808,"chunk":"elect)\nnotifFor"}
+{"t":10845,"chunk":"m = Form(\"notif"}
+{"t":10878,"chunk":"Form\", actions, ["}
+{"t":10914,"chunk":"notifSwitchField"}
+{"t":10953,"chunk":", volumeField])\nnot"}
+{"t":10994,"chunk":"ifSwitches = Sw"}
+{"t":11028,"chunk":"itchGroup(\""}
+{"t":11061,"chunk":"notifications\", [sw"}
+{"t":11092,"chunk":"Email, swP"}
+{"t":11123,"chunk":"ush, swSms,"}
+{"t":11157,"chunk":" swDigest], \""}
+{"t":11188,"chunk":"card\")\nswEm"}
+{"t":11227,"chunk":"ail = SwitchIt"}
+{"t":11266,"chunk":"em(\"Email notifications"}
+{"t":11305,"chunk":"\", \"Receive updates"}
+{"t":11346,"chunk":" by email\", \"email\", true"}
+{"t":11384,"chunk":")\nswPush = S"}
+{"t":11422,"chunk":"witchItem(\""}
+{"t":11455,"chunk":"Push notifications\", \""}
+{"t":11487,"chunk":"Alerts on your"}
+{"t":11520,"chunk":" devices\", \"push\","}
+{"t":11558,"chunk":" true)\nswSms"}
+{"t":11586,"chunk":" = SwitchIt"}
+{"t":11618,"chunk":"em(\"SMS not"}
+{"t":11657,"chunk":"ifications\", \"Text mess"}
+{"t":11696,"chunk":"ages for urgent items\","}
+{"t":11734,"chunk":" \"sms\", false)"}
+{"t":11773,"chunk":"\nswDigest = Sw"}
+{"t":11812,"chunk":"itchItem(\"We"}
+{"t":11855,"chunk":"ekly digest\", \"A"}
+{"t":11880,"chunk":" summary every Monday"}
+{"t":11918,"chunk":"\", \"digest\", false)"}
+{"t":11953,"chunk":"\nnotifSwitch"}
+{"t":11990,"chunk":"Field = FormControl(\""}
+{"t":12026,"chunk":"Notification channels\", not"}
+{"t":12062,"chunk":"ifSwitches)"}
+{"t":12098,"chunk":"\nvolumeSlider ="}
+{"t":12136,"chunk":" Slider(\"volume\","}
+{"t":12170,"chunk":" \"continuous\", 0"}
+{"t":12208,"chunk":", 100, 1,"}
+{"t":12242,"chunk":" [50], \"Volume"}
+{"t":12280,"chunk":"\", null, $volume)"}
+{"t":12313,"chunk":"\nvolumeField = F"}
+{"t":12347,"chunk":"ormControl(\"Notification"}
+{"t":12381,"chunk":" volume\", volumeS"}
+{"t":12414,"chunk":"lider, \"Current vol"}
+{"t":12448,"chunk":"ume: \" + $volume"}
+{"t":12485,"chunk":"[0])\nprivacy"}
+{"t":12517,"chunk":"Form = Form(\"priv"}
+{"t":12551,"chunk":"acyForm\", actions"}
+{"t":12589,"chunk":", [privacySwitch"}
+{"t":12633,"chunk":"Field])\nprivacySwit"}
+{"t":12670,"chunk":"ches = SwitchGro"}
+{"t":12709,"chunk":"up(\"privacy\", [sw"}
+{"t":12740,"chunk":"Public, sw"}
+{"t":12769,"chunk":"Activity, sw"}
+{"t":12806,"chunk":"Analytics],"}
+{"t":12844,"chunk":" \"card\")\nswP"}
+{"t":12885,"chunk":"ublic = Swit"}
+{"t":12917,"chunk":"chItem(\"Public"}
+{"t":12954,"chunk":" profile\", \"Let"}
+{"t":12990,"chunk":" others find your profile\","}
+{"t":13027,"chunk":" \"publicProfile"}
+{"t":13063,"chunk":"\", true)\nswAct"}
+{"t":13101,"chunk":"ivity = Swit"}
+{"t":13137,"chunk":"chItem(\"Show"}
+{"t":13172,"chunk":" activity status\", \"Display"}
+{"t":13201,"chunk":" when you're online\", \"activ"}
+{"t":13234,"chunk":"ityStatus\", false)"}
+{"t":13267,"chunk":"\nswAnalytics"}
+{"t":13298,"chunk":" = SwitchItem"}
+{"t":13337,"chunk":"(\"Share usage analytics"}
+{"t":13376,"chunk":"\", \"Help us improve the"}
+{"t":13415,"chunk":" product\", \"analytics\", true"}
+{"t":13453,"chunk":")\nprivacySwitch"}
+{"t":13493,"chunk":"Field = FormControl(\""}
+{"t":13532,"chunk":"Privacy controls\", privac"}
+{"t":13568,"chunk":"ySwitches)"}

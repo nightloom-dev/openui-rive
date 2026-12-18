@@ -16,8 +16,18 @@
   `spec/openui-library.json` (82 компонента); итог пробы lang-core — `docs/architecture/contracts/lang-core.md`.
 - Итоги проб naezo: рантайм `lang-core` без фреймворка есть (`@openuidev/lang-core/runtime`), `Library` собирается из
   JSON без React и zod в нашем коде — ADR-0007 не нужен; позиции неразрешённых ссылок парсер не отдаёт (A-8).
-- Новые допущения: A-1…A-12 (`docs/spec/ASSUMPTIONS.md`).
-- Отчёт арх-аудита: —
+- Новые допущения: A-1…A-13 (`docs/spec/ASSUMPTIONS.md`).
+- Отчёт арх-аудита (2026-12-16, часть naezo: root, contract, core, debug, conformance):
+  - `npm run arch`, `npm run lint` — 0 нарушений; тот же depcruise по `src playground tests kits` — 0.
+  - Контракт = SPEC §4.1 дословно плюс разрешённое ADR-0005; playground берёт только `createCore` из `src/index.ts`
+    и типы из `src/contracts`.
+  - Оправданные расхождения сняты правкой документов: ARCHITECTURE (ADR-0004/0010/0012, kitgen; что ещё не готово —
+    призраки, построчные патчи, L2), `docs/modules/{root,conformance,debug,core}.md`.
+  - Не оправдано, заведено: `CoreOptions.library: unknown` → `LibrarySpec` в контракте (openui_rive-vio, нужен
+    approve соседа); нет `contracts/rive.md`, ADR-0004 всё ещё provisional (openui_rive-dag, unwinned).
+  - Новые инварианты с машинной проверкой: INV-10 (Core и контракты без DOM, `node:`, zod, Rive), INV-11 (группы
+    реестра не пересекаются, имена есть в спеке) — `tests/core/arch.test.ts`.
+  - Людям: в OWNERS нет `tests/kits/` и `tests/playground/` — INV-1 их не защищает.
 
 ## M1: реплей Q4 насквозь на Rive, T1, призраки, раскладка — status: active
 

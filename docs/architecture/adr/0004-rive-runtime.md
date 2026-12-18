@@ -1,6 +1,6 @@
 # ADR-0004: Rive runtime for the web host
 
-- Status: accepted (provisional until the M0 probes S1–S6 report; the final API notes go to `docs/architecture/contracts/rive.md`)
+- Status: accepted (2026-12-17; was provisional until the M0 probes S1–S6 reported)
 - Date: 2026-12-16
 - Machine/author: unwinned
 - Task: openui_rive-ejy.4 (U2)
@@ -28,3 +28,7 @@ hundreds of instances and an own `requestAnimationFrame` loop (SPEC §6.1). If p
 
 - `web` and `playground/probe/` import the runtime; Core does not (INV-6 unchanged).
 - The WASM file is loaded at runtime; the build must serve it as a static asset.
+
+## Outcome
+
+Probes S1–S6 and S8 (list part) reported GO (2026-12-17): 300 instances with their own view model instances on one canvas, hot swap, Layouts, pointer into the VM. R-11 did not trigger. API names, limits and numbers: `docs/architecture/contracts/rive.md`. Runtime version changes go through an ADR.

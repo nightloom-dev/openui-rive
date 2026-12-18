@@ -17,6 +17,9 @@
 `src/contracts/fixtures/index.ts`: `scenes.{form,chart,nodes300}`, `streamFrames` — JSON-сцены из
 `fixtures/scenes/*.json`.
 
+Сверх SPEC §4.1 — только дополнения ADR-0005 (в коде помечены «v0+»), других нет. Долг: `CoreOptions.library` —
+`unknown`, хотя проба AC-0.2 закрыта; реальный тип `LibrarySpec` пока во внутренностях core (openui_rive-vio).
+
 Семантика сцены: ключ уникален, один ключ — один примитив на весь стрим; призрак ссылки `x` — `x/~ghost`;
 `rotate` — по часовой вокруг центра rect; `nodes` — в порядке обхода дерева (ADR-0005).
 

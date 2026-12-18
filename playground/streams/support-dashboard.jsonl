@@ -1,0 +1,169 @@
+{"t":6312,"chunk":"root"}
+{"t":6351,"chunk":" = Stack([header, k"}
+{"t":6383,"chunk":"pis, chart"}
+{"t":6414,"chunk":"Card, tableCard],"}
+{"t":6452,"chunk":" \"column\", \"l\")\nheader"}
+{"t":6486,"chunk":" = C"}
+{"t":6523,"chunk":"ardHeader(\"Support"}
+{"t":6557,"chunk":" Dashboard\", \""}
+{"t":6593,"chunk":"Live over"}
+{"t":6628,"chunk":"view of "}
+{"t":6663,"chunk":"ticket volume and team"}
+{"t":6699,"chunk":" performance\")"}
+{"t":6736,"chunk":"\n\nkpis"}
+{"t":6769,"chunk":" = OverviewCardB"}
+{"t":6805,"chunk":"lock([kpiOp"}
+{"t":6841,"chunk":"en, kpiResp,"}
+{"t":6876,"chunk":" kpiCsat],"}
+{"t":6913,"chunk":" \"grid\")\nkpi"}
+{"t":6949,"chunk":"Open = Overview"}
+{"t":6984,"chunk":"CardItem(\"open\", I"}
+{"t":7018,"chunk":"conText(Icon(\"in"}
+{"t":7055,"chunk":"box\"), \"info\", \""}
+{"t":7089,"chunk":"sm\", \"Open tick"}
+{"t":7126,"chunk":"ets\"), MetricInd"}
+{"t":7159,"chunk":"icatorInline(\"128\","}
+{"t":7197,"chunk":" \"vs last"}
+{"t":7231,"chunk":" week\", {direction: \"up"}
+{"t":7266,"chunk":"\", value: 8}))"}
+{"t":7307,"chunk":"\nkpiResp = Over"}
+{"t":7339,"chunk":"viewCardItem(\"res"}
+{"t":7374,"chunk":"p\", IconText(Ic"}
+{"t":7410,"chunk":"on(\"clock\"), \"war"}
+{"t":7446,"chunk":"ning\", \"sm\", \""}
+{"t":7481,"chunk":"Avg. first response\"), M"}
+{"t":7515,"chunk":"etricIndicatorIn"}
+{"t":7550,"chunk":"line(\"42"}
+{"t":7587,"chunk":" min\", \"vs last week"}
+{"t":7622,"chunk":"\", {direction: \"down\","}
+{"t":7658,"chunk":" value: 12}))\nk"}
+{"t":7694,"chunk":"piCsat = Over"}
+{"t":7728,"chunk":"viewCardItem(\"cs"}
+{"t":7763,"chunk":"at\", IconText(Ic"}
+{"t":7798,"chunk":"on(\"smile\"), \"success"}
+{"t":7835,"chunk":"\", \"sm\", \"CS"}
+{"t":7872,"chunk":"AT\"), MetricI"}
+{"t":7907,"chunk":"ndicatorInline(\"94"}
+{"t":7941,"chunk":".2%\", \"vs last"}
+{"t":7976,"chunk":" week\", {direction: \"up"}
+{"t":8012,"chunk":"\", value: 2}"}
+{"t":8049,"chunk":"))\n\nchartCard ="}
+{"t":8084,"chunk":" Card([chartHeader,"}
+{"t":8118,"chunk":" priorityChart])\nch"}
+{"t":8157,"chunk":"artHeader = CardH"}
+{"t":8190,"chunk":"eader(\"Tickets by"}
+{"t":8225,"chunk":" priority\", \"Curr"}
+{"t":8262,"chunk":"ently open tickets\")\npri"}
+{"t":8298,"chunk":"orityChart = BarCh"}
+{"t":8336,"chunk":"art([\"Urgent\","}
+{"t":8369,"chunk":" \"High\", \"Medium\","}
+{"t":8404,"chunk":" \"Low\"], [Series"}
+{"t":8439,"chunk":"(\"T"}
+{"t":8473,"chunk":"ickets\", [14, 37"}
+{"t":8509,"chunk":", 52"}
+{"t":8545,"chunk":", 25"}
+{"t":8580,"chunk":"])],"}
+{"t":8616,"chunk":" \"grouped\", \"Pri"}
+{"t":8653,"chunk":"ority\", \"Tickets\","}
+{"t":8686,"chunk":" 240"}
+{"t":8721,"chunk":")\n\ntableCard ="}
+{"t":8757,"chunk":" Card([tableHeader,"}
+{"t":8792,"chunk":" ticketTable])\nt"}
+{"t":8827,"chunk":"ableHeader = CardH"}
+{"t":8863,"chunk":"eader(\""}
+{"t":8900,"chunk":"Newest tickets\", \"8"}
+{"t":8935,"chunk":" most recent subm"}
+{"t":8970,"chunk":"issions\")\nticketT"}
+{"t":9006,"chunk":"able = Table([col"}
+{"t":9041,"chunk":"Id, colSubject, col"}
+{"t":9077,"chunk":"Priority, colStatus"}
+{"t":9114,"chunk":", colCreated])\ncol"}
+{"t":9148,"chunk":"Id = Col(\"ID\","}
+{"t":9182,"chunk":" tickets.id)\ncol"}
+{"t":9218,"chunk":"Subject = Col(\""}
+{"t":9253,"chunk":"Subject\", tickets.sub"}
+{"t":9289,"chunk":"ject)\ncolPriority ="}
+{"t":9325,"chunk":" Col(\"Priority\", @"}
+{"t":9359,"chunk":"Each(tickets, \""}
+{"t":9396,"chunk":"t\", Tag(t."}
+{"t":9430,"chunk":"priority, null, \"sm"}
+{"t":9467,"chunk":"\", t.priority == \""}
+{"t":9502,"chunk":"Urgent\" ? \"dan"}
+{"t":9538,"chunk":"ger\" : t.priority =="}
+{"t":9574,"chunk":" \"High\" ? \"warning"}
+{"t":9609,"chunk":"\" : t.priority == \""}
+{"t":9645,"chunk":"Medium\" ? \"info"}
+{"t":9680,"chunk":"\" : \"neutral\")))"}
+{"t":9715,"chunk":"\ncolStatus = Col"}
+{"t":9752,"chunk":"(\"Status\", @Each("}
+{"t":9787,"chunk":"tickets, \"t\","}
+{"t":9823,"chunk":" Tag(t.status, null"}
+{"t":9857,"chunk":", \"sm\", t.status"}
+{"t":9894,"chunk":" == \"Open\" ? \""}
+{"t":9931,"chunk":"danger\" : t.status =="}
+{"t":9963,"chunk":" \"Pending\" ? \""}
+{"t":9999,"chunk":"warning\" : t.status =="}
+{"t":10035,"chunk":" \"Resolved\" ?"}
+{"t":10071,"chunk":" \"success\" : \"info\")))"}
+{"t":10106,"chunk":"\ncolCreated = Col"}
+{"t":10141,"chunk":"(\"Created\", tickets."}
+{"t":10179,"chunk":"created)\n\ntickets = ["}
+{"t":10211,"chunk":"{id: \"#"}
+{"t":10248,"chunk":"4821\", subject: \""}
+{"t":10283,"chunk":"Cannot re"}
+{"t":10318,"chunk":"set password\", priority: \"High"}
+{"t":10353,"chunk":"\", status: \"Open\", created"}
+{"t":10389,"chunk":": \"2"}
+{"t":10425,"chunk":" min ago\"}, {"}
+{"t":10460,"chunk":"id: \"#4820\", sub"}
+{"t":10529,"chunk":"ject: \"Bill"}
+{"t":10531,"chunk":"ing char"}
+{"t":10567,"chunk":"ged"}
+{"t":10602,"chunk":" twice\", priority: \""}
+{"t":10637,"chunk":"Urgent\", status: \""}
+{"t":10674,"chunk":"Open\", created: \"11 min"}
+{"t":10708,"chunk":" ago\"}, {id:"}
+{"t":10744,"chunk":" \"#4819\", subject:"}
+{"t":10779,"chunk":" \"Export to"}
+{"t":10814,"chunk":" CSV fails\", priority"}
+{"t":10854,"chunk":": \"Medium\", status:"}
+{"t":10886,"chunk":" \"In Progress\", created:"}
+{"t":10920,"chunk":" \"26"}
+{"t":10957,"chunk":" min ago\"}, {"}
+{"t":10993,"chunk":"id: \"#4818\", sub"}
+{"t":11030,"chunk":"ject: \"Fe"}
+{"t":11063,"chunk":"ature request: d"}
+{"t":11099,"chunk":"ark mode\", priority: \""}
+{"t":11136,"chunk":"Low\", status: \"P"}
+{"t":11169,"chunk":"ending\", created: \"48"}
+{"t":11205,"chunk":" min ago\"}, {"}
+{"t":11241,"chunk":"id: \"#4817\", sub"}
+{"t":11277,"chunk":"ject: \"API retur"}
+{"t":11311,"chunk":"ns 500"}
+{"t":11348,"chunk":" err"}
+{"t":11384,"chunk":"ors\", priority: \"Ur"}
+{"t":11418,"chunk":"gent\", status: \"In"}
+{"t":11454,"chunk":" Progress\", created: \"1"}
+{"t":11489,"chunk":" h"}
+{"t":11526,"chunk":"r ago\"}, {id"}
+{"t":11559,"chunk":": \"#4816\", subject"}
+{"t":11595,"chunk":": \"Update"}
+{"t":11631,"chunk":" invoice address"}
+{"t":11666,"chunk":"\", priority: \"Low"}
+{"t":11701,"chunk":"\", status: \"Resolved"}
+{"t":11739,"chunk":"\", created: \"1 hr"}
+{"t":11775,"chunk":" ago\"}, {id:"}
+{"t":11808,"chunk":" \"#4815\", subject:"}
+{"t":11844,"chunk":" \"SSO login"}
+{"t":11881,"chunk":" lo"}
+{"t":11916,"chunk":"op\", priority: \"High\","}
+{"t":11949,"chunk":" status: \"Pending\", created"}
+{"t":11992,"chunk":": \"2 hr ago"}
+{"t":12022,"chunk":"\"}, {id: \"#"}
+{"t":12078,"chunk":"4814\", subject: \""}
+{"t":12099,"chunk":"Mobile app cr"}
+{"t":12131,"chunk":"ashes on launch\", priority"}
+{"t":12162,"chunk":": \""}
+{"t":12217,"chunk":"Medium\", status: \"Res"}
+{"t":12243,"chunk":"olved\", created: \"3 "}
+{"t":12278,"chunk":"hr ago\"}]"}

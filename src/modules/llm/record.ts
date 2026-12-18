@@ -1,15 +1,16 @@
 // Records a model stream to playground/streams/<name>.jsonl as {t, chunk} lines (SPEC 7.2).
 // Usage: npm run record -- --probe [--model <id>] [--out <file>]
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+//        npm run record -- --all | --scenario <name> [--model <id>] [--dir <dir>]
+import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { anthropicProvider, DEFAULT_MODEL, type LlmProvider } from './provider.ts';
+import { SCENARIOS, systemPrompt, userPrompt } from './scenarios.ts';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 
-// The system prompt from generateSystemPrompt gets wired in when it exists (SPEC 7.1). Until then probe.jsonl
-// stays a hand-written mock and the task stays mock-only.
-export const PROBE_PROMPT = 'Write a short Q4 revenue summary: a heading, two numbers with labels, and one sentence of commentary.';
+// The probe sends the same system prompt as the scenarios (scenarios.ts) with a short OpenUI Lang request.
+export const PROBE_PROMPT = 'A short Q4 revenue summary: a heading, two KPI cards (total revenue, growth) with labels, and one sentence of commentary.';
 
 /** Key from the environment, else from `.env` text (`KEY=v`, `export KEY=v`, quotes and trailing `# comment` allowed). Never logged. */
 export function readApiKey(env: Record<string, string | undefined>, dotenv?: string): string | undefined {
@@ -32,10 +33,17 @@ function defaultDotenv(): string | undefined {
   try { return readFileSync(resolve(ROOT, '.env'), 'utf8'); } catch { return undefined; }
 }
 
+/** Replays {t, chunk} jsonl back into the concatenated text. */
+export function jsonlText(jsonl: string): string {
+  return jsonl.trim().split('\n').map((l) => (JSON.parse(l) as { chunk: string }).chunk).join('');
+}
+
 export async function main(argv: string[], env: Record<string, string | undefined>, provider?: LlmProvider, readDotenv: () => string | undefined = defaultDotenv): Promise<number> {
-  const flag = (n: string) => argv[argv.indexOf(n) + 1];
-  if (!argv.includes('--probe')) {
-    console.error('record: only --probe is supported so far');
+  const flag = (n: string) => (argv.includes(n) ? argv[argv.indexOf(n) + 1] : undefined);
+  const probe = argv.includes('--probe');
+  const wanted = argv.includes('--all') ? SCENARIOS : SCENARIOS.filter((s) => s.name === flag('--scenario'));
+  if (!probe && !wanted.length) {
+    console.error(`record: pass --probe, --all or --scenario <${SCENARIOS.map((s) => s.name).join('|')}>`);
     return 2;
   }
   if (!provider) {
@@ -46,11 +54,29 @@ export async function main(argv: string[], env: Record<string, string | undefine
     }
     provider = anthropicProvider(key);
   }
-  const model = (argv.includes('--model') ? flag('--model') : undefined) ?? env.LLM_MODEL ?? DEFAULT_MODEL;
-  const out = (argv.includes('--out') ? flag('--out') : undefined) ?? 'playground/streams/probe.jsonl';
+  const model = flag('--model') ?? env.LLM_MODEL ?? DEFAULT_MODEL;
+  const system = systemPrompt();
+  if (!probe) {
+    const dir = flag('--dir') ?? resolve(ROOT, 'playground/streams');
+    for (const s of wanted) {
+      let base: string | undefined;
+      if (s.basedOn) {
+        const f = resolve(dir, `${s.basedOn}.jsonl`);
+        if (!existsSync(f)) { console.error(`record: ${s.name} needs ${f}; record ${s.basedOn} first`); return 1; }
+        base = jsonlText(readFileSync(f, 'utf8'));
+      }
+      const code = await recordTo(provider, { model, system, prompt: userPrompt(s, base) }, resolve(dir, `${s.name}.jsonl`));
+      if (code) return code;
+    }
+    return 0;
+  }
+  return recordTo(provider, { model, system, prompt: PROBE_PROMPT }, flag('--out') ?? 'playground/streams/probe.jsonl');
+}
+
+async function recordTo(provider: LlmProvider, req: { model: string; system?: string; prompt: string }, out: string): Promise<number> {
   let jsonl: string;
   try {
-    jsonl = await record(provider.stream({ model, prompt: PROBE_PROMPT }));
+    jsonl = await record(provider.stream({ ...req, ...(req.system ? { maxTokens: 16000 } : {}) }));
     if (!jsonl) throw new Error('empty stream');
   } catch (e) {
     console.error(`record: request failed: ${e instanceof Error ? e.constructor.name + ': ' + e.message.slice(0, 200) : 'unknown error'}`);
@@ -63,7 +89,7 @@ export async function main(argv: string[], env: Record<string, string | undefine
     console.error(`record: cannot write ${out}: ${e instanceof Error ? e.message.slice(0, 200) : 'unknown error'}`);
     return 1;
   }
-  console.log(`record: wrote ${out} (model ${model})`);
+  console.log(`record: wrote ${out} (model ${req.model})`);
   return 0;
 }
 
