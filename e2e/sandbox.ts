@@ -1,43 +1,40 @@
 // Sandbox (/, playground/main.ts) helpers for the input scenarios AC-16 and AC-17: pointer and keys go through the
 // real browser into the Rive host's input (src/modules/web), then Core.
 import type { Page } from '@playwright/test';
-import type { Rect, Role, Scene } from '../src/contracts';
+import type { Rect, Role } from '../src/contracts';
 
-/**
- * Open the sandbox on the Rive host and play `replay` at `speed` from the start. Until the sandbox kit has `Fallback`
- * (Editorial, K1–K3) the kitgen Button kit draws every node as a `Button` artboard, roles kept (as in AC-11 sandbox).
- */
+/** Open the sandbox on the Rive host (kits/editorial.riv) and play `replay` at `speed` from the start. */
 export async function playOnRive(page: Page, replay: string, speed = 1) {
   await page.goto('/');
   await page.evaluate(() => window.sandbox);
   await page.getByTestId('replay-select').selectOption(replay);
   await page.getByTestId('speed-select').selectOption(String(speed));
-  await page.evaluate(async () => {
-    const s = await window.sandbox;
-    const host = s.host()!;
-    const setScene = host.setScene;
-    host.setScene = (scene: Scene) =>
-      setScene(s.kit!.resolve('Fallback') ? scene : { ...scene, nodes: scene.nodes.map((n) => ({ ...n, primitive: 'Button' as const })) });
-    document.querySelector<HTMLButtonElement>('[data-testid="play-button"]')!.click();
-  });
+  await page.getByTestId('play-button').click();
 }
 
 /** Core's current scene: the one the sandbox hands the host on its next frame. */
 export const nodes = (page: Page) => page.evaluate(() => window.sandbox.then((s) => s.core()!.layout(720).nodes));
 
 /**
- * In one round trip: the first node of Core's current scene with `role` (and `label`), scrolled into view. Its key, its
- * rect in viewport CSS px and the keys of the whole scene.
+ * In one round trip: the first node of Core's current scene whose fields (`primitive`, `role`, `label`) or props (`text`)
+ * equal `match`, scrolled into view: the page to its top, the host (a wheel on the canvas, the canvas is the viewport)
+ * to put the node 200 px below the canvas top. Its key, its rect in viewport CSS px and the keys of the whole scene.
  */
-export const onScreen = (page: Page, role: Role, label: string | null = null) =>
-  page.evaluate(([role, label]) => window.sandbox.then((s) => {
+export const inView = (page: Page, match: Record<string, unknown>) =>
+  page.evaluate((match) => window.sandbox.then((s) => {
     const ns = s.core()!.layout(720).nodes;
-    const n = ns.find((x) => x.role === role && (label === null || x.label === label))!;
+    const n = ns.find((x) => Object.entries(match).every(([k, v]) => (k in x ? (x as unknown as Record<string, unknown>)[k] : x.props[k]) === v))!;
     const c = document.querySelector('[data-testid="rive-stage"]')!;
-    window.scrollTo(0, c.getBoundingClientRect().top + window.scrollY + n.rect.y - 200);
+    const host = s.host()!;
+    window.scrollTo(0, 0);
+    c.dispatchEvent(new WheelEvent('wheel', { deltaY: n.rect.y - 200 - host.stats().scrollY, cancelable: true }));
     const b = c.getBoundingClientRect();
-    return { key: n.key, keys: ns.map((x) => x.key), rect: { x: b.left + n.rect.x, y: b.top + n.rect.y, w: n.rect.w, h: n.rect.h } };
-  }), [role, label] as const);
+    const y = b.top + n.rect.y - host.stats().scrollY;
+    return { key: n.key, keys: ns.map((x) => x.key), rect: { x: b.left + n.rect.x, y, w: n.rect.w, h: n.rect.h } };
+  }), match);
+
+/** `inView` of the first node with `role` (and `label`). */
+export const onScreen = (page: Page, role: Role, label: string | null = null) => inView(page, label === null ? { role } : { role, label });
 
 export const center = (r: Rect) => [r.x + r.w / 2, r.y + r.h / 2] as const;
 

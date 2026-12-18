@@ -16,11 +16,11 @@ export interface LoadedKit {
   artboards: { base: ReadonlySet<string>; active: ReadonlySet<string> };
   /** Where a primitive is drawn from, or null: skip the node. */
   resolve(primitive: Primitive): (Pick & { file: File }) | null;
-  /** Releases both files; call after the host is destroyed. */
+  /** Releases both files; call once no host draws with it (destroyed, or `setKit` to another kit). */
   dispose(): void;
 }
 
-const DEFAULT_TOKENS: KitTokens = { space: 8, radius: 4, textScale: 1, springStiffness: 200, springDamping: 20, enterStagger: 0.04 };
+const DEFAULT_TOKENS: KitTokens = { space: 8, radius: 4, textScale: 1, springStiffness: 200, springDamping: 20, enterStagger: 40 }; // enterStagger in ms, as the kits carry it
 
 function artboardNames(file: File): Set<string> {
   const names = new Set<string>();

@@ -64,7 +64,7 @@ test.describe('AC-19 scroll, DPR, clip', () => {
       core.end();
       const scene = core.layout(400);
       p.host.setScene({ ...scene, nodes: scene.nodes.map((n) => ({ ...n, primitive: 'Button' as const })) });
-      p.host.frame(1 / 60);
+      p.host.frame(0.5); // every node has entered (stagger: at most 12 × 30 ms)
       const rects = scene.nodes.map((n) => n.rect);
       const visible = (top: number) => rects.filter((q) => q.y < top + 300 && q.y + q.h > top).length;
       const first = { drawn: p.host.stats().drawn, expected: visible(0) };

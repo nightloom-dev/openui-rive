@@ -19,17 +19,17 @@ Draws Core scenes with Rive on one WebGL2 canvas (SPEC §6). Done: the host (`ho
   `resolve(primitive)` (active → base → `Fallback` → null), `dispose()` (after the host is done with it). Bytes that
   are not a .riv throw.
 - `createHost(canvas, opts): Host`. `opts`: `rive` (runtime), `kit` (`LoadedKit`), `dpr` (default
-  `window.devicePixelRatio`, read every frame), `exitMs` (default 300), `height` (viewport CSS px; a taller scene
-  scrolls; default the scene height), `core` (`dispatch` and `focusedKey` of Core; without it the host only draws).
-  The rect spring takes `springStiffness` / `springDamping` from `kit.kit.tokens`.
+  `window.devicePixelRatio`, read every frame), `exitMs` (default 300), `height` (most viewport CSS px, or a function
+  read every frame; a taller scene scrolls; default the scene height), `core` (Core's `dispatch`, `focusedKey`; without
+  it the host only draws). From `kit.kit.tokens`: the rect spring, `enterStagger` (ms).
 - `Host.setScene(scene)`: diff by key. New key: artboard from `kit.resolve(primitive)` (null: no instance), SM `SM`,
-  own VM instance, props, trigger `enter`. Gone key: trigger `exit`, removed after `exitMs`, drawn at its last z until
-  then; a kit without an `exit` trigger loses the node at once. Kept key: only changed props are written, the rect
-  springs.
+  own VM instance, props; `enter` fires at `min(k, 12) × enterStagger` for the k-th new node of a frame (scene order),
+  undrawn and unhit until then. Gone key: trigger `exit`, removed after `exitMs`, drawn at its last z; gone at once
+  without an `exit` trigger or before its `enter`. Kept key: only changed props are written, the rect springs.
 - `Host.setKit(kit)` (hot-swap, SPEC §6.3): every node of the current scene gets a new instance from `kit` (props
-  from the scene, `enter`); its drawn rect and spring velocity carry over, the spring takes the new tokens. Keys, scene,
-  scroll, Core focus, the hidden `<input>` and a slider drag stay; nodes playing `exit` go at once. Then nothing refers
-  to the old kit: the caller disposes it. The sandbox times it in the overlay (`data-swap-ms`, `data-swap-cpu-ms`).
+  from the scene, `enter` staggered); drawn rect and spring velocity carry over, the spring takes the new tokens. Keys,
+  scene, scroll, Core focus, the hidden `<input>` and a slider drag (new instance pressed) stay; nodes playing `exit` go
+  at once. Then the caller disposes the old kit. Timed in the sandbox overlay and `npm run bench -- --swap`.
 - `Host.frame(dt)`: advance by `dt` seconds and draw. The host's own rAF loop calls it; tests call it directly.
 - `Host.stats()`: `instances`, `exiting`, `created` (grows with new keys and `setKit`), `drawn` (last frame), `scrollY`.
 - `Host.destroy()`.
@@ -46,8 +46,8 @@ Draws Core scenes with Rive on one WebGL2 canvas (SPEC §6). Done: the host (`ho
   runtime 2.60.0, missing from its `.d.ts`; the host declares them). A node outside its clip or the viewport is not
   drawn.
 - Scroll: wheel and touch move `scrollY` only while the scene can move that way: when it fits, or at the top/bottom edge, the page scrolls on.
-  The offset is snapped to device px, so scrolling never changes a snapped size. Contract v0 has no per-container
-  scroll offset: containers clip, the viewport scrolls.
+  Snapped to device px: never changes a snapped size. Core focus moving to a node out of view scrolls it to the middle.
+  No per-container scroll in contract v0: containers clip, the viewport scrolls.
 - Input (SPEC §6.2, `core` given): hit test on the scene as drawn (last frame's dpr and springing rect, rotation, clip,
   scroll), topmost first, only nodes with a `role` and without `props.disabled`. The hit node's SM gets
   `pointerMove/Down/Up/Exit` in artboard px; a pressed node keeps the pointer until up. Its SM without listeners
@@ -81,8 +81,8 @@ Draws Core scenes with Rive on one WebGL2 canvas (SPEC §6). Done: the host (`ho
 - Text entry with the mirror: Tab onto an Input's element -> `focus` -> the host binds its field (which takes that
   `data-key`) and focuses it; Tab or Shift+Tab in the field focuses the mirror element of its key first, and the browser
   moves on from there. Each move is one `blur` and one `focus` (e2e AC-18).
-- Scroll: `mirror.setScroll(host.stats().scrollY)` (the sandbox calls it every frame) moves the layer by
-  `translateY(-y)`, so each element stays on its drawn node.
+- Scroll: `mirror.setScroll(host.stats().scrollY)` (the sandbox calls it every frame and clips the container to the
+  canvas, which is the window height) moves the layer by `translateY(-y)`: each element stays on its drawn node.
 - Not done: rotation of the element (a turned node keeps its axis-aligned rect), exit animations.
 
 ## Depends on

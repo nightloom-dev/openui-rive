@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { Rect } from '../src/contracts';
-import { frameAt, onScreen, playOnRive } from './sandbox';
+import { frameAt, inView, onScreen, playOnRive } from './sandbox';
 
 // AC-14: files dropped on the sandbox (/, playground/main.ts). Not a .riv, or bytes the runtime cannot read: a toast
 // says so and the current kit stays. A .riv with only `Button` (the kitgen Button kit): buttons come from it, the rest
@@ -67,11 +67,7 @@ test('AC-14: a .txt and a broken .riv only toast; a Button-only .riv draws the b
 
   // Before: Editorial everywhere. The kitgen Button kit fills its button with #3b6cf6 (kits/kitgen/button.ts).
   const send = (await onScreen(page, 'button', 'Send')).rect;
-  const label = await page.evaluate(() => window.sandbox.then((s) => {
-    const n = s.core()!.layout(720).nodes.find((x) => x.primitive === 'Text' && x.props.text === 'Name')!;
-    const b = document.querySelector('[data-testid="rive-stage"]')!.getBoundingClientRect();
-    return { x: b.left + n.rect.x, y: b.top + n.rect.y, w: n.rect.w, h: n.rect.h };
-  }));
+  const label = (await inView(page, { primitive: 'Text', text: 'Name' })).rect;
   const BLUE: [number, number, number] = [0x3b, 0x6c, 0xf6];
   const labelBefore = await frameAt(page, label, true);
   expect(await colorIn(page, send, BLUE)).toBe(0);

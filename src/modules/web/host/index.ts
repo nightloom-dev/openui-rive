@@ -1,6 +1,6 @@
-// Host (SPEC §6.1, §6.2): one WebGL2 canvas, own rAF loop, artboard instances pooled by SceneNode.key; rects spring and
-// snap to device px, clip, viewport scroll with culling. Input: pointer hit test on the drawn scene into the instance
-// state machine and Core, slider drag, focus ring, hidden <input> for text.
+// Host (SPEC §6.1, §6.2): one WebGL2 canvas, own rAF loop, artboard instances pooled by SceneNode.key, `enter` staggered
+// (§6.3); rects spring and snap to device px, clip, viewport scroll with culling. Input: pointer hit test on the drawn
+// scene into the instance state machine and Core, slider drag, focus ring, hidden <input> for text.
 import type { Artboard, Renderer, RiveCanvas, StateMachineInstance, ViewModelInstance } from '@rive-app/webgl2-advanced';
 import type { Core, Rect, Scene, SceneNode } from '../../../contracts';
 import { createTextField } from '../input/text';
@@ -18,8 +18,9 @@ export interface HostOptions {
   dpr?: number;
   /** How long a node that left the scene plays `exit` before its instance is removed. Default 300. */
   exitMs?: number;
-  /** Viewport height in CSS px; a taller scene scrolls by wheel and touch. Default: the scene height (no scroll). */
-  height?: number;
+  /** Most viewport height in CSS px (a function is read every frame); a taller scene scrolls by wheel and touch, a
+   *  shorter one gets a canvas its own height. Default: the scene height (no scroll). */
+  height?: number | (() => number);
   /** Input (SPEC §6.2): pointer, slider drag and text entry go to `core.dispatch`; the VM `focused` and the hidden
    *  <input> follow `core.focusedKey()`. Without it the host only draws. */
   core?: Pick<Core, 'dispatch' | 'focusedKey'>;
@@ -66,7 +67,12 @@ interface Inst {
   v: Rect;
   /** The SM has pointer listeners (KIT.md main path for hover/pressed); without them the host writes those VM booleans. */
   listens: boolean;
+  /** Host clock time its `enter` fires (stagger, SPEC §6.3); until then it is neither advanced nor drawn. null: fired. */
+  enterAt: number | null;
 }
+
+/** Nodes entering in one frame wait `min(index, STAGGER_STEPS) × Tokens.enterStagger` ms: the cascade stays short. */
+const STAGGER_STEPS = 12;
 
 /** WebGL2Renderer methods of the 2.60.0 runtime that its .d.ts lacks: save, then clip to a rect in canvas px; restore. */
 interface ClipRect {
@@ -95,6 +101,7 @@ export function createHost(
   let viewH = 0;
   let dpr = fixedDpr ?? 1; // of the last frame: the hit test works on the scene as drawn
   let focus: string | null = null; // key whose VM `focused` is on
+  let entering = 0; // nodes spawned since the last frame: their stagger index
 
   // Draw order: z, then order in `nodes` (sort is stable); exiting instances keep their last z.
   const reorder = () => {
@@ -141,10 +148,10 @@ export function createHost(
       else ab.bindViewModelInstance(vmi);
     }
     if (!types.has(name)) types.set(name, new Map((vm?.getProperties() ?? []).map((p) => [p.name, String(p.type)])));
-    const inst: Inst = { node, ab, sm, vmi, types: types.get(name)!, rect: { ...node.rect }, v: { x: 0, y: 0, w: 0, h: 0 }, listens: !!sm && rive.hasListeners(sm) };
+    const enterAt = clock + (Math.min(entering++, STAGGER_STEPS) * tokens.enterStagger) / 1000;
+    const inst: Inst = { node, ab, sm, vmi, types: types.get(name)!, rect: { ...node.rect }, v: { x: 0, y: 0, w: 0, h: 0 }, listens: !!sm && rive.hasListeners(sm), enterAt };
     writeProps(inst, node.props);
     if (node.key === focus) flag(inst, 'focused', true);
-    fire(inst, 'enter');
     pool.set(node.key, inst);
     created++;
   }
@@ -159,7 +166,7 @@ export function createHost(
     const inst = pool.get(key);
     if (!inst) return;
     pool.delete(key);
-    if (fire(inst, 'exit')) exiting.push({ inst, until: clock + exitMs / 1000 });
+    if (inst.enterAt === null && fire(inst, 'exit')) exiting.push({ inst, until: clock + exitMs / 1000 });
     else destroyInst(inst);
   }
 
@@ -174,6 +181,7 @@ export function createHost(
 
   function frame(dt: number) {
     clock += dt;
+    entering = 0;
     syncFocus();
     if (exiting.some((e) => e.until <= clock)) {
       for (const e of exiting) if (e.until <= clock) destroyInst(e.inst);
@@ -182,7 +190,7 @@ export function createHost(
     }
     if (!scene) return;
     dpr = fixedDpr ?? window.devicePixelRatio;
-    viewH = height ?? scene.height;
+    viewH = Math.min(scene.height, (typeof height === 'function' ? height() : height) ?? Infinity);
     maxScroll = Math.max(0, scene.height - viewH);
     scrollBy(0); // the scene may have shrunk
     const w = Math.round(scene.width * dpr);
@@ -200,6 +208,11 @@ export function createHost(
     for (const inst of order) {
       const { ab, sm, node, rect, v } = inst;
       stepSpring(rect, v, node.rect, dt, tokens);
+      if (inst.enterAt !== null) {
+        if (inst.enterAt - clock > 1e-9) continue; // waits for its stagger step: no frame before `enter`, no flash
+        fire(inst, 'enter');
+        inst.enterAt = null;
+      }
       const { d, clip } = placed(inst, sy);
       // Assign only on change: a write re-lays-out the artboard (Fit.layout: artboard size = rect).
       if (ab.width !== d.w / dpr) ab.width = d.w / dpr;
@@ -268,7 +281,7 @@ export function createHost(
   const hitAt = (x: number, y: number) => {
     for (let k = order.length - 1; k >= 0; k--) {
       const i = order[k]!;
-      if (!i.node.role || i.node.props.disabled === true || !live(i)) continue;
+      if (!i.node.role || i.node.props.disabled === true || !live(i) || i.enterAt !== null) continue;
       const p = at(i, x, y);
       if (p.on) return { i, ...p };
     }
@@ -276,7 +289,8 @@ export function createHost(
   };
 
   let over: Inst | null = null; // takes pointer moves: hovered
-  let press: { i: Inst; id: number; value: number } | null = null; // pressed, holds the pointer until up
+  // pressed, holds the pointer until up; `x`, `y`: where the pointer last was (canvas device px)
+  let press: { i: Inst; id: number; value: number; x: number; y: number } | null = null;
   const hover = (next: Inst | null, x: number, y: number, id: number) => {
     if (over === next) return;
     if (live(over)) {
@@ -300,12 +314,14 @@ export function createHost(
   function syncFocus() {
     if (!core) return;
     const fk = core.focusedKey();
+    const n = fk === null ? undefined : nodes.get(fk);
     if (fk !== focus) {
       flag(byKey(focus), 'focused', false);
       flag(byKey(fk), 'focused', true);
       focus = fk;
+      // Focus moved (Tab in the mirror) to a node out of the viewport: scroll it to the middle. A press is on a drawn node.
+      if (n && (n.rect.y + n.rect.h <= scrollY || n.rect.y >= scrollY + viewH)) scrollBy(n.rect.y + (n.rect.h - viewH) / 2 - scrollY);
     }
-    const n = fk === null ? undefined : nodes.get(fk);
     if (n?.role !== 'input') text!.sync(null, null);
     else {
       const b = canvas.getBoundingClientRect();
@@ -316,6 +332,7 @@ export function createHost(
   const onPointerMove = (e: PointerEvent) => {
     const [x, y] = point(e);
     if (press) {
+      Object.assign(press, { x, y });
       if (!live(press.i)) return;
       const p = at(press.i, x, y);
       press.i.sm?.pointerMove(p.x, p.y, e.pointerId);
@@ -337,7 +354,7 @@ export function createHost(
       const { key, role } = h.i.node;
       hover(h.i, x, y, e.pointerId);
       canvas.setPointerCapture(e.pointerId);
-      press = { i: h.i, id: e.pointerId, value: NaN };
+      press = { i: h.i, id: e.pointerId, value: NaN, x, y };
       h.i.sm?.pointerDown(h.x, h.y, e.pointerId);
       if (!h.i.listens) flag(h.i, 'pressed', true);
       if (fk !== key) core!.dispatch({ type: 'focus', key });
@@ -395,15 +412,24 @@ export function createHost(
       const old = new Map(pool);
       pool.clear();
       for (const i of old.values()) destroyInst(i);
+      entering = 0; // the whole scene enters again, staggered in scene order
       for (const node of scene?.nodes ?? []) {
         spawn(node);
         const was = old.get(node.key);
         const now = pool.get(node.key);
         if (was && now) Object.assign(now, { rect: was.rect, v: was.v }); // the rect springs on, no jump
       }
-      // A drag in progress goes on with the new instance of its node; hover starts again with the next pointer move.
+      // A drag in progress goes on with the new instance of its node, pressed where the pointer is; hover starts again
+      // with the next pointer move.
       over = null;
-      if (press) { const i = pool.get(press.i.node.key); if (i) press.i = i; else press = null; }
+      const i = press && pool.get(press.i.node.key);
+      if (!press || !i) press = null;
+      else {
+        press.i = i;
+        const p = at(i, press.x, press.y);
+        i.sm?.pointerDown(p.x, p.y, press.id);
+        if (!i.listens) flag(i, 'pressed', true);
+      }
       reorder();
     },
     setScene(next) {

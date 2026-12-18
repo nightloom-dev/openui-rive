@@ -61,11 +61,14 @@ document.body.append(side, toast);
 
 // Rive and the base kit load once; without them (no WebGL2, no wasm) the sandbox stays on the 2D renderer.
 const bytes = async (url: string) => new Uint8Array(await (await fetch(url)).arrayBuffer());
-/** Kit files by theme name (a dropped kit by its file name), fetched once. */
+/** Kit files by theme name (a dropped kit by its file name), fetched once; a failed fetch is tried again next time. */
 const sources = new Map<string, Promise<KitSource>>();
 const kitFiles = (name: string) => {
   let s = sources.get(name);
-  if (!s) sources.set(name, (s = (async () => ({ riv: await bytes(rivUrls[`../kits/${name}.riv`]!), metrics: await metricsOf[`../kits/${name}.metrics.json`]!() }))()));
+  if (!s) {
+    sources.set(name, (s = (async () => ({ riv: await bytes(rivUrls[`../kits/${name}.riv`]!), metrics: await metricsOf[`../kits/${name}.metrics.json`]!() }))()));
+    s.catch(() => sources.delete(name));
+  }
   return s;
 };
 let kit: LoadedKit | undefined; // the kit the host draws with
@@ -93,12 +96,17 @@ const player = createPlayer(
 
 // Input into Core from the DOM mirror and the Rive host; `core` changes with every replay, so it is read at call time.
 const input = { dispatch: (e: HostEvent) => core?.dispatch(e), focusedKey: () => core?.focusedKey() ?? null };
-// DOM mirror (AC-18): sits over whichever canvas is shown.
-const mirrorBox = el('div', 'mirror-box', (d) => { d.style.position = 'absolute'; });
+// DOM mirror (AC-18): sits over whichever canvas is shown, clipped to it (nodes scrolled out add no page height).
+const mirrorBox = el('div', 'mirror-box', (d) => { Object.assign(d.style, { position: 'absolute', overflow: 'clip', pointerEvents: 'none' }); });
 document.body.append(mirrorBox);
 const mirror = createMirror(mirrorBox, input);
 
-const followScroll = () => { mirror.setScroll(host?.stats().scrollY ?? 0); requestAnimationFrame(followScroll); };
+const followScroll = () => {
+  const { width, height } = (host ? riveStage : stage).style;
+  Object.assign(mirrorBox.style, { width, height });
+  mirror.setScroll(host?.stats().scrollY ?? 0);
+  requestAnimationFrame(followScroll);
+};
 followScroll();
 
 const overlay = createOverlay();
@@ -120,7 +128,9 @@ async function setRenderer() {
   host?.destroy();
   host = undefined;
   if (rt && kit && rendererSel.value === 'rive') {
-    try { host = createHost(riveStage, { rive: rt, kit, core: input }); } catch (e) { // no WebGL2
+    // The canvas is at most the window below the bar: a taller scene scrolls inside it (wheel, touch), not the page.
+    const height = () => Math.max(200, innerHeight - riveStage.offsetTop);
+    try { host = createHost(riveStage, { rive: rt, kit, core: input, height }); } catch (e) { // no WebGL2
       console.warn('Rive host failed, 2D debug only', e);
       rendererSel.value = '2d';
     }
