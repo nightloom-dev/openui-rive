@@ -558,6 +558,19 @@ test('a node waiting for its enter is not hit: the pointer goes through to what 
   expect(events).toEqual([{ type: 'focus', key: 'b1' }]);
 });
 
+test('entered(key): false for an unknown key and for a node waiting for its stagger step, true from the frame its enter fires', async () => {
+  const f = await setup({}, { ...interactive, tokens: { enterStagger: 50 } });
+  const entered = () => ['b0', 'b1', 'gone'].map((k) => f.host.entered(k));
+  f.host.setScene({ width: 100, height: 100, nodes: [0, 50].map((y, i) => node(`b${i}`, { x: 0, y, w: 50, h: 40 }, { role: 'button' })) });
+  expect(entered()).toEqual([false, false, false]); // spawned, no frame yet
+  f.host.frame(0);
+  expect(entered()).toEqual([true, false, false]);
+  f.host.frame(0.05);
+  expect(entered()).toEqual([true, true, false]);
+  f.host.setScene({ width: 100, height: 100, nodes: [] }); // both leave: an exiting instance is not a node of the scene
+  expect(entered()).toEqual([false, false, false]);
+});
+
 test('setKit: the whole scene enters again, staggered in scene order by the new kit\'s enterStagger', async () => {
   const f = await setup({}, { name: 'old', artboards: ['Button'], tokens: { enterStagger: 50 } });
   f.host.setScene(staggered(4));

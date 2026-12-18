@@ -31,6 +31,8 @@ Draws Core scenes with Rive on one WebGL2 canvas (SPEC §6). Done: the host (`ho
   scene, scroll, Core focus, the hidden `<input>` and a slider drag (new instance pressed) stay; nodes playing `exit` go
   at once. Then the caller disposes the old kit. Timed in the sandbox overlay and `npm run bench -- --swap`.
 - `Host.frame(dt)`: advance by `dt` seconds and draw. The host's own rAF loop calls it; tests call it directly.
+- `Host.entered(key)`: true once the node's instance has played `enter` (drawn, takes the pointer); false while it waits
+  for its stagger step, for an exiting instance and for a key the scene does not have. e2e waits on it before a click.
 - `Host.stats()`: `instances`, `exiting`, `created` (new keys, `setKit`), `drawn` (last frame), `scrollY`.
 - `Host.destroy()`.
 - `createMirror(container, { dispatch, focusedKey }): Mirror` (`mirror/`): `setScene`, `setScroll`, `syncFocus`, `destroy`.

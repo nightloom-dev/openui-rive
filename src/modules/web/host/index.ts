@@ -54,6 +54,8 @@ export interface Host {
   setKit(kit: LoadedKit): void;
   /** Advance all instances by `dt` seconds and draw. The host's own rAF loop calls it every frame. */
   frame(dt: number): void;
+  /** True once the node of `key` has an instance that has played `enter`: from that frame it is drawn and takes the pointer. */
+  entered(key: string): boolean;
   stats(): HostStats;
   destroy(): void;
 }
@@ -462,6 +464,7 @@ export function createHost(
       reorder();
     },
     frame,
+    entered: (key) => pool.get(key)?.enterAt === null,
     stats: () => ({ instances: pool.size, exiting: exiting.length, created, drawn, scrollY }),
     destroy() {
       rive.cancelAnimationFrame(raf);

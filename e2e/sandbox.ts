@@ -19,13 +19,22 @@ export const nodes = (page: Page) => page.evaluate(() => window.sandbox.then((s)
  * In one round trip: the first node of Core's current scene whose fields (`primitive`, `role`, `label`) or props (`text`)
  * equal `match`, scrolled into view: the page to its top, the host (a wheel on the canvas, the canvas is the viewport)
  * to put the node 200 px below the canvas top. Its key, its rect in viewport CSS px and the keys of the whole scene.
+ * Waits, frame by frame, until the host has entered the node: Core has it one frame before the sandbox hands the scene
+ * over, and the host neither draws it nor gives it the pointer before its stagger step (a click sent earlier is lost).
  */
 export const inView = (page: Page, match: Record<string, unknown>) =>
-  page.evaluate((match) => window.sandbox.then((s) => {
-    const ns = s.core()!.layout(720).nodes;
-    const n = ns.find((x) => Object.entries(match).every(([k, v]) => (k in x ? (x as unknown as Record<string, unknown>)[k] : x.props[k]) === v))!;
-    const c = document.querySelector('[data-testid="rive-stage"]')!;
+  page.evaluate((match) => window.sandbox.then(async (s) => {
     const host = s.host()!;
+    const find = () => {
+      const ns = s.core()!.layout(720).nodes;
+      return { ns, n: ns.find((x) => Object.entries(match).every(([k, v]) => (k in x ? (x as unknown as Record<string, unknown>)[k] : x.props[k]) === v)) };
+    };
+    let { ns, n } = find();
+    while (!n || !host.entered(n.key)) {
+      await new Promise(requestAnimationFrame);
+      ({ ns, n } = find());
+    }
+    const c = document.querySelector('[data-testid="rive-stage"]')!;
     window.scrollTo(0, 0);
     c.dispatchEvent(new WheelEvent('wheel', { deltaY: n.rect.y - 200 - host.stats().scrollY, cancelable: true }));
     const b = c.getBoundingClientRect();
