@@ -38,6 +38,7 @@
 - Помощники компонентов (`str`, `look`, `textLeaf`, `column`, `row`, `asArray`, `elsOf`, `cell`, `divider`) — в
   `components/render.ts`; копии в `data.ts` убирает egl.10.
 
+- Узкая ширина (0et.19): ярлыки `Tabs` и ряд `Buttons` переносятся (`wrap`, `align: start` — обход 0et.23: при `stretch` Yoga перемеряет текст на float32-ширине и удваивает высоту); `Image` в ряду сжимается (`shrink: 1`). Ряд `Stack` без `wrap` на узкой ширине переполняется — сжатие ниже min-content в Yoga рвёт слова, модель должна ставить `wrap`.
 - Внутренний контракт — `src/modules/core/types.ts`: `VNode`, `VStyle`, `Len`, `Handlers`, `El`, `Ctx`,
   `ComponentFn`. Меняет его только лид.
 - `runtime/` — `createRendererRuntime` из `@openuidev/lang-core/runtime` с Library-подобным объектом, собранным из

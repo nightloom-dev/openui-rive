@@ -104,7 +104,7 @@ export const picture = (src: string, alt: string, style: VStyle): VNode =>
   src
     ? { id: 'image', primitive: 'Image', props: { src }, label: alt, style }
     : { id: 'ghost', primitive: 'Ghost', props: { kind: 'block' }, style };
-export const Image: ComponentFn = (el) => column('', [picture(str(el.props.src), str(el.props.alt), { aspect: 16 / 9, w: '100%' })]);
+export const Image: ComponentFn = (el) => ({ ...column('', [picture(str(el.props.src), str(el.props.alt), { aspect: 16 / 9, w: '100%' })]), style: { dir: 'column', gap: 1, shrink: 1 } });
 
 export const content: Record<string, ComponentFn> = {
   Callout, TextCallout, CodeBlock, InlineHeader, Separator, Tag, TagBlock, Icon, IconButton, ListBlock, ListItem, EntityList, Image,
