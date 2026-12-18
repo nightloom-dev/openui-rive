@@ -1,6 +1,7 @@
 {
   "name": "openui_rive",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "dev": "vite",

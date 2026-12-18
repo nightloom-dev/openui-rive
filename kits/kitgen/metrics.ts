@@ -5,8 +5,8 @@
 // the first baseline sits at the font's real ascent, size * A / upm, each line then reaches L * D / (A + D) below
 // its baseline, and the next baseline is L further down. A = ascender, D = |descender|. So
 // firstLine = size * A / upm + L * D / (A + D). paragraphSpacing (0 in our kits) is added between paragraphs.
-// ponytail: no kerning — Noto Sans keeps it in GPOS only, so measured widths run ~1–2% wide; parse GPOS PairPos
-// if layout needs it.
+// ponytail: no kerning — Noto Sans keeps it in GPOS only, so measured widths run wide: up to 3.9% on capitals
+// against HarfBuzz; parse GPOS PairPos if layout needs it.
 
 export type TextStyle = { size: number; lineHeight: number };
 /** px; firstLine = height of one line, see the formula above. */
