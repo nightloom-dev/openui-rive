@@ -85,10 +85,11 @@ kit; the scene on screen stays.
 
 - The toast at the top reads `<file>: N/21 KIT.md artboards · from editorial: ... · skipped: ... · swap N ms`. `N/21` is
   how many primitives the file defines, `from editorial` lists the ones the base kit still draws, `skipped` lists
-  artboards that are not primitives of the table above. A file that does not load leaves the current kit, and the toast
-  says why.
+  artboards that are not primitives of the table above; each of these two parts shows only when its list is not empty.
+  A file that does not load leaves the current kit, and the toast says why.
 - The theme select gains the file's name: switch between it and `editorial` to compare the two on the same scene. The
-  canvas background follows the file name (`hud.riv` gets hud's, any other name gets Editorial's white).
+  canvas background follows the file name: a file named after a built-in theme (`arcade.riv`, `blueprint.riv` or
+  `hud.riv`) gets that theme's, any other name gets Editorial's white.
 - Pick a replay that uses the primitive (`settings` has inputs, tabs and buttons; `q4-revenue` has cards, a chart and a
   table) and press Play: the old scene plays `exit`, the new one plays `enter`. Hover, press and type on the canvas to
   see the interactive states.
