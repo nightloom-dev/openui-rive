@@ -39,7 +39,7 @@ export const LineChart: ComponentFn = (el) => {
   const [lo, hi] = [Math.min(0, ...all), Math.max(0, ...all)];
   const n = Math.max(labels.length, ...series.map((s) => s.vals.length));
   const x = (i: number) => (n > 1 ? i / (n - 1) : 0.5);
-  const lines = series.flatMap((s, j) => polyline(j, s.k, s.vals.map((v, i): Pt => (v === null ? null : [x(i), 1 - (hi > lo ? (v - lo) / (hi - lo) : 0)]))));
+  const lines = series.flatMap((s, j) => polyline(j, s.k, s.vals.map((v, i): Pt => (v === null ? null : [x(i), 1 - (hi > lo ? (v / 2 - lo / 2) / (hi / 2 - lo / 2) : 0)]))));
   // подписи — под точками (at по тем же долям и тому же pad, что у области)
   const strip: VNode = { id: 'labels', style: { h: 3, pad: [0, 1] }, children: labels.flatMap((l, i) => caption(String(i), l, [x(i), 0.5])) };
   return card([plot(lines, { h: chartHeight(el.props.height) }), divider('axis'), strip]);

@@ -77,7 +77,7 @@ export const BarChart: ComponentFn = (el) => {
       const value = norm(vals[i] ?? 0, max);
       return {
         id: keys[j]!, primitive: 'Bar',
-        // ponytail: tone по позиции в текущем списке, не по ключу: состояния для «первого появления» нет; при ссылке вперёд цвет может сдвинуться
+        // ponytail: tone оставлен по позиции в текущем списке: цвет по первому появлению в стриме дал бы финал, отличный от batch; при ссылке вперёд цвет в стриме может сдвинуться
         props: { value, tone: toneOf(j), horizontal: false },
         style: { grow: 1, h: `${value * 100}%`, minH: 0.25 }, // minH: нулевое значение не даёт узлу нулевой размер
       };

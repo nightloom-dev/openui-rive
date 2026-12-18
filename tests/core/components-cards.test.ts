@@ -301,6 +301,15 @@ describe('через настоящий Core', () => {
     expect(host.mock.calls[0]![0].args[1]).toBe('{"a":1}\nSelected item: {"itemIndex":0,"itemId":"id-a","itemTitle":"Alpha"}');
     expect(host.mock.calls[1]![0].args[1]).toBe('Selected item: {"itemIndex":0,"itemId":"o1"}');
   });
+  it('пустой context ("" или нет) не даёт ведущего перевода строки', () => {
+    const c = createCore();
+    c.reset('root = Stack([e, n, z])\nz = ContextCardBlock([a], "grid", true, @ToAssistant("m", 0))\ne = ContextCardBlock([a], "grid", true, @ToAssistant("m", ""))\nn = ContextCardBlock([a], "grid", true, @ToAssistant("m"))\na = ContextCardItem("id-a", "Alpha")\n');
+    const host = vi.fn();
+    c.onHostAction(host);
+    for (const b of c.layout(600).nodes.filter((x) => x.role === 'button')) c.dispatch({ type: 'click', key: b.key });
+    const note = 'Selected item: {"itemIndex":0,"itemId":"id-a","itemTitle":"Alpha"}';
+    expect(host.mock.calls.map((x) => x[0].args[1])).toEqual([note, note, `0\n${note}`]);
+  });
   it('план недописан или не объект: действие не бросает', () => {
     for (const action of [{}, { steps: 'x' }, { steps: [null, 3, { type: 'continue_conversation' }] }, 'junk']) {
       const f = fakeCtx();

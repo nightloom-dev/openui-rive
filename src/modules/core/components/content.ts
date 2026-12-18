@@ -1,12 +1,11 @@
 import type { ComponentFn, Ctx, El, VNode, VStyle } from '../types';
-import { asArray, cell, column, divider, elsOf, keysOf, look, row, str, textLeaf } from './render';
+import { asArray, cell, column, divider, elsOf, keysOf, look, obj, row, str, textLeaf } from './render';
 
 type Tone = 'neutral' | 'accent' | 'positive' | 'negative' | 'warning';
 const TONE: Record<string, Tone> = {
   neutral: 'neutral', info: 'accent', success: 'positive', warning: 'warning', error: 'negative', danger: 'negative',
 };
 const BTN: Record<string, string> = { primary: 'primary', secondary: 'secondary', tertiary: 'tertiary' };
-export const obj = (v: unknown): Record<string, unknown> => (typeof v === 'object' && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
 /** Divider перед каждым узлом, кроме первого; id разделителя — по id следующего узла, чтобы не прыгал. */
 const separated = (nodes: VNode[]): VNode[] => nodes.flatMap((n, i) => (i ? [divider(`d${n.id}`), n] : [n]));
 

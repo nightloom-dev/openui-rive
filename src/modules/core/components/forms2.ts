@@ -1,6 +1,6 @@
 import type { ComponentFn, El, Handlers, Ctx, VNode, VStyle } from '../types';
-import { Input, isEl } from './forms';
-import { column, look, str, textLeaf } from './render';
+import { Input } from './forms';
+import { asArray, column, isEl, obj, keysOf, look, str, textLeaf } from './render';
 
 /** Число из пропса или поля: конечное число или числовая строка, иначе запасное. */
 const num = (v: unknown, d: number): number => {
@@ -72,7 +72,7 @@ function choice(el: El, ctx: Ctx, mode: Mode, items: El[], key: string) {
   const k = (it: El) => str(it.props[key]);
   const v = f.value;
   if (mode === 'record') {
-    const cur: Record<string, unknown> = typeof v === 'object' && v !== null && !Array.isArray(v) ? v as never : {};
+    const cur = obj(v);
     const on = (it: El) => (Object.hasOwn(cur, k(it)) ? cur[k(it)] === true : it.props.defaultChecked === true);
     // пишем состояние всех пунктов, чтобы defaultChecked не терялся после первого клика
     return { on, flip: (it: El) => f.set({ ...Object.fromEntries(items.filter(k).map((i) => [k(i), on(i)])), [k(it)]: !on(it) }) };
@@ -85,18 +85,17 @@ function choice(el: El, ctx: Ctx, mode: Mode, items: El[], key: string) {
 
 const group = (shape: Shape, key: string, style: VStyle, modeOf: (el: El) => Mode, kind?: string): ComponentFn => (el, ctx) => {
   const name = str(el.props.name);
-  const items = (Array.isArray(el.props.items) ? el.props.items : []).filter(isEl);
+  const items = asArray(el.props.items).filter(isEl);
   const mode = modeOf(el);
   const sel = choice(el, ctx, mode, items, key);
-  const seen = new Map<string, number>();
+  const ids = keysOf(items);
   return {
     id: '', style,
     children: items.map((it, i) => {
-      let id = it.componentId ?? String(i); // id — componentId: индекс в массиве сдвигается, когда ссылка разрешилась
-      const n = (seen.get(id) ?? 0) + 1; // повтор — по счёту появлений, не по позиции
-      seen.set(id, n);
-      if (n > 1) id += `-${n}`;
-      const live = name && str(it.props[key]) && it.props.disabled !== true;
+      const id = ids[i]!; // componentId, не индекс: индекс сдвигается, когда ссылка разрешилась
+      // пункт кликабелен, когда его ключ выбора дописан: иначе ключ значения в поле меняется на каждом символе
+      const closed = !ctx.streaming || el.partial === false || Object.keys(it.props).at(-1) !== key || (!it.statementId && i < items.length - 1) || Object.keys(el.props).at(-1) !== 'items';
+      const live = closed && name && str(it.props[key]) && it.props.disabled !== true;
       const go: Handlers | undefined = live ? { click: () => sel.flip(it), change: (v) => { if (sel.on(it) !== !!v) sel.flip(it); } } : undefined;
       return shape(it, id, sel.on(it), kind ?? (mode === 'one' ? 'radio' : 'checkbox'), go);
     }),

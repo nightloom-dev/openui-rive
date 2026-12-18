@@ -1,5 +1,5 @@
 // Склейка: текст -> runtime -> components -> layout -> Scene; dispatch, фокус, ошибки после end().
-import { mergeStatements, resolveStateField, split, tokenize, type ActionEvent } from '@openuidev/lang-core';
+import { isReactiveAssign, mergeStatements, resolveStateField, split, tokenize, type ActionEvent } from '@openuidev/lang-core';
 import type { RendererView } from '@openuidev/lang-core/runtime';
 import spec from '../../../../spec/openui-library.json';
 import type { Core, CoreError, CreateCore, Kit, Scene } from '../../../contracts/index.js';
@@ -29,6 +29,10 @@ export const createCore: CreateCore = (opts = {}) => {
   const changeCbs = new Set<() => void>();
   const hostCbs = new Set<(a: { action: string; args: unknown[]; event: ActionEvent }) => void>();
   const locals = new Map<string, unknown>();
+  // ключ поля (форма + name) по componentId и владелец ключа: в стриме name дописывается или приходит ссылкой, `$binding` — аргументом позже ввода (0et.20)
+  const fieldKeys = new Map<string, { form?: string; name: string; bind?: string }>();
+  const saved = new Map<string, { key: string; prior: unknown }>(); // componentId → привязка, куда перенос записал введённое, и что там было
+  const wrote = new Map<string, string>(); // componentId → ключ, куда пользователь писал через поле (переносится только записанное им)
   let actionErrors: CoreError[] = [];
   let rt: Runtime;
   let text = '';
@@ -44,6 +48,7 @@ export const createCore: CreateCore = (opts = {}) => {
   let kit: Kit = stubKit();
   let dirty = true;
   let busy = 0; // внутри dispatch: изменения копятся, подписчик получает одно уведомление в конце
+  let moved = false; // перенос поля в этом кадре: другие читатели переменной уже вычислены — нужен ещё один кадр
   let drawing = false; // подписка runtime во время перерисовки не должна ни грязнить, ни звать onChange
   let width = 360;
   let cache: { scene: Scene; handlers: Map<string, Handlers>; width: number; kit: Kit } | null = null;
@@ -62,6 +67,9 @@ export const createCore: CreateCore = (opts = {}) => {
     ended = false;
     actionErrors = [];
     locals.clear();
+    fieldKeys.clear();
+    wrote.clear();
+    saved.clear();
     cache = null; // обработчики старой программы после reset недоступны
     focused = null;
     sticky = new Set();
@@ -85,9 +93,36 @@ export const createCore: CreateCore = (opts = {}) => {
         };
       },
       field: (el, name, valueProp = 'value') => {
-        const f = resolveStateField(name, el.props[valueProp], view.store, view.evaluationContext,
+        const resolve = () => resolveStateField(name, el.props[valueProp], view.store, view.evaluationContext,
           (n) => view.getFieldValue(formName, n), (n, v) => view.setFieldValue(formName, el.typeName.toLowerCase(), n, v));
-        return { get value() { return f.value; }, set: f.setValue };
+        let f = resolve();
+        const id = el.componentId;
+        if (id) {
+          const bind = isReactiveAssign(el.props[valueProp]) ? (el.props[valueProp] as { target: string }).target : undefined;
+          const prev = fieldKeys.get(id);
+          const cur = bind ?? `${formName}\0${name}`;
+          fieldKeys.set(id, { form: formName, name, bind });
+          if (prev) {
+            const was = prev.bind ?? `${prev.form}\0${prev.name}`;
+            const old = prev.bind ? view.store.get(prev.bind) : view.getFieldValue(prev.form, prev.name);
+            const empty = (v: unknown) => v === undefined || v === null || v === '' || (Array.isArray(v) && !v.length);
+            // переносим одно: то, что пользователь записал через это поле, в трёх случаях стрима — name → name, name → привязка, обрывок привязки (`$ma`, не объявлен в программе) → привязка;
+            // объявленная переменная не трогается, кроме привязки-префикса, куда перенос сам положил введённое (она временно занята и получает прежнее значение назад). ponytail: если пользователь ввёл текст ровно в кадр, когда привязка совпала с ДРУГОЙ объявленной переменной (`$m` при `$mail`), а переноса до этого не было, текст уйдёт в неё и останется там; апгрейд — признак закрытого токена в El
+            const open = prev.bind ? bind !== undefined && (saved.get(id)?.key === prev.bind || !(prev.bind in (rt.parseResult()?.stateDeclarations ?? {}))) : bind !== undefined || empty(view.getFieldValue(formName, name));
+            if (was !== cur && wrote.get(id) === was && !empty(old) && open) {
+              // введённое важнее объявленного значения новой привязки
+              const s0 = saved.get(id), back = prev.bind && s0?.key === prev.bind ? s0.prior : undefined;
+              if (bind !== undefined) { saved.set(id, { key: bind, prior: view.store.get(bind) }); f.setValue(old); } else view.setFieldValue(formName, el.typeName.toLowerCase(), name, old);
+              // ключ из стора не удалить (Store без delete): у привязки остаётся undefined
+              if (prev.bind) view.store.set(prev.bind, back);
+              else if (prev.form) { const rest = { ...(view.store.get(prev.form) as Record<string, unknown>) }; delete rest[prev.name]; view.store.set(prev.form, rest); } else view.store.set(prev.name, undefined);
+              wrote.set(id, cur);
+              moved = true;
+              f = resolve();
+            }
+          }
+        }
+        return { get value() { return f.value; }, set: (v) => { const k = id && fieldKeys.get(id); if (k) wrote.set(id, k.bind ?? `${k.form}\0${k.name}`); f.setValue(v); } };
       },
       local: <T,>(el: El, name: string, initial: T) => {
         const key = `${el.componentId}:${name}`;
@@ -115,6 +150,7 @@ export const createCore: CreateCore = (opts = {}) => {
     } finally {
       drawing = false;
     }
+    if (moved) { moved = false; dirty = true; return layout(w); }
     return cache.scene;
   };
 

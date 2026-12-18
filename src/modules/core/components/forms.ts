@@ -1,7 +1,6 @@
-import type { ComponentFn, El, VNode } from '../types';
-import { firstClick, keysOf, str, textLeaf } from './render';
+import type { ComponentFn, VNode } from '../types';
+import { elsOf, firstClick, keysOf, str, textLeaf } from './render';
 
-export const isEl = (x: unknown): x is El => typeof x === 'object' && x !== null && typeof (x as El).typeName === 'string';
 const wrap = (id: string, style: VNode['style'], children: VNode[]): VNode[] => (children.length ? [{ id, style, children }] : []);
 
 // Пути 'fields' / 'buttons' и 'label' / 'input' / 'hint' фиксированы: аргументы стрима приходят в любом порядке (AC-4).
@@ -49,13 +48,15 @@ export const Select: ComponentFn = (el, ctx) => {
   const name = str(el.props.name);
   const field = ctx.field(el, name);
   const [open, setOpen] = ctx.local(el, 'open', false);
-  const items = (Array.isArray(el.props.items) ? el.props.items : []).filter(isEl);
+  const items = elsOf(el.props.items, 'SelectItem');
   const keys = keysOf(items);
+  // ponytail: Select.size не читается — кит рисует один размер; апгрейд: size в KIT
   const label = str(items.find((i) => i.props.value === field.value)?.props.label) || str(el.props.placeholder);
   return {
     id: '', style: { dir: 'column', gap: 0.5 },
     children: [
       { id: 'select', primitive: 'Select', role: 'select', label: label || name, props: { label, open }, style: { h: 5 }, on: { click: () => setOpen(!open) } },
+      // ponytail: пункты в общем потоке и сдвигают форму: overlay привязан к корню сцены, а не к rect Select (layout.ts); апгрейд — привязка overlay к якорю openui_rive-egl.29
       ...(open ? items.map((item, i): VNode => {
         const text = str(item.props.label);
         return {

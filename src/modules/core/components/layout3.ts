@@ -1,8 +1,7 @@
 import type { ComponentFn, El, VNode } from '../types';
-import { obj, picture, tag } from './content';
+import { picture, tag } from './content';
 import { Table } from './data';
-import { isEl } from './forms';
-import { asArray, column, elsOf, keysOf, row, str, textLeaf } from './render';
+import { asArray, column, elsOf, isEl, keysOf, obj, row, str, textLeaf } from './render';
 
 const button = (id: string, label: string, click: () => void, disabled?: boolean, variant = 'tertiary'): VNode => ({
   id, primitive: 'Button', props: { label, variant, ...(disabled !== undefined && { disabled }) }, role: 'button', label,
