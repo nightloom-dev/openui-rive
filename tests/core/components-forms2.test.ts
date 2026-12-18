@@ -68,6 +68,13 @@ describe('Slider', () => {
     renderElement(sl({}), ctx).on!.change!(-1);
     expect(fields.get('/s')).toEqual([0]);
   });
+  it('label || name: без label подпись для зеркала — name; toFixed(10) убирает хвост плавающей точки', () => {
+    const { ctx, fields } = fakeCtx();
+    expect(renderElement(sl({}), ctx)).toMatchObject({ label: 's', props: { label: '' } });
+    expect(renderElement(sl({ label: 'L' }), ctx).label).toBe('L');
+    renderElement(sl({ max: 1 }), ctx).on!.change!(1 / 3);
+    expect(fields.get('/s')).toEqual([0.3333333333]); // без toFixed(10) — 0.3333333333333333
+  });
   it('discrete — по step, continuous — без привязки к step', () => {
     const { ctx, fields } = fakeCtx();
     renderElement(sl({ variant: 'discrete', max: 10, step: 3 }), ctx).on!.change!(0.5);
@@ -181,8 +188,8 @@ describe('CheckBoxGroup / SwitchGroup', () => {
     const keys = (items: unknown[]) => [...prims(renderElement(cg('CheckBoxGroup', { items }), ctx)).keys()].filter((k) => k.endsWith('/t'));
     expect(keys([a, cbs[1]])).toEqual(['grp/same/t', 'grp/i.b/t']);
     expect(keys([cbs[1], a])).toEqual(['grp/i.b/t', 'grp/same/t']); // порядок сменился — ключи те же
-    expect(keys([a, a])).toEqual(['grp/same/t', 'grp/same-2/t']);
-    expect(keys([cbs[1], a, a])).toEqual(['grp/i.b/t', 'grp/same/t', 'grp/same-2/t']); // позиция не влияет на суффикс
+    expect(keys([a, a])).toEqual(['grp/same/t', 'grp/same~2/t']);
+    expect(keys([cbs[1], a, a])).toEqual(['grp/i.b/t', 'grp/same/t', 'grp/same~2/t']); // позиция не влияет на суффикс
     expect(keys([{ typeName: 'CheckBoxItem', props: { name: 'n', label: 'N' } }])).toEqual(['grp/0/t']);
   });
 });
@@ -439,7 +446,7 @@ describe('посимвольный стрим (AC-4, K7)', () => {
       for (const [k, n] of prev) expect(cur.get(k)?.primitive, `${k} @${i}`).toBe(n.primitive);
       prev = cur;
     }
-    expect([...prev.keys()].filter((k) => k.endsWith('/t'))).toEqual(['root/cb/0/x/t', 'root/cb/0/a/t', 'root/cb/0/a-2/t']);
+    expect([...prev.keys()].filter((k) => k.endsWith('/t'))).toEqual(['root/cb/0/x/t', 'root/cb/0/a/t', 'root/cb/0/a~2/t']);
     rt.dispose();
   });
 });

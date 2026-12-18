@@ -54,6 +54,11 @@ describe('LineChart / AreaChart', () => {
     expect(prims(n, 'Divider')).toHaveLength(1);
     expect(walk(n).filter((w) => w.node.text).map((w) => w.node.text!.text)).toEqual(labels5);
   });
+  it('значения около ±1e308: hi − lo не переполняется — точки на нижнем крае, середине и верхнем, без NaN', () => {
+    const e = el('LineChart', { labels: ['a', 'b', 'c'], series: [ser(-1e308, 0, 1e308)] }, 'lc');
+    lay(e); // sceneProblems пуст
+    expect(walk(draw(e)).filter((w) => w.node.at && w.node.primitive === 'Dot').map((w) => w.node.at![1])).toEqual([1, 0.5, 0]);
+  });
   it('отрицательные значения: базовая линия min(0, min), точки внутри области, порядок по высоте, нулевая линия между ними', () => {
     const get = lay(el('LineChart', { labels: ['a', 'b', 'c', 'd'], series: [ser(-4, 0, 2, 4)] }, 'lc'));
     const dots = get('Dot');

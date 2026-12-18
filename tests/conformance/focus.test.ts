@@ -42,7 +42,7 @@ describe('AC-3: фокус и ввод переживают стрим', () => {
         expect(input!.props).toMatchObject({ text: 'hello', caret: 3 });
         expect(core.focusedKey()).toBe(a.input);
         expect(s.nodes.find((n) => n.key === a.slider)!.props.value).toBe(0.5);
-        expect(core.state()).toMatchObject({ $lvl: [50], ...(a.bound && { $q: 'abc' }) });
+        expect(core.state()).toMatchObject({ ...(sent.includes(`${C2}\n`) && { $lvl: [50] }), ...(a.bound && { $q: 'abc' }) }); // привязка приходит позже ввода — $lvl получает значение, когда она пришла (0et.20)
         if (a.bound) expect(s.nodes.find((n) => n.key === a.bound)!.props).toMatchObject({ text: 'abc', caret: 1 });
         const keys = new Set(real(s));
         for (const k of prev) expect(keys.has(k), `ключ ${k} пропал`).toBe(true);
@@ -55,12 +55,12 @@ describe('AC-3: фокус и ввод переживают стрим', () => {
         if (!acted) {
           const input = byPlaceholder(s, 'Your name');
           const slider = s.nodes.find((n) => n.primitive === 'Slider');
-          if (!input || !slider || !sent.includes(`${C2}\n`)) continue; // BUG openui_rive-0et.20: привязка, пришедшая после ввода, стирает введённое; до закрытия бага вводим в законченный оператор (см. it.fails ниже)
+          if (!input || !slider || !sent.includes('0, 100,')) continue; // ponytail Slider: значение в долях max, пока max дописывается (0.5 при max 1 станет 0.005 при 100) — не чинится
           core.dispatch({ type: 'focus', key: input.key });
           core.dispatch({ type: 'input', key: input.key, value: 'hello', caret: 3 });
           core.dispatch({ type: 'change', key: slider.key, value: 0.5 });
           acted = { input: input.key, slider: slider.key };
-        } else if (!acted.bound && sent.includes(`${C3}\n`)) { // BUG openui_rive-0et.20 (то же для привязки $q)
+        } else if (!acted.bound && sent.includes(`${C3}\n`)) {
           const bound = byPlaceholder(s, 'Search')!;
           expect(byPlaceholder(s, 'City name'), 'ввод должен быть на середине стрима').toBeUndefined();
           core.dispatch({ type: 'input', key: bound.key, value: 'abc', caret: 1 });
@@ -78,9 +78,8 @@ describe('AC-3: фокус и ввод переживают стрим', () => {
   }
 });
 
-// Известные падения (K7: ввод посреди стрима не теряется). Предусловия проверяются прогоном без it.fails; снять it.fails вместе с исправлением.
-describe('BUG openui_rive-0et.20: привязка, пришедшая после ввода', () => {
-  it.fails('BUG openui_rive-0et.20: Input — текст и каретка сохраняются, $q получает введённое', () => {
+describe('привязка, пришедшая после ввода (0et.20)', () => {
+  it('Input: привязка после ввода — текст и каретка сохраняются, $q получает введённое', () => {
     const core = createCore();
     core.push('$q = ""\nroot = Stack([search])\nsearch = Input("q", "Search"');
     const before = byPlaceholder(core.layout(360), 'Search')!;
@@ -92,7 +91,7 @@ describe('BUG openui_rive-0et.20: привязка, пришедшая посл�
     expect(node.props).toMatchObject({ text: 'hello', caret: 3 });
     expect(core.state()).toMatchObject({ $q: 'hello' });
   });
-  it.fails('BUG openui_rive-0et.20: Slider в Form — значение не откатывается к $lvl', () => {
+  it('Slider в Form: привязка после ввода — значение не откатывается к $lvl', () => {
     const core = createCore();
     core.push('$lvl = [10]\nroot = Stack([form])\nform = Form("f", btns, [c])\nbtns = Buttons([Button("Send", Action([@ToAssistant("go")]))])\n' +
       'c = FormControl("Level", Slider("level", "continuous", 0, 100, null, null, null, null, ');

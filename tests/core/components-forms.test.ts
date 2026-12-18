@@ -71,6 +71,19 @@ describe('Select', () => {
     kids(open)[0]!.on!.click!();
     expect(kids(renderElement(e, ctx))).toHaveLength(1);
   });
+  it('геометрия: у Select высота 5, у пункта меню текст стиля MenuItem', () => {
+    const { ctx } = fakeCtx();
+    const n = renderElement(e, ctx);
+    expect(kids(n)[0]!.style).toEqual({ h: 5 });
+    kids(n)[0]!.on!.click!();
+    expect(kids(renderElement(e, ctx)).slice(1).map((c) => c.text)).toEqual([{ style: 'MenuItem', text: 'Alpha' }, { style: 'MenuItem', text: 'Beta' }]);
+  });
+  it('в меню только SelectItem: другой элемент в items пропускается', () => {
+    const { ctx } = fakeCtx();
+    const sel = el('Select', { name: 's', items: [items[0], el('Button', { label: 'Bee' }, 'b')] }, 'sel2');
+    renderElement(sel, ctx).children![0]!.on!.click!();
+    expect(kids(renderElement(sel, ctx)).slice(1).map((c) => c.label)).toEqual(['Alpha']);
+  });
   it('выбор пункта пишет значение, закрывает, label и selected меняются', () => {
     const { ctx, fields } = fakeCtx();
     renderElement(e, ctx).children![0]!.on!.click!();
