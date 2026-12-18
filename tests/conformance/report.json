@@ -1,0 +1,58 @@
+{
+  "areas": {
+    "actions": {
+      "passed": 10,
+      "total": 10
+    },
+    "editing": {
+      "passed": 5,
+      "total": 5
+    },
+    "entry": {
+      "passed": 7,
+      "total": 7
+    },
+    "errors": {
+      "passed": 12,
+      "total": 12
+    },
+    "evaluation": {
+      "passed": 9,
+      "total": 9
+    },
+    "grammar": {
+      "passed": 7,
+      "total": 7
+    },
+    "state": {
+      "passed": 5,
+      "total": 5
+    },
+    "streaming": {
+      "passed": 4,
+      "total": 4
+    }
+  },
+  "failed": [],
+  "knownFailures": {},
+  "l2": {
+    "areas": {
+      "actions": {
+        "passed": 9,
+        "total": 9
+      },
+      "state": {
+        "passed": 3,
+        "total": 3
+      }
+    },
+    "failed": [],
+    "knownFailures": {},
+    "passed": 12,
+    "total": 12
+  },
+  "l2WithInteractions": 12,
+  "passed": 59,
+  "skipped": [],
+  "total": 59
+}
