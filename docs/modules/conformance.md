@@ -24,6 +24,12 @@ L2: `click`/`type` — `dispatch`, `tool` — ответ инструмента;
 ключи, отсутствующий formName равен null), `state` — по ключам `core.state()`, `toolCalls` — по журналу вызовов (подряд идущие
 одинаковые — один). Отчёт: ключ `l2` в `report.json`; `report.ts` сливает L1 и L2 под блокировкой.
 
+Исход кейса красит прогон по таблице `RED`/`isRed` (`discover.ts`, общая для L1 и L2: `fail` и `fixed` красные, `pass` и
+`known` нет; новый исход без решения роняет selfcheck). `report.json` пишет только `canWriteReport`: REPORT задан, фикстуры
+свои, `structureProblems` пуст, прогон полный; падения кейсов отчёт не блокируют, они попадают в `failed`. Структура L2 включает `structureProblems`. Известный сбой (`KNOWN_FAILURES`) зелёный и в посимвольном стриме (`bugOf`). `writeReport` ждёт блокировку не дольше ≈20 с и бросает исключение. Сверх эталона
+(итог L1 не меняют) `runner.test.ts` гоняет посимвольный стрим всех `input.oui` против `expected.json` и проверяет, что
+`componentId` уже выданных узлов не меняют `typeName` между префиксами (`idChanges`); расхождения — `STREAM_KNOWN`.
+
 Фикстуры `tests/conformance/fixtures/1.0/` — копия `thesysdev/openui` на зафиксированном коммите
 (`tests/conformance/fixtures/SOURCE.md`, R-8).
 

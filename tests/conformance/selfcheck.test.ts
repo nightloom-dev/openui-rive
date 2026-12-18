@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { buildReport, discover, judge, structureProblems, verdict } from './discover';
+import { bugOf, buildReport, canWriteReport, discover, idChanges, idTypes, isRed, judge, RED, structureProblems, verdict, type Verdict } from './discover';
 
 let root: string;
 const mk = (id: string, ...files: string[]) => {
@@ -49,6 +49,13 @@ describe('conformance раннер: обнаружение и отчёт', () =>
     expect(verdict(new Error('x'), undefined)).toBe('fail');
     expect(verdict([], 'bug-1')).toBe('fixed');
   });
+  it('bugOf: известный сбой берётся и из KNOWN_FAILURES, и из STREAM_KNOWN', () => {
+    expect(bugOf('x/1', {}, { 'x/1': 'bug-1' })).toBe('bug-1');
+    expect(bugOf('x/1', { 'x/1': 'bug-2' }, {})).toBe('bug-2');
+    expect(bugOf('x/1', { 'x/1': 'a' }, { 'x/1': 'b' })).toBe('a');
+    expect(bugOf('x/1', {}, {})).toBeUndefined();
+    expect(isRed(judge('x/1', () => ['d'], bugOf('x/1', {}, { 'x/1': 'bug-1' }), new Set()).verdict)).toBe(false);
+  });
   it('judge: упавший кейс и исключение не попадают в passed, известный сбой не красит', () => {
     const passed = new Set<string>();
     const boom = () => {
@@ -67,5 +74,34 @@ describe('conformance раннер: обнаружение и отчёт', () =>
     expect(structureProblems({ ...f, skipped: [] }, {})).toEqual([]);
     expect(structureProblems({ ...f, skipped: [] }, { 'a/999-nope': 'bug-1' })).toHaveLength(1);
     expect(structureProblems({ ...f, skipped: [] }, { 'a/001-ok': 'bug-1' })).toEqual([]);
+  });
+  it('isRed: полная таблица исходов (новый исход без решения роняет тест)', () => {
+    const want: Record<Verdict, boolean> = { pass: false, known: false, fail: true, fixed: true };
+    expect(RED).toEqual(want);
+    for (const [v, red] of Object.entries(want)) expect(isRed(v as Verdict), v).toBe(red);
+  });
+  it('canWriteReport: пишем только полный прогон своих фикстур при зелёной структуре', () => {
+    const ok = { report: '1', fixtures: undefined, problems: [], found: 3, ran: 3 };
+    expect(canWriteReport(ok)).toBe(true);
+    expect(canWriteReport({ ...ok, report: undefined })).toBe(false);
+    expect(canWriteReport({ ...ok, report: '' })).toBe(false);
+    expect(canWriteReport({ ...ok, fixtures: '/чужие' })).toBe(false);
+    expect(canWriteReport({ ...ok, problems: ['красная структура'] })).toBe(false);
+    expect(canWriteReport({ ...ok, ran: 2 })).toBe(false);
+    expect(canWriteReport({ ...ok, found: 0, ran: 0 })).toBe(true);
+  });
+  it('отчёт с падениями пишется честно: failed перечислены', () => {
+    const f = discover(root);
+    expect(canWriteReport({ report: '1', problems: structureProblems({ ...f, skipped: [] }, {}), found: f.cases.length, ran: f.cases.length })).toBe(true);
+    expect(buildReport(f, new Set(['a/001-ok']), {}).failed).toEqual(['a/002-no-input', 'b/002-both']);
+  });
+  it('idTypes/idChanges: смена typeName и исчезновение выданного id — нарушение, появление нового — нет', () => {
+    const el = (componentId: string, typeName: string, props: object = {}) => ({ type: 'element', typeName, componentId, props });
+    const t0 = el('root', 'Stack', { children: [el('a', 'Text')] });
+    expect([...idTypes(t0)]).toEqual([['root', 'Stack'], ['a', 'Text']]);
+    expect(idChanges([t0, el('root', 'Stack', { children: [el('a', 'Text'), el('b', 'Card')] })])).toEqual([]);
+    expect(idChanges([t0, el('root', 'Stack')])).toEqual(['префикс 0 -> 1: a был Text, стал исчез']);
+    expect(idChanges([t0, t0, el('root', 'Stack', { children: [el('a', 'Card')] })])).toEqual(['префикс 1 -> 2: a был Text, стал Card']);
+    expect(idChanges([null, t0])).toEqual([]);
   });
 });
