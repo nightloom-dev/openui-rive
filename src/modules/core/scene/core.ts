@@ -2,7 +2,7 @@
 import { mergeStatements, resolveStateField, type ActionEvent } from '@openuidev/lang-core';
 import type { RendererView } from '@openuidev/lang-core/runtime';
 import spec from '../../../../spec/openui-library.json';
-import type { Core, CoreError, CreateCore, Kit, Scene } from '../../../contracts/index';
+import type { Core, CoreError, CreateCore, Kit, Scene } from '../../../contracts/index.js';
 import { registryFor, renderElement } from '../components/index';
 import { layoutScene, stubKit } from '../layout/index';
 import { createRuntime, type LibrarySpec, type Runtime } from '../runtime/index';

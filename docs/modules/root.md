@@ -17,8 +17,8 @@
 ## Публичный API
 
 - `src/index.ts` — точка входа npm-пакета: `export *` из `src/contracts/index.ts` и `createCore`. JSON-сцены
-  (`src/contracts/fixtures`) и `drawScene` (debug) в пакет не входят. `exports`, типы и README — N13 (0et.6);
-  `README.md` пока нет.
+  (`src/contracts/fixtures`) и `drawScene` (debug) в пакет не входят. `exports`, типы и README — N13 (0et.6):
+  `README.md` есть, пакет собирается `npm run build:lib` (`vite.lib.config.ts` и `tsconfig.lib.json`).
 - npm-скрипты: `dev`, `build`, `build:lib`, `preview`, `lint`, `arch`, `test`, `e2e`, `conformance`, `bench`,
   `kit-lint`, `kitgen` (ADR-0012), `record`, `gen-spec`.
 

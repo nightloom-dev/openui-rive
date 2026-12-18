@@ -1,1 +1,1 @@
-export { createCore } from './scene/core';
+export { createCore } from './scene/core.js';
