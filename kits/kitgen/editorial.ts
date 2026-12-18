@@ -1,7 +1,7 @@
 // Editorial kit: KIT.md primitives on Rive Layouts. View models, their props and enum values are read from the
 // KIT.md table (parseKitMd), so names cannot drift from the contract; the look is the constants below.
-// K1 has the 10 simple primitives, so the file is kits/editorial-wip.riv (kit-lint partial mode) until K3 renames it
-// to kits/editorial.riv with all 21.
+// K1 has the 10 simple primitives, K2 the 7 interactive ones, so the file is kits/editorial-wip.riv (kit-lint partial
+// mode) until K3 renames it to kits/editorial.riv with all 21.
 import { readFileSync } from 'node:fs';
 import { parseKitMd, TOKEN_FIELDS } from '../kit-lint.ts';
 import type { KitOutput } from './button.ts';
@@ -14,9 +14,11 @@ export const TEXT_STYLES: Record<string, TextStyle> = {
   code: { size: 14, lineHeight: 20 },
 };
 /** Text runs of primitives other than Text, for Kit.measure(primitive). */
-const RUN_STYLES: Record<string, TextStyle> = { Tag: { size: 12, lineHeight: 16 }, Fallback: { size: 12, lineHeight: 16 } };
+const RUN_STYLES: Record<string, TextStyle> = { Tag: { size: 12, lineHeight: 16 }, Fallback: { size: 12, lineHeight: 16 },
+  ...Object.fromEntries(['Button', 'Input', 'Toggle', 'Slider', 'Select', 'MenuItem', 'Tab'].map((n) => [n, TEXT_STYLES.label!])) };
 const TOKENS: Record<string, number> = { space: 8, radius: 6, textScale: 1, springStiffness: 170, springDamping: 26,
   enterStagger: 30 };
+const SPACE = TOKENS.space!;
 
 // Colors are 0xAARRGGBB. Warm neutral greys and one accent; `mark` draws dots, bars and toned text, `tint` fills tags.
 const INK = 0xff1d1c1a;
@@ -40,10 +42,25 @@ const SURFACES: Record<string, { bg: number; border: number }> = {
   modal: { bg: PAPER, border: 1 }, header: { bg: 0xfffaf9f7, border: 0 }, clear: { bg: 0x00ffffff, border: 0 },
 };
 const surface = (v: string) => SURFACES[v] ?? fail(`no look for Surface variant ${v}`);
+/** The same color, fully transparent: what a state fades from, so a transition mixes only the alpha. */
+const clear = (c: number) => (c & 0xffffff) >>> 0;
+const FOCUS = TONES.accent!.mark;
+const BUTTONS: Record<string, { bg: number; border: number; ink: number }> = {
+  primary: { bg: FOCUS, border: clear(FOCUS), ink: PAPER }, secondary: { bg: PAPER, border: LINE, ink: INK },
+  tertiary: { bg: clear(PAPER), border: clear(PAPER), ink: FOCUS },
+  danger: { bg: TONES.negative!.mark, border: clear(PAPER), ink: PAPER },
+};
+const button = (v: string) => BUTTONS[v] ?? fail(`no look for Button variant ${v}`);
+/** Black over the control's fill on hover and press. */
+const VEIL = { hover: 0x0f000000, pressed: 0x1f000000 };
+const RING = 3; // px between the focus ring (the artboard edge) and the body of an interactive primitive
+const DISABLED = 0.4; // body opacity
 /** Values a fresh view model instance shows before the host sets any (enum props default to their first value). */
 const DEFAULTS: Record<string, Record<string, string | number>> = {
   Text: { text: 'Text', style: 'body' }, Tag: { label: 'Tag' }, Progress: { value: 0.5 }, Bar: { value: 1 },
-  Fallback: { text: 'Unknown' },
+  Fallback: { text: 'Unknown' }, Button: { label: 'Button' }, Input: { placeholder: 'Placeholder' },
+  Toggle: { label: 'Toggle' }, Slider: { label: 'Slider', value: 0.5 }, Select: { label: 'Select' },
+  MenuItem: { label: 'Menu item' }, Tab: { label: 'Tab' },
 };
 
 const K = {
@@ -52,13 +69,23 @@ const K = {
   height: defs.LayoutComponent.props.height[0], text: defs.TextValueRun.props.text[0],
   fontSize: defs.TextStylePaint.props.fontSize[0], lineHeight: defs.TextStylePaint.props.lineHeight[0],
   radius: defs.LayoutComponentStyle.props.cornerRadiusTL[0], padLeft: defs.LayoutComponentStyle.props.paddingLeft[0],
-  padRight: defs.LayoutComponentStyle.props.paddingRight[0], trigger: defs.BindablePropertyTrigger.props.propertyValue[0],
+  padRight: defs.LayoutComponentStyle.props.paddingRight[0], padTop: defs.LayoutComponentStyle.props.paddingTop[0],
+  padBottom: defs.LayoutComponentStyle.props.paddingBottom[0], trigger: defs.BindablePropertyTrigger.props.propertyValue[0],
   bool: defs.BindablePropertyBoolean.props.propertyValue[0], enum: defs.BindablePropertyEnum.props.propertyValue[0],
+  string: defs.BindablePropertyString.props.propertyValue[0], frac: defs.LayoutComponent.props.fractionalWidth[0],
+  align: defs.LayoutComponentStyle.props.layoutAlignmentType[0], vAlign: defs.Text.props.verticalAlignValue[0],
+  wrap: defs.Text.props.wrapValue[0], overflow: defs.Text.props.overflowValue[0],
 } as const;
 const CORNERS = ['cornerRadiusTL', 'cornerRadiusTR', 'cornerRadiusBR', 'cornerRadiusBL'] as const;
 // Layout enums (layout_enums.hpp): scale type 1 fill, 2 hug; units 2 percent; alignment 3 center left, 6 bottom left.
 const FILL = { layoutWidthScaleType: 1, layoutHeightScaleType: 1 } as const;
 const PILL = 9999; // corner radius; the runtime clamps it to half the shorter side
+const X = ['Left', 'Right'];
+/** Toggle per kind: track width, track radius, track padding, mark size, mark radius. */
+const TOGGLES: Record<string, [number, number, number, number, number]> = {
+  checkbox: [16, 3, 4, 8, 1.5], radio: [16, PILL, 5, 6, PILL], switch: [28, PILL, 2, 12, PILL],
+};
+const toggle = (k: string) => TOGGLES[k] ?? fail(`no look for Toggle kind ${k}`);
 // Authored width of a hugging text: Text::measure wraps at min(this, the width the layout offers), and without a
 // layout participant of its own the text reads this, not the layout's width (rive-runtime text.cpp).
 const UNBOUNDED = 1e6;
@@ -66,12 +93,17 @@ const FPS = 60;
 const SWITCH_MS = 150;
 
 /** [object, property key, field, value] set by one state of a switch layer. */
-type Key = [number, number, 'double' | 'color', number];
-type Track = { object: number; key: number; field: 'double' | 'color'; frames: [number, number][] };
-type Cond = { prop: string; is: number | boolean | 'fired' };
+type Key = [number, number, Field, number];
+type Field = 'double' | 'color' | 'uint';
+type Track = { object: number; key: number; field: Field; frames: [number, number][] };
+/** A VM prop compared with `is` (enum: value index; trigger: 'fired'), or with `not`, its opposite. */
+type Cond = { prop: string; is: number | boolean | string; not?: boolean };
 /** What the SM drives on one artboard: `root` fades on enter/exit, `switches` map an enum or boolean prop's value to
- * keys, `enter` replaces the plain fade-in with variants picked by conditions (Bar grows along its axis). */
-type Look = { root: number; switches?: Record<string, (value: string) => Key[]>; enter?: [Cond[], Track[]][] };
+ * keys, `layers` are switch layers with their own [state name, conditions, keys], `enter` replaces the plain fade-in
+ * with variants picked by conditions (Bar grows along its axis). Pointer listeners on `listen` write hover and
+ * pressed to the VM (KIT.md interactive artboards). */
+type Look = { root: number; switches?: Record<string, (value: string) => Key[]>;
+  layers?: Record<string, [string, Cond[], Key[]][]>; enter?: [Cond[], Track[]][]; listen?: number };
 
 export function editorialKit(font: Uint8Array): KitOutput {
   const kit = parseKitMd(readFileSync(new URL('../KIT.md', import.meta.url), 'utf8'));
@@ -79,10 +111,23 @@ export function editorialKit(font: Uint8Array): KitOutput {
   f.add('Backboard');
   const fontId = f.add('FontAsset', { name: 'NotoSans', assetId: 0 });
   f.add('FileAssetContents', { bytes: font });
+  const metrics = fontMetrics(font, 'NotoSans-Regular', { ...TEXT_STYLES, ...RUN_STYLES });
   const percent = f.add('DataConverterOperationValue', { operationType: 2, operationValue: 100 });
+  const unit = (minOutput: number, maxOutput: number) => f.add('DataConverterRangeMapper', { flags: 1 | 2,
+    minInput: 0, maxInput: 1, minOutput, maxOutput });
+  const clamped = unit(0, 1);
+  const flipped = unit(1, 0);
+  // Input.caret is a character index; the caret sits at index × the mean advance of a pangram (spaces included) in the
+  // Input style.
+  // ponytail: off the real glyph edge by how far the text before the caret is from the mean (wide caps, narrow i/l);
+  // exact needs the caret x in px from the host (it has metrics.json), a KIT.md change.
+  const sample = Array.from('the quick brown fox jumps over the lazy dog', (ch) => metrics.advances[ch]!);
+  const caretX = f.add('DataConverterOperationValue', { operationType: 2,
+    operationValue: (sample.reduce((a, b) => a + b) / sample.length) * RUN_STYLES.Input!.size / metrics.unitsPerEm });
 
   // Enums, view models and their default instances come before the artboards.
-  const names = ['Surface', 'Text', 'Divider', 'Tag', 'Progress', 'Bar', 'Dot', 'Segment', 'Scrim', 'Fallback'];
+  const names = ['Surface', 'Text', 'Divider', 'Tag', 'Progress', 'Bar', 'Dot', 'Segment', 'Scrim', 'Fallback',
+    'Button', 'Input', 'Toggle', 'Slider', 'Select', 'MenuItem', 'Tab'];
   const spec = (name: string) => kit[name] ?? fail(`KIT.md has no ${name}`);
   const enumName = (name: string, prop: string) => (prop === 'tone' ? 'Tone' : name + prop[0]!.toUpperCase() + prop.slice(1));
   const enums = new Map<string, number>();
@@ -95,7 +140,9 @@ export function editorialKit(font: Uint8Array): KitOutput {
   }
   const vms = new Map<string, { id: number; P: Record<string, number>; types: Record<string, string> }>();
   for (const name of names) {
-    const types: Record<string, string> = { ...spec(name).props, enter: 'trigger', exit: 'trigger' };
+    const types: Record<string, string> = { ...spec(name).props,
+      ...(spec(name).interactive ? { hover: 'boolean', pressed: 'boolean', focused: 'boolean', disabled: 'boolean' } : {}),
+      enter: 'trigger', exit: 'trigger' };
     const id = f.add('ViewModel', { name: `${name}VM` });
     const P: Record<string, number> = {};
     for (const [prop, type] of Object.entries(types)) {
@@ -137,8 +184,8 @@ export function editorialKit(font: Uint8Array): KitOutput {
     f.add('LayoutComponentStyle', { parentId: ab, ...style });
     return ab;
   };
-  const layout = (name: string, parentId: number, style = {}) => {
-    const id = f.add('LayoutComponent', { name, parentId, styleId: f.peek('slot') + 1 });
+  const layout = (name: string, parentId: number, style = {}, props = {}) => {
+    const id = f.add('LayoutComponent', { name, parentId, styleId: f.peek('slot') + 1, ...props });
     f.add('LayoutComponentStyle', { parentId: id, ...style });
     return id;
   };
@@ -150,17 +197,30 @@ export function editorialKit(font: Uint8Array): KitOutput {
     const id = f.add('Stroke', { parentId, thickness });
     return { stroke: id, color: f.add('SolidColor', { parentId: id, colorValue }) };
   };
-  /** A text run bound to the VM string `prop`, in a text box that fills `parentId`. */
-  const text = (parentId: number, prop: string, style: TextStyle, colorValue: number, props = {}) => {
-    const box = f.add('Text', { name: prop, parentId, ...props });
+  /** A run of `box` in its own style: bound to the VM string `prop`, or the fixed `value`. */
+  const run = (box: number, style: TextStyle, colorValue: number, prop?: string, value = DEFAULTS[current]?.[prop ?? '']) => {
     const paint = f.add('TextStylePaint', { parentId: box, fontSize: style.size, lineHeight: style.lineHeight,
       fontAssetId: fontId });
     const color = fill(paint, colorValue);
-    f.add('TextValueRun', { parentId: box, styleId: paint, text: String(DEFAULTS[current]?.[prop] ?? '') });
-    bindVm(K.text, prop);
-    return { box, paint, color };
+    f.add('TextValueRun', { parentId: box, styleId: paint, text: String(value ?? '') });
+    if (prop) bindVm(K.text, prop);
+    return { paint, color };
+  };
+  /** A text run bound to the VM string `prop`, in a text box that fills `parentId`. */
+  const text = (parentId: number, prop: string, style: TextStyle, colorValue: number, props = {}) => {
+    const box = f.add('Text', { name: prop, parentId, ...props });
+    return { box, ...run(box, style, colorValue, prop) };
   };
   const centered = { alignValue: 2, verticalAlignValue: 2 };
+  const middle = { verticalAlignValue: 2 };
+  /** Padding of `n` px on `sides`, with its units: without them the runtime ignores it. */
+  const pad = (n: number, sides = ['Left', 'Right', 'Top', 'Bottom']) =>
+    Object.fromEntries(sides.flatMap((side) => [[`padding${side}`, n], [`padding${side}UnitsValue`, 1]]));
+  /** Left and right padding of the last layout = Tokens.space. */
+  const padX = () => {
+    token(K.padLeft, 'space');
+    token(K.padRight, 'space');
+  };
   /** A filled layout that takes the whole artboard, colored by `tone`. */
   const toned = (name: string, color: (t: string) => number, radius = 0): Look => {
     const ab = artboard(name, ...SIZES[name]!);
@@ -168,6 +228,33 @@ export function editorialKit(font: Uint8Array): KitOutput {
     const c = fill(root, color('neutral'));
     return { root, switches: { tone: (t) => [[c, K.color, 'color', color(t)]] } };
   };
+  /** An interactive artboard: `root` fades on enter/exit, takes the pointer and draws the focus ring at the artboard
+   * edge, RING px around `body`, which dims when disabled. */
+  const control = (name: string, style = {}) => {
+    const ab = artboard(name, ...SIZES[name]!);
+    const root = layout(name.toLowerCase(), ab, { ...FILL, ...pad(RING), cornerRadiusTL: TOKENS.radius });
+    token(K.radius, 'radius');
+    const ring = stroke(root, clear(FOCUS), 2).color;
+    const body = layout('body', root, { ...FILL, cornerRadiusTL: TOKENS.radius, ...style });
+    token(K.radius, 'radius');
+    const focus = (on: string): Key => [ring, K.color, 'color', on === 'true' ? FOCUS : clear(FOCUS)];
+    return { root, body, focus };
+  };
+  /** Hover and press darken `target` with veils drawn over its fill. */
+  const veils = (target: number) => {
+    const hover = fill(target, clear(VEIL.hover));
+    const pressed = fill(target, clear(VEIL.pressed));
+    return {
+      hover: (on: string): Key[] => [[hover, K.color, 'color', on === 'true' ? VEIL.hover : clear(VEIL.hover)]],
+      pressed: (on: string): Key[] => [[pressed, K.color, 'color', on === 'true' ? VEIL.pressed : clear(VEIL.pressed)]],
+    };
+  };
+  const interactive = ({ root, body, focus }: ReturnType<typeof control>, switches: Look['switches'],
+    layers?: Look['layers']): Look => ({ root, listen: root, layers, switches: {
+    focused: (on) => [focus(on)],
+    disabled: (on) => [[body, K.opacity, 'double', on === 'true' ? DISABLED : 1]],
+    ...switches,
+  } });
 
   const looks: Record<string, () => Look> = {
     Surface: () => {
@@ -197,8 +284,7 @@ export function editorialKit(font: Uint8Array): KitOutput {
     Divider: () => toned('Divider', line),
     Tag: () => {
       const ab = artboard('Tag', ...SIZES.Tag!);
-      const root = layout('tag', ab, { ...FILL, cornerRadiusTL: TOKENS.radius, paddingLeft: TOKENS.space,
-        paddingRight: TOKENS.space });
+      const root = layout('tag', ab, { ...FILL, cornerRadiusTL: TOKENS.radius, ...pad(SPACE, X) });
       token(K.radius, 'radius');
       token(K.padLeft, 'space');
       token(K.padRight, 'space');
@@ -248,8 +334,7 @@ export function editorialKit(font: Uint8Array): KitOutput {
     Scrim: () => toned('Scrim', scrim),
     Fallback: () => {
       const ab = artboard('Fallback', ...SIZES.Fallback!);
-      const root = layout('fallback', ab, { ...FILL, cornerRadiusTL: TOKENS.radius, paddingLeft: TOKENS.space,
-        paddingRight: TOKENS.space });
+      const root = layout('fallback', ab, { ...FILL, cornerRadiusTL: TOKENS.radius, ...pad(SPACE, X) });
       token(K.radius, 'radius');
       token(K.padLeft, 'space');
       token(K.padRight, 'space');
@@ -257,6 +342,133 @@ export function editorialKit(font: Uint8Array): KitOutput {
       stroke(root, LINE, 1);
       text(root, 'text', RUN_STYLES.Fallback!, MUTED, centered);
       return { root };
+    },
+    Button: () => {
+      const c = control('Button', { layoutAlignmentType: 4, ...pad(SPACE, X) });
+      padX();
+      const bg = fill(c.body, button('primary').bg);
+      const border = stroke(c.body, button('primary').border, 1);
+      const v = veils(c.body);
+      const t = text(layout('label', c.body, FILL), 'label', RUN_STYLES.Button!, button('primary').ink, centered);
+      return interactive(c, { ...v, variant: (x) => [[bg, K.color, 'color', button(x).bg],
+        [border.color, K.color, 'color', button(x).border], [t.color, K.color, 'color', button(x).ink]] });
+    },
+    // One text box holds the value and the placeholder runs; the placeholder shows only while `text` is "". The caret
+    // is a bar after a gap of caretX(caret) px, both flex items of `line`; the text box is not a flex item (a text takes
+    // the whole box of its layout, padding included, hence `line` inside the padded body), so it lies under them.
+    Input: () => {
+      const c = control('Input', { ...pad(SPACE, X), ...pad(6, ['Top', 'Bottom']) });
+      padX();
+      fill(c.body, PAPER);
+      const border = stroke(c.body, LINE, 1);
+      const v = veils(c.body);
+      const line = layout('line', c.body, { ...FILL, layoutAlignmentType: 3 });
+      const box = f.add('Text', { name: 'text', parentId: line, ...middle, wrapValue: 1, overflowValue: 2 });
+      run(box, RUN_STYLES.Input!, INK, 'text');
+      const hint = run(box, RUN_STYLES.Input!, MUTED, 'placeholder');
+      const gap = f.add('LayoutComponent', { name: 'caretX', parentId: line, styleId: f.peek('slot') + 1 });
+      f.add('DataBindContext', { propertyKey: K.width, converterId: caretX, sourcePathIds: path(vm.id, vm.P.caret!) });
+      f.add('LayoutComponentStyle', { parentId: gap });
+      const caret = layout('caret', line, {}, { width: 1.5, height: RUN_STYLES.Input!.lineHeight, opacity: 0 });
+      fill(caret, INK);
+      return interactive(c, {
+        ...v,
+        focused: (on) => [c.focus(on), [caret, K.opacity, 'double', on === 'true' ? 1 : 0]],
+        invalid: (on) => [[border.color, K.color, 'color', on === 'true' ? mark('negative') : LINE]],
+        // Single line: centered, no wrap, clipped at the edge; multiline: from the top, wrapped, a line that does not
+        // fit is hidden (enums in text_engine.hpp). The overflow change also makes the runtime lay the text out again:
+        // vertical align and wrap alone have no change handler (rive-runtime text.cpp).
+        multiline: (on) => on === 'true'
+          ? [[line + 1, K.align, 'uint', 0], [box, K.vAlign, 'uint', 0], [box, K.wrap, 'uint', 0], [box, K.overflow, 'uint', 1]]
+          : [[line + 1, K.align, 'uint', 3], [box, K.vAlign, 'uint', 2], [box, K.wrap, 'uint', 1], [box, K.overflow, 'uint', 2]],
+      }, { empty: [['yes', [{ prop: 'text', is: '' }], [[hint.color, K.color, 'color', MUTED]]],
+        ['no', [{ prop: 'text', is: '', not: true }], [[hint.color, K.color, 'color', clear(MUTED)]]]] });
+    },
+    // The mark sits after a spacer whose flex grow is 0 (unchecked) or 1 (checked). The track's padding leaves a
+    // checkbox or radio mark no room, so it stays centered; a switch knob slides across its wider track.
+    Toggle: () => {
+      const c = control('Toggle', { layoutAlignmentType: 3, gapHorizontal: SPACE, gapHorizontalUnitsValue: 1 });
+      const [w, r, p, m, mr] = toggle('checkbox');
+      const track = layout('track', c.body, { ...pad(p), cornerRadiusTL: r }, { width: w, height: 16 });
+      const bg = fill(track, LINE);
+      const edge = stroke(track, mark('neutral'), 1.5);
+      const v = veils(track);
+      const spacer = layout('spacer', track, { layoutWidthScaleType: 1 }, { fractionalWidth: 0 });
+      const dot = layout('mark', track, { cornerRadiusTL: mr }, { width: m, height: m, opacity: 0 });
+      fill(dot, PAPER);
+      text(layout('label', c.body, FILL), 'label', RUN_STYLES.Toggle!, INK, middle);
+      const isSwitch = { prop: 'kind', is: spec('Toggle').enums.kind!.indexOf('switch') };
+      const shown = (on: boolean): Key[] => [[dot, K.opacity, 'double', on ? 1 : 0]];
+      return interactive(c, {
+        ...v,
+        kind: (k) => {
+          const [w, r, p, m, mr] = toggle(k);
+          return [[track, K.width, 'double', w], [track + 1, K.radius, 'double', r],
+            ...([K.padLeft, K.padRight, K.padTop, K.padBottom] as const).map((key): Key => [track + 1, key, 'double', p]),
+            [dot, K.width, 'double', m], [dot, K.height, 'double', m], [dot + 1, K.radius, 'double', mr]];
+        },
+        checked: (on) => [[bg, K.color, 'color', on === 'true' ? FOCUS : LINE],
+          [edge.color, K.color, 'color', on === 'true' ? FOCUS : mark('neutral')], [spacer, K.frac, 'double', on === 'true' ? 1 : 0]],
+      }, { mark: [['knob', [isSwitch], shown(true)],
+        ['checked', [{ ...isSwitch, not: true }, { prop: 'checked', is: true }], shown(true)],
+        ['unchecked', [{ ...isSwitch, not: true }, { prop: 'checked', is: false }], shown(false)]] });
+    },
+    // The rail is [done, thumb, rest]: done and rest fill the row with flex grow `value` and 1 - `value` (clamped), so
+    // the thumb's left edge sits at value × (rail - thumb).
+    Slider: () => {
+      const c = control('Slider', { flexDirectionValue: 0 });
+      const label = layout('label', c.body, { layoutWidthScaleType: 1 }, { height: RUN_STYLES.Slider!.lineHeight });
+      text(label, 'label', RUN_STYLES.Slider!, INK, middle);
+      const rail = layout('rail', c.body, { layoutWidthScaleType: 1, layoutAlignmentType: 3 }, { height: 16 });
+      const part = (name: string, converterId: number, color: number) => {
+        const id = f.add('LayoutComponent', { name, parentId: rail, height: 4,
+          fractionalWidth: Number(DEFAULTS.Slider!.value), styleId: f.peek('slot') + 1 });
+        f.add('DataBindContext', { propertyKey: K.frac, converterId, sourcePathIds: path(vm.id, vm.P.value!) });
+        f.add('LayoutComponentStyle', { parentId: id, layoutWidthScaleType: 1, cornerRadiusTL: 2 });
+        fill(id, color);
+      };
+      part('done', clamped, FOCUS);
+      const thumb = layout('thumb', rail, { cornerRadiusTL: PILL }, { width: 16, height: 16 });
+      fill(thumb, PAPER);
+      const v = veils(thumb);
+      stroke(thumb, FOCUS, 2);
+      part('rest', flipped, LINE);
+      return interactive(c, v);
+    },
+    // The chevron is U+02C5 (modifier letter down arrowhead; Noto Sans has no arrows). Its ink spans 546..781 font units
+    // above the baseline: at size 28, line height 12 its middle is 4.9 px above the middle of the line (metrics.ts
+    // formula); a top padding of twice that moves the middle of the glyph box down as much.
+    Select: () => {
+      const c = control('Select', { layoutAlignmentType: 3, ...pad(SPACE, X) });
+      padX();
+      fill(c.body, PAPER);
+      const border = stroke(c.body, LINE, 1);
+      const v = veils(c.body);
+      text(layout('label', c.body, FILL), 'label', RUN_STYLES.Select!, INK, middle);
+      const glyph = layout('glyph', layout('chevron', c.body, { layoutHeightScaleType: 1, ...pad(9.8, ['Top']) },
+        { width: 12 }), FILL);
+      const box = f.add('Text', { name: 'chevron', parentId: glyph, ...centered });
+      const chevron = run(box, { size: 28, lineHeight: 12 }, MUTED, undefined, '\u02c5');
+      return interactive(c, { ...v, open: (on) => [[border.color, K.color, 'color', on === 'true' ? FOCUS : LINE],
+        [chevron.color, K.color, 'color', on === 'true' ? FOCUS : MUTED]] });
+    },
+    MenuItem: () => {
+      const c = control('MenuItem', { layoutAlignmentType: 3, ...pad(SPACE, X) });
+      padX();
+      const tint = tone('accent').tint;
+      const bg = fill(c.body, clear(tint));
+      const v = veils(c.body);
+      const t = text(layout('label', c.body, FILL), 'label', RUN_STYLES.MenuItem!, INK, middle);
+      return interactive(c, { ...v, selected: (on) => [[bg, K.color, 'color', on === 'true' ? tint : clear(tint)],
+        [t.color, K.color, 'color', on === 'true' ? FOCUS : INK]] });
+    },
+    Tab: () => {
+      const c = control('Tab', { flexDirectionValue: 0 });
+      const v = veils(c.body);
+      const t = text(layout('label', c.body, FILL), 'label', RUN_STYLES.Tab!, MUTED, centered);
+      const indicator = fill(layout('indicator', c.body, { layoutWidthScaleType: 1 }, { height: 2 }), clear(FOCUS));
+      return interactive(c, { ...v, active: (on) => [[t.color, K.color, 'color', on === 'true' ? INK : MUTED],
+        [indicator, K.color, 'color', on === 'true' ? FOCUS : clear(FOCUS)]] });
     },
   };
 
@@ -266,14 +478,14 @@ export function editorialKit(font: Uint8Array): KitOutput {
     stateMachine(f, vm, look, ease, spec(name).enums);
   }
 
-  return { riv: f.bytes(), manifest: manifest(f),
-    metrics: fontMetrics(font, 'NotoSans-Regular', { ...TEXT_STYLES, ...RUN_STYLES }) };
+  return { riv: f.bytes(), manifest: manifest(f), metrics };
 }
 
 /** Default artboard sizes (preview only: the host sets the rect, KIT.md). */
 const SIZES: Record<string, [number, number]> = {
   Surface: [240, 160], Text: [240, 24], Divider: [240, 1], Tag: [56, 24], Progress: [240, 6], Bar: [24, 120],
-  Dot: [10, 10], Segment: [120, 2], Scrim: [240, 160], Fallback: [240, 40],
+  Dot: [10, 10], Segment: [120, 2], Scrim: [240, 160], Fallback: [240, 40], Button: [120, 40], Input: [240, 40],
+  Toggle: [160, 28], Slider: [240, 48], Select: [200, 40], MenuItem: [200, 36], Tab: [96, 40],
 };
 const PROPERTY: Record<string, 'ViewModelPropertyString' | 'ViewModelPropertyNumber' | 'ViewModelPropertyBoolean'
   | 'ViewModelPropertyTrigger'> = { string: 'ViewModelPropertyString', number: 'ViewModelPropertyNumber',
@@ -297,8 +509,7 @@ function stateMachine(f: RivFile, vm: { id: number; P: Record<string, number>; t
       t.frames.forEach(([frame, value], i) => {
         const last = i === t.frames.length - 1;
         const kf = { frame, value, ...(last ? {} : { interpolationType: 2, interpolatorId: ease }) };
-        if (t.field === 'color') f.add('KeyFrameColor', kf);
-        else f.add('KeyFrameDouble', kf);
+        f.add(KEYFRAME[t.field], kf);
       });
     }
     return id;
@@ -314,27 +525,30 @@ function stateMachine(f: RivFile, vm: { id: number; P: Record<string, number>; t
     when: [{ prop: 'enter', is: 'fired' }, ...when], then: 0 }));
   life.push({ anim: animation('exit', 12, [opacity([0, 1], [12, 0])]), when: [{ prop: 'exit', is: 'fired' }] });
   layers.push(['life', life]);
-  for (const [prop, keys] of Object.entries(look.switches ?? {})) {
-    const values = enums[prop] ?? ['false', 'true'];
-    layers.push([prop, values.map((v, i) => ({
-      anim: animation(`${prop}-${v}`, 1, keys(v).map(([object, key, field, value]) => ({ object, key, field,
+  const switches = Object.entries(look.switches ?? {}).map(([prop, keys]): [string, [string, Cond[], Key[]][]] =>
+    [prop, (enums[prop] ?? ['false', 'true']).map((v, i) =>
+      [v, [{ prop, is: vm.types[prop] === 'boolean' ? v === 'true' : i }], keys(v)])]);
+  for (const [layer, states] of [...switches, ...Object.entries(look.layers ?? {})]) {
+    layers.push([layer, states.map(([name, when, keys]) => ({
+      anim: animation(`${layer}-${name}`, 1, keys.map(([object, key, field, value]) => ({ object, key, field,
         frames: [[0, value]] }))),
-      when: [{ prop, is: vm.types[prop] === 'boolean' ? v === 'true' : i }],
+      when,
       duration: SWITCH_MS,
     }))]);
   }
 
   // Layer state ids: 0 entry, 1 any, 2 exit, then the animation states in order.
-  const condition = ({ prop, is }: Cond) => {
-    f.add('TransitionViewModelCondition', { opValue: 0 });
-    const [bindable, key] = is === 'fired' ? ['BindablePropertyTrigger', K.trigger] as const
-      : typeof is === 'boolean' ? ['BindablePropertyBoolean', K.bool] as const : ['BindablePropertyEnum', K.enum] as const;
+  const condition = ({ prop, is, not }: Cond) => {
+    f.add('TransitionViewModelCondition', { opValue: not ? 1 : 0 });
+    const type = vm.types[prop]!;
+    const [bindable, key] = COMPARED[type] ?? fail(`${prop}: no condition on ${type} props`);
     f.add(bindable);
-    f.add('DataBindContext', { propertyKey: key, sourcePathIds: path(vm.id, vm.P[prop]!) });
+    f.add('DataBindContext', { propertyKey: K[key], sourcePathIds: path(vm.id, vm.P[prop]!) });
     f.add('TransitionPropertyViewModelComparator');
-    if (is === 'fired') f.add('TransitionValueTriggerComparator');
-    else if (typeof is === 'boolean') f.add('TransitionValueBooleanComparator', { value: is });
-    else f.add('TransitionValueEnumComparator', { value: is });
+    if (type === 'trigger') f.add('TransitionValueTriggerComparator');
+    else if (type === 'boolean') f.add('TransitionValueBooleanComparator', { value: Boolean(is) });
+    else if (type === 'string') f.add('TransitionValueStringComparator', { value: String(is) });
+    else f.add('TransitionValueEnumComparator', { value: Number(is) });
   };
   f.add('StateMachine', { name: 'SM' });
   for (const [name, states] of layers) {
@@ -354,4 +568,24 @@ function stateMachine(f: RivFile, vm: { id: number; P: Record<string, number>; t
       if (s.then !== undefined) f.add('StateTransition', { stateToId: 3 + s.then, flags: 4 | 8, exitTime: 100 });
     }
   }
+  // Main path for hover and press (SPEC §6.2): the pointer on `listen` writes the VM booleans the layers above read.
+  if (look.listen === undefined) return;
+  const writes: [number, [string, boolean][]][] = [[0, [['hover', true]]], [1, [['hover', false], ['pressed', false]]],
+    [2, [['pressed', true]]], [3, [['pressed', false]]]]; // listener types: enter, exit, down, up
+  for (const [listenerTypeValue, values] of writes) {
+    f.add('StateMachineListenerSingle', { targetId: look.listen, listenerTypeValue });
+    for (const [prop, propertyValue] of values) {
+      f.add('BindablePropertyBoolean', { propertyValue });
+      f.add('DataBindContext', { propertyKey: K.bool, flags: 1, sourcePathIds: path(vm.id, vm.P[prop]!) });
+      f.add('ListenerViewModelChange');
+    }
+  }
 }
+
+const KEYFRAME = { double: 'KeyFrameDouble', color: 'KeyFrameColor', uint: 'KeyFrameUint' } as const;
+/** The BindableProperty that reads a VM prop of each type into a transition condition, and its value key in K. */
+const COMPARED: Record<string, readonly ['BindablePropertyTrigger' | 'BindablePropertyBoolean' | 'BindablePropertyString'
+  | 'BindablePropertyEnum', 'trigger' | 'bool' | 'string' | 'enum']> = {
+  trigger: ['BindablePropertyTrigger', 'trigger'], boolean: ['BindablePropertyBoolean', 'bool'],
+  string: ['BindablePropertyString', 'string'], enum: ['BindablePropertyEnum', 'enum'],
+};

@@ -24,8 +24,9 @@ type Def = { type: number; props: Record<string, readonly [number, Field]>; id?:
 const component = { name: [4, 'string'], parentId: [5, 'uint'] } as const;
 const node = { ...component, x: [13, 'double'], y: [14, 'double'], rotation: [15, 'double'],
   scaleX: [16, 'double'], scaleY: [17, 'double'], opacity: [18, 'double'] } as const;
+// fractionalWidth: flex grow and shrink of a layout whose width fills a row.
 const layoutComponent = { ...node, clip: [196, 'bool'], width: [7, 'double'], height: [8, 'double'],
-  styleId: [494, 'uint'] } as const;
+  styleId: [494, 'uint'], fractionalWidth: [706, 'double'] } as const;
 const vmComponent = { name: [557, 'string'] } as const;
 const vmValue = { viewModelPropertyId: [554, 'uint'] } as const;
 const dataBind = { propertyKey: [586, 'uint'], flags: [587, 'uint'], sourcePathIds: [588, 'bytes'] } as const;
@@ -61,6 +62,9 @@ export const defs = {
   // operationType 2 = multiply (arithmetic_operation.hpp). File level, before the artboards; binds name it by index.
   DataConverterOperationValue: { type: 500, props: { operationType: [682, 'uint'], operationValue: [681, 'double'] },
     id: 'converter' },
+  // Maps [minInput, maxInput] linearly to [minOutput, maxOutput]; flags 1 | 2 clamp the input to that range.
+  DataConverterRangeMapper: { type: 519, props: { flags: [715, 'uint'], minInput: [716, 'double'],
+    maxInput: [717, 'double'], minOutput: [718, 'double'], maxOutput: [719, 'double'] }, id: 'converter' },
   // Instances are Components: inside an artboard they would take its slots, so they too go before the artboards.
   // Values name a property of the view model of the instance they follow.
   ViewModelInstance: { type: 437, props: { ...component, viewModelId: [566, 'uint'] }, id: slot,
@@ -86,6 +90,9 @@ export const defs = {
     intrinsicallySizedValue: [606, 'bool'],
     layoutAlignmentType: [632, 'uint'], paddingLeft: [512, 'double'], paddingRight: [513, 'double'],
     paddingTop: [514, 'double'], paddingBottom: [515, 'double'], gapHorizontal: [498, 'double'],
+    // Units of padding and gap default to 0, undefined: Yoga ignores the value until they are set (1 points).
+    paddingLeftUnitsValue: [617, 'uint'], paddingRightUnitsValue: [618, 'uint'], paddingTopUnitsValue: [619, 'uint'],
+    paddingBottomUnitsValue: [620, 'uint'], gapHorizontalUnitsValue: [625, 'uint'],
     widthUnitsValue: [607, 'uint'], heightUnitsValue: [608, 'uint'], layoutWidthScaleType: [655, 'uint'],
     layoutHeightScaleType: [656, 'uint'], linkCornerRadius: [639, 'bool'], cornerRadiusTL: [640, 'double'],
     cornerRadiusTR: [641, 'double'], cornerRadiusBL: [642, 'double'], cornerRadiusBR: [643, 'double'] }, id: slot,
@@ -98,7 +105,7 @@ export const defs = {
   // 2 fixed (text_engine.hpp).
   Text: { type: 134, props: { ...node, alignValue: [281, 'uint'], sizingValue: [284, 'uint'],
     overflowValue: [287, 'uint'], width: [285, 'double'], height: [286, 'double'],
-    verticalAlignValue: [685, 'uint'] }, id: slot, refs: inLayout },
+    verticalAlignValue: [685, 'uint'], wrapValue: [683, 'uint'] }, id: slot, refs: inLayout },
   // lineHeight in px; -1 (default) derives it from the font.
   TextStylePaint: { type: 137, props: { ...component, fontSize: [274, 'double'], lineHeight: [370, 'double'],
     fontAssetId: [279, 'uint'] }, id: slot, refs: { ...inText, fontAssetId: ['FontAsset'] } },
@@ -107,8 +114,9 @@ export const defs = {
   // Binds the last object before it that is not a DataBindContext (File::read, lastBindableObject).
   // Flags 0 = source (view model) to target, 1 = target to source. converterId: index of a file level converter.
   DataBindContext: { type: 447, props: { ...dataBind, converterId: [660, 'uint'] },
-    refs: { converterId: ['DataConverterOperationValue'] } },
+    refs: { converterId: ['DataConverterOperationValue', 'DataConverterRangeMapper'] } },
   BindablePropertyBoolean: { type: 472, props: { propertyValue: [634, 'bool'] } },
+  BindablePropertyString: { type: 471, props: { propertyValue: [635, 'string'] } },
   BindablePropertyEnum: { type: 474, props: { propertyValue: [637, 'uint'] } },
   BindablePropertyTrigger: { type: 503, props: { propertyValue: [686, 'uint'] } },
 
@@ -119,6 +127,7 @@ export const defs = {
   KeyedProperty: { type: 26, props: { propertyKey: [53, 'uint'] } },
   KeyFrameColor: { type: 37, props: { ...keyFrame, value: [88, 'color'] }, refs: eased },
   KeyFrameDouble: { type: 30, props: { ...keyFrame, value: [70, 'double'] }, refs: eased },
+  KeyFrameUint: { type: 450, props: { ...keyFrame, value: [631, 'uint'] }, refs: eased },
   CubicEaseInterpolator: { type: 28, props: { x1: [63, 'double'], y1: [64, 'double'], x2: [65, 'double'],
     y2: [66, 'double'] }, id: slot },
 
@@ -132,11 +141,12 @@ export const defs = {
   // Follows its source state. Flags: 4 enable exit time, 8 exit time is a percentage. duration in ms.
   StateTransition: { type: 65, props: { stateToId: [151, 'uint'], flags: [152, 'uint'], duration: [158, 'uint'],
     exitTime: [160, 'uint'] }, refs: { stateToId: ['AnimationState', 'ExitState'] } },
-  // Op 0 equal. Then two comparators (left, right) follow it.
+  // Op 0 equal, 1 not equal. Then two comparators (left, right) follow it.
   TransitionViewModelCondition: { type: 482, props: { opValue: [650, 'uint'] } },
   // Left side: the view model value bound to the BindableProperty written before it.
   TransitionPropertyViewModelComparator: { type: 479, props: {} },
   TransitionValueBooleanComparator: { type: 481, props: { value: [647, 'bool'] } },
+  TransitionValueStringComparator: { type: 486, props: { value: [654, 'string'] } },
   // value: index of the enum value.
   TransitionValueEnumComparator: { type: 485, props: { value: [653, 'uint'] } },
   // With a trigger on the left: true once per fire.
@@ -232,9 +242,8 @@ export class RivFile {
       if (o.kind === 'KeyedProperty') {
         keyedField = fieldOf(keyed, p.propertyKey);
         if (!keyedField) fail(`${keyed} has no property ${p.propertyKey}`);
-      } else if (o.kind === 'KeyFrameDouble' || o.kind === 'KeyFrameColor') {
-        const field = o.kind === 'KeyFrameDouble' ? 'double' : 'color';
-        if (keyedField && keyedField !== field) fail(`keys a ${keyedField} property`);
+      } else if (o.kind in KEYFRAME_FIELD) {
+        if (keyedField && keyedField !== KEYFRAME_FIELD[o.kind]) fail(`keys a ${keyedField} property`);
       }
       if (o.kind !== 'DataBindContext') {
         bound = o;
@@ -257,6 +266,8 @@ export class RivFile {
     return encodeRiv(this.objects, fileId);
   }
 }
+
+const KEYFRAME_FIELD: Record<string, Field> = { KeyFrameDouble: 'double', KeyFrameColor: 'color', KeyFrameUint: 'uint' };
 
 /** The view model property a bind may read: by bindable kind, else by the field type of the bound property. */
 const BIND_SOURCE: Record<string, Kind> = {

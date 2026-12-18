@@ -522,6 +522,41 @@
       "size": 12,
       "lineHeight": 16,
       "firstLine": 16.27
+    },
+    "Button": {
+      "size": 14,
+      "lineHeight": 20,
+      "firstLine": 19.2685
+    },
+    "Input": {
+      "size": 14,
+      "lineHeight": 20,
+      "firstLine": 19.2685
+    },
+    "Toggle": {
+      "size": 14,
+      "lineHeight": 20,
+      "firstLine": 19.2685
+    },
+    "Slider": {
+      "size": 14,
+      "lineHeight": 20,
+      "firstLine": 19.2685
+    },
+    "Select": {
+      "size": 14,
+      "lineHeight": 20,
+      "firstLine": 19.2685
+    },
+    "MenuItem": {
+      "size": 14,
+      "lineHeight": 20,
+      "firstLine": 19.2685
+    },
+    "Tab": {
+      "size": 14,
+      "lineHeight": 20,
+      "firstLine": 19.2685
     }
   }
 }

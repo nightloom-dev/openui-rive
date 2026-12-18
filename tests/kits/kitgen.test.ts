@@ -135,6 +135,22 @@ describe('kitgen enum range check', () => {
   });
 });
 
+describe('kitgen keyframe check', () => {
+  it('names a uint keyframe on a property of another type', () => {
+    const f = new RivFile();
+    f.add('Backboard');
+    const ab = f.add('Artboard', { name: 'A' });
+    const text = f.add('Text', { parentId: ab });
+    f.add('LinearAnimation', { name: 'a' });
+    f.add('KeyedObject', { objectId: text });
+    f.add('KeyedProperty', { propertyKey: 685 }); // verticalAlignValue: uint
+    f.add('KeyFrameUint', { value: 2 });
+    expect(f.check()).toEqual([]);
+    Object.assign(f.objects.find((o) => o.kind === 'KeyedProperty')!.props, { propertyKey: 285 }); // width: double
+    expect(f.check()).toEqual(['object 6 KeyFrameUint: keys a double property']);
+  });
+});
+
 describe('kitgen ids', () => {
   it('numbers artboard slots by the runtime rule: artboard 0, then Components and KeyFrameInterpolators', () => {
     const f = new RivFile();
@@ -206,15 +222,18 @@ describe('kitgen output', () => {
     expect(lintManifest(buttonKit(readFileSync(FONT)).manifest, contract, false)).toEqual([]);
   });
 
-  it('Editorial K1: the 10 simple primitives and Tokens pass kit-lint, metrics cover their text styles', () => {
+  it('Editorial K1+K2: the 17 simple and interactive primitives and Tokens pass kit-lint, metrics cover their text styles', () => {
     const contract = parseKitMd(readFileSync(new URL('../../kits/KIT.md', import.meta.url), 'utf8'));
     const kit = editorialKit(readFileSync(FONT));
+    const interactive = ['Button', 'Input', 'Toggle', 'Slider', 'Select', 'MenuItem', 'Tab'];
     expect(Object.keys(kit.manifest.artboards)).toEqual(['Surface', 'Text', 'Divider', 'Tag', 'Progress', 'Bar', 'Dot',
-      'Segment', 'Scrim', 'Fallback']);
+      'Segment', 'Scrim', 'Fallback', ...interactive]);
+    // kit-lint demands hover, pressed, focused and disabled on the interactive ones.
     expect(lintManifest(kit.manifest, contract, false)).toEqual([]);
+    expect(interactive.filter((name) => contract[name]?.interactive)).toEqual(interactive);
     expect(Object.keys(kit.manifest.tokens ?? {})).toEqual(TOKEN_FIELDS);
     expect(Object.keys(kit.metrics.styles)).toEqual(['h1', 'h2', 'h3', 'body', 'caption', 'label', 'code', 'Tag',
-      'Fallback']);
+      'Fallback', ...interactive]);
   });
 
   it('metrics carry the font advances and the text styles the kit draws with', () => {
