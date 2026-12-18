@@ -30,7 +30,7 @@ dev-сервер, статическая сборка песочницы и сб
   `playground/**/*.html` — отдельная страница (пробы, галерея), в сборку попадает сам. `base: './'` — статика
   работает под любым префиксом (GitHub Pages).
 - npm-скрипты: `dev` (vite), `build` (`tsc --noEmit && vite build` → `dist/`), `build:lib`
-  (`vite build --mode lib` → `dist-lib/`, entry `src/index.ts`; типы и `exports` — N13), `preview`,
+  (`vite build -c vite.lib.config.ts && tsc -p tsconfig.lib.json` → `dist-lib/`, entry `src/index.ts`, типы и `exports` — N13), `preview`,
   `conformance` (`REPORT=1 vitest run tests/conformance`, пишет `tests/conformance/report.json`), `bench` (`BENCH=1 vitest run bench`: файлы `*bench*.test.ts`,
   строгие пороги только при `BENCH=1`, R-18), `kit-lint` (`node kits/kit-lint.ts`) и `record` (`node src/modules/llm/record.ts`)
   — Node 24 исполняет TS сам, в таких скриптах импорты с `.ts` и только стираемый синтаксис; `gen-spec`
