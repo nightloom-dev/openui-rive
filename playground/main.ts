@@ -1,13 +1,21 @@
-// Sandbox (SPEC §7.3): plain HTML around the stage canvas. Replays feed OpenUI Lang into the real Core, no key needed.
-import type { Core } from '../src/contracts';
+// Sandbox (SPEC §7.3): plain HTML around the stage. Replays feed OpenUI Lang into the real Core, no key needed;
+// the Rive host (src/modules/web) draws the scene with a kit from loadKit and takes pointer and text input into Core;
+// the 2D debug renderer is a draw-only toggle.
+import type { Core, HostEvent, Scene } from '../src/contracts';
 import { createCore } from '../src/index';
+import { createHost, createMirror, loadKit, type Host, type KitMetrics, type LoadedKit } from '../src/modules/web';
 import { createPlayer, replayDuration, SPEEDS } from './player';
+import { getRive } from './probe/rive.ts';
 import { replays } from './replays';
 import { createCanvasRenderer, themes } from './render2d';
+import { createOverlay } from './overlay';
+// The sandbox kit. Once K1 is on main: '../kits/editorial-wip.riv?url' and '../kits/editorial-wip.metrics.json'.
+import kitUrl from './probe/gen/button.riv?url';
+import kitMetrics from './probe/gen/button.metrics.json';
 
 // CSS px, independent of the canvas backing store (which is scaled by devicePixelRatio).
 const SCENE_WIDTH = 720;
-const stage = document.querySelector<HTMLCanvasElement>('canvas#stage')!;
+const stage = document.querySelector<HTMLCanvasElement>('canvas#stage')!; // 2D debug
 const renderer = createCanvasRenderer(stage);
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, testid: string, init?: (e: HTMLElementTagNameMap[K]) => void) => {
@@ -22,6 +30,8 @@ const select = (testid: string, options: string[], value?: string) =>
     if (value) s.value = value;
   });
 
+const riveStage = el('canvas', 'rive-stage', (c) => { c.hidden = true; });
+const rendererSel = select('renderer-select', ['rive', '2d']);
 const replaySel = select('replay-select', replays.map((r) => r.name));
 const speedSel = select('speed-select', SPEEDS.map(String), '1');
 const themeSel = select('theme-select', themes.map((t) => t.name));
@@ -33,13 +43,26 @@ const source = el('pre', 'source');
 const errors = el('ul', 'errors');
 
 const bar = document.createElement('div');
-bar.append(replaySel, speedSel, themeSel, el('label', 'strict-label', (l) => l.append(strict, ' strict')), playBtn, duration, nodeCount);
+bar.append(rendererSel, replaySel, speedSel, themeSel, el('label', 'strict-label', (l) => l.append(strict, ' strict')), playBtn, duration, nodeCount);
 const side = document.createElement('div');
 side.append(source, errors);
+stage.after(riveStage);
 document.body.prepend(bar);
 document.body.append(side);
 
+// Rive and the kit load once; without them (no WebGL2, no wasm) the sandbox stays on the 2D renderer.
+const rive = (async () => {
+  const rt = await getRive();
+  const riv = new Uint8Array(await (await fetch(kitUrl)).arrayBuffer());
+  return { rt, kit: await loadKit(rt, { riv, metrics: kitMetrics as KitMetrics }) };
+})().catch((e: unknown) => {
+  console.warn('Rive is unavailable, 2D debug only', e);
+  return null;
+});
+
 let core: Core | undefined;
+let host: Host | undefined;
+let scene: Scene | undefined;
 let unsub = () => {};
 const player = createPlayer(
   (text) => { source.textContent += text; },
@@ -49,12 +72,44 @@ const player = createPlayer(
   },
 );
 
+// Input into Core from the DOM mirror and the Rive host; `core` changes with every replay, so it is read at call time.
+const input = { dispatch: (e: HostEvent) => core?.dispatch(e), focusedKey: () => core?.focusedKey() ?? null };
+// DOM mirror (AC-18): sits over whichever canvas is shown.
+const mirrorBox = el('div', 'mirror-box', (d) => { d.style.position = 'absolute'; });
+document.body.append(mirrorBox);
+const mirror = createMirror(mirrorBox, input);
+
+const followScroll = () => { mirror.setScroll(host?.stats().scrollY ?? 0); requestAnimationFrame(followScroll); };
+followScroll();
+
+const overlay = createOverlay();
 const draw = () => {
   if (!core) return;
-  const scene = core.layout(SCENE_WIDTH);
+  scene = core.layout(SCENE_WIDTH);
+  overlay.scene(scene);
+  const shown = host ? riveStage : stage;
+  Object.assign(mirrorBox.style, { left: `${shown.offsetLeft}px`, top: `${shown.offsetTop}px` });
+  mirror.setScene(scene);
   nodeCount.textContent = String(scene.nodes.length);
-  renderer.render(scene, themes.find((t) => t.name === themeSel.value) ?? themes[0]!);
+  if (host) host.setScene(scene);
+  else renderer.render(scene, themes.find((t) => t.name === themeSel.value) ?? themes[0]!);
 };
+
+// Every call waits for Rive, so calls finish in order and the last one matches the select.
+async function setRenderer() {
+  const r = await rive;
+  host?.destroy();
+  host = undefined;
+  if (r && rendererSel.value === 'rive') {
+    try { host = createHost(riveStage, { rive: r.rt, kit: r.kit, core: input }); } catch (e) { // no WebGL2
+      console.warn('Rive host failed, 2D debug only', e);
+      rendererSel.value = '2d';
+    }
+  }
+  riveStage.hidden = !host;
+  stage.hidden = !!host;
+  draw();
+}
 
 function play() {
   unsub();
@@ -62,33 +117,33 @@ function play() {
   const speed = Number(speedSel.value);
   core = createCore({ ghosts: !strict.checked });
   const c = core;
+  void rive.then((k) => k && c.setKit(k.kit.kit)); // text measure of the kit; before the first chunk once Rive is up
+  // A new stream: keys of the old one leave (play `exit`), none is reused for a node of the new one.
+  if (scene) { host?.setScene({ ...scene, nodes: [] }); mirror.setScene({ ...scene, nodes: [] }); }
   c.onHostAction((a) => console.info('host action', a));
   // Core's onChange is synchronous: coalesce into one layout per frame.
   let queued = false;
-  const stopChange = c.onChange(() => {
+  overlay.reset();
+  unsub = c.onChange(() => {
+    overlay.chunk();
     if (queued) return;
     queued = true;
     requestAnimationFrame(() => { queued = false; draw(); });
   });
-  unsub = stopChange;
-  stage.onclick = (e) => {
-    const b = stage.getBoundingClientRect();
-    const hit = renderer.hit(e.clientX - b.left, e.clientY - b.top);
-    if (!hit) return;
-    c.dispatch({ type: 'focus', key: hit.key });
-    if (hit.role === 'button' || hit.role === 'tab' || hit.role === 'select') c.dispatch({ type: 'click', key: hit.key });
-    else if (hit.role === 'input') {
-      const value = window.prompt('Value', String(hit.props.text ?? ''));
-      if (value !== null) c.dispatch({ type: 'input', key: hit.key, value, caret: value.length });
-    }
-  };
   source.textContent = '';
   delete source.dataset.ended;
   errors.replaceChildren();
   duration.textContent = String(replayDuration(r, speed));
-  player.play(core, r, speed);
+  player.play(c, r, speed);
 }
 
 playBtn.onclick = play;
 themeSel.onchange = draw;
+rendererSel.onchange = () => void setRenderer();
 play();
+// e2e (AC-11 sandbox): resolves once the first renderer is set up.
+window.sandbox = setRenderer().then(async () => ({ host: () => host, core: () => core, kit: (await rive)?.kit }));
+
+declare global {
+  interface Window { sandbox: Promise<{ host(): Host | undefined; core(): Core | undefined; kit: LoadedKit | undefined }> }
+}

@@ -2,7 +2,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { main, readApiKey, record } from '../../src/modules/llm/record';
+import { main, PROBE_PROMPT, readApiKey, record } from '../../src/modules/llm/record';
 import type { LlmProvider } from '../../src/modules/llm/provider';
 
 const fixture = readFileSync('playground/streams/probe.jsonl', 'utf8').trim().split('\n').map((l) => JSON.parse(l) as { t: number; chunk: string });
@@ -36,6 +36,18 @@ describe('record', () => {
     try {
       expect(await main(['--probe', '--out', out], {}, mock)).toBe(0);
       expect(readFileSync(out, 'utf8').trim().split('\n')).toHaveLength(fixture.length);
+    } finally { rmSync(dir, { recursive: true }); }
+  });
+
+  it('main --probe sends the system prompt and the probe prompt', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'rec-'));
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    let seen: Parameters<LlmProvider['stream']>[0] | undefined;
+    const spy: LlmProvider = { async *stream(o) { seen = o; yield 'x'; } };
+    try {
+      expect(await main(['--probe', '--out', join(dir, 'p.jsonl')], {}, spy)).toBe(0);
+      expect(seen?.prompt).toBe(PROBE_PROMPT);
+      expect(seen?.system).toContain('OpenUI Lang');
     } finally { rmSync(dir, { recursive: true }); }
   });
 

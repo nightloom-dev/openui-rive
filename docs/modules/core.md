@@ -19,8 +19,16 @@
 ```
 текст → runtime/ (lang-core: парсер + renderer runtime) → дерево элементов с вычисленными props
       → components/ (элемент → VNode из примитивов) → layout/ (VNode → Yoga → Scene + обработчики по ключу)
-      → scene/ (createCore: склейка, dispatch, фокус, призраки, ошибки после end)
+      → scene/ (createCore: склейка, dispatch, фокус, ошибки после end)
 ```
+
+- Ещё не в `main` (M0): призраки — `CoreOptions.ghosts` принимается, но игнорируется, сцена всегда strict, а
+  `Ctx.children` `Ghost` не даёт (l9z.14, A-8); `applyPatch` копит патч и сливает целиком на `done` (0et.5).
+- `layout/kit-stub.ts` — заглушка кита: токены по умолчанию и оценка текста по длине строки в любой среде, без
+  `canvas.measureText` (SPEC §5.4 разрешает её только в браузере, а Core без DOM). `layout/probe.ts` — проба Y1
+  (AC-0.3), живёт ради `tests/core/yoga.bench.test.ts`, из `index.ts` не экспортируется.
+- Помощники компонентов (`str`, `look`, `textLeaf`, `column`, `row`, `asArray`, `elsOf`, `cell`, `divider`) — в
+  `components/render.ts`; копии в `data.ts` убирает egl.10.
 
 - Внутренний контракт — `src/modules/core/types.ts`: `VNode`, `VStyle`, `Len`, `Handlers`, `El`, `Ctx`,
   `ComponentFn`. Меняет его только лид.
@@ -32,7 +40,9 @@
   UI-состояние (вкладка, каретка) — `ctx.local`.
 - Узел с `primitive` попадает в сцену со своим rect; его `children` рисуются поверх (z = глубина).
 - Графики и модалки: `VNode.line` (Segment между точками), `VNode.at` (Dot в точке), `VNode.overlay` (поверх сцены).
-- Ключ узла сцены = `owner` (componentId элемента) + путь из `VNode.id`; повтор ключа в сцене — суффикс `#n`.
+- Ключ узла сцены = `owner` (componentId элемента: имя statement, у inline-вызова — `имя.n`; без него —
+  statementId) + путь из `VNode.id`; повтор ключа в сцене — суффикс `#n`. Префикс — всегда имя statement, как
+  требует контракт (`statementId/путь`).
 - События: `VNode.on` → раскладка собирает `Map<key, Handlers>` → `Core.dispatch` вызывает обработчик по ключу.
 
 ## Зависит от
@@ -41,7 +51,9 @@
 
 ## Заметки для воркера
 
-- Не импортируй DOM и другие модули. Кит приходит через `Core.setKit`, до него — заглушка токенов и `measure`.
+- Не импортируй DOM, `node:`, `zod` (ADR-0005, `contracts/lang-core.md`), Rive (ADR-0004) и другие модули. Машина
+  ловит только импорт других модулей (INV-6), остальное — ревью. Кит приходит через `Core.setKit`, до него —
+  заглушка токенов и `measure`.
 - `spec/openui-library.json` меняется только через `npm run gen-spec` (`spec/gen-spec.sh`).
 - Ключ узла — `statementId/путь внутри компонента`, стабилен между чанками (SPEC §5.5).
 - Реестр компонентов сборный: задача по группе компонентов правит только свой файл (`components/{forms2,charts,content,
