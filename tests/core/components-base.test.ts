@@ -163,7 +163,7 @@ describe('Button / Buttons', () => {
   });
   it('Buttons: row по умолчанию, gap 1, column по запросу', () => {
     const n = r(el('Buttons', { buttons: [el('Button', { label: 'a' })] }));
-    expect(n.style).toEqual({ dir: 'row', gap: 1 });
+    expect(n.style).toEqual({ dir: 'row', gap: 1, wrap: true, align: 'start' });
     expect(kids(n)[0]!.primitive).toBe('Button');
     expect(r(el('Buttons', { buttons: [], direction: 'column' })).style).toMatchObject({ dir: 'column' });
   });
