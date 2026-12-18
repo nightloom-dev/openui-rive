@@ -45,7 +45,7 @@ Assumption: `Divider` and `Scrim` have only `tone` (SPEC 4.3).
 
 | Artboard | Props | Interactive |
 | --- | --- | --- |
-| Surface | variant:enum(card,panel,inset,modal,header), tone:enum(neutral,accent,positive,negative,warning) | no |
+| Surface | variant:enum(card,panel,inset,modal,header,clear), tone:enum(neutral,accent,positive,negative,warning) | no |
 | Text | text:string, style:enum(h1,h2,h3,body,caption,label,code), tone:enum(neutral,accent,positive,negative,warning) | no |
 | Number | value:number, prefix:string, suffix:string, decimals:number | no |
 | Button | label:string, variant:enum(primary,secondary,tertiary,danger) | yes |
@@ -67,7 +67,9 @@ Assumption: `Divider` and `Scrim` have only `tone` (SPEC 4.3).
 | Scrim | tone:enum(neutral,accent,positive,negative,warning) | no |
 | Fallback | text:string | no |
 
-Notes: `Slider.value`, `Progress.value`, `Bar.value`, `Arc.start`, `Arc.end`, `Arc.thickness` are 0..1. `Segment` length = rect width,
+Notes: `Surface.variant` `clear` draws no background (OpenUI `Card` variant `clear`, A-12).
+`Bar.value` is carried by the rect (the host sizes the bar to it, SPEC §5.3); the kit does not draw it.
+`Slider.value`, `Progress.value`, `Bar.value`, `Arc.start`, `Arc.end`, `Arc.thickness` are 0..1. `Segment` length = rect width,
 angle = `SceneNode.rotate` (set by host, not a VM prop). `Number.value` is animated by the kit itself.
 
 ## Fixed sizes

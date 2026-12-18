@@ -1,8 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { lintManifest, parseKitMd } from '../../kits/kit-lint.ts';
+import { lintManifest, parseKitMd, TOKEN_FIELDS } from '../../kits/kit-lint.ts';
 import { buttonKit } from '../../kits/kitgen/button.ts';
 import { FONT, kitFiles } from '../../kits/kitgen/build.ts';
+import { editorialKit } from '../../kits/kitgen/editorial.ts';
 import { checkDefs, type Class } from '../../kits/kitgen/check-keys.ts';
 import { defs, encodeRiv, manifest, path, RivFile } from '../../kits/kitgen/riv.ts';
 
@@ -14,7 +15,8 @@ describe('kitgen riv writer', () => {
     f.add('Artboard', { name: 'B', width: 1, viewModelId: 300 });
     f.add('SolidColor', { parentId: 2, colorValue: 0xff102030 });
     f.add('ViewModelInstanceBoolean', { propertyValue: true });
-    expect([...f.bytes()]).toEqual([
+    // encodeRiv, not f.bytes(): these ids point nowhere, which bytes() refuses (next test).
+    expect([...encodeRiv(f.objects)]).toEqual([
       ...'RIVE'.split('').map((c) => c.charCodeAt(0)), 7, 6, 0, 0, // version 7.6, file id 0, empty ToC
       23, 0, // Backboard
       1, 4, 1, 66, 7, 0, 0, 0x80, 0x3f, 0xc7, 0x04, 0xac, 0x02, 0, // Artboard: name "B", width 1f, viewModelId 300
@@ -26,6 +28,110 @@ describe('kitgen riv writer', () => {
   it('packs bind paths as varuints and rejects unknown properties', () => {
     expect([...path(0, 200)]).toEqual([0, 0xc8, 0x01]);
     expect(() => encodeRiv([{ kind: 'Fill', props: { colorValue: 1 } } as never])).toThrow('Fill.colorValue');
+  });
+});
+
+describe('kitgen id check', () => {
+  // A valid artboard: VM with a string, Tokens-like number, a layout with style, text, an animation and a state.
+  const valid = () => {
+    const f = new RivFile();
+    f.add('Backboard');
+    const font = f.add('FontAsset', { assetId: 0 });
+    const vm = f.add('ViewModel', { name: 'TagVM' });
+    const label = f.add('ViewModelPropertyString', { name: 'label' });
+    const radius = f.add('ViewModelPropertyNumber', { name: 'radius' });
+    f.add('ViewModelInstance', { viewModelId: vm });
+    f.add('ViewModelInstanceString', { viewModelPropertyId: label });
+    const ab = f.add('Artboard', { name: 'Tag', styleId: 1, viewModelId: vm });
+    f.add('LayoutComponentStyle', { parentId: ab });
+    f.add('DataBindContext', { propertyKey: 640, sourcePathIds: path(vm, radius) }); // cornerRadiusTL ← number
+    const fill = f.add('Fill', { parentId: ab });
+    const color = f.add('SolidColor', { parentId: fill });
+    const text = f.add('Text', { parentId: ab });
+    const style = f.add('TextStylePaint', { parentId: text, fontAssetId: font });
+    f.add('TextValueRun', { parentId: text, styleId: style });
+    f.add('DataBindContext', { propertyKey: 268, sourcePathIds: path(vm, label) }); // text ← string
+    const anim = f.add('LinearAnimation', { name: 'a' });
+    f.add('KeyedObject', { objectId: color });
+    f.add('KeyedProperty', { propertyKey: 37 });
+    f.add('KeyFrameColor', { value: 0 });
+    f.add('StateMachine', { name: 'SM' });
+    f.add('StateMachineLayer');
+    f.add('EntryState');
+    f.add('StateTransition', { stateToId: 1 });
+    f.add('AnimationState', { animationId: anim });
+    return f;
+  };
+
+  it('accepts ids that point at the right kind of object', () => {
+    expect(valid().check()).toEqual([]);
+  });
+
+  it('names each id that points at the wrong kind of object, and bytes() refuses the file', () => {
+    const f = valid();
+    const set = (kind: string, props: object) => Object.assign(f.objects.find((o) => o.kind === kind)!.props, props);
+    set('Artboard', { styleId: 2 }); // the Fill
+    set('TextValueRun', { styleId: 0 }); // the artboard
+    set('ViewModelInstanceString', { viewModelPropertyId: 1 }); // the number property
+    set('KeyedObject', { objectId: 5 }); // the TextStylePaint
+    set('KeyedProperty', { propertyKey: 274 }); // its fontSize: a double, keyed by a KeyFrameColor
+    set('StateTransition', { stateToId: 0 }); // the entry state
+    expect(f.check()).toEqual([
+      'object 6 ViewModelInstanceString: viewModelPropertyId 1 is ViewModelPropertyNumber, expected ViewModelPropertyString',
+      'object 7 Artboard: styleId 2 is Fill, expected LayoutComponentStyle',
+      'object 14 TextValueRun: styleId 0 is Artboard, expected TextStylePaint',
+      'object 19 KeyFrameColor: keys a double property',
+      'object 23 StateTransition: stateToId 0 is EntryState, expected AnimationState or ExitState',
+    ]);
+    expect(() => f.bytes()).toThrow('styleId 2 is Fill');
+  });
+
+  it('checks binds and keyed properties against the bound or keyed object', () => {
+    const f = valid();
+    const binds = f.objects.filter((o) => o.kind === 'DataBindContext');
+    Object.assign(binds[0]!.props, { sourcePathIds: path(0, 0) }); // radius ← the string
+    Object.assign(binds[1]!.props, { propertyKey: 37 }); // not a TextValueRun property
+    Object.assign(f.objects.find((o) => o.kind === 'KeyedProperty')!.props, { propertyKey: 70 });
+    expect(f.check()).toEqual([
+      'object 9 DataBindContext: binds LayoutComponentStyle double to ViewModelPropertyString at [0, 0]',
+      'object 15 DataBindContext: TextValueRun has no property 37',
+      'object 18 KeyedProperty: SolidColor has no property 70',
+    ]);
+    Object.assign(binds[0]!.props, { sourcePathIds: path(1, 0) }); // no view model 1
+    expect(f.check()[0]).toBe('object 9 DataBindContext: binds LayoutComponentStyle double to nothing at [1, 0]');
+  });
+});
+
+describe('kitgen enum range check', () => {
+  // Enum Tone (2 values), a VM with an enum prop, its instance value, and an SM condition comparing that prop.
+  const file = (instanceValue: number, compared: number) => {
+    const f = new RivFile();
+    f.add('Backboard');
+    const tone = f.add('DataEnumCustom', { name: 'Tone' });
+    f.add('DataEnumValue', { key: 'neutral' });
+    f.add('DataEnumValue', { key: 'accent' });
+    const vm = f.add('ViewModel', { name: 'DotVM' });
+    const prop = f.add('ViewModelPropertyEnumCustom', { name: 'tone', enumId: tone });
+    f.add('ViewModelInstance', { viewModelId: vm });
+    f.add('ViewModelInstanceEnum', { viewModelPropertyId: prop, propertyValue: instanceValue });
+    f.add('Artboard', { name: 'Dot', viewModelId: vm });
+    f.add('StateMachine', { name: 'SM' });
+    f.add('StateMachineLayer');
+    f.add('AnyState');
+    f.add('TransitionViewModelCondition');
+    f.add('BindablePropertyEnum');
+    f.add('DataBindContext', { propertyKey: 637, sourcePathIds: path(vm, prop) });
+    f.add('TransitionPropertyViewModelComparator');
+    f.add('TransitionValueEnumComparator', { value: compared });
+    return f;
+  };
+
+  it('names an instance value or a condition value past the end of its enum', () => {
+    expect(file(1, 1).check()).toEqual([]);
+    expect(file(2, 5).check()).toEqual([
+      'object 7 ViewModelInstanceEnum: enum value 2 out of range (2 values)',
+      'object 16 TransitionValueEnumComparator: enum value 5 out of range (2 values)',
+    ]);
   });
 });
 
@@ -98,6 +204,17 @@ describe('kitgen output', () => {
 
     const contract = parseKitMd(readFileSync(new URL('../../kits/KIT.md', import.meta.url), 'utf8'));
     expect(lintManifest(buttonKit(readFileSync(FONT)).manifest, contract, false)).toEqual([]);
+  });
+
+  it('Editorial K1: the 10 simple primitives and Tokens pass kit-lint, metrics cover their text styles', () => {
+    const contract = parseKitMd(readFileSync(new URL('../../kits/KIT.md', import.meta.url), 'utf8'));
+    const kit = editorialKit(readFileSync(FONT));
+    expect(Object.keys(kit.manifest.artboards)).toEqual(['Surface', 'Text', 'Divider', 'Tag', 'Progress', 'Bar', 'Dot',
+      'Segment', 'Scrim', 'Fallback']);
+    expect(lintManifest(kit.manifest, contract, false)).toEqual([]);
+    expect(Object.keys(kit.manifest.tokens ?? {})).toEqual(TOKEN_FIELDS);
+    expect(Object.keys(kit.metrics.styles)).toEqual(['h1', 'h2', 'h3', 'body', 'caption', 'label', 'code', 'Tag',
+      'Fallback']);
   });
 
   it('metrics carry the font advances and the text styles the kit draws with', () => {

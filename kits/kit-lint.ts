@@ -6,7 +6,8 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-export type Contract = Record<string, { props: Record<string, string>; interactive: boolean }>;
+/** props: name → type (`enum(...)` reduced to `enum`); enums: name → values of each enum prop. */
+export type Contract = Record<string, { props: Record<string, string>; enums: Record<string, string[]>; interactive: boolean }>;
 export interface Manifest {
   artboards: Record<string, { vm?: string; sm?: string; props?: Record<string, string> }>;
   tokens?: Record<string, string>;
@@ -36,12 +37,16 @@ export function parseKitMd(md: string): Contract {
     const cells = line.split('|').map((c) => c.trim());
     if (cells.length !== 5 || cells[1] === 'Artboard' || !/^[A-Z]\w*$/.test(cells[1] ?? '')) continue;
     const props: Record<string, string> = {};
+    const enums: Record<string, string[]> = {};
     // split on commas outside parentheses (enum lists)
     for (const p of (cells[2] ?? '').split(/,(?![^(]*\))/)) {
       const [name, type] = p.trim().split(':');
-      if (name && type) props[name] = type.replace(/\(.*\)/, '');
+      if (!name || !type) continue;
+      props[name] = type.replace(/\(.*\)/, '');
+      const values = type.match(/^enum\((.*)\)$/)?.[1];
+      if (values) enums[name] = values.split(',');
     }
-    out[cells[1] as string] = { props, interactive: cells[3] === 'yes' };
+    out[cells[1] as string] = { props, enums, interactive: cells[3] === 'yes' };
   }
   return out;
 }
