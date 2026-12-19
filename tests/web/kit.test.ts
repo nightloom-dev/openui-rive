@@ -46,6 +46,15 @@ test('measure: wraps greedily, adds lineHeight per line, respects newlines and l
   expect(measure('body', '', 100)).toEqual({ w: 0, h: s.firstLine });
 });
 
+test('measure: a style the metrics lack falls back to body; Number falls back to h1 first', () => {
+  const st = (size: number) => ({ size, lineHeight: size * 1.25, firstLine: size });
+  const m = (styles: KitMetrics['styles']) => createMeasure({ unitsPerEm: 1000, advances: { '1': 500 }, fallback: 500, styles })('Number', '1', 1000);
+  expect(m({ body: st(16), h1: st(32), Number: st(40) })).toEqual({ w: 20, h: 40 });
+  expect(m({ body: st(16), h1: st(32) })).toEqual({ w: 16, h: 32 });
+  expect(m({ body: st(16) })).toEqual({ w: 8, h: 16 });
+  expect(createMeasure({ unitsPerEm: 1000, advances: {}, fallback: 500, styles: { body: st(16), h1: st(32) } })('toString', '1', 1000)).toEqual({ w: 8, h: 16 });
+});
+
 test('image src loads only when stable or after end', () => {
   expect(imageReady('h', 'ht', false)).toBe(false);
   expect(imageReady('ht', 'ht', false)).toBe(true);
