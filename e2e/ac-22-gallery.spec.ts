@@ -68,3 +68,11 @@ test('gallery: ?renderer=2d is ready on the 2D renderer', async ({ page }) => {
   await expect(page.locator('canvas#stage')).toBeVisible();
   await expect(page.getByTestId('rive-stage')).toBeHidden();
 });
+
+test('AC-22: the sandbox links to the gallery and to the report', async ({ page }) => {
+  for (const [name, title] of [['Gallery', 'openui-rive gallery'], ['Conformance report', 'openui-rive conformance report']] as const) {
+    await page.goto('/');
+    await page.getByRole('link', { name }).click();
+    await expect(page).toHaveTitle(title);
+  }
+});
