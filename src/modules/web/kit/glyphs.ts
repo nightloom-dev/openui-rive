@@ -2,8 +2,8 @@
 // arrows, shapes, check marks or math operators, which models write all the time. The common ones are replaced by what
 // the font does have. A character the kit's metrics list in `advances` is the kit's own and stays.
 // ponytail: a fixed table. Any other missing character (emoji) still draws the box, and an Input's caret stands past
-// it (the metrics' fallback advance is the font's widest). Upgrade: a symbols font through the runtime's
-// setFallbackFontCallback.
+// it (the metrics' fallback advance is the widest of the listed characters, about twice the box). Upgrade: a symbols
+// font through the runtime's setFallbackFontCallback.
 const SUBSTITUTES: Record<string, string> = {
   '→': '->', '←': '<-', '↔': '<->', '⇒': '=>', '⇐': '<=', '⟶': '->', '➔': '->', '➜': '->',
   '↑': '˄', '↓': '˅', '▲': '˄', '▼': '˅', '▶': '‣', '►': '‣', '▸': '‣', '◀': '<', '◄': '<', '◂': '<',
