@@ -283,8 +283,8 @@ describe('графики после раскладки', () => {
     expect(d).toHaveLength(2);
     expect(cx(d[1]!)[0]! - cx(d[0]!)[0]!).toBeCloseTo((600 - 32 - 16) / 5);
     const h = (height?: number) => lay(el('LineChart', { labels: ['a'], series: [ser(1)], height }))('Surface')[0]!.rect.h;
-    expect(h(40) - h(10)).toBe(240);
-    expect(h() - h(10)).toBe(120);
+    expect(h(240) - h(80)).toBe(160); // height — px (0et.50)
+    expect(h() - h(80)).toBe(120);
   });
   it('LineChart: null — разрыв (нет Dot и примыкающих Segment), остальные узлы на местах', () => {
     const n = draw(el('LineChart', { labels: ['a', 'b', 'c', 'd'], series: [ser(1, null, 3, 4)] }, 'lc'));
