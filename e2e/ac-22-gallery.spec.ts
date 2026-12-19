@@ -14,17 +14,20 @@ const keys = (page: Page) => page.evaluate(() => window.galleryPage.then((g) => 
 
 /**
  * Click `key` through Core and wait until the page has handed the new scene to the host (its scene keys equal Core's layout,
- * setScene runs synchronously there), the host's exit animations are over and it holds instances for the scene.
- * ponytail: `instances` is not compared to the node count: nodes the kit has no artboard for have none; > 20 is a floor.
+ * setScene runs synchronously there), then step the host 30 frames in one evaluate (enter stagger, exits) and require
+ * one instance per scene node and no exiting ones (the editorial kit has an artboard for every primitive, as in ac-13-swap).
  */
 async function drawn(page: Page, key: string) {
   await page.evaluate((key) => window.galleryPage.then((p) => p.core.dispatch({ type: 'click', key })), key);
   await expect.poll(() => page.evaluate(() => window.galleryPage.then((p) => {
     const s = p.core.layout(p.scene().width).nodes.map((n) => n.key).join('|');
     const h = p.host!.stats();
-    return s === p.scene().nodes.map((n) => n.key).join('|') && h.exiting === 0 && h.drawn > 0 && h.instances > 20;
+    return s === p.scene().nodes.map((n) => n.key).join('|') && h.exiting === 0;
   })), { timeout: 10_000 }).toBe(true);
-  const r = await page.evaluate(() => window.galleryPage.then((p) => ({ keys: p.scene().nodes.map((n) => n.key), prims: p.scene().nodes.map((n) => n.primitive) })));
+  const stats = await page.evaluate(() => window.galleryPage.then((p) => { for (let i = 0; i < 30; i++) p.host!.frame(1 / 60); const h = p.host!.stats(); return { instances: h.instances, exiting: h.exiting, nodes: p.scene().nodes.length }; }));
+  expect(stats.exiting).toBe(0);
+  expect(stats.instances).toBe(stats.nodes);
+  const r = await page.evaluate(() => window.galleryPage.then((p) => ({ keys: p.scene().nodes.map((n) => n.key), prims: p.scene().nodes.map((n) => n.primitive), modalImages: p.scene().nodes.filter((n) => n.primitive === 'Image' && /^demoModal[./]/.test(n.key)).length })));
   expect(r.prims).not.toContain('Fallback');
   expect(r.prims).not.toContain('Ghost');
   expect(r.prims.length).toBeGreaterThan(20);
@@ -49,7 +52,7 @@ test('gallery: every library component is in the program; each tab and the dialo
   // The dialog (Modal, Image, ImageBlock) exists in the scene only once opened.
   const dialog = await drawn(page, await page.evaluate(() => window.galleryPage.then((p) => p.scene().nodes.find((n) => n.role === 'button' && n.label === 'Open dialog')!.key)));
   expect(dialog.keys.some((k) => k.startsWith('demoModal/scrim'))).toBe(true);
-  expect(dialog.prims.filter((x) => x === 'Image').length).toBeGreaterThanOrEqual(2);
+  expect(dialog.modalImages).toBe(2); // the dialog's Image and ImageBlock (keys demoModal.1/…, demoModal.2/…); the Cards tab has its own
   expect(errors).toEqual([]);
 });
 

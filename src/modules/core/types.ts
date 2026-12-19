@@ -79,6 +79,8 @@ export interface Field { value: unknown; set(value: unknown): void }
 export interface Ctx {
   /** Идёт стрим. */
   readonly streaming: boolean;
+  /** Режим призраков из CoreOptions.ghosts. */
+  readonly ghosts: boolean;
   /** Имя формы-предка (ставит `Form` через `within`). */
   readonly formName?: string;
   /**

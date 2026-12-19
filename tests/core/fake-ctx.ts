@@ -4,7 +4,7 @@ import type { ComponentFn, Ctx, El, Field } from '../../src/modules/core/types';
 const isEl = (x: unknown): x is El => typeof x === 'object' && x !== null && typeof (x as El).typeName === 'string';
 
 /** Поддельный Ctx для тестов компонентов: action пишет вызовы, field/local — Map-хранилища. */
-export function fakeCtx(opts: { streaming?: boolean; formName?: string; components?: Record<string, ComponentFn> } = {}) {
+export function fakeCtx(opts: { streaming?: boolean; ghosts?: boolean; formName?: string; components?: Record<string, ComponentFn> } = {}) {
   const components = opts.components ?? registry;
   const calls: { prop: string; label: string; el: El; formName?: string }[] = [];
   const fields = new Map<string, unknown>();
@@ -12,6 +12,7 @@ export function fakeCtx(opts: { streaming?: boolean; formName?: string; componen
   const make = (formName?: string, submit?: () => void): Ctx => {
     const ctx: Ctx = {
       streaming: opts.streaming ?? false,
+      ghosts: opts.ghosts ?? true,
       formName,
       submit,
       // одиночный элемент в пропсе (FormControl.input) тоже ребёнок
