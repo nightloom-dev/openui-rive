@@ -47,6 +47,8 @@ export const createCore: CreateCore = (opts = {}) => {
   let seen = 0; // число statements патча на прошлом разборе
   let applied = ''; // text после последнего merge патча
   let ended = false;
+  let scan: ReturnType<typeof scanner>; // глубина накопленного текста (reset/push); глубже лимита парсер на тексте не вызывается
+  let good = ''; // последний текст в пределах лимита: его и показываем, пока текст глубже
   let focused: string | null = null;
   let sticky = new Set<string>(); // имена призраков прошлого кадра: держатся, пока ссылка не отрисуется
   let kit: Kit = stubKit();
@@ -62,11 +64,13 @@ export const createCore: CreateCore = (opts = {}) => {
     dirty = true;
     if (!busy) safe(changeCbs);
   };
+  const rescan = () => { scan = scanFeed(scanner(), text); good = scan.bad ? text.slice(0, scan.cut) : text; };
   const start = (program: string) => {
     rt?.dispose();
     rt = createRuntime({ spec: library, tools: opts.tools, functions: opts.functions, onAction: (e) => safe(hostCbs, toHost(e)) });
     rt.subscribe(changed);
     text = program;
+    rescan();
     patch = '';
     ended = false;
     actionErrors = [];
@@ -147,8 +151,9 @@ export const createCore: CreateCore = (opts = {}) => {
     drawing = true;
     frameErrors = [];
     try {
-      const { root, view } = rt.draw(text, !ended);
-      const plan = ghosts && !ended ? ghostPlan(text, rt.parseResult()?.meta.unresolved ?? [], sticky, library.schema) : undefined;
+      const src = scan.bad ? good : text;
+      const { root, view } = rt.draw(src, !ended);
+      const plan = ghosts && !ended ? ghostPlan(src, rt.parseResult()?.meta.unresolved ?? [], sticky, library.schema) : undefined;
       const top = root && renderElement(root, makeCtx(view, !ended, undefined, plan), components);
       const extra = plan ? finishPlan(plan, root) : [];
       sticky = plan?.seen ?? new Set();
@@ -171,23 +176,47 @@ export const createCore: CreateCore = (opts = {}) => {
   // предварительная, пока не начался следующий (или не пришёл done), поэтому слияние отстаёт на один statement.
   // Push посреди патча дописывается в base; патч применяется к тексту на этот момент (ended не трогаем).
   // ponytail: разбор всего патча, O(патч), на непробельные чанки между `=` и началом тела statement (весь патч одним statement или `=` в одном чанке с телом — на каждом чанке); merge от base — когда завершённая часть изменилась. Инкрементальный разбор, если патчи станут большими
-  // Глубина скобок вне строк и комментариев (`#`, `//`), внутри ограды, если она есть. lang-core на глубине в тысячи уровней падает по стеку
-  // (и в mergeStatements, и позже в парсере рантайма, где именно — зависит от прогрева JIT), поэтому слишком глубокий патч отвергаем сами,
+  // Глубина скобок вне строк и комментариев (`#`, `//`), отдельно внутри оград и вне них: lang-core берёт текст из оград, а если их нет или
+  // они пусты — весь текст, поэтому отвергаем, если глубже лимита любая из двух частей. lang-core на глубине в тысячи уровней падает по стеку
+  // (в mergeStatements и в парсере рантайма, где именно — зависит от прогрева JIT), поэтому слишком глубокий текст отвергаем сами,
   // детерминированно. ponytail: лимит 1000 скобок: глубже 200 уровней Fallback отдаёт сам Core (0et.15), самое раннее падение lang-core —
-  // около 2100 скобок, 1000 вдвое ниже; точный счёт — только если падение сдвинется ниже
-  const tooDeep = (t: string) => {
-    const s = t.includes('```') ? [...t.matchAll(/```[^\n]*\n([\s\S]*?)(?:```|$)/g)].map((m) => m[1]).join('\n') : t; // все блоки: lang-core склеивает их
-    let d = 0, q = '';
-    for (let i = 0; i < s.length; i++) {
-      const c = s[i]!;
-      if (q) { if (c === '\\') i++; else if (c === q) q = ''; }
-      else if (c === '"' || c === "'") q = c;
-      else if (c === '#' || (c === '/' && s[i + 1] === '/')) { while (i < s.length && s[i] !== '\n') i++; }
-      else if (c === '(' || c === '[' || c === '{') { if (++d > 1000) return true; }
-      else if ((c === ')' || c === ']' || c === '}') && d > 0) d--;
-    }
+  // около 2100 скобок, 1000 вдвое ниже; точный счёт — только если падение сдвинется ниже.
+  // ponytail: ограды — посимвольно, а lang-core — построчно (``` только в начале строки, код на строке открытия, хвост закрывающей строки и openui-js выброшены): ≥1000 несбалансированных закрывающих там, где lang-core их не видит, проводят глубокий текст мимо счётчика; считаются только скобки (тернарник и унарные ~3750, цепочки + и . ~7700, цепочки ссылок роняют lang-core и без скобок); апгрейд — построчное зеркало stripFences
+  // Счёт инкрементальный: состояние живёт между чанками (push за O(чанк)), ограды ``` ловятся автоматом по символам.
+  const scanner = () => {
+    const part = () => ({ d: 0, q: '', esc: false, cm: false, sl: false });
+    // all — весь текст без оград: ограда внутри многострочной строки не прячет программу; mode: 0 вне ограды, 1 строка языка после открывающей, 2 внутри
+    return { out: part(), in: part(), all: part(), mode: 0 as 0 | 1 | 2, bt: 0, bad: false, n: 0, cut: 0 }; // n — разобрано символов, cut — позиция первой скобки сверх лимита
+  };
+  type Scan = ReturnType<typeof scanner>;
+  const step = (p: Scan['out'], c: string) => {
+    if (p.cm) { if (c === '\n') p.cm = false; return false; }
+    if (p.q) { if (p.esc) p.esc = false; else if (c === '\\') p.esc = true; else if (c === p.q) p.q = ''; return false; }
+    if (c === '/') { if (p.sl) { p.cm = true; p.sl = false; } else p.sl = true; return false; }
+    p.sl = false;
+    if (c === '"' || c === "'") p.q = c;
+    else if (c === '#') p.cm = true;
+    else if (c === '(' || c === '[' || c === '{') return ++p.d > 1000;
+    else if ((c === ')' || c === ']' || c === '}') && p.d > 0) p.d--;
     return false;
   };
+  const scanFeed = (z: Scan, t: string) => {
+    for (let i = 0; i < t.length && !z.bad; i++) {
+      const c = t[i]!;
+      let over = step(z.all, c);
+      if (c === '`') {
+        if (++z.bt === 3) { z.bt = 0; if (z.mode === 0) z.mode = 1; else if (z.mode === 2) { z.mode = 0; z.in.cm = false; z.in.sl = false; } }
+      } else {
+        z.bt = 0;
+        if (z.mode === 1) { if (c === '\n') z.mode = 2; }
+        else over = step(z.mode === 2 ? z.in : z.out, c) || over;
+      }
+      if (over) { z.bad = true; z.cut = z.n + i; }
+    }
+    if (!z.bad) z.n += t.length;
+    return z;
+  };
+  const tooDeep = (t: string) => scanFeed(scanner(), t).bad;
   const applyPart = (chunk: string, done: boolean) => {
     if (patch === '') { base = applied = text; lastPart = ''; armed = false; seen = 0; }
     else if (text !== applied) { base += text.slice(applied.length); applied = text; }
@@ -214,11 +243,12 @@ export const createCore: CreateCore = (opts = {}) => {
     const was = text;
     text = applied = next;
     if (done) patch = '';
+    if (next !== was) rescan();
     if (done || next !== was) changed();
   };
   start('');
   return {
-    push: (chunk) => { text += chunk; changed(); },
+    push: (chunk) => { text += chunk; if (!scan.bad) { scanFeed(scan, chunk); good = scan.bad ? text.slice(0, scan.cut) : text; } changed(); },
     end: () => { ended = true; changed(); },
     reset: (program = '') => { start(program); ended = true; changed(); },
     // mergeStatements/split на очень глубоком патче (Stack×1999) падают по стеку: сбой — в errors(), буфер патча сброшен, остаётся сцена последнего удачного слияния
@@ -253,7 +283,7 @@ export const createCore: CreateCore = (opts = {}) => {
     errors: () => {
       if (!ended) return [];
       if (dirty) layout(width); // ошибка запроса попадает в runtime.errors() только после перерисовки
-      return [...rt.errors(), ...actionErrors, ...frameErrors, ...patchErrors];
+      return [...rt.errors(), ...actionErrors, ...frameErrors, ...patchErrors, ...(scan.bad ? [{ code: 'parse-exception' as const, message: 'Parser crashed: text nested deeper than 1000 brackets' }] : [])];
     },
     state: () => rt.state(),
   } satisfies Core;
