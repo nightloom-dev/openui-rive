@@ -474,4 +474,9 @@ describe('egl.32: недописанный родитель в слоте Modal'
     const r = streamCheck(TWO, cut(TWO, 1), { afterPush: (c, text) => { if (done || text.length < at) return; done = true; c.dispatch({ type: 'click', key: 'btn' }); return true; } });
     expect(r.viol).toEqual([]);
   });
+
+  it('родитель определён раньше root и ещё не используется: призраки его детей не стоят в конце root (egl.35)', () => {
+    const P = '$o = true\nf = Form("f", bs, [fc])\nroot = Stack([Modal("m", $o, [f])])\nbs = Buttons([Button("Go")])\nfc = FormControl("E", Input("e"))\n';
+    for (const n of [1, 7]) expect(streamCheck(P, cut(P, n), {}).viol, `чанки по ${n}`).toEqual([]);
+  });
 });

@@ -118,7 +118,7 @@ describe('стрим (д)', () => {
   it('finishPlan: дерево элементов 5000 уровней не роняет стек', () => {
     let root: unknown = { type: 'element', typeName: 'TextContent', props: {}, partial: false, componentId: 'leaf' };
     for (let i = 0; i < 5000; i++) root = { type: 'element', typeName: 'Stack', props: { children: [root] }, partial: false, componentId: `s${i}` };
-    const plan = { slots: new Map([['x:children', [{ ref: 'x', kind: 'block', at: 0 }]]]), lost: [], seen: new Set<string>(), live: new Set<string>(), holders: new Map<string, string>(), drawn: new Set<string>(), rendered: new Set<string>() };
+    const plan = { slots: new Map([['x:children', [{ ref: 'x', kind: 'block', at: 0 }]]]), lost: [], seen: new Set<string>(), live: new Set<string>(), holders: new Map<string, string>(), drawn: new Set<string>(), rendered: new Set<string>(), used: new Set<string>() };
     expect(() => finishPlan(plan as never, root as never)).not.toThrow();
   });
 });
