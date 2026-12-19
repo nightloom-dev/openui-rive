@@ -6,7 +6,7 @@ import { createCore } from '../../src/modules/core/index';
 import { createRuntime, type LibrarySpec } from '../../src/modules/core/runtime/index';
 import type { VNode } from '../../src/modules/core/types';
 import spec from '../../spec/openui-library.json';
-import { streamCheck } from './ac4';
+import { cut, streamCheck } from './ac4';
 import { el, fakeCtx } from './fake-ctx';
 
 const NAMES = ['Callout', 'TextCallout', 'CodeBlock', 'InlineHeader', 'Separator', 'Tag', 'TagBlock', 'Icon', 'IconButton', 'ListBlock', 'ListItem', 'EntityList', 'Image'];
@@ -316,5 +316,25 @@ describe('CoreOptions.ghosts по умолчанию', () => {
     const c = createCore();
     c.reset('root = Image("a")');
     expect(c.layout(320).nodes.map((n) => n.primitive)).toContain('Ghost');
+  });
+});
+
+describe('Callout в стриме (0et.85, живой прогон Opus: settings)', () => {
+  const toast = '$saved = false\nroot = Stack([t, toast])\nt = TextContent("x")\ntoast = Callout("success", "Saved", "Your settings have been updated.", $saved)\n';
+  const plain = 'root = Stack([t, note])\nt = TextContent("x")\nnote = Callout("info", "Note", "Shown after its line.")\n';
+  it('тост с visible=$saved (false) не мелькает, пока строка дописывается: 0 нарушений AC-4 по 1 и 7, с призраками и без', () => {
+    for (const n of [1, 7]) for (const ghosts of [true, false]) {
+      const r = streamCheck(toast, cut(toast, n), { ghosts });
+      expect(r.viol).toEqual([]);
+      expect(r.final.nodes.some((x) => x.key.startsWith('toast'))).toBe(false);
+    }
+  });
+  it('Callout без visible появляется с концом своей строки и остаётся', () => {
+    const c = createCore();
+    c.push(plain.slice(0, -1));
+    expect(c.layout(400).nodes.some((x) => x.key.startsWith('note') && x.primitive !== 'Ghost')).toBe(false); // призрак note/~ghost — можно
+    c.push('\n');
+    expect(c.layout(400).nodes.filter((x) => x.key.startsWith('note')).map((x) => x.primitive)).toContain('Surface');
+    expect(streamCheck(plain, cut(plain, 1)).viol).toEqual([]);
   });
 });

@@ -81,6 +81,8 @@ export interface Ctx {
   readonly streaming: boolean;
   /** Режим призраков из CoreOptions.ghosts. */
   readonly ghosts: boolean;
+  /** В стриме: имя statement, который ещё дописывается (последняя строка текста без перевода строки). */
+  readonly tail?: string;
   /** Имя формы-предка (ставит `Form` через `within`). */
   readonly formName?: string;
   /**

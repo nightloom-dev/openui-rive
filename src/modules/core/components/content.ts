@@ -11,8 +11,11 @@ const separated = (nodes: VNode[]): VNode[] => nodes.flatMap((n, i) => (i ? [div
 
 // Surface всегда, даже пустой: путь не пропадает, когда текст приходит позже; pad даёт размер.
 const callout = (hideable: boolean): ComponentFn => (el, ctx) => {
-  // ponytail: visible=false рисует пусто; AC-4 не держит путь, если false придёт после остальных аргументов
-  // visible — $binding<boolean> (только у Callout): значение из поля; литерал resolveStateField отдаёт как есть
+  // visible — $binding<boolean> (только у Callout): значение из поля; литерал resolveStateField отдаёт как есть.
+  // Пока строка statement Callout дописывается, не рисуем: visible (или имя $binding в нём, `$save` → `$saved`) может прийти последним,
+  // и тост с false мелькнёт и пропадёт (AC-4, 0et.85). Callout без visible появляется с концом своей строки.
+  // ponytail: вложенный Callout (без своего statement) так не держится; upgrade — закрытость элемента из парсера
+  if (hideable && ctx.streaming && el.statementId !== undefined && el.statementId === ctx.tail) return { id: '' };
   const visible = hideable ? ctx.field(el, 'visible', 'visible').value : undefined;
   if (visible === false) return { id: '' };
   const kids: VNode[] = [];

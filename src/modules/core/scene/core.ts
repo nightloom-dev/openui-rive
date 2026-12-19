@@ -98,11 +98,13 @@ export const createCore: CreateCore = (opts = {}) => {
     });
   };
 
+  let tail: string | undefined; // statement, который дописывается в этом кадре (Ctx.tail)
   const makeCtx = (view: RendererView, streaming: boolean, formName?: string, plan?: GhostPlan, submit?: () => void): Ctx => {
     const ctx: Ctx = {
       report: (e) => { if (e.code !== 'max-depth' || !frameErrors.some((x) => x.code === e.code)) frameErrors.push(e); }, // глубина — одна запись на видимое дерево кадра
       streaming,
       ghosts,
+      tail,
       formName,
       submit,
       children: (el, prop) => childrenOf(plan, el, prop, (c) => {
@@ -172,6 +174,7 @@ export const createCore: CreateCore = (opts = {}) => {
     scope = '';
     try {
       const src = scan.bad ? good : text;
+      tail = !ended && !src.endsWith('\n') ? /(?:^|\n)[ \t]*([$\w]+)[ \t]*=[^\n]*$/.exec(src)?.[1] : undefined;
       const { root, view } = rt.draw(src, !ended);
       const plan = ghosts && !ended ? ghostPlan(src, rt.parseResult()?.meta.unresolved ?? [], sticky, library.schema) : undefined;
       const top = root && renderElement(root, makeCtx(view, !ended, undefined, plan), components);
