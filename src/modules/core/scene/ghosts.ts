@@ -62,7 +62,7 @@ export function unresolvedSlots(text: string, unresolved: string[], schema: Libr
       const keys = Object.keys(schema.$defs?.[(node as Call).name]?.properties ?? {});
       (node as Call).args.forEach((a, i) => {
         // Carousel: слайды — вложенные массивы, каждый слайд — свой слот `slide<N>` (Carousel просит `slide<номер видимого>`)
-        const groups: [string | undefined, ASTNode[]][] = (node as Call).name === 'Carousel' && a.k === 'Arr' ? a.els.map((s, j) => [`slide${j}`, s.k === 'Arr' ? s.els : [s]]) : [[keys[i], a.k === 'Arr' ? a.els : [a]]];
+        const groups: [string | undefined, ASTNode[]][] = (node as Call).name === 'Carousel' && a.k === 'Arr' ? a.els.map((s, j) => [`slide${j}`, s.k === 'Arr' ? s.els : []]) : [[keys[i], a.k === 'Arr' ? a.els : [a]]];
         for (const [key, els] of groups) for (const x of els) walkAST(x, (e) => { if (e.k === 'Ref' && e.n !== st.id && parents.has(e.n)) holders.set(e.n, `${/^(Modal|Carousel)$/.test((node as Call).name) ? '!' : ''}${id}:${key}`); }); // ponytail: один хозяин на имя (последний)
         for (const [key, els] of groups) {
           const entries: Entry[] = [];
