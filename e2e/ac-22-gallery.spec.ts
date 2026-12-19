@@ -14,19 +14,17 @@ const keys = (page: Page) => page.evaluate(() => window.galleryPage.then((g) => 
 
 /**
  * Click `key` through Core and wait until the page has handed the new scene to the host (its scene keys equal Core's layout,
- * setScene runs synchronously there), then step the host 30 frames in one evaluate (enter stagger, exits) and require
- * one instance per scene node and no exiting ones (the editorial kit has an artboard for every primitive, as in ac-13-swap).
+ * setScene runs synchronously there), the host has drawn it on its own rAF with no exiting instances, and it holds one
+ * instance per scene node (the editorial kit has an artboard for every primitive, as in ac-13-swap). No synchronous
+ * host.frame() loop here: on CI's software GL it stalled the page's rAF for longer than the poll (0et.70).
  */
 async function drawn(page: Page, key: string) {
   await page.evaluate((key) => window.galleryPage.then((p) => p.core.dispatch({ type: 'click', key })), key);
   await expect.poll(() => page.evaluate(() => window.galleryPage.then((p) => {
     const s = p.core.layout(p.scene().width).nodes.map((n) => n.key).join('|');
     const h = p.host!.stats();
-    return s === p.scene().nodes.map((n) => n.key).join('|') && h.exiting === 0;
-  })), { timeout: 10_000 }).toBe(true);
-  const stats = await page.evaluate(() => window.galleryPage.then((p) => { for (let i = 0; i < 30; i++) p.host!.frame(1 / 60); const h = p.host!.stats(); return { instances: h.instances, exiting: h.exiting, nodes: p.scene().nodes.length }; }));
-  expect(stats.exiting).toBe(0);
-  expect(stats.instances).toBe(stats.nodes);
+    return s === p.scene().nodes.map((n) => n.key).join('|') && h.exiting === 0 && h.drawn > 0 && h.instances === p.scene().nodes.length;
+  })), { timeout: 30_000 }).toBe(true);
   const r = await page.evaluate(() => window.galleryPage.then((p) => ({ keys: p.scene().nodes.map((n) => n.key), prims: p.scene().nodes.map((n) => n.primitive), modalImages: p.scene().nodes.filter((n) => n.primitive === 'Image' && /^demoModal[./]/.test(n.key)).length })));
   expect(r.prims).not.toContain('Fallback');
   expect(r.prims).not.toContain('Ghost');
