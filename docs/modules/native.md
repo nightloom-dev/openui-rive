@@ -12,7 +12,9 @@ kit are enough for a host that is not a browser. Priority P2, outside `scripts/v
 
 ## State
 
-Not built. AC-26 has a go/no-go on 2026-12-20 04:00Z; the default is no-go. Nothing in the repo depends on it.
+Not built. SPEC §9 sets a go/no-go on 2026-12-20 04:00Z: on a no-go the window is cut from the video and the README
+and the web host stays complete. The unwinned lead's plan is no-go unless a human decides otherwise. Nothing in the
+repo depends on it.
 
 ## What AC-26 asks for
 
@@ -20,6 +22,16 @@ Not built. AC-26 has a go/no-go on 2026-12-20 04:00Z; the default is no-go. Noth
 - A window that loads `editorial.riv`, draws the replay and swaps the kit on a key.
 - `--screenshot`: a non-empty image.
 - Build steps in `native/README.md`.
+
+## What SPEC §9 already fixes
+
+- Stack: C++17, `rive-runtime`, GLFW, the GL backend of the Rive Renderer. `rive-runtime` is fetched by a script
+  (`native/fetch-deps.sh`, into an ignored folder), not a submodule (CONFLICTS R-8).
+- Core runs as a child process: `node dist/core-cli.js --stream <stream.jsonl> --kit kits/editorial.riv`; scenes
+  come on stdout as NDJSON, input (mouse, the GLFW char callback) goes to stdin as `HostEvent`.
+- The C++ side repeats the host's logic: a pool by key, props into the view model, drawing into the rect, hot-swap
+  on a key. Timebox: one day.
+- SPEC and AC-26 name `playground/streams/q4.jsonl`; the file is `q4-revenue.jsonl`.
 
 ## Notes for workers
 

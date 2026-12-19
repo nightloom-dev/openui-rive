@@ -10,7 +10,8 @@
 
 A kit is a `.riv` file with one artboard per primitive: the look and the motion of the UI (SPEC §6). This module
 holds the kit contract, the linter that checks a kit against it, the generator that writes the kits without the
-Rive editor, and the four shipped kits: `editorial` (the base kit, all 21 primitives), `arcade`, `blueprint`, `hud`.
+Rive editor, and the four shipped kits, each with all 21 primitives: `editorial` (the base kit), `arcade`,
+`blueprint`, `hud`.
 
 ## Public API
 
@@ -22,11 +23,13 @@ Rive editor, and the four shipped kits: `editorial` (the base kit, all 21 primit
   (artboards, view models, state machines, `Tokens`: what the linter reads), `<kit>.metrics.json` (font advances and
   text styles: what `Kit.measure` in the host reads). A user kit needs only the `.riv`; without its metrics the base
   kit measures the text.
-- `npm run kit-lint` (`kits/kit-lint.ts`): checks every `kits/*.riv` through its manifest: artboard names, view
-  model props and their types, `SM`, `Tokens`. `editorial.riv` is checked in full mode (every primitive must be
-  there); another kit may hold any subset, the host takes the rest from the base kit. Exports `parseKitMd`,
-  `lintManifest`, `Manifest`, `TOKEN_FIELDS`. Not checked: enum values, and the `.riv` itself (the manifest is
-  trusted; `kitgen` writes it from the same objects it writes to the file).
+- `npm run kit-lint` (`kits/kit-lint.ts [--full] [kit.riv | manifest.json]...`, no arguments: every `kits/*.riv`):
+  checks a kit through its manifest: artboard names, the view model `<Name>VM`, its props and their types, the state
+  machine `SM`. Full mode (`editorial.riv` by its name, or `--full`) also requires every primitive and the `Tokens`
+  fields; without it a kit may hold any subset, the host takes the rest from the base kit. A step of
+  `scripts/verify` when `kits/*.riv` changes. Exports `parseKitMd`, `lintManifest`, `isFullKit`, `Manifest`,
+  `Contract`, `TOKEN_FIELDS`. Not checked: enum values, and the `.riv` itself (the manifest is trusted; `kitgen`
+  writes it from the same objects it writes to the file).
 - `npm run kitgen` (`kits/kitgen/build.ts`): regenerates every kit and the probe kit
   (`playground/probe/gen/button.*`). Details, file by file, in `kits/kitgen/README.md`.
 - `node kits/kitgen/check-keys.ts <rive-runtime checkout>`: checks the generator's table of object and property
@@ -42,11 +45,15 @@ Rive editor, and the four shipped kits: `editorial` (the base kit, all 21 primit
 
 - Never edit a `.riv`, a manifest or a metrics file by hand: change the generator and run `npm run kitgen`.
   `tests/kits/kitgen.test.ts` fails when a committed kit file differs from what the generator writes.
-- A kit is proven in the real runtime, not by the manifest: e2e `ac-15-editorial` (every primitive, every prop),
-  `ac-15-themes` (the three themes), `ac-0.5-kitgen` (the probe kit), on the page `playground/probe/gen/kit.html`.
+- A kit is proven in the real runtime, not by the manifest: e2e `ac-15-editorial` (every primitive draws, enters
+  and exits; every prop of the interactive primitives, Number, Arc and Ghost is driven, the others get one each)
+  and `ac-15-themes` (the three themes) on the page `playground/probe/gen/kit.html`; `ac-0.5-kitgen` (the probe kit)
+  on `playground/probe/gen/index.html`.
 - `RivFile.bytes()` refuses a file with a reference to the wrong kind of object: the runtime would load such a file
   and draw nothing, without an error.
 - Text: the runtime shapes at 2048 units per em and applies kerning; the metrics hold advances only
   (`kitgen/metrics.ts`, `src/modules/web/kit/measure.ts`).
+- Known limits of the drawn primitives are listed in `kits/kitgen/README.md` (the Input caret, an Arc over 512 px).
 - Not done (SPEC §6.4 extras): pixel and mono fonts (another font needs an ADR), the Arcade scanlines, the Blueprint
-  grid, angled HUD segments; every kit carries its own copy of the font (about 540 KB each).
+  grid, the HUD's angular Surface and sharp Segment shapes; every kit carries its own copy of the font (about 540 KB
+  each).
