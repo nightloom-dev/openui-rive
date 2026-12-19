@@ -44,8 +44,8 @@ const playBtn = el('button', 'play-button', (b) => { b.textContent = 'Play'; });
 const duration = el('span', 'duration');
 const nodeCount = el('span', 'node-count');
 // Live mode (AC-21): a request and the user's own key. The key lives in this field only, for the life of the page.
-const promptInput = el('input', 'prompt-input', (i) => { i.type = 'text'; i.placeholder = 'Describe an interface'; i.size = 48; });
-const keyInput = el('input', 'key-input', (i) => { i.type = 'password'; i.placeholder = 'Your Anthropic API key (kept in this tab only)'; i.autocomplete = 'off'; i.size = 36; });
+const promptInput = el('input', 'prompt-input', (i) => { i.type = 'text'; i.placeholder = 'Describe an interface'; i.ariaLabel = 'Request'; i.size = 48; });
+const keyInput = el('input', 'key-input', (i) => { i.type = 'password'; i.placeholder = 'Your Anthropic API key (kept in this tab only)'; i.ariaLabel = 'API key'; i.autocomplete = 'off'; i.size = 36; });
 const liveBtn = el('button', 'live-button', (b) => { b.textContent = 'Send'; });
 const source = el('pre', 'source');
 const errors = el('ul', 'errors');
@@ -186,25 +186,32 @@ function play() {
 }
 
 // Live: the provider's text deltas go into Core as replay chunks do. A run started meanwhile (Play, another Send)
-// takes over: this stream is dropped.
+// takes over: this stream is dropped. The first chunk can take seconds, so the bar says what the page waits for.
+// ponytail: a superseded request is dropped at its next chunk, not aborted; an abort signal in LlmProvider.stream
+// would stop it at once.
 async function live() {
-  const key = keyInput.value;
+  const key = keyInput.value.trim();
   const prompt = promptInput.value.trim();
   if (!key || !prompt) return say('Live: enter a request and your API key', 'error');
   player.stop();
   const c = start();
-  duration.textContent = '';
+  duration.textContent = 'waiting for the model…';
+  let chunks = 0;
   try {
     const { liveStream } = await import('./live');
+    if (core !== c) return; // taken over while the module loaded: no request goes out
     for await (const chunk of liveStream(key, prompt)) {
       if (core !== c) return;
+      if (!chunks++) duration.textContent = 'live';
       c.push(chunk);
       onChunk(chunk);
     }
+    if (core === c && !chunks) say('Live: the model returned nothing', 'error');
   } catch (e) {
     if (core === c) say(`Live: ${e instanceof Error ? e.message : String(e)}`.slice(0, 300), 'error');
   }
   if (core !== c) return;
+  duration.textContent = '';
   c.end();
   onEnd();
 }
@@ -275,7 +282,7 @@ addEventListener('drop', (e) => {
 
 playBtn.onclick = play;
 liveBtn.onclick = () => void live();
-promptInput.onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing) void live(); };
+promptInput.onkeydown = keyInput.onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing) void live(); };
 themeSel.onchange = () => void swapTo(themeSel.value);
 rendererSel.onchange = () => void setRenderer();
 play();

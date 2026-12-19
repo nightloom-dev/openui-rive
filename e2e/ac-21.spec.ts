@@ -32,13 +32,14 @@ test('AC-21: live BYOK — the provider stream renders chunk by chunk; the key s
     // The SDK picks the header for the key (`Authorization: Bearer` today, `X-Api-Key` in older versions).
     const h = await req.allHeaders();
     calls.push({ path: new URL(req.url()).pathname, key: h['x-api-key'] ?? h.authorization?.replace(/^Bearer /, ''), post: req.postDataJSON() as Record<string, unknown> });
+    await expect(page.getByTestId('duration')).toHaveText('waiting for the model…'); // the page says so until the first chunk
     await route.fulfill({ status: 200, headers: { 'content-type': 'text/event-stream', 'access-control-allow-origin': '*' }, body });
   });
 
   await page.goto('/');
   await page.evaluate(() => window.sandbox);
   await page.getByTestId('prompt-input').fill(PROMPT);
-  await page.getByTestId('key-input').fill(KEY);
+  await page.getByTestId('key-input').fill(`  ${KEY} `); // pasted with spaces around it
   // Count the appends to the source column from the click on: one per chunk the page takes from the stream.
   await page.evaluate(() => {
     const w = window as Window & { appends?: number };
@@ -54,8 +55,9 @@ test('AC-21: live BYOK — the provider stream renders chunk by chunk; the key s
   // Rendered from the stream, chunk by chunk, into a scene.
   await expect(page.getByTestId('source')).toHaveText(chunks.join(''), { useInnerText: false });
   expect(await page.evaluate(() => (window as Window & { appends?: number }).appends)).toBe(chunks.length);
-  await expect.poll(async () => Number(await page.getByTestId('node-count').textContent())).toBeGreaterThan(3);
+  await expect.poll(() => page.evaluate(() => window.sandbox.then((s) => s.core()!.layout(720).nodes.length))).toBeGreaterThan(3);
   await expect(page.getByTestId('toast')).toBeHidden();
+  await expect(page.getByTestId('duration')).toHaveText('');
 
   // One request to the provider, with the key in its header and the user's request in its body.
   expect(calls).toHaveLength(1);
@@ -88,10 +90,12 @@ test('AC-21: live BYOK — the provider stream renders chunk by chunk; the key s
   expect(errors).toEqual([]);
 });
 
-test('AC-21: without a key or a request nothing is sent; a provider error is shown and the page stays usable', async ({ page }) => {
+test('AC-21: without a key or a request nothing is sent; a provider error and an empty answer are shown; the page stays usable', async ({ page }) => {
   let calls = 0;
+  let empty = false;
   await page.route(`https://${PROVIDER}/**`, async (route) => {
     calls++;
+    if (empty) return route.fulfill({ status: 200, headers: { 'content-type': 'text/event-stream', 'access-control-allow-origin': '*' }, body: body.replace(/event: content_block_delta\n.*\n\n/g, '') });
     await route.fulfill({
       status: 401, headers: { 'content-type': 'application/json', 'access-control-allow-origin': '*' },
       body: JSON.stringify({ type: 'error', error: { type: 'authentication_error', message: 'invalid x-api-key' } }),
@@ -105,11 +109,23 @@ test('AC-21: without a key or a request nothing is sent; a provider error is sho
   expect(calls).toBe(0);
 
   await page.getByTestId('key-input').fill(KEY);
-  await page.getByTestId('live-button').click();
+  await page.getByTestId('prompt-input').fill('  ');
+  await page.getByTestId('key-input').press('Enter'); // no request
+  await expect(page.getByTestId('toast')).toContainText('enter a request and your API key');
+  expect(calls).toBe(0);
+
+  await page.getByTestId('prompt-input').fill(PROMPT);
+  await page.getByTestId('key-input').press('Enter'); // Enter in either field sends
   await expect(page.getByTestId('toast')).toContainText('invalid x-api-key');
   await expect(page.getByTestId('toast')).not.toContainText(KEY);
   await expect(page.getByTestId('source')).toHaveAttribute('data-ended', '1');
   expect(calls).toBe(1); // an authentication error is not retried
+
+  empty = true;
+  await page.getByTestId('live-button').click();
+  await expect(page.getByTestId('toast')).toContainText('the model returned nothing');
+  await expect(page.getByTestId('source')).toHaveAttribute('data-ended', '1');
+  await expect(page.getByTestId('source')).toHaveText('');
 
   // Replays still play.
   await page.getByTestId('replay-select').selectOption('form');
