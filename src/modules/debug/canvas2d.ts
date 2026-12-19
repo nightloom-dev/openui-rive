@@ -29,6 +29,15 @@ export function drawScene(ctx: CanvasRenderingContext2D, scene: Scene): void {
     ctx.fillText(`${n.primitive} ${n.key}`, -w / 2 + 2, -h / 2 + 2);
     const main = n.props.text ?? n.props.label ?? n.props.value;
     if (main !== undefined) ctx.fillText(String(main), -w / 2 + 2, -h / 2 + 14);
+    if (n.custom) {
+      // компонент из .riv: имя по центру рамки, ниже — артборд
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(n.custom.component, 0, -6);
+      ctx.fillText(`[${n.custom.artboard}]`, 0, 8);
+      ctx.textAlign = 'start';
+      ctx.textBaseline = 'top';
+    }
     ctx.restore();
   }
 }

@@ -2,10 +2,11 @@
 import { isReactiveAssign, mergeStatements, resolveStateField, split, tokenize, type ActionEvent } from '@openuidev/lang-core';
 import type { RendererView } from '@openuidev/lang-core/runtime';
 import spec from '../../../../spec/openui-library.json';
-import type { Core, CoreError, CreateCore, Kit, LibrarySpec, Scene } from '../../../contracts/index.js';
+import type { Core, CoreError, CreateCore, CustomComponentSpec, Kit, Scene } from '../../../contracts/index.js';
+import { customComponent } from '../components/custom';
 import { registryFor, renderElement } from '../components/index';
 import { layoutScene, stubKit } from '../layout/index';
-import { createRuntime, type Runtime } from '../runtime/index';
+import { createRuntime, extendLibrarySpec, type Runtime } from '../runtime/index';
 import type { Ctx, El, Handlers } from '../types';
 import { childrenOf, finishPlan, ghostPlan, type GhostPlan } from './ghosts';
 
@@ -25,8 +26,15 @@ const toHost = (e: ActionEvent): { action: string; args: unknown[]; event: Actio
 
 export const createCore: CreateCore = (opts = {}) => {
   const ghosts = opts.ghosts !== false; // CoreOptions.ghosts: по умолчанию true
-  const library = opts.library ?? spec;
-  const components = registryFor(library);
+  const baseLib = opts.library ?? spec;
+  const baseComponents = registryFor(baseLib);
+  // компоненты из .riv: бросает на невалидной спеке до любых изменений
+  const build = (customs: CustomComponentSpec[]) => ({
+    lib: customs.length ? extendLibrarySpec(baseLib, customs) : baseLib,
+    comps: { ...baseComponents, ...Object.fromEntries(customs.map((c) => [c.name, customComponent(c)])) },
+  });
+  let customs = opts.customComponents ?? [];
+  let { lib: library, comps: components } = build(customs);
   const changeCbs = new Set<() => void>();
   const hostCbs = new Set<(a: { action: string; args: unknown[]; event: ActionEvent }) => void>();
   const locals = new Map<string, unknown>();
@@ -68,10 +76,13 @@ export const createCore: CreateCore = (opts = {}) => {
     if (!busy) safe(changeCbs);
   };
   const rescan = () => { scan = scanFeed(scanner(), text); good = scan.bad ? text.slice(0, scan.cut) : text; };
+  const mkRuntime = (restore?: Record<string, unknown>) => {
+    rt = createRuntime({ spec: library, tools: opts.tools, functions: opts.functions, restore, onAction: (e) => safe(hostCbs, toHost(e)) });
+    rt.subscribe(changed);
+  };
   const start = (program: string) => {
     rt?.dispose();
-    rt = createRuntime({ spec: library, tools: opts.tools, functions: opts.functions, onAction: (e) => safe(hostCbs, toHost(e)) });
-    rt.subscribe(changed);
+    mkRuntime();
     text = program;
     rescan();
     patch = '';
@@ -299,6 +310,8 @@ export const createCore: CreateCore = (opts = {}) => {
           else if (e.type === 'input') h?.input?.(e.value, e.caret);
           else if (e.type === 'change') h?.change?.(e.value);
           else if (e.type === 'submit') h?.submit?.();
+          else if (e.type === 'vmChange') h?.vmChange?.(e.prop, e.value);
+          else if (e.type === 'vmEvent') h?.vmEvent?.(e.event, e.payload);
         }
       } finally { busy--; changed(); }
     },
@@ -311,7 +324,18 @@ export const createCore: CreateCore = (opts = {}) => {
       return [...rt.errors(), ...actionErrors, ...frameErrors, ...patchErrors, ...(scan.bad ? [{ code: 'parse-exception' as const, message: 'Parser crashed: text nested deeper than 1000 brackets' }] : [])];
     },
     state: () => rt.state(),
-    // ponytail: контракт v1 (ADR-0013) — метод есть; расширение библиотеки и рендер `Custom` делает задача WP-3 (M4), пока спека возвращается как есть
-    registerCustomComponents: () => library as LibrarySpec,
+    // добавляет к набору (опции и прежние вызовы), одноимённая спека заменяется; runtime пересоздаётся со снимком store (текст, $state, ввод остаются), запросы Query запустятся заново
+    registerCustomComponents: (specs) => {
+      const all = [...customs.filter((c) => !specs.some((s) => s?.name === c.name)), ...specs];
+      const next = build(all);
+      const snap = rt.snapshot();
+      rt.dispose();
+      ({ lib: library, comps: components } = next);
+      customs = all;
+      mkRuntime(snap);
+      cache = null;
+      changed();
+      return library;
+    },
   } satisfies Core;
 };

@@ -10,6 +10,8 @@ export interface RuntimeOptions {
   tools?: CoreOptions['tools'];
   functions?: CoreOptions['functions'];
   onAction(event: ActionEvent): void;
+  /** Снимок store прежнего runtime (смена библиотеки): кладётся после mount. */
+  restore?: Record<string, unknown>;
 }
 
 export interface Runtime {
@@ -17,6 +19,7 @@ export interface Runtime {
   parseResult(): ParseResult | null;
   errors(): CoreError[];
   state(): Record<string, unknown>;
+  snapshot(): Record<string, unknown>;
   subscribe(cb: () => void): () => void;
   dispose(): void;
 }
@@ -99,7 +102,7 @@ export function streamText(text: string): string {
   return h < 0 ? text : text.slice(0, h);
 }
 
-export function createRuntime({ spec, tools, functions, onAction }: RuntimeOptions): Runtime {
+export function createRuntime({ spec, tools, functions, onAction, restore }: RuntimeOptions): Runtime {
   let errors: CoreError[] = [];
   const rt = createRendererRuntime({
     library: makeLibrary(spec, functions),
@@ -122,6 +125,7 @@ export function createRuntime({ spec, tools, functions, onAction }: RuntimeOptio
       else {
         mounted = true;
         rt.mount();
+        if (restore) { const { store } = rt.render(text, streaming).view; for (const [k, v] of Object.entries(restore)) store.set(k, v); }
       }
       last = rt.render(text, streaming);
       rt.commit(); // onError зовётся только из commit: без него errors() отстаёт на один draw
@@ -132,6 +136,7 @@ export function createRuntime({ spec, tools, functions, onAction }: RuntimeOptio
     // Последний список из callbacks.onError (разбор, runtime-error, ошибки запросов); `[]`, когда ушли.
     // Ошибка запроса появляется после перерисовки по subscribe: без draw список не обновится.
     errors: () => errors,
+    snapshot: () => ({ ...last?.view.store.getSnapshot() }),
     // ponytail: снимок store целиком, фильтр по `$`; ключи форм (без `$`) не отдаём.
     state: () => Object.fromEntries(Object.entries(last?.view.store.getSnapshot() ?? {}).filter(([k]) => k.startsWith('$'))),
     subscribe: (cb) => rt.subscribe(cb),

@@ -191,6 +191,7 @@ export function layoutScene(root: VNode | null, width: number, kit: Kit): { scen
         if (rotate !== undefined) node.rotate = Math.round(rotate * 1e4) / 1e4; // 0.0001: при 0.01 конец длинного отрезка уезжает на px
         if (v.role) node.role = v.role;
         if (v.label !== undefined) node.label = v.label;
+        if (v.custom) node.custom = v.custom;
         nodes.push(node);
         if (v.on) handlers.set(key, v.on);
       }

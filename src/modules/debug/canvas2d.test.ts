@@ -42,6 +42,12 @@ describe('drawScene', () => {
     expect(keys).toEqual(['b', 'a', 'c']);
   });
 
+  it('Custom: имя компонента по центру рамки', () => {
+    const calls = draw({ width: 1, height: 1, nodes: [{ key: 'g', primitive: 'Custom', rect: { x: 0, y: 0, w: 50, h: 30 }, z: 0, props: {}, custom: { component: 'Gauge', artboard: 'Board' } }] });
+    expect(calls).toContainEqual(['fillText', 'Gauge', 0, -6]);
+    expect(calls).toContainEqual(['set:textAlign', 'center']);
+  });
+
   it('Segment: поворот вокруг центра rect внутри save/restore', () => {
     const seg = scenes.chart.nodes.find((n) => n.primitive === 'Segment' && n.rotate)!;
     const calls = draw({ width: 1, height: 1, nodes: [seg] });

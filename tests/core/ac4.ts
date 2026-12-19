@@ -1,5 +1,5 @@
 // Общий чекер AC-4 для посимвольных/чанковых стримов (ghosts.test.ts, gallery.test.ts). Не тест.
-import { sceneProblems, type Core, type LibrarySpec, type Scene } from '../../src/contracts/index';
+import { sceneProblems, type Core, type CustomComponentSpec, type LibrarySpec, type Scene } from '../../src/contracts/index';
 import { createCore } from '../../src/index';
 
 export const cut = (s: string, n: number) => Array.from({ length: Math.ceil(s.length / n) }, (_, i) => s.slice(i * n, (i + 1) * n));
@@ -21,6 +21,7 @@ export function allowed(scene: Scene, x: string, program: string) {
 export interface StreamOpts {
   library?: LibrarySpec;
   ghosts?: boolean;
+  customComponents?: CustomComponentSpec[];
   /** Проверять «призрак рядом с узлом x» (только программы из элементов, не из значений). */
   elements?: boolean;
   width?: number;
@@ -37,7 +38,7 @@ export interface StreamOpts {
  */
 export function streamCheck(program: string, chunks: string[], opts: StreamOpts = {}) {
   const { width = 400 } = opts;
-  const c = createCore({ library: opts.library, ghosts: opts.ghosts });
+  const c = createCore({ library: opts.library, ghosts: opts.ghosts, customComponents: opts.customComponents });
   const viol: string[] = [];
   let seen = new Map<string, string>();
   let prev: Scene | undefined, text = '', sawGhost = false, maxUp = 0;
@@ -86,7 +87,7 @@ export function streamCheck(program: string, chunks: string[], opts: StreamOpts 
   for (const k of compGhosts) { // заглушка Image обязана смениться картинкой к концу программы
     if (final.nodes.some((n) => n.key === k) && !final.nodes.some((n) => n.key === k.replace(/ghost$/, 'image'))) viol.push(`${k}: заглушка без картинки в финале`);
   }
-  const ref = createCore({ library: opts.library, ghosts: opts.ghosts });
+  const ref = createCore({ library: opts.library, ghosts: opts.ghosts, customComponents: opts.customComponents });
   ref.reset(chunks.join(''));
   return { viol, core: c, final, ref: ref.layout(width), sawGhost, maxUp };
 }
