@@ -87,7 +87,8 @@ interface ClipRect {
 
 /** Primitives that draw their text and nothing else. */
 const TEXT_ONLY: ReadonlySet<string> = new Set(['Text', 'Number']);
-/** CSS px over the rect of such a primitive: Core's 0.01 rounding (0.005) and the runtime's float32 sums of advances. */
+/** CSS px over the rect of such a primitive: Core rounds a rect to 0.01, so it can be 0.005 narrower than Kit.measure
+ *  (which is the width the runtime lays the line out at, kit/measure.ts). */
 const TEXT_SLACK = 0.01;
 
 export function createHost(
@@ -195,7 +196,7 @@ export function createHost(
   // 0.005 px ("Apr" measures 20.004, its rect is 20: "Ap" / "r"). So the artboard of a primitive that is only its text
   // is its rect rounded up to a whole device px, plus TEXT_SLACK. It draws nothing at its edge, so the extra width
   // shows nowhere; a primitive with a body keeps the snapped size (neighbours share an edge).
-  // ponytail: the shipped kits leave a label inside a body (Button, Tag, Tab) 10 px or more of room, so those are not
+  // ponytail: the shipped kits leave a label inside a body (Button, Tag, Tab) 8 px or more of room, so those are not
   // widened; a user kit whose label box is exactly the measure can still wrap it.
   const size = ({ ab, rect, node }: Inst, d: Rect) => {
     const w = TEXT_ONLY.has(node.primitive) ? Math.max(d.w, Math.ceil(rect.w * dpr)) / dpr + TEXT_SLACK : d.w / dpr;

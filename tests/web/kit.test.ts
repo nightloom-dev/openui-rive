@@ -20,17 +20,22 @@ test('artboard choice: active, then base, then Fallback, else skip', () => {
   expect(pickArtboard('Text', new Set(['Guides']), new Set(['Text']))?.source).toBe('base');
 });
 
-test('measure: one line is firstLine high, width is the sum of advances', () => {
+test('measure: one line is firstLine high, width is the sum of advances on the runtime shaping grid', () => {
   const r = measure('body', 'AB', 1000);
   const s = metrics.styles.body!;
+  const grid = (ch: string) => Math.round((metrics.advances[ch]! * 2048) / metrics.unitsPerEm);
   expect(r.h).toBe(s.firstLine);
-  expect(r.w).toBeCloseTo(((metrics.advances.A! + metrics.advances.B!) * s.size) / metrics.unitsPerEm, 6);
+  expect(r.w).toBe(((grid('A') + grid('B')) * s.size) / 2048);
 });
 
-test('measure: width matches the formula by hand (advance * size / upm, no kerning)', () => {
-  // body = 16px, Noto Sans advances A=639, B=650: (639 + 650) * 16 / 1000. Real width is up to ~2% narrower (kerning).
-  expect(measure('body', 'AB', 1000).w).toBeCloseTo(20.624, 6);
-  expect(measure('body', 'A B', 1000).w).toBeCloseTo(20.624 + (260 * 16) / 1000, 6);
+test('measure: width matches the formula by hand (advances rounded to 2048 units per em, no kerning)', () => {
+  // body = 16px, Noto Sans advances A=639, B=650, space=260 of 1000: 1309, 1331 and 532 of 2048 (1308.67, 1331.2,
+  // 532.48 rounded, as the runtime shapes). Real width is up to ~2% narrower (kerning).
+  expect(measure('body', 'AB', 1000).w).toBe(((1309 + 1331) * 16) / 2048);
+  expect(measure('body', 'A B', 1000).w).toBe(((1309 + 532 + 1331) * 16) / 2048);
+  // The plain sum (639 + 615 + 413) * 12 / 1000 = 20.004 is narrower than the runtime's line: "Ap" / "r".
+  const editorial = JSON.parse(readFileSync('kits/editorial.metrics.json', 'utf8')) as KitMetrics;
+  expect(createMeasure(editorial)('caption', 'Apr', 1000).w).toBe(((1309 + 1260 + 846) * 12) / 2048);
 });
 
 test('measure: wraps greedily, adds lineHeight per line, respects newlines and long words', () => {
