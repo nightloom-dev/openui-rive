@@ -14,7 +14,7 @@ export interface GhostPlan { slots: Map<string, Entry[]>; lost: string[]; seen: 
 
 // Недописанный хвост стрима (`Stack([hea`): его имя ещё растёт, ключ призрака исчез бы на следующем символе (AC-4).
 const tailIdent = (text: string) => /[A-Za-z_]\w*$/.exec(text)?.[0];
-const hasPrim = (v: VNode): boolean => !!v.primitive || !!v.children?.some(hasPrim);
+const hasPrim = (v: VNode): boolean => !!v.primitive || !!v.flow || !!v.children?.some(hasPrim);
 // Аналог isComponentCall из lang-core (наружу не экспортируется): встроенные вызовы (функции, шаги) парсятся не в Comp, а в Ref;
 // Action, Query, Mutation парсятся в Comp, но компонентами не считаются. Кеш — чистая функция имени, не состояние программы.
 const compNames = new Map<string, boolean>();

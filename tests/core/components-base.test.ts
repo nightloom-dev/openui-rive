@@ -80,8 +80,9 @@ describe('TextContent / MarkDownRenderer', () => {
     expect(n.id).toBe('');
     expect(n.style).toMatchObject({ dir: 'column', gap: 1 });
     expect(k.map((c) => c.id)).toEqual(['0', '1', '2', '3', '4', '5', '6', '7', '8']);
-    expect(k.map((c) => c.text?.style)).toEqual(['h1', 'h2', 'h3', 'h3', 'body', 'body', 'code', undefined, 'body']);
-    expect(k.map((c) => c.props?.text)).toEqual(['A', 'B', 'C', 'D', 'abc bold', '• x\n  • nested\n• y', 'code', undefined, expect.stringContaining('| a | b |')]);
+    expect(k.map((c) => c.text?.style)).toEqual(['h1', 'h2', 'h3', 'h3', undefined, 'body', 'code', undefined, 'body']);
+    expect(k.map((c) => c.props?.text)).toEqual(['A', 'B', 'C', 'D', undefined, '• x\n  • nested\n• y', 'code', undefined, expect.stringContaining('| a | b |')]);
+    expect(k[4]!.flow!.map((c) => [c.id, c.props!.text, c.props!.style])).toEqual([['', 'abc ', 'body'], ['s1', 'bold', 'label']]); // inline-разметка — ряд сегментов (b49.7)
     expect(k[7]).toMatchObject({ primitive: 'Divider', props: { tone: 'neutral' }, style: { h: '1px' } });
     expect(k[0]!.props).toEqual({ text: 'A', style: 'h1', tone: 'neutral' });
   });

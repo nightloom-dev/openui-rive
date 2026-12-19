@@ -164,6 +164,7 @@ export const createCore: CreateCore = (opts = {}) => {
           });
         };
       },
+      openUrl: (url) => () => safe(hostCbs, toHost({ type: 'open_url', params: { url }, humanFriendlyMessage: url })),
       field: (el, name, valueProp = 'value') => {
         const resolve = () => resolveStateField(name, el.props[valueProp], view.store, view.evaluationContext,
           (n) => view.getFieldValue(formName, n), (n, v) => view.setFieldValue(formName, el.typeName.toLowerCase(), n, v));

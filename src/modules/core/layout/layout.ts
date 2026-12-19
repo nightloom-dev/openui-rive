@@ -102,6 +102,45 @@ export function layoutScene(root: VNode | null, width: number, kit: Kit): { scen
     if (!m) { const r = kit.measure(style, text, maxW); m = { width: r.w, height: r.h }; cache.set(k, m); }
     return m;
   };
+  // Абзац с inline-разметкой (VNode.flow): жадный перенос по словам через сегменты. Слово — с хвостовыми пробелами; ведущие пробелы после мягкого переноса отбрасываются, `\n` — жёсткий.
+  // ponytail: ширина части — сумма ширин слов (без кернинга между словами), части одной строки — по верху; апгрейд — перенос в ките
+  const flowLines = (runs: VNode[], maxW: number) => {
+    type Part = { run: number; part: number; text: string; x: number; y: number; w: number; h: number };
+    const out: Part[] = [], count = new Map<number, number>();
+    let line: Part[] = [], x = 0, y = 0, hard = true, last = 0;
+    const finish = () => {
+      const t = line[line.length - 1];
+      if (t) { t.w -= last; t.text = t.text.trimEnd(); } // хвостовые пробелы конца строки не рисуются
+      last = 0;
+      for (const q of line) {
+        q.part = count.get(q.run) ?? 0;
+        count.set(q.run, q.part + 1);
+        q.h = measure(runs[q.run]!.text!.style, q.text || ' ', Math.max(1, maxW)).height;
+        q.w = Math.min(q.w, Math.max(0, maxW - q.x));
+      }
+      for (const q of line) { q.y = y; out.push(q); }
+      y += Math.max(0, ...line.map((q) => q.h));
+      line = []; x = 0;
+    };
+    runs.forEach((r, run) => {
+      const { style, text } = r.text!;
+      for (const word of text.match(/\S+\s*|\s+/g) ?? []) {
+        const trimmed = word.trimEnd(), flat = word.replace(/\n/g, '');
+        const full = measure(style, flat, Infinity).width, tw = trimmed ? measure(style, trimmed, Infinity).width : 0;
+        if (!trimmed && x === 0 && !hard) continue; // пробелы в начале мягкой строки
+        if (trimmed && x > 0 && x + tw > maxW) { finish(); hard = false; }
+        if (!flat) { if (word.includes('\n')) { finish(); hard = true; } continue; }
+        let q = line[line.length - 1];
+        if (q?.run !== run) line.push(q = { run, part: 0, text: '', x, y, w: 0, h: 0 });
+        q.text += flat;
+        q.w += full; last = full - tw;
+        x += full;
+        if (word.includes('\n')) { finish(); hard = true; } else hard = false;
+      }
+    });
+    finish();
+    return { parts: out, height: y };
+  };
   // min-content (openui_rive-0et.64): ширина самого длинного слова текстового листа или колонки без padding из таких листов; undefined — не текст или своя ширина
   const mcMemo = new Map<VNode, number | undefined>(); // рекурсия по глубоким деревьям без кеша квадратична
   const minContent = (v: VNode): number | undefined => {
@@ -114,6 +153,7 @@ export function layoutScene(root: VNode | null, width: number, kit: Kit): { scen
     if (v.style?.w === 0 && v.style.grow) return 0; // w 0 + grow: ширина целиком из роста (группа столбцов графика), своего минимума нет
     if (v.style?.w !== undefined) return undefined; // своя ширина (Icon w 2): не текст на естественной ширине
     if (v.text && !v.children) return v.primitive === 'Text' ? Math.max(0, ...v.text.text.split(/[ \n]+/).map((w) => measure(v.text!.style, w, Infinity).width)) : undefined;
+    if (v.flow) return Math.max(0, ...v.flow.flatMap((r) => r.text!.text.split(/\s+/).map((w) => measure(r.text!.style, w, Infinity).width)));
     if (!v.children) return 0;
     const row = v.style?.dir === 'row', wrapRow = row && !!v.style!.wrap && !v.primitive;
     if (v.primitive !== undefined && v.primitive !== 'Surface') return undefined;
@@ -176,6 +216,14 @@ export function layoutScene(root: VNode | null, width: number, kit: Kit): { scen
         return wm !== MeasureMode.Undefined && m.width > w ? { width: w, height: m.height } : m;
       });
     }
+    if (v.flow) {
+      const flow = v.flow;
+      n.setMeasureFunc((w, wm) => {
+        const maxW = wm === MeasureMode.Undefined ? Infinity : w > 0 ? r2(w + MEASURE_EPS) : w;
+        const { parts, height } = flowLines(flow, maxW);
+        return { width: wm === MeasureMode.Undefined ? Math.max(0, ...parts.map((q) => q.x + q.w)) : w, height };
+      });
+    }
     // line/at/overlay вне потока: их Yoga-узлы строятся в walk, когда известен родитель
     v.children?.filter((c) => !detached(c)).forEach((c, i) => n.insertChild(build(c, v), i));
     return n;
@@ -197,19 +245,28 @@ export function layoutScene(root: VNode | null, width: number, kit: Kit): { scen
       const x = ox + y.getComputedLeft(), yy = oy + y.getComputedTop();
       const w = y.getComputedWidth(), h = y.getComputedHeight();
       prefix = v.owner || (v.id ? `${prefix}/${v.id}` : prefix);
-      if (v.primitive) {
-        let n = counts.get(prefix) ?? 0, key: string;
-        do { n++; key = n === 1 ? prefix : `${prefix}#${n}`; } while (seen.has(key));
-        counts.set(prefix, n);
+      const emit = (pre: string, prim: NonNullable<VNode['primitive']>, rect: Rect, props: SceneNode['props'], src: VNode) => {
+        let n = counts.get(pre) ?? 0, key: string;
+        do { n++; key = n === 1 ? pre : `${pre}#${n}`; } while (seen.has(key));
+        counts.set(pre, n);
         seen.add(key);
-        const node: SceneNode = { key, primitive: v.primitive, rect: { x: r2(x), y: r2(yy), w: r2(w), h: r2(h) }, z, props: v.props ?? {} };
+        const node: SceneNode = { key, primitive: prim, rect, z, props };
         if (clip) node.clip = clip;
         if (rotate !== undefined) node.rotate = Math.round(rotate * 1e4) / 1e4; // 0.0001: при 0.01 конец длинного отрезка уезжает на px
-        if (v.role) node.role = v.role;
-        if (v.label !== undefined) node.label = v.label;
-        if (v.custom) node.custom = v.custom;
+        if (src.role) node.role = src.role;
+        if (src.label !== undefined) node.label = src.label;
+        if (src.custom) node.custom = src.custom;
         nodes.push(node);
-        if (v.on) handlers.set(key, v.on);
+        if (src.on) handlers.set(key, src.on);
+      };
+      if (v.primitive) emit(prefix, v.primitive, { x: r2(x), y: r2(yy), w: r2(w), h: r2(h) }, v.props ?? {}, v);
+      // ponytail: ссылка, разбитая переносом, — две кнопки с тем же действием (в зеркале две роли); апгрейд — одна роль на ссылку
+      if (v.flow) {
+        const { parts } = flowLines(v.flow, r2(w + MEASURE_EPS));
+        for (const q of parts) {
+          const run = v.flow[q.run]!, rp = run.id ? `${prefix}/${run.id}` : prefix;
+          emit(q.part ? `${rp}.${q.part}` : rp, run.primitive ?? 'Text', { x: r2(x + q.x), y: r2(yy + q.y), w: r2(q.w), h: r2(q.h) }, { ...run.props, text: q.text }, run);
+        }
       }
       if (v.clip) {
         const own = { x: r2(x), y: r2(yy), w: r2(w), h: r2(h) };
