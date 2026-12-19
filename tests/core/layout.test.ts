@@ -350,6 +350,46 @@ describe('layoutScene', () => {
       expect([b.rect.w, b.rect.h]).toEqual([10, 10]);
     });
 
+    describe('at/line с text: measure', () => {
+      const counted = () => { const calls: Array<[string, string, number]> = []; const k = stubKit(); const m = k.measure; k.measure = (st, t, w) => { calls.push([st, t, w]); return m(st, t, w); }; return { k, calls }; };
+      const lab = (extra: Partial<VNode>): VNode => ({ id: 'l', primitive: 'Text', text: { style: 'body', text: 'label' }, ...extra });
+
+      it('at с text и style.w: высота по переносу в w, ширина — заданная', () => {
+        const { k, calls } = counted();
+        const n = find(run(parent([lab({ at: [0.5, 0.5], style: { w: '20px' } })]), 200, k).scene, 'root/l');
+        expect(n.rect.w).toBe(20);
+        expect(n.rect.h).toBeCloseTo(kit.measure('body', 'label', 20).h, 2);
+        expect(n.rect.h).toBeGreaterThan(kit.measure('body', 'label', Infinity).h * 2);
+        expect(calls.some(([, , w]) => w === 20)).toBe(true);
+      });
+
+      it('at с w и h, и line с text: measure не вызван', () => {
+        const a = counted();
+        run(parent([lab({ at: [0.5, 0.5], style: { w: '10px', h: '10px' } })]), 200, a.k);
+        expect(a.calls).toEqual([]);
+        const l = counted();
+        run(parent([lab({ line: [0, 0, 1, 1] })]), 200, l.k);
+        expect(l.calls).toEqual([]);
+      });
+
+      it('content-box: один раз на родителя, у каждого родителя свой', () => {
+        const probe = Yoga.Node.create(), proto = Object.getPrototypeOf(probe) as { getComputedPadding(e: number): number };
+        probe.free();
+        const spy = vi.spyOn(proto, 'getComputedPadding');
+        const kids = (p: string) => Array.from({ length: 20 }, (_, i) => lab({ id: `${p}${i}`, at: [0.5, 0.5], style: { w: '10px', h: '10px' } }));
+        const { scene } = run(box('', undefined, { children: [box('p', { pad: '10px', w: '100px', h: '100px' }, { children: kids('a') }), box('q', { pad: '20px', w: '200px', h: '60px' }, { children: kids('b') })] }), 400);
+        expect(spy.mock.calls.length).toBeLessThanOrEqual(8); // 2 родителя × 4
+        expect(find(scene, 'root/q/b0').rect).toEqual({ x: 95, y: 125, w: 10, h: 10 });
+      });
+
+      it('at с text и детьми в потоке: размер не из measure', () => {
+        const { k, calls } = counted();
+        const n = find(run(parent([lab({ at: [0.5, 0.5], children: [box('c', { w: '5px', h: '5px' })] })]), 200, k).scene, 'root/l');
+        expect([n.rect.w, n.rect.h]).toEqual([kit.tokens.space, kit.tokens.space]);
+        expect(calls).toEqual([]);
+      });
+    });
+
     it('overlay со style.absolute: позиция от корня сцены', () => {
       const { scene } = run(parent([box('c', { pad: 3, w: '50px', h: '50px' }, { children: [box('m', { absolute: { top: '7px', left: '9px' }, w: '10px', h: '10px' }, { overlay: true })] })]), 200);
       expect(find(scene, 'root/c/m').rect).toEqual({ x: 9, y: 7, w: 10, h: 10 });
