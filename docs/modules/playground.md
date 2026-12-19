@@ -26,6 +26,10 @@ here is part of the npm package.
   - `live.ts` (AC-21): the user's own key, sent from the page straight to the provider; loaded on the first request.
     The key is read from its field when Send is pressed and kept nowhere else. An error, an empty answer or an
     answer that is not whole is shown in the toast; what was drawn stays.
+  - `sandbox.css`: the shell around the stage: the bar of controls, the sheet under the canvas in the theme's
+    colour, the side column (live request, the source that follows its end, errors). It styles the shell's own
+    classes only: the DOM mirror and the host's text field sit in the body and keep the browser's defaults. From
+    1200 px the side column stands beside the stage, below that under it; the stage is always 720 px wide.
 - Host page, `/playground/host/index.html` (`?kit=<url>`): the host on contract scenes, `window.hostPage` (e2e AC-9,
   AC-11, AC-19).
 - Kit loader page, `/playground/kit/index.html`: `window.kitPage`, `loadKit` results as plain data (e2e AC-13).
