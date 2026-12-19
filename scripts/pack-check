@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# AC-24: build the npm package, check the tarball, install it into a copy of examples/vite-q4 and build that.
+# Usage: scripts/pack-check [workdir]   (default: .longhaul/tmp/pack-check). Prints the example's dist path last.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+ROOT=$PWD
+WORK=$(realpath -m "${1:-.longhaul/tmp/pack-check}")
+export DO_NOT_TRACK=1
+rm -rf "$WORK" && mkdir -p "$WORK/tarball"
+
+npm run -s build:lib
+npm pack --silent --pack-destination "$WORK/tarball" >/dev/null
+TGZ=$(ls "$WORK"/tarball/*.tgz)
+echo "tarball: $TGZ ($(du -k "$TGZ" | cut -f1) KB)"
+
+LIST=$(tar -tzf "$TGZ")
+for f in package/dist-lib/index.js package/dist-lib/index.d.ts package/LICENSE package/README.md package/package.json; do
+  grep -qx "$f" <<<"$LIST" || { echo "FAIL: $f missing from tarball" >&2; exit 1; }
+done
+if grep -E '^package/(src|tests|kits)/|\.riv$' <<<"$LIST"; then echo "FAIL: tarball has sources, tests or kits" >&2; exit 1; fi
+
+cp -r examples/vite-q4 "$WORK/app"
+cd "$WORK/app"
+npm i --no-audit --no-fund --silent "$TGZ"
+npx vite build
+echo "example built: $WORK/app/dist"

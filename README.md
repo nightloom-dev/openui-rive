@@ -1,5 +1,7 @@
 # openui-rive
 
+Live sandbox (no key needed): https://nightloom-dev.github.io/openui-rive/ , [gallery](https://nightloom-dev.github.io/openui-rive/playground/gallery/), [conformance report](https://nightloom-dev.github.io/openui-rive/playground/report/).
+
 A renderer for [OpenUI Lang](https://www.openui.com) 1.0 that draws the UI on a single WebGL2 canvas through
 [Rive](https://rive.app). Every primitive is a Rive artboard with a state machine; there is no React and components are not
 DOM elements. The DOM holds only an invisible mirror for accessibility (`src/modules/web/mirror`) and a hidden
@@ -27,6 +29,8 @@ npm run bench      # Core benches with strict time limits (300-node layout < 4 m
                    # quiet one), then the host bench in a visible Chromium window (needs a display; looks for
                    # Playwright's chromium-1223 or CHROMIUM=<path>, otherwise this part is skipped)
 npm run kit-lint   # check kits/*.riv against kits/KIT.md
+scripts/judge-check  # what a judge does on a clean machine (AC-23): npm i, build, dev, GET / = 200 in under 120 s; prints the time
+scripts/pack-check   # AC-24: npm pack, check the tarball, install it into examples/vite-q4 (Q4 replay on Canvas 2D), vite build
 scripts/verify     # the full gate: build, lint, architecture, tests, kit-lint, e2e. On a clean clone it needs
                    # Playwright's browser (npx playwright install --with-deps chromium), python3 >= 3.11 and git
                    # with origin/main
@@ -166,10 +170,10 @@ base Editorial kit, so one redrawn `Button` is already a valid kit.
   `OPENUI_TELEMETRY_DISABLED=1`) before installing. Runtime telemetry is off unless
   `OPENUI_RUNTIME_TELEMETRY_ENABLED=1`. Details: `docs/architecture/contracts/lang-core.md`.
 - **Native window** (AC-26, optional): not built; the renderer runs in the browser only.
-- **Live mode in the sandbox** (AC-21, P1): not built; a model is called only by `npm run record`, see "Live model
-  (BYOK): recording replays".
-- **Gallery and conformance report pages** (AC-22, P1): not built; the gallery of all 82 components and the T1 snapshot
-  run as unit tests (`tests/core/gallery.test.ts`), the conformance report is
+- **Live mode in the sandbox** (AC-21, P1): built; see "Live model (BYOK)".
+- **Gallery and conformance report pages** (AC-22, P1): built, public at
+  https://nightloom-dev.github.io/openui-rive/playground/gallery/ and
+  https://nightloom-dev.github.io/openui-rive/playground/report/ (sources: `playground/gallery/`, `playground/report/`); the report reads
   [`tests/conformance/report.json`](tests/conformance/report.json).
 - **Performance.** We make no general claims; the measured numbers, their conditions (headed Chromium, quiet machine) and
   the run under load are in `docs/architecture/contracts/rive.md` ("GPU numbers"). Reproduce with `npm run bench`
@@ -178,7 +182,7 @@ base Editorial kit, so one redrawn `Button` is already a valid kit.
 ## Playground
 
 `npm run dev` serves `index.html` (the sandbox, `playground/main.ts`) at the printed address. The bar on top has: a renderer
-select (`rive`, or `2d`: a Canvas2D box drawing of the scene, `playground/render2d.ts`), a replay select, a speed select
+select (`rive`, or `2d`: a Canvas2D box drawing of the scene, `drawScene` from `src/modules/debug`), a replay select, a speed select
 (0.5, 1, 2, 4), a theme select, a `strict` checkbox (`ghosts: false`), Play, the replay duration and the node count.
 Below it are the Rive canvas, the source text as it arrives and the error list (shown after the stream ends). Replays
 feed the real Core; no key is needed. There is no pause button: Play restarts the replay. The sandbox falls back to the
@@ -192,8 +196,8 @@ Recorded replays are the files in `playground/streams/*.jsonl` (`{t, chunk}` lin
 `with-errors`.
 
 Other pages (`playground/probe/`, `playground/probe/gen/`, `playground/host/`, `playground/kit/`, `playground/bench/`)
-are runtime probes and test pages for e2e and `npm run bench`. The sandbox has no page for `spec/gallery.oui` or
-`spec/t1.oui`; the gallery of all 82 components and the T1 snapshot run as unit tests (`tests/core/gallery.test.ts`).
+are runtime probes and test pages for e2e and `npm run bench`. The gallery of all 82 components
+(`spec/gallery.oui`) is at `/playground/gallery/`; the T1 snapshot also runs as a unit test (`tests/core/gallery.test.ts`).
 
 ## Themes
 
@@ -220,7 +224,9 @@ reason in a toast. An artboard the dropped kit does not define comes from `edito
 
 ## Live model (BYOK): recording replays
 
-The sandbox has no live mode (AC-21, not built): it plays replays only and has no key field. What exists is the `llm`
+The sandbox has a live mode (AC-21): under the scene are a request field, an API key field and Send. The request goes
+from the page straight to the provider through the SDK; the key lives only in the field of that tab and is not stored.
+Replays need no key. The provider is the `llm`
 module (`src/modules/llm`): a provider with one method, `stream({ model, system?, prompt }) -> AsyncIterable<string>`
 of text deltas, over the Anthropic API (`provider.ts`, default model `claude-sonnet-5-5`), and `npm run record`, which
 turns a live stream into a replay file:
@@ -235,6 +241,13 @@ output directory (default `playground/streams`). Scenarios and prompts are in `s
 `q4-revenue-weekly` needs `q4-revenue` recorded first. The system prompt is generated by `@openuidev/lang-core` from
 `spec/openui-library.json` (`npm run gen-spec` rebuilds that file from `@openuidev/react-ui` in a temporary folder). A
 missing key or a failed request prints an error and exits with code 1 without writing a file.
+
+## npm package
+
+`npm run build:lib` builds `dist-lib/` (Core and the contracts; the Rive host is not part of the package). The Vite
+project in `examples/vite-q4` imports `createCore` from `openui-rive`, replays the recorded Q4 stream and draws the scene
+on a Canvas 2D; `scripts/pack-check` packs the tarball, checks its contents, installs it there and builds the example.
+Publishing to npm is done by a person.
 
 ## License
 

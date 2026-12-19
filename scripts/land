@@ -67,7 +67,7 @@ def main(argv):
     if not head:
         die(f"ветки {branch} нет локально")
     needs_review = not branch.startswith(("lead/", "human/"))
-    sha = meta.get("review_sha") or ""
+    sha = str(meta.get("review_sha") or "")
     if needs_review and not (meta.get("review") == "approved" and len(sha) >= 7 and head.startswith(sha)):
         die(f"ревью не на этот коммит: review={meta.get('review')}, review_sha={sha[:10] or '—'}, HEAD {head[:10]}. "
             "Нужен VERDICT: approve на текущий HEAD (scripts/hydrate review).")
