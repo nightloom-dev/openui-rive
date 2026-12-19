@@ -93,3 +93,81 @@ describe('Select: якорный overlay', () => {
     for (const n of menu(s)) expect(n.clip).toBeUndefined();
   });
 });
+
+describe('Select: одно открытое меню', () => {
+  const two = `root = Stack([Select("a", [${ITEMS}], "A"), Select("b", [${ITEMS}], "B"), Input("n", "name")], "column")`;
+  const sels = (s: Scene) => s.nodes.filter((n) => n.primitive === 'Select');
+  const clickSel = (t: ReturnType<typeof run>, i: number) => t.c.dispatch({ type: 'click', key: sels(t.scene())[i]!.key });
+  it('открытие второго Select закрывает меню первого; клик по пункту выбирает значение второго', () => {
+    const t = run(two, 400);
+    clickSel(t, 0);
+    expect(sels(t.scene())[0]!.props.open).toBe(true);
+    clickSel(t, 1);
+    const s = t.scene();
+    expect(sels(s).map((n) => n.props.open)).toEqual([false, true]);
+    expect(menu(s)).toHaveLength(3);
+    t.c.dispatch({ type: 'click', key: menu(s)[1]!.key });
+    expect(sels(t.scene()).map((n) => n.props.label)).toEqual(['A', 'Beta']);
+    expect(menu(t.scene())).toEqual([]);
+  });
+  it('клик по другому узлу и фокус другого поля закрывают меню; пункт своего меню — нет до выбора', () => {
+    const t = run(two, 400);
+    clickSel(t, 0);
+    t.c.dispatch({ type: 'focus', key: sels(t.scene())[0]!.key });
+    expect(sels(t.scene())[0]!.props.open).toBe(true);
+    t.c.dispatch({ type: 'focus', key: t.scene().nodes.find((n) => n.primitive === 'Input')!.key });
+    expect(sels(t.scene())[0]!.props.open).toBe(false);
+    clickSel(t, 0);
+    t.c.dispatch({ type: 'click', key: t.scene().nodes.find((n) => n.primitive === 'Input')!.key });
+    expect(menu(t.scene())).toEqual([]);
+  });
+  it('focus на пункт своего меню (pointerdown хоста) не закрывает его; click выбирает', () => {
+    const t = run(two, 400);
+    clickSel(t, 0);
+    const item = menu(t.scene())[0]!;
+    t.c.dispatch({ type: 'focus', key: item.key });
+    expect(sels(t.scene())[0]!.props.open).toBe(true);
+    t.c.dispatch({ type: 'click', key: menu(t.scene())[0]!.key });
+    expect(sels(t.scene())[0]!.props.label).toBe(item.label);
+  });
+});
+
+describe('Select в @Each: открытие одной копии', () => {
+  it('открывается только нажатая копия', () => {
+    const c = createCore();
+    c.reset(`rows = ["x", "y"]\nroot = Stack(@Each(rows, "r", Select("s", [${ITEMS}], "Pick")), "column")`);
+    expect(c.errors()).toEqual([]);
+    const sels = () => c.layout(400).nodes.filter((n) => n.primitive === 'Select');
+    expect(sels()).toHaveLength(2);
+    c.dispatch({ type: 'click', key: sels()[1]!.key });
+    expect(sels().map((n) => n.props.open)).toEqual([false, true]);
+    expect(menu(c.layout(400))).toHaveLength(3);
+    c.dispatch({ type: 'click', key: sels()[0]!.key });
+    expect(sels().map((n) => n.props.open)).toEqual([true, false]);
+  });
+});
+
+describe('ctx.local копий: путь экземпляра родителя', () => {
+  const nexts = (c: ReturnType<typeof createCore>) => c.layout(400).nodes.filter((n) => n.label === '›');
+  const caps = (c: ReturnType<typeof createCore>) => c.layout(400).nodes.filter((n) => /^\d+ \/ \d+$/.test(String(n.props.text))).map((n) => `${n.key}=${n.props.text}`);
+  it('Carousel в Carousel в @Each: клик во внешней первой копии не трогает внутреннюю второй', () => {
+    const c = createCore();
+    c.reset('root = Stack(@Each(["x", "y"], "r", Card([Carousel([[Carousel([[TextContent("a")], [TextContent("b")]])], [TextContent("end")]])])))');
+    expect(c.errors()).toEqual([]);
+    c.dispatch({ type: 'click', key: nexts(c)[2]!.key }); // внутренняя второй копии: 2 / 2
+    const inner2 = caps(c).filter((x) => x.startsWith('root.2/bar/caption#2'));
+    expect(inner2).toEqual(['root.2/bar/caption#2=2 / 2']);
+    c.dispatch({ type: 'click', key: nexts(c)[1]!.key }); // внешняя первой копии
+    expect(caps(c).map((x) => x.split('=')[1]).sort()).toEqual(['1 / 2', '2 / 2', '2 / 2']); // внешняя 1: 2/2, внешняя 2: 1/2, внутренняя 2: 2/2
+  });
+  it('патч неизменённой части: состояние Carousel в b сохраняется', () => {
+    const c = createCore();
+    c.reset('root = Stack([a, b])\na = Stack([s])\nb = Stack([s])\ns = Carousel([[TextContent("1")], [TextContent("2")], [TextContent("3")]])\n');
+    expect(nexts(c)).toHaveLength(2);
+    c.dispatch({ type: 'click', key: nexts(c)[1]!.key });
+    c.dispatch({ type: 'click', key: nexts(c)[1]!.key });
+    expect(caps(c).map((x) => x.split('=')[1])).toEqual(['1 / 3', '3 / 3']);
+    c.applyPatch('a = Stack([TextContent("no")])\n', true);
+    expect(caps(c).map((x) => x.split('=')[1])).toEqual(['3 / 3']);
+  });
+});

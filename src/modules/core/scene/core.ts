@@ -30,6 +30,9 @@ export const createCore: CreateCore = (opts = {}) => {
   const changeCbs = new Set<() => void>();
   const hostCbs = new Set<(a: { action: string; args: unknown[]; event: ActionEvent }) => void>();
   const locals = new Map<string, unknown>();
+  // ponytail: копии одного componentId под одним родителем нумеруются по порядку (как React без key): вставка/фильтр в @Each и тернарник на более раннюю ссылку сдвигают состояние; апгрейд — стабильный ключ копии
+  const localSeen = new Map<string, number>(); // за кадр: сколько раз componentId встретился под этим экземпляром родителя
+  let scope = ''; // рисуемый экземпляр: путь componentId от корня, у второй и далее копии под тем же родителем — #n
   // ключ поля (форма + name) по componentId и владелец ключа: в стриме name дописывается или приходит ссылкой, `$binding` — аргументом позже ввода (0et.20)
   const fieldKeys = new Map<string, { form?: string; name: string; bind?: string }>();
   const saved = new Map<string, { key: string; prior: unknown }>(); // componentId → привязка, куда перенос записал введённое, и что там было
@@ -85,6 +88,16 @@ export const createCore: CreateCore = (opts = {}) => {
     sticky = new Set();
   };
 
+  // одно открытое меню Select: действие над любым узлом, кроме открытого Select и его пунктов, закрывает его (его же click-обработчиком); пункты идут в nodes сразу за своим Select
+  const closeMenus = (target: string) => {
+    const nodes = cache?.scene.nodes ?? [];
+    nodes.forEach((n, i) => {
+      if (n.primitive !== 'Select' || !n.props.open || n.key === target) return;
+      for (let j = i + 1; nodes[j]?.primitive === 'MenuItem'; j++) if (nodes[j]!.key === target) return;
+      cache?.handlers.get(n.key)?.click?.();
+    });
+  };
+
   const makeCtx = (view: RendererView, streaming: boolean, formName?: string, plan?: GhostPlan, submit?: () => void): Ctx => {
     const ctx: Ctx = {
       report: (e) => { if (e.code !== 'max-depth' || !frameErrors.some((x) => x.code === e.code)) frameErrors.push(e); }, // глубина — одна запись на видимое дерево кадра
@@ -92,7 +105,12 @@ export const createCore: CreateCore = (opts = {}) => {
       ghosts,
       formName,
       submit,
-      children: (el, prop) => childrenOf(plan, el, prop, (c) => renderElement(c, ctx, components)),
+      children: (el, prop) => childrenOf(plan, el, prop, (c) => {
+        const up = scope, p = `${up}/${c.componentId}`, n = (localSeen.get(p) ?? 0) + 1;
+        localSeen.set(p, n);
+        scope = n === 1 ? p : `${p}#${n}`;
+        try { return renderElement(c, ctx, components); } finally { scope = up; }
+      }),
       action: (el, prop, label) => {
         const plan = el.props[prop];
         if (plan === undefined) return undefined;
@@ -137,7 +155,7 @@ export const createCore: CreateCore = (opts = {}) => {
         return { get value() { return f.value; }, set: (v) => { const k = id && fieldKeys.get(id); if (k) wrote.set(id, k.bind ?? `${k.form}\0${k.name}`); f.setValue(v); } };
       },
       local: <T,>(el: El, name: string, initial: T) => {
-        const key = `${el.componentId}:${name}`;
+        const key = `${el.componentId}:${name}@${scope}`;
         return [(locals.has(key) ? locals.get(key) : initial) as T, (v: T) => { locals.set(key, v); changed(); }];
       },
       within: (name, go) => makeCtx(view, streaming, name, plan, go),
@@ -150,6 +168,8 @@ export const createCore: CreateCore = (opts = {}) => {
     if (cache && !dirty && cache.width === w && cache.kit === kit) return cache.scene;
     drawing = true;
     frameErrors = [];
+    localSeen.clear();
+    scope = '';
     try {
       const src = scan.bad ? good : text;
       const { root, view } = rt.draw(src, !ended);
@@ -266,9 +286,10 @@ export const createCore: CreateCore = (opts = {}) => {
     dispatch: (e) => {
       busy++;
       try {
-        if (e.type === 'focus') { if (cache?.scene.nodes.some((n) => n.key === e.key)) focused = e.key; }
+        if (e.type === 'focus') { if (cache?.scene.nodes.some((n) => n.key === e.key)) { focused = e.key; closeMenus(e.key); } }
         else if (e.type === 'blur') focused = focused === e.key ? null : focused;
         else {
+          if (e.type !== 'submit') closeMenus(e.key);
           const h = cache?.handlers.get(e.key);
           if (e.type === 'click') h?.click?.();
           else if (e.type === 'input') h?.input?.(e.value, e.caret);
