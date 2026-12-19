@@ -143,6 +143,8 @@ export const defs = {
   DataBindContext: { type: 447, props: { ...dataBind, converterId: [660, 'uint'] },
     refs: { converterId: CONVERTERS } },
   BindablePropertyBoolean: { type: 472, props: { propertyValue: [634, 'bool'] } },
+  // propertyValue is a double (bindable_property_number_base.hpp: typeKey 473, propertyValue 636).
+  BindablePropertyNumber: { type: 473, props: { propertyValue: [636, 'double'] } },
   BindablePropertyString: { type: 471, props: { propertyValue: [635, 'string'] } },
   BindablePropertyEnum: { type: 474, props: { propertyValue: [637, 'uint'] } },
   BindablePropertyTrigger: { type: 503, props: { propertyValue: [686, 'uint'] } },

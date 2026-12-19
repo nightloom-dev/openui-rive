@@ -57,3 +57,13 @@ Rive editor, and the four shipped kits, each with all 21 primitives: `editorial`
 - Not done (SPEC §6.4 extras): pixel and mono fonts (another font needs an ADR), the Arcade scanlines, the Blueprint
   grid, the HUD's angular Surface and sharp Segment shapes; every kit carries its own copy of the font (about 540 KB
   each).
+
+## Demo components
+
+`kits/components/`: `Rating.riv` and `Gauge.riv`, each with a sidecar `<Name>.openui.json` (name, description, props
+with `bindable`, events) for the LLM prompt. They are not kits: one artboard each, no tokens, the same embedded font.
+`kitgen/components.ts` writes them (`npm run kitgen`; `Rating` and `Gauge` export the artboard size and the centers of
+the press targets). A press runs a listener that writes a number into the view model (`rating` 1..5, `value`
+0/25/50/75/100); the look follows the view model through range converters. `tests/kits/components.test.ts` loads them
+in the real runtime in Node (`tests/kits/rive-node.ts`, no renderer), presses the targets and reads the value back;
+it also compares the committed files with the generator output byte for byte.

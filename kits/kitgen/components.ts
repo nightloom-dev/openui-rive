@@ -1,0 +1,168 @@
+// Demo components for the host's custom component path: one artboard each, self-contained (no kit tokens).
+// A press on a part writes a number into the view model through a listener (BindablePropertyNumber with a
+// to-source bind + ListenerViewModelChange), the look follows the view model through range converters.
+import { path, RivFile, defs } from './riv.ts';
+
+const TO_SOURCE = 1;
+const OPACITY = defs.LayoutComponent.props.opacity[0];
+const FRAC = defs.LayoutComponent.props.fractionalWidth[0];
+const TEXT = defs.TextValueRun.props.text[0];
+const NUMBER = defs.BindablePropertyNumber.props.propertyValue[0];
+const PAPER = 0xff1c1e24;
+const INK = 0xfff2f3f5;
+const MUTED = 0xff8b90a0;
+const GOLD = 0xfff5b301;
+const BLUE = 0xff4c8dff;
+const FILL = { layoutWidthScaleType: 1, layoutHeightScaleType: 1 };
+const pad = (n: number) => Object.fromEntries(['Left', 'Right', 'Top', 'Bottom'].flatMap((s) => [[`padding${s}`, n],
+  [`padding${s}UnitsValue`, 1]]));
+const gap = (n: number) => ({ gapHorizontal: n, gapHorizontalUnitsValue: 1 });
+
+/** Artboard coordinates (x, y) of the center of each press target, in the order of the values they write. */
+export const RATING = { width: 240, height: 48, values: [1, 2, 3, 4, 5],
+  centers: [1, 2, 3, 4, 5].map((i) => [83 + 33 * (i - 1), 24] as const) };
+export const GAUGE = { width: 200, height: 120, values: [0, 25, 50, 75, 100],
+  centers: [0, 1, 2, 3, 4].map((i) => [28 + 36 * i, 80] as const) };
+
+type Sidecar = { name: string; description: string; props: Record<string, { bindable?: true; description: string }>;
+  events?: string[] };
+export type Component = { riv: Uint8Array; sidecar: Sidecar };
+
+/** Shared by both: a file with the font, one view model `name` with the given props and its default instance. */
+function begin(font: Uint8Array, name: string, props: [string, 'number' | 'string', number | string][]) {
+  const f = new RivFile();
+  f.add('Backboard');
+  const fontId = f.add('FontAsset', { name: 'NotoSans', assetId: 0 });
+  f.add('FileAssetContents', { bytes: font });
+  const vm = f.add('ViewModel', { name });
+  const P: Record<string, number> = {};
+  for (const [n, t] of props) {
+    P[n] = f.add(t === 'number' ? 'ViewModelPropertyNumber' : 'ViewModelPropertyString', { name: n });
+  }
+  return { f, fontId, vm, P };
+}
+
+type Ctx = ReturnType<typeof begin>;
+
+function instance({ f, vm, P }: Ctx, props: [string, 'number' | 'string', number | string][]) {
+  f.add('ViewModelInstance', { name: 'Default', viewModelId: vm });
+  for (const [n, t, v] of props) {
+    if (t === 'number') f.add('ViewModelInstanceNumber', { viewModelPropertyId: P[n]!, propertyValue: v as number });
+    else f.add('ViewModelInstanceString', { viewModelPropertyId: P[n]!, propertyValue: v as string });
+  }
+}
+
+const layout = ({ f }: Ctx, name: string, parentId: number, style = {}, props = {}, bind?: () => void) => {
+  const id = f.add('LayoutComponent', { name, parentId, styleId: f.peek('slot') + 1, ...props });
+  bind?.(); // a bind belongs to the object before it, so before the style
+  f.add('LayoutComponentStyle', { parentId: id, ...style });
+  return id;
+};
+
+const fill = ({ f }: Ctx, parentId: number, colorValue: number) =>
+  f.add('SolidColor', { parentId: f.add('Fill', { parentId }), colorValue });
+
+/** A text run in `parentId`, bound to a string property (or to a number through `converterId`). */
+function text(c: Ctx, parentId: number, prop: string, color: number, value: string, align = 0, converterId?: number) {
+  const { f, fontId, vm, P } = c;
+  const box = f.add('Text', { name: prop, parentId, alignValue: align, verticalAlignValue: 2 });
+  const style = f.add('TextStylePaint', { parentId: box, fontSize: 14, lineHeight: 18, fontAssetId: fontId });
+  fill(c, style, color);
+  f.add('TextValueRun', { parentId: box, styleId: style, text: value });
+  f.add('DataBindContext', { propertyKey: TEXT, converterId, sourcePathIds: path(vm, P[prop]!) });
+}
+
+/** SM `SM`; a down on `target` writes `value` to the property `prop` (listeners go after the state machine). */
+function writes(c: Ctx, target: number, prop: string, value: number) {
+  const { f, vm, P } = c;
+  f.add('StateMachineListenerSingle', { targetId: target, listenerTypeValue: 2 });
+  f.add('BindablePropertyNumber', { propertyValue: value });
+  f.add('DataBindContext', { propertyKey: NUMBER, flags: TO_SOURCE, sourcePathIds: path(vm, P[prop]!) });
+  f.add('ListenerViewModelChange');
+}
+
+const range = ({ f }: Ctx, minInput: number, maxInput: number, minOutput: number, maxOutput: number) =>
+  f.add('DataConverterRangeMapper', { flags: 1 | 2, minInput, maxInput, minOutput, maxOutput });
+
+function rating(font: Uint8Array): Component {
+  const props: [string, 'number' | 'string', number | string][] = [['rating', 'number', 0], ['label', 'string', 'Rating']];
+  const c = begin(font, 'Rating', props);
+  const { f, vm, P } = c;
+  // Dot i is dim below rating i - 1 and bright from rating i; between, it blends.
+  const dim = RATING.values.map((i) => range(c, i - 1, i, 0.25, 1));
+  instance(c, props);
+  const ab = f.add('Artboard', { name: 'Rating', width: RATING.width, height: RATING.height, styleId: 1, viewModelId: vm });
+  f.add('LayoutComponentStyle', { parentId: ab });
+  const root = layout(c, 'root', ab, { ...FILL, ...pad(8), ...gap(5), layoutAlignmentType: 3, cornerRadiusTL: 8,
+    linkCornerRadius: true });
+  fill(c, root, PAPER);
+  text(c, layout(c, 'label', root, { layoutAlignmentType: 3 }, { width: 56, height: 32 }), 'label', INK, 'Rating');
+  const dots = RATING.values.map((i) => {
+    const dot = layout(c, `star${i}`, root, { cornerRadiusTL: 14, linkCornerRadius: true }, { width: 28, height: 28 },
+      () => f.add('DataBindContext', { propertyKey: OPACITY, converterId: dim[i - 1]!, sourcePathIds: path(vm, P.rating!) }));
+    fill(c, dot, GOLD);
+    return dot;
+  });
+  f.add('StateMachine', { name: 'SM' });
+  dots.forEach((dot, k) => writes(c, dot, 'rating', RATING.values[k]!));
+  return { riv: f.bytes(), sidecar: { name: 'Rating',
+    description: 'Row of five dots that light up to show a score from 0 to 5; pressing dot N sets the score to N.',
+    props: { rating: { bindable: true, description: 'Score from 0 to 5; pressing a dot writes it back.' },
+      label: { description: 'Caption shown to the left of the dots.' } }, events: [] } };
+}
+
+function gauge(font: Uint8Array): Component {
+  const props: [string, 'number' | 'string', number | string][] = [['value', 'number', 0], ['label', 'string', 'Gauge'],
+    ['unit', 'string', '%']];
+  const c = begin(font, 'Gauge', props);
+  const { f, vm, P } = c;
+  const done = range(c, 0, 100, 0, 1);
+  const rest = range(c, 0, 100, 1, 0);
+  const shown = f.add('DataConverterToString', { flags: 1 });
+  instance(c, props);
+  const ab = f.add('Artboard', { name: 'Gauge', width: GAUGE.width, height: GAUGE.height, styleId: 1, viewModelId: vm });
+  f.add('LayoutComponentStyle', { parentId: ab });
+  const root = layout(c, 'root', ab, { ...FILL, ...pad(12), flexDirectionValue: 0, cornerRadiusTL: 8,
+    linkCornerRadius: true });
+  fill(c, root, PAPER);
+  const head = layout(c, 'head', root, { layoutWidthScaleType: 1, ...gap(4) }, { height: 20 });
+  text(c, layout(c, 'label', head, { layoutWidthScaleType: 1 }, { fractionalWidth: 1, height: 20 }), 'label', MUTED, '');
+  text(c, layout(c, 'number', head, {}, { width: 44, height: 20 }), 'value', INK, '0', 1, shown);
+  text(c, layout(c, 'unit', head, {}, { width: 28, height: 20 }), 'unit', MUTED, '%');
+  const rail = layout(c, 'rail', root, { layoutWidthScaleType: 1, ...margin(8) }, { height: 12 });
+  for (const [name, converterId, color] of [['done', done, BLUE], ['rest', rest, 0xff343844]] as const) {
+    const part = layout(c, name, rail, { layoutWidthScaleType: 1, layoutHeightScaleType: 1, cornerRadiusTL: 6,
+      linkCornerRadius: true }, { fractionalWidth: 0 },
+    () => f.add('DataBindContext', { propertyKey: FRAC, converterId, sourcePathIds: path(vm, P.value!) }));
+    fill(c, part, color);
+  }
+  const zones = layout(c, 'zones', root, { layoutWidthScaleType: 1, ...gap(4) }, { height: 40 });
+  const hit = GAUGE.values.map((v) => {
+    const zone = layout(c, `zone${v}`, zones, { layoutWidthScaleType: 1, layoutHeightScaleType: 1, cornerRadiusTL: 6,
+      linkCornerRadius: true }, { fractionalWidth: 1 });
+    fill(c, zone, 0xff2a2d36);
+    return zone;
+  });
+  f.add('StateMachine', { name: 'SM' });
+  hit.forEach((zone, k) => writes(c, zone, 'value', GAUGE.values[k]!));
+  return { riv: f.bytes(), sidecar: { name: 'Gauge',
+    description: 'Horizontal gauge with a caption, the value as text and a unit; pressing one of five zones sets 0, 25, 50, 75 or 100.',
+    props: { value: { bindable: true, description: 'Reading from 0 to 100; pressing a zone writes it back.' },
+      label: { description: 'Caption above the bar.' }, unit: { description: 'Unit printed after the value, for example %.' } },
+    events: [] } };
+}
+
+function margin(n: number) {
+  return { marginTop: n, marginTopUnitsValue: 1, marginBottom: n, marginBottomUnitsValue: 1 };
+}
+
+/** Path (relative to kits/components/) → bytes: `<Name>.riv` and `<Name>.openui.json`. */
+export function componentFiles(font: Uint8Array, dir: URL): Map<string, Uint8Array> {
+  const files = new Map<string, Uint8Array>();
+  for (const { riv, sidecar } of [rating(font), gauge(font)]) {
+    files.set(new URL(`${sidecar.name}.riv`, dir).pathname, riv);
+    files.set(new URL(`${sidecar.name}.openui.json`, dir).pathname,
+      new TextEncoder().encode(`${JSON.stringify(sidecar, null, 2)}\n`));
+  }
+  return files;
+}
