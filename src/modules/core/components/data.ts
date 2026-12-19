@@ -7,7 +7,10 @@ export const Tabs: ComponentFn = (el, ctx) => {
   // ключа нет среди вкладок (ещё не в стриме) — активна первая
   const keys = keysOf(items);
   const [stored, set] = ctx.local(el, 'active', '');
-  const at = Math.max(0, keys.indexOf(stored));
+  // пока идёт стрим и не кликали, активна первая показанная: lang-core выбрасывает вкладку с неразрешённым содержимым, и позже она не должна перехватывать выбор (AC-4); после end() — первая (SPEC)
+  const [first, setFirst] = ctx.local(el, 'first', '');
+  if (ctx.streaming && !first && keys[0]) setFirst(keys[0]);
+  const at = Math.max(0, keys.indexOf(stored || (ctx.streaming ? first : '')));
   const active = items[at];
   const tabs = items.map((it, i): VNode => {
     const label = str(it.props.trigger);

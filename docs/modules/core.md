@@ -27,6 +27,7 @@
   `components/render.ts`; копии в `data.ts` убирает egl.10.
 
 - Узкая ширина (0et.19): ярлыки `Tabs` и ряд `Buttons` переносятся (`wrap`, `align: start` — обход 0et.23: при `stretch` Yoga перемеряет текст на float32-ширине и удваивает высоту); `Image` в ряду сжимается (`shrink: 1`). Ряд `Stack` без `wrap` на узкой ширине переполняется — сжатие ниже min-content в Yoga рвёт слова, модель должна ставить `wrap`.
+- Tabs в стриме (egl.33): пока нет клика, активна первая показанная (`first` в `ctx.local`; lang-core выбрасывает вкладку с неразрешённым содержимым), после end() — первая, как в batch.
 - Поля в ряду (0et.34): `fieldBox` в `forms.ts`, `minW: 8`; в колонке = stretch.
 - Ряд с `wrap` (0et.52, 0et.67): дети делят ряд (`w: 24`, `grow: 1`, `maxW: 100%`), кроме короткого списка `NATURAL` в `components/layout.ts` (текст, Tag, Button(s), TagBlock, Select, Image, Callout, CodeBlock, Stack-ряд без wrap) и узлов со своей `w`; новый компонент по умолчанию растёт.
 - Внутренний контракт — `src/modules/core/types.ts`: `VNode`, `VStyle`, `Len`, `Handlers`, `El`, `Ctx`,
