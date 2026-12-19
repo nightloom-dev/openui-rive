@@ -44,7 +44,7 @@ describe('предел глубины (a)', () => {
       c.end();
       expectCut(c);
       hello();
-    });
+    }, 60_000); // одиночно ~0,5 с; под нагрузкой verify таймаут 5 с не хватало
   }
 });
 
@@ -108,9 +108,10 @@ describe('стрим (д)', () => {
     expect(r.final).toEqual(r.ref);
     expectCut(r.core);
   }, 120_000);
-  it('Stack x1999, чанки по 7 с раскладкой на каждом: finishPlan обходит полное дерево, ничего не бросает', () => {
+  // дымовой: исправление 0et.15 сторожит детерминированный тест finishPlan ниже; раскладка на каждом 50-м чанке (было на каждом, ~18,6 с)
+  it('Stack x1999, чанки по 7, раскладка на каждом 50-м: ничего не бросает', () => {
     const p = stack(1999), c = createCore();
-    for (const ch of cut(p, 7)) { c.push(ch); expect(() => c.layout(800)).not.toThrow(); }
+    cut(p, 7).forEach((ch, i) => { c.push(ch); if (i % 50 === 0) expect(() => c.layout(800)).not.toThrow(); });
     c.end();
     expect(() => c.layout(800)).not.toThrow();
   }, 120_000);
