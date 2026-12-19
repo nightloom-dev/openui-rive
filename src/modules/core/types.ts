@@ -31,6 +31,8 @@ export interface Handlers {
   /** Узел `Custom`: State Machine изменила свойство VM / сработал Rive Event (ADR-0013). */
   vmChange?(prop: string, value: unknown): void;
   vmEvent?(event: string, payload?: Record<string, unknown>): void;
+  /** HostEvent `blur`: поле «тронуто». */
+  blur?(): void;
 }
 
 export interface VNode {
@@ -50,6 +52,8 @@ export interface VNode {
   clip?: boolean;
   /** Обработчики событий; работают только у узла с `primitive` (ключ события — ключ узла сцены). */
   on?: Handlers;
+  /** Ошибка rules поля (только у «тронутого»): FormControl рисует её строкой под полем; в сцену не попадает. */
+  error?: string;
   children?: VNode[];
   /**
    * Отрезок между точками в долях content-box родителя (rect минус padding, 0..1), вне потока: раскладка считает rect (длина × `style.h`)
@@ -105,6 +109,8 @@ export interface Ctx {
   readonly submit?: () => void;
   /** Ошибка рендера текущего кадра (исключение компонента, превышение глубины); Core покажет её в `errors()` после end(). */
   report?(e: CoreError): void;
+  /** rules поля (правила lang-core): `error` — текст, пока поле «тронуто» (ctx.local, не $state); `touch` — тронуть. Невалидное поле формы блокирует отправку. */
+  check?(el: El, value: unknown): { error?: string; touch(): void };
   /** Контекст для потомков формы. */
   within(formName: string, submit?: () => void): Ctx;
 }

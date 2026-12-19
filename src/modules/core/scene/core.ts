@@ -1,5 +1,5 @@
 // Склейка: текст -> runtime -> components -> layout -> Scene; dispatch, фокус, ошибки после end().
-import { isReactiveAssign, mergeStatements, resolveStateField, split, tokenize, type ActionEvent } from '@openuidev/lang-core';
+import { isReactiveAssign, mergeStatements, parseStructuredRules, resolveStateField, split, tokenize, validate, type ActionEvent } from '@openuidev/lang-core';
 import type { RendererView } from '@openuidev/lang-core/runtime';
 import spec from '../../../../spec/openui-library.json';
 import type { Core, CoreError, CreateCore, CustomComponentSpec, Kit, Scene } from '../../../contracts/index.js';
@@ -110,7 +110,7 @@ export const createCore: CreateCore = (opts = {}) => {
   };
 
   let tail: string | undefined; // statement, который дописывается в этом кадре (Ctx.tail)
-  const makeCtx = (view: RendererView, streaming: boolean, formName?: string, plan?: GhostPlan, submit?: () => void): Ctx => {
+  const makeCtx = (view: RendererView, streaming: boolean, formName?: string, plan?: GhostPlan, submit?: () => void, bad?: { error?: string; touch(): void }[]): Ctx => {
     const ctx: Ctx = {
       report: (e) => { if (e.code !== 'max-depth' || !frameErrors.some((x) => x.code === e.code)) frameErrors.push(e); }, // глубина — одна запись на видимое дерево кадра
       streaming,
@@ -128,6 +128,11 @@ export const createCore: CreateCore = (opts = {}) => {
         const plan = el.props[prop];
         if (plan === undefined) return undefined;
         return () => {
+          // как Button в react-ui: форму проверяют только primary-кнопка и действие, отправляющее форму (ToAssistant, своё действие, мутация, пусто); @Reset/@Set/@OpenUrl идут всегда
+          const steps = (plan as { steps?: { type: string; refType?: string; targets?: string[] }[] } | null)?.steps ?? []; // action null: модели так пишут кнопку без действия
+          if (bad?.length && el.typeName === 'Button' && (el.props.variant ?? 'primary') === 'primary'
+            && (!steps.length || steps.some((x) => x.type === 'continue_conversation' || x.type === 'custom_action' || (x.type === 'run' && x.refType === 'mutation')))) return bad.forEach((b) => b.touch());
+          for (const x of steps) if (x.type === 'reset') for (const t of x.targets ?? []) locals.delete(`touched\0${t}`); // сброшенное поле снова «не тронуто»
           // промис не ждём; отказ сохраняем как ошибку программы, хост не роняем
           (async () => view.triggerAction(label, formName, plan as never))().catch((e: unknown) => {
             actionErrors.push({ code: 'runtime-error', message: e instanceof Error ? e.message : String(e) });
@@ -171,7 +176,17 @@ export const createCore: CreateCore = (opts = {}) => {
         const key = `${el.componentId}:${name}@${scope}`;
         return [(locals.has(key) ? locals.get(key) : initial) as T, (v: T) => { locals.set(key, v); changed(); }];
       },
-      within: (name, go) => makeCtx(view, streaming, name, plan, go),
+      check: (el, value) => {
+        const rules = parseStructuredRules(el.props.rules);
+        const err = rules.length ? validate(value, rules) : undefined;
+        // «тронуто» — по ключу поля (привязка или форма + name), как значение в ctx.field: вставка поля патчем не сдвигает его
+        const v = el.props.value, k = `touched\0${isReactiveAssign(v) ? (v as { target: string }).target : `${formName}\0${el.props.name}`}`;
+        const touched = locals.get(k) === true;
+        const touch = () => { if (!touched) { locals.set(k, true); changed(); } };
+        if (err) bad?.push({ error: err, touch });
+        return { error: touched ? err : undefined, touch };
+      },
+      within: (name, go) => makeCtx(view, streaming, name, plan, go, []),
     };
     return ctx;
   };
@@ -302,7 +317,7 @@ export const createCore: CreateCore = (opts = {}) => {
       try {
         if (e.type === 'dismiss') closeMenus('');
         else if (e.type === 'focus') { if (cache?.scene.nodes.some((n) => n.key === e.key)) { focused = e.key; closeMenus(e.key); } }
-        else if (e.type === 'blur') focused = focused === e.key ? null : focused;
+        else if (e.type === 'blur') { focused = focused === e.key ? null : focused; cache?.handlers.get(e.key)?.blur?.(); }
         else {
           if (e.type !== 'submit') closeMenus(e.key);
           const h = cache?.handlers.get(e.key);

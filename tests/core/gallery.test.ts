@@ -107,7 +107,12 @@ describe('галерея: 82 компонента', () => {
     c.onHostAction(host);
     c.reset(gallery);
     c.dispatch({ type: 'click', key: tabKey(c.layout(1280), 'tForms')! });
-    c.dispatch({ type: 'click', key: c.layout(1280).nodes.find((n) => n.label === 'Create account')!.key });
+    const send = () => c.dispatch({ type: 'click', key: c.layout(1280).nodes.find((n) => n.label === 'Create account')!.key });
+    send(); // required-поля пусты: отправка блокируется (forms-validation.test.ts)
+    for (const [label, value] of [['Ada Lovelace', 'Ada'], ['ada@example.com', 'ada@x.io']] as [string, string][]) {
+      c.dispatch({ type: 'input', key: c.layout(1280).nodes.find((n) => n.label === label)!.key, value, caret: value.length });
+    }
+    send();
     await vi.waitFor(() => expect(host).toHaveBeenCalled());
     expect(host.mock.calls[0]![0]).toMatchObject({ action: 'ToAssistant' });
   });
