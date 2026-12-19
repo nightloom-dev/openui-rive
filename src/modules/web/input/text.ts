@@ -1,6 +1,7 @@
 // Hidden DOM <input> for text entry (SPEC §3.2 item 5, §6.2): the browser edits (typing, paste, arrows, IME, mobile
 // keyboard), every change goes to Core as `HostEvent.input` {value, caret}, Enter as `HostEvent.submit`, and Rive draws
-// `text` and `caret` from the VM. One element for the host's lifetime, rebound to whichever Input has focus: redraws never recreate it.
+// `text` and `caret` from the VM. One element for the host's lifetime, rebound to whichever Input has focus: redraws
+// never recreate it.
 import type { HostEvent, Rect, SceneNode } from '../../../contracts';
 
 export interface TextField {
@@ -53,10 +54,11 @@ export function createTextField(doc: Document, dispatch: (e: HostEvent) => void,
     i.addEventListener('compositionend', () => { composing = false; });
     i.addEventListener('keydown', (e) => {
       if (key === null) return;
-      // Enter sends the form: Core finds it from the Input's key and does nothing outside a form. Not Shift+Enter and
-      // not the Enter that commits an IME composition (keyCode 229: Safari sends it after `compositionend`).
+      // Enter sends the form: Core finds it from the Input's key and does nothing outside a form. Not Shift+Enter, not
+      // the Enter that commits an IME composition (keyCode 229: Safari sends it after `compositionend`), and once per
+      // press: a held key would send the form on every auto-repeat.
       if (e.key === 'Enter') {
-        if (!e.shiftKey && !e.isComposing && !composing && e.keyCode !== 229) dispatch({ type: 'submit', key });
+        if (!e.shiftKey && !e.repeat && !e.isComposing && !composing && e.keyCode !== 229) dispatch({ type: 'submit', key });
         return;
       }
       // Tab goes on from the Input's place in the DOM mirror: focus moves to the node's element there (same `data-key`,
