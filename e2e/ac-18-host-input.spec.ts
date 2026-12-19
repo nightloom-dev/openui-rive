@@ -65,6 +65,9 @@ test('focus put on the mirror element of the bound Input comes back to the text 
     const mirror = mk('k'), other = mk('o');
     document.body.append(box);
     const events: unknown[] = [];
+    let removed = 0; // focusin listeners taken off the scope
+    const remove = box.removeEventListener.bind(box);
+    box.removeEventListener = (type: string, ...rest: [EventListenerOrEventListenerObject]) => { if (type === 'focusin') removed++; remove(type, ...rest); };
     const f = createTextField(document, (e: unknown) => events.push(e), () => 'k', box);
     f.sync({ key: 'k', primitive: 'Input', role: 'input', rect: { x: 0, y: 0, w: 50, h: 20 }, z: 0, props: { text: '' } }, null);
     const el = document.querySelector<HTMLInputElement>('[data-testid="host-text-input"]')!;
@@ -78,10 +81,25 @@ test('focus put on the mirror element of the bound Input comes back to the text 
     other.focus(); // another node: the field reports the blur and stays away
     const away = at();
     f.destroy();
-    mirror.focus(); // nothing is left listening
-    return { back, pass, quiet, away, gone: at(), events };
+    return { back, pass, quiet, away, removed, events };
   }, TEXT);
-  expect(out).toEqual({ back: 'field', pass: 'mirror', quiet: [], away: 'other', gone: 'mirror', events: [{ type: 'blur', key: 'k' }] });
+  expect(out).toEqual({ back: 'field', pass: 'mirror', quiet: [], away: 'other', removed: 1, events: [{ type: 'blur', key: 'k' }] });
+});
+
+test('two text fields bound to the same key in one scope (two hosts, no mirror scope) do not take focus from each other', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto('/');
+  const at = await page.evaluate(async (url) => {
+    const { createTextField } = await import(/* @vite-ignore */ url);
+    const node = { key: 'k', primitive: 'Input', role: 'input', rect: { x: 0, y: 0, w: 50, h: 20 }, z: 0, props: { text: '' } };
+    createTextField(document, () => {}, () => 'k').sync(node, null);
+    createTextField(document, () => {}, () => 'k').sync(node, null);
+    const fields = [...document.querySelectorAll('[data-testid="host-text-input"]')];
+    return [fields.length, fields.indexOf(document.activeElement!)];
+  }, TEXT);
+  expect(at).toEqual([2, 1]); // the second field keeps the focus it took
+  expect(errors).toEqual([]);
 });
 
 test('Enter in the text field sends submit with its key; Shift+Enter, a held Enter and the Enter of an IME composition do not', async ({ page }) => {

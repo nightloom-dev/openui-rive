@@ -25,10 +25,12 @@ export function createTextField(doc: Document, dispatch: (e: HostEvent) => void,
 
   // The node's mirror element took focus while the field is bound (assistive tech, a script). For Core it is the same
   // node, so no event follows and nothing would bring the field back: typing and Enter would go nowhere. Take focus
-  // back, except on the Tab pass below.
+  // back, except on the Tab pass below. An <input> is never a mirror element (mirror/aria.ts): it is this field or
+  // another host's with the same key, and two fields taking focus from each other would never stop.
   const back = (e: Event) => {
-    if (passing || key === null || e.target === el) return;
-    if ((e.target as HTMLElement).dataset?.key === key) el!.focus({ preventScroll: true });
+    const t = e.target as HTMLElement;
+    if (passing || key === null || t.tagName === 'INPUT') return;
+    if (t.dataset?.key === key) el!.focus({ preventScroll: true });
   };
 
   // `input` and `selectionchange` both land here; one event per real change of value or caret.

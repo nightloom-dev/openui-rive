@@ -111,8 +111,6 @@ test('AC-17: focus leaving the field for the page blurs the Input in Core and hi
   await expect(input).toBeVisible();
 });
 
-// Needs the Input artboard (K2, Editorial on main): the sandbox kit until then draws Input nodes with the Button
-// artboard, whose VM has no `text` or `caret`.
 test('AC-17: focus put on the Input\'s own mirror element (assistive tech, a script) comes back to the field; typing goes on', async ({ page }) => {
   const { key, rect } = await field(page);
   await page.mouse.click(...center(rect));
@@ -131,6 +129,8 @@ test('AC-17: focus put on the Input\'s own mirror element (assistive tech, a scr
   expect(await page.evaluate(() => window.sandbox.then((s) => s.core()!.focusedKey()))).toBe(key);
 });
 
+// Needs the Input artboard (K2, Editorial on main): the sandbox kit until then draws Input nodes with the Button
+// artboard, whose VM has no `text` or `caret`.
 test.fixme('AC-17: the Input artboard draws the VM text and caret the DOM has', async ({ page }) => {
   const { rect } = await field(page);
   await page.mouse.click(...center(rect));
