@@ -21,6 +21,8 @@ const nest = (n: number, open: (i: number) => string, close: (i: number) => stri
 const plain = (n: number) => nest(n, () => 'Stack([TextContent("t"),', () => '])');
 const stk = (n: number, dir: (i: number) => string) => 'root = ' + nest(n, () => 'Stack([TextContent("t"),', (i) => `], "${dir(i)}")`);
 const alt = (n: number, flat = false) => stk(n, (i) => (flat || i % 2 === 0 ? 'column' : 'row'));
+// хребет из n обычных колонок: у каждой сосед-текст и k поддеревьев-чередований высотой h (ниже MAX_H — без растяжки до порога TALL); flat — те же узлы без чередования
+const spine = (n: number, k: number, h: number, flat = false) => 'root = ' + nest(n, () => `Stack([TextContent("t"), ${Array.from({ length: k }, () => nest(h - 1, () => 'Stack([TextContent("t"),', (i) => `], "${flat || i % 2 === 0 ? 'column' : 'row'}")`)).join(', ')}, `, () => '])');
 const lay = (p: string, w = 800, kit?: Kit) => { const c = createCore(); if (kit) c.setKit(kit); c.reset(p); const s = c.layout(w); return { c, s }; };
 const sig = (s: Scene) => s.nodes.map((n) => `${n.key}:${n.primitive}`);
 const deepErr = (c: ReturnType<typeof createCore>) => c.errors().filter((e) => e.code === 'max-depth');
@@ -50,6 +52,7 @@ describe.runIf(stretches)('воспроизведения: бюджет по в�
     ['чередование d=36', alt(36), 3000],
     ['чередование d=150', alt(150), 3000],
     ['чередование d=198', alt(198), 3000],
+    ['хребет 150 колонок × 1 поддерево высотой 11', spine(150, 1, 11), 3000], // без правила ~3 с на тихой машине, 12 с на базе; 185×3 (шум Yoga 2–20 с) — только тест ключей ниже, он же страхует от зависания
   ];
   for (const [name, p, limit] of cases) it(name, () => {
     const t = performance.now();
@@ -88,6 +91,55 @@ describe.runIf(stretches)('критерий: кто растягивается',
   it('глубже 200 — Fallback и сообщение про него', () => {
     const r = layoutScene(chain(205, undefined), 800, stub);
     expect(r.deep).toBe('nesting too deep: subtree replaced with Fallback');
+  });
+});
+
+describe.runIf(stretches)('длинный путь (> 40 уровней): порог растяжки 3', () => {
+  // m обычных колонок, под ними ряд с кандидатом: длина пути через кандидата = m + 1 + его высота
+  const tallAt = (m: number, cand: VNode): VNode => {
+    let v: VNode = { id: 'r', style: { dir: 'row' }, children: [cand] };
+    for (let i = m - 1; i >= 0; i--) v = { id: `p${i}`, primitive: 'Surface', children: [v] };
+    return v;
+  };
+  it('граница порога на длинном пути: высота 3 не кандидат, 4 — кандидат', () => {
+    expect(layoutScene(tallAt(37, chain(2, undefined)), 800, stub).deep).toBeUndefined();
+    expect(layoutScene(tallAt(37, chain(3, undefined)), 800, stub).deep).toBeDefined();
+  });
+  it('граница TALL: путь 40 — порог 12, 41 — порог 3', () => {
+    expect(layoutScene(tallAt(35, chain(3, undefined)), 800, stub).deep).toBeUndefined();
+    expect(layoutScene(tallAt(36, chain(3, undefined)), 800, stub).deep).toBeDefined();
+  });
+  it('неглубокий ребёнок ряда рядом с глубокой веткой не кандидат', () => {
+    const r: VNode = { id: '', style: { dir: 'row' }, children: [chain(4, undefined), chain(60, { w: 10 })] };
+    expect(layoutScene(r, 800, stub).deep).toBeUndefined();
+  });
+  it('хребет: ключи и число узлов равны хребту без чередования', () => {
+    for (const [n, k] of [[150, 1], [185, 3]] as const) {
+      const a = lay(spine(n, k, 11)), b = lay(spine(n, k, 11, true));
+      expect(sig(a.s)).toEqual(sig(b.s));
+      expect(a.s.nodes.length).toBe(b.s.nodes.length);
+      expect(a.c.errors()).toEqual([expect.objectContaining({ code: 'max-depth', message: expect.stringContaining('stretched') })]);
+    }
+  }, 60_000);
+});
+
+describe.runIf(stretches)('обёртка с детьми вне потока (модал) не растягивается', () => {
+  const t = (id: string): VNode => ({ id, primitive: 'Text', text: { style: 'body', text: 'tt' } });
+  const modal: VNode = { id: 'm', children: [{ id: 'scrim', overlay: true, children: [chain(13, undefined)] }] }; // как Modal: { id: '', [scrim overlay] }, высота 15 > 12
+  const row = (...c: VNode[]): VNode => ({ id: '', style: { dir: 'row', justify: 'center' }, children: c });
+  it('соседи в ряду с justify center не сдвигаются, растяжки нет', () => {
+    const a = layoutScene(row(t('a'), modal, t('b')), 800, stub), b = layoutScene(row(t('a'), t('b')), 800, stub);
+    expect(a.deep).toBeUndefined();
+    for (const k of ['root/a', 'root/b']) expect(a.scene.nodes.find((n) => n.key === k)!.rect).toEqual(b.scene.nodes.find((n) => n.key === k)!.rect);
+  });
+  it('обычный ребёнок + модал: высота модала не в счёт; обычный глубокий ребёнок + overlay — кандидат', () => {
+    const ov = (c: VNode): VNode => ({ id: 'scrim', overlay: true, children: [c] });
+    expect(layoutScene(row(t('a'), { id: 'm', children: [t('b'), ov(chain(13, undefined))] }), 800, stub).deep).toBeUndefined();
+    expect(layoutScene(row(t('a'), { id: 'm', children: [chain(13, undefined), ov(t('x'))] }), 800, stub).deep).toBeDefined();
+  });
+  it('absolute-ребёнок в потоке — тоже вне потока', () => {
+    const abs: VNode = { id: 'm', children: [{ ...chain(13, undefined), style: { absolute: true } }] };
+    expect(layoutScene(row(t('a'), abs, t('b')), 800, stub).deep).toBeUndefined();
   });
 });
 

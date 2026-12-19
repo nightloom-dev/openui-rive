@@ -67,17 +67,18 @@ const MAX_DEPTH = 200;
 // с align/self не stretch. Такой контейнер без своей w при высоте поддерева > MAX_H получает определённую ширину: в ряду `w 0 + grow` (делит ряд,
 // не выталкивает соседей), в колонке `w 100%`. Меняется только rect; id/owner/primitive/ключи и число узлов прежние.
 // ponytail: MAX_H=12 против 5 в реальных программах (gallery, t1, replays, фикстуры: ×2,4; на 16 Card center глубины 25 — 0,8–2 с); при срабатывании авто-ширина глубоких контейнеров не соблюдается; апгрейд — min-content вместо растяжки
-// ponytail: остаётся полином: хребет обычных колонок, у каждой поддерево высотой ≤ MAX_H (без растяжки) — глубина 150 ~3,4 с;
-// путь — на дереве высотой > 40 брать MAX_H 4 (задача openui_rive-0et.69).
-const MAX_H = 12;
-const overDepth = (v: VNode, d = 1): boolean => d > MAX_DEPTH || !!v.children?.some((c) => overDepth(c, d + 1));
-const hug = (v: VNode, p?: VNode) => !!v.children && v.style?.w === undefined && (p?.style?.dir === 'row' || (v.style?.self ?? p?.style?.align ?? 'stretch') !== 'stretch');
+// Остаток после растяжки — полином: хребет обычных колонок с поддеревьями ≤ MAX_H, цена ~ узлы × глубина × 2^высота поддерева. Выше TALL (40) уровней
+// порог падает до MAX_H_TALL — по длине пути через контейнер (глубина + высота), не по высоте всего дерева: реальные программы (по замеру макс. 10, галерея с модалом) его не видят. Хребет 150×1 — 0,5 с (было 2,6 с); 185×3 — ~2 с (Yoga на 6000 узлов в глубину 185 даже без растяжек ~2 с, потолок); время Yoga на хребте скачет в 5–10 раз между одинаковыми прогонами.
+const MAX_H = 12, TALL = 40, MAX_H_TALL = 3;
+const height = (v: VNode): number => 1 + Math.max(0, ...(v.children ?? []).map(height));
+// контейнер, у которого все дети вне потока (overlay Modal, absolute), без своих размеров не бывает shrink-to-fit по содержимому: растягивать его нельзя — grow ряда сдвинул бы соседей
+const hug = (v: VNode, p?: VNode) => !!v.children && v.style?.w === undefined && !v.children.every((c) => detached(c) || c.style?.absolute) && (p?.style?.dir === 'row' || (v.style?.self ?? p?.style?.align ?? 'stretch') !== 'stretch');
 /** Обрезка по MAX_DEPTH и растяжка глубоких shrink-to-fit контейнеров за один проход снизу вверх: [узел, высота поддерева]. */
 const fit = (v: VNode, st: { hugged: boolean }, d = 1, p?: VNode): [VNode, number] => {
   if (d > MAX_DEPTH) return [{ id: v.id, owner: v.owner, primitive: 'Fallback', props: { text: 'nesting too deep' }, text: { style: 'Fallback', text: 'nesting too deep' } }, 1];
-  const k = v.children?.map((c) => fit(c, st, d + 1, v)), h = 1 + Math.max(0, ...(k ?? []).map((x) => x[1]));
+  const k = v.children?.map((c) => fit(c, st, d + 1, v)), h = 1 + Math.max(0, ...(k ?? []).filter((_, i) => !detached(v.children![i]!)).map((x) => x[1])); // дети вне потока (overlay/line/at) высоту не дают
   let o = k ? { ...v, children: k.map((x) => x[0]) } : v;
-  if (h > MAX_H && hug(v, p)) { st.hugged = true; o = { ...o, style: p?.style?.dir === 'row' ? { ...v.style, w: 0, grow: v.style?.grow ?? 1 } : { ...v.style, w: '100%' } }; }
+  if (h > (d - 1 + h > TALL ? MAX_H_TALL : MAX_H) && hug(v, p)) { st.hugged = true; o = { ...o, style: p?.style?.dir === 'row' ? { ...v.style, w: 0, grow: v.style?.grow ?? 1 } : { ...v.style, w: '100%' } }; }
   return [o, h];
 };
 
@@ -86,7 +87,7 @@ export function layoutScene(root: VNode | null, width: number, kit: Kit): { scen
   const nodes: SceneNode[] = [];
   const handlers = new Map<string, Handlers>();
   if (!root) return { scene: { width, height: 0, nodes }, handlers };
-  const st = { hugged: false }, over = overDepth(root);
+  const st = { hugged: false }, over = height(root) > MAX_DEPTH;
   const fitted = fit(root, st)[0];
   if (over || st.hugged) root = fitted;
   const deep = over ? 'nesting too deep: subtree replaced with Fallback' : st.hugged ? 'nesting too deep: deep auto-width containers stretched' : undefined;
