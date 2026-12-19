@@ -305,6 +305,20 @@ describe('нумерация componentId, слоты и размещение', (
     } });
     expect(r.viol).toEqual([]);
   });
+  it('ссылка в слоте компонента-корня (Table, BarChart): призрак, хотя корень не в holders', () => {
+    const ghostsAt = (text: string) => { const c = createCore(); c.push(text); return c.layout(400).nodes.map((n) => n.key).filter((k) => k.endsWith('/~ghost')); };
+    expect(ghostsAt('root = Table([c1])\nc1 = Col("Name", names)\n')).toContain('names/~ghost');
+    expect(ghostsAt('root = BarChart(["a"], [s1])\ns1 = Series("x", vals)\n')).toContain('vals/~ghost');
+  });
+  // граница чанков сдвинута на k: первый чанк короче (на базе до egl.11 падало 112 из 226 вариантов)
+  for (const [n, k] of [[32, 21], [32, 5]] as const) it(`тернарник по ссылке: чанки по ${n} со сдвигом ${k}`, () => {
+    const chunks = [TERN.slice(0, k), ...cut(TERN.slice(k), n)];
+    const r = streamCheck(TERN, chunks, { elements: true, afterPush: (c) => {
+      const nodes = c.layout(400).nodes, i = nodes.findIndex((m) => hasPrefix({ nodes: [m] } as Scene, 'ca')), t = nodes.findIndex((m) => m.props.text === 't');
+      if (i >= 0 && t >= 0) expect(i, `ca @${nodes.map((m) => m.key).join()}`).toBeLessThan(t);
+    } });
+    expect(r.viol).toEqual([]);
+  });
   it('запасной выбор: Nope(...) и литерал в слоте не забирают ребёнка тернарника (кадры: ca ещё нет, ca пришёл, al пришёл)', () => {
     for (const first of ['Nope("x")', '"lit"']) {
       const c = createCore(), steps = [`$f = true\nroot = Stack([${first}, TextContent("t"), $f ? ca : cb, al])\ncb = TextContent("CB")\n`, 'ca = TextContent("CA")\n', 'al = TextContent("AL")\n'];

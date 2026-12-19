@@ -117,7 +117,7 @@ describe('Carousel', () => {
 
 describe('Modal', () => {
   const modal = (open: unknown) => el('Modal', { title: 'Dlg', open, children: [T('body')] }, 'mo');
-  it('закрыт (false, undefined) — пустой контейнер; открыт — Scrim и Surface modal, клик пишет false', () => {
+  it('закрыт (false, undefined) — пустой контейнер; открыт — Scrim и Surface modal, клик пишет локальное shut', () => {
     const { ctx, fields, locals } = fakeCtx();
     for (const open of [false, undefined]) expect(prims(renderElement(modal(open), ctx))).toEqual([]);
     const n = renderElement(modal(true), ctx);
