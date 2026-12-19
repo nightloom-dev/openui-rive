@@ -92,13 +92,38 @@ export interface Core {
   state(): Record<string, unknown>;
 }
 
+/** v0+: определение в JSON Schema библиотеки (props компонента, аргументы функции). */
+export type LibrarySchemaDef = { properties?: Record<string, unknown>; [keyword: string]: unknown };
+
+/** v0+: объявление функции или действия в `schema.functions` / `schema.actions`. */
+export interface LibraryCallSchema {
+  description?: string;
+  params: LibrarySchemaDef;
+  returns?: Record<string, unknown>;
+}
+
+/** v0+: формат `spec/openui-library.json` и `library.json` фикстур (структурно совместим с `LibraryJSONSchema` lang-core). */
+export interface LibrarySpec {
+  id?: string;
+  version?: string;
+  root: string;
+  /** `$defs[Имя].properties` — props (порядок = позиционный), `functions[N].params.properties` — аргументы. */
+  schema: {
+    $defs?: Record<string, LibrarySchemaDef>;
+    properties?: Record<string, unknown>;
+    functions?: Record<string, LibraryCallSchema>;
+    actions?: Record<string, LibraryCallSchema>;
+  };
+  components: Record<string, { signature: string; description?: string }>;
+}
+
 /** v0+: параметры фабрики `createCore` (экспортируется из `src/index.ts`). */
 export interface CoreOptions {
   /**
    * Спека библиотеки: содержимое `spec/openui-library.json` или `library.json` фикстур conformance.
-   * По умолчанию — `openuiLibrary`. Точный тип — после пробы AC-0.2 (`docs/architecture/contracts/lang-core.md`).
+   * По умолчанию — `openuiLibrary`. Формат — `docs/architecture/contracts/lang-core.md` («Формат library.json»).
    */
-  library?: unknown;
+  library?: LibrarySpec;
   /** Призраки неразрешённых ссылок. По умолчанию `true`; `false` — режим `strict` (R-6), так идут L1/L2. */
   ghosts?: boolean;
   /** Инструменты для `Query`/`Mutation`: имя → async-функция. */

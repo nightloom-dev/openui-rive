@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { sceneProblems, type Scene } from '../../src/contracts/index';
+import { sceneProblems, type LibrarySpec, type Scene } from '../../src/contracts/index';
 import { createCore as fromIndex } from '../../src/index';
 import { stubKit } from '../../src/modules/core/layout/index';
 import type { ComponentFn, Ctx, El } from '../../src/modules/core/types';
@@ -35,7 +35,7 @@ const input = (c: ReturnType<typeof createCore>, label: string) => byLabel(c.lay
 const done = (program = T1) => { const c = createCore(); c.reset(program); return c; };
 const click = (c: ReturnType<typeof createCore>, label: string) => c.dispatch({ type: 'click', key: byLabel(c.layout(400), label).key });
 const flush = async () => { for (let i = 0; i < 30; i++) await Promise.resolve(); };
-const fixtureLib = JSON.parse(fs.readFileSync(path.resolve(import.meta.dirname, '../conformance/fixtures/1.0/library.json'), 'utf8')) as unknown;
+const fixtureLib = JSON.parse(fs.readFileSync(path.resolve(import.meta.dirname, '../conformance/fixtures/1.0/library.json'), 'utf8')) as LibrarySpec;
 
 // Slider в registry пока нет: тестовый компонент, чтобы проверить маршрут change -> on.change
 vi.mock('../../src/modules/core/components/index', async (orig) => {

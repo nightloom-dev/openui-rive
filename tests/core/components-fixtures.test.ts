@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { sceneProblems, type Scene } from '../../src/contracts/index';
+import { sceneProblems, type CoreOptions, type LibrarySpec, type Scene } from '../../src/contracts/index';
 import { createCore } from '../../src/index';
 import { fixtureRegistry, registry, registryFor } from '../../src/modules/core/components/index';
 import type { VNode } from '../../src/modules/core/types';
@@ -9,7 +9,7 @@ import { fakeCtx } from './fake-ctx';
 import spec from '../../spec/openui-library.json';
 
 const ROOT = path.resolve(import.meta.dirname, '../conformance/fixtures/1.0');
-const LIB = JSON.parse(fs.readFileSync(path.join(ROOT, 'library.json'), 'utf8')) as { components: object };
+const LIB = JSON.parse(fs.readFileSync(path.join(ROOT, 'library.json'), 'utf8')) as LibrarySpec;
 const nodes = (s: Scene, key: string) => s.nodes.filter((n) => n.key === key || n.key.startsWith(`${key}/`));
 const one = (s: Scene, key: string) => s.nodes.find((n) => n.key === key)!;
 
@@ -29,7 +29,7 @@ const ALL = [
   'tb = Table([Col("N", ["a", "b"]), Col("Q", [1, 2])])', '',
 ].join('\n');
 
-const make = (opts: object = {}) => { const c = createCore({ library: LIB, ...opts }); c.reset(ALL); return c; };
+const make = (opts: Omit<CoreOptions, 'library'> = {}) => { const c = createCore({ library: LIB, ...opts }); c.reset(ALL); return c; };
 
 describe('fixtureRegistry: 12 компонентов', () => {
   for (const ghosts of [false, undefined]) {

@@ -42,4 +42,4 @@
 - Core: обработчик `submit` у полей ввода (egl.26); `event` в `onHostAction` и `componentType: "input"` в полях
   формы (openui_rive-0et.4).
 - Правило выбора кнопки отправки живёт в одном месте — в компоненте `Form`.
-- Долг: `CoreOptions.library: unknown` остаётся (openui_rive-vio).
+- Долг: `CoreOptions.library: unknown` остаётся (openui_rive-vio) — закрыт: `LibrarySpec` в src/contracts (openui_rive-vio).

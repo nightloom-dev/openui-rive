@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { sceneProblems, type Scene } from '../../src/contracts/index';
+import { sceneProblems, type LibrarySpec, type Scene } from '../../src/contracts/index';
 import { createCore } from '../../src/index';
 import { stubKit } from '../../src/modules/core/layout/index';
 import { createRuntime } from '../../src/modules/core/runtime/index';
@@ -25,7 +25,7 @@ afterEach(() => {
 });
 
 const STREAMING = path.resolve(import.meta.dirname, '../conformance/fixtures/1.0/streaming');
-const FIX_LIB = JSON.parse(fs.readFileSync(path.resolve(import.meta.dirname, '../conformance/fixtures/1.0/library.json'), 'utf8')) as unknown;
+const FIX_LIB = JSON.parse(fs.readFileSync(path.resolve(import.meta.dirname, '../conformance/fixtures/1.0/library.json'), 'utf8')) as LibrarySpec;
 
 const P1 = [
   'root = Stack([header, kpis, chart, tabs, table])',
@@ -102,7 +102,7 @@ const shifted = (s: string, n: number, k: number) => [s.slice(0, k), ...cut(s.sl
 const ghosts = (s: Scene) => s.nodes.filter((n) => n.primitive === 'Ghost');
 
 /** Инвариант AC-4 после каждого push (общий чекер tests/core/ac4.ts); возвращает финал и максимальный прыжок узлов вверх. */
-function stream(program: string, chunks: string[], opts: { library?: unknown; ghosts?: boolean }, elements: boolean) {
+function stream(program: string, chunks: string[], opts: { library?: LibrarySpec; ghosts?: boolean }, elements: boolean) {
   const r = streamCheck(program, chunks, { ...opts, elements });
   expect(r.viol).toEqual([]);
   expect(r.final).toEqual(r.ref);
