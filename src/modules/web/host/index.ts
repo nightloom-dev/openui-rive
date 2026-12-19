@@ -85,6 +85,9 @@ interface ClipRect {
   restoreClipRect(): void;
 }
 
+/** Primitives that draw their text and nothing else. */
+const TEXT_ONLY: ReadonlySet<string> = new Set(['Text', 'Number']);
+
 export function createHost(
   canvas: HTMLCanvasElement,
   { rive, kit, dpr: fixedDpr, exitMs = 300, height, core, mirrorScope }: HostOptions,
@@ -184,6 +187,20 @@ export function createHost(
     return { d, clip };
   };
 
+  // The artboard's layout size in CSS px: the snapped rect (Fit.layout: artboard size = rect). Core makes the rect of a
+  // text exactly as wide as Kit.measure and the kit lays the text out again inside the artboard: snapping can shave up
+  // to a device px off the rect, and then the last character wraps ("No" / "v"). So the artboard of a primitive that is
+  // only its text is never narrower than its rect, rounded up to a whole device px. It draws nothing at its edge, so
+  // the extra pixel shows nowhere; a primitive with a body keeps the snapped size (neighbours share an edge).
+  // ponytail: Button, Tag and the other bodies with a label can still wrap it by the same shave (their labels should
+  // not wrap in the kit); and a rect that is already whole device px gets no slack for the runtime's float32 sums.
+  const size = ({ ab, rect, node }: Inst, d: Rect) => {
+    const w = (TEXT_ONLY.has(node.primitive) ? Math.max(d.w, Math.ceil(rect.w * dpr)) : d.w) / dpr;
+    // Assign only on change: a write re-lays-out the artboard.
+    if (ab.width !== w) ab.width = w;
+    if (ab.height !== d.h / dpr) ab.height = d.h / dpr;
+  };
+
   function frame(dt: number) {
     clock += dt;
     entering = 0;
@@ -219,9 +236,7 @@ export function createHost(
         inst.enterAt = null;
       }
       const { d, clip } = placed(inst, sy);
-      // Assign only on change: a write re-lays-out the artboard (Fit.layout: artboard size = rect).
-      if (ab.width !== d.w / dpr) ab.width = d.w / dpr;
-      if (ab.height !== d.h / dpr) ab.height = d.h / dpr;
+      size(inst, d);
       sm?.advance(dt);
       ab.advance(dt);
       const box = turnedBounds(d, node.rotate ?? 0);
@@ -440,9 +455,7 @@ export function createHost(
         press.i = i;
         // The pressed node enters at once (no stagger step) and gets its size before the pointer goes down.
         if (i.enterAt !== null) { fire(i, 'enter'); i.enterAt = null; }
-        const { d } = placed(i, 0);
-        i.ab.width = d.w / dpr;
-        i.ab.height = d.h / dpr;
+        size(i, placed(i, 0).d);
         const p = at(i, press.x, press.y);
         i.sm?.pointerDown(p.x, p.y, press.id);
         if (!i.listens) flag(i, 'pressed', true);

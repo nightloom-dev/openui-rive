@@ -41,12 +41,13 @@ Draws Core scenes with Rive on one WebGL2 canvas (SPEC §6). Done: the host (`ho
 
 - A prop missing from the next scene keeps its previous value in the VM: Core always sends the full prop set.
 - Geometry (`host/diff.ts`): both rect edges are rounded to device px (`snap`), the artboard is `(x1 − x0) / dpr` CSS px
-  wide (Fit.layout: artboard size = rect) and scaled by dpr. Neighbours share an edge at any dpr: no seams.
+  wide (Fit.layout: artboard size = rect) and scaled by dpr. Neighbours share an edge at any dpr: no seams. An
+  artboard of `Text` or `Number` is no narrower than its rect (no wrap).
 - Spring (`host/spring.ts`): damped spring per rect field, mass 1, substeps of 1/240 s; time comes only from `dt`.
 - Clip: `SceneNode.clip` in scene px, drawn through `saveClipRect`/`restoreClipRect` of `WebGL2Renderer` (present in
   runtime 2.60.0, missing from its `.d.ts`; the host declares them). A node outside its clip or the viewport is not
   drawn.
-- Scroll: wheel and touch move `scrollY` only while the scene can move that way: when it fits, or at the top/bottom edge, the page scrolls on.
+- Scroll: wheel and touch move `scrollY` only while the scene can move that way; else the page scrolls on.
   Snapped to device px: never changes a snapped size. Core focus moving to a node out of view scrolls it to the middle.
   No per-container scroll in contract v0: containers clip, the viewport scrolls.
 - Input (SPEC §6.2, `core` given): hit test on the scene as drawn (last frame's dpr and springing rect, rotation, clip,
@@ -84,7 +85,7 @@ Draws Core scenes with Rive on one WebGL2 canvas (SPEC §6). Done: the host (`ho
   `data-key`) and focuses it; Tab or Shift+Tab in the field focuses the mirror element of its key first, and the browser
   moves on from there. Each move is one `blur` and one `focus` (e2e AC-18).
 - Scroll: `mirror.setScroll(host.stats().scrollY)` (the sandbox calls it every frame and clips the container to the
-  canvas, which is the window height) moves the layer by `translateY(-y)`: each element stays on its drawn node.
+  canvas) moves the layer by `translateY(-y)`: each element stays on its drawn node.
 - Not done: rotation of the element (a turned node keeps its rect), exit animations.
 
 ## Depends on
@@ -94,8 +95,7 @@ Draws Core scenes with Rive on one WebGL2 canvas (SPEC §6). Done: the host (`ho
 ## Notes for workers
 
 - `playground/probe/stage.ts` (the probes' stage) has its own frozen lifecycle; new code builds on `createHost`.
-- Input is tested on the stand-in runtime (pointer calls and HostEvents) and in e2e AC-16/17 on the sandbox
-  (`e2e/sandbox.ts`).
+- Input tests: the stand-in runtime (pointer calls, HostEvents) and e2e AC-16/17 on the sandbox (`e2e/sandbox.ts`).
 - Unit tests run the host on a stand-in runtime with a kit from the real `loadKit` (`tests/web/host.test.ts`); pixels
   are checked in e2e (`e2e/ac-9.spec.ts`, `ac-11`, `ac-19`) on the kitgen Button kit via `playground/host/`, and in
   the sandbox (`e2e/ac-11-sandbox.spec.ts`, `playground/main.ts`).
