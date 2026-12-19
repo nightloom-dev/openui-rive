@@ -1,3 +1,4 @@
+import { isReactiveAssign } from '@openuidev/lang-core';
 import type { ComponentFn, El, VNode } from '../types';
 import { picture, tag } from './content';
 import { Table } from './data';
@@ -58,9 +59,13 @@ export const Carousel: ComponentFn = (el, ctx) => {
 
 // Scrim — overlay на всю сцену; Surface — его потомок (z выше), по центру через justify/align Scrim.
 export const Modal: ComponentFn = (el, ctx) => {
-  const open = ctx.field(el, `${el.componentId}:open`, 'open'); // литерал или $binding; undefined (стрим) — закрыта
-  if (open.value !== true) return { id: '' };
-  const close = () => open.set(false);
+  // $binding пишется в $state через поле; литерал — локальное состояние, в formState его нет; undefined (стрим) — закрыта
+  const bound = isReactiveAssign(el.props.open);
+  const field = bound ? ctx.field(el, `${el.componentId}:open`, 'open') : undefined;
+  const [shut, setShut] = ctx.local(el, 'shut', false);
+  const isOpen = field ? field.value === true : el.props.open === true && !shut;
+  if (!isOpen) return { id: '' };
+  const close = () => (field ? field.set(false) : setShut(true));
   // ponytail: size sm/md/lg игнорируется, maxW 60; upgrade — карта размеров
   return { id: '', children: [{
     id: 'scrim', primitive: 'Scrim', props: { tone: 'neutral' }, overlay: true, role: 'button', label: 'Dismiss', on: { click: close },

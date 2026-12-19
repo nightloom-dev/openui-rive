@@ -40,13 +40,13 @@ export function unresolvedSlots(text: string, unresolved: string[], schema: Libr
   const exprs = new Map<string, ASTNode | undefined>();
   const expr = (id: string) => (exprs.has(id) || exprs.set(id, byId.has(id) ? parseExpression(byId.get(id)!.tokens) : undefined), exprs.get(id));
   // ссылка → {id настоящего ребёнка, имя призрака}; алиасы `x = y` ведут к y, самоссылка и не-вызов компонента призрака не дают
-  const classify = (r: string, own: string): Pick<Entry, 'id' | 'ref'> | null => {
+  const classify = (r: string, own: string): Pick<Entry, 'id' | 'ref' | 'any'> | null => {
     if (!open.has(r) && !sticky.includes(r)) return { id: r }; // обычная ссылка: не парсим её statement (бюджет); ponytail: алиас/не-элемент сюда не попадает
     const chain = [r];
     let ex = expr(r);
     while (ex?.k === 'Ref' && chain.length < 8 && !chain.includes(ex.n)) { chain.push(ex.n); ex = expr(ex.n); }
     if (chain.includes(own)) return null;
-    if (ex && !isCall(ex)) return {};
+    if (ex && !isCall(ex)) return { any: true }; // тернарник/литерал по ссылке: ребёнок с другим componentId, запасной выбор нужен
     return { id: ex ? chain.at(-1) : undefined, ref: chain.some((n) => open.has(n) || sticky.includes(n)) ? r : undefined };
   };
   let lastFound: Entry[] = [];
@@ -69,7 +69,7 @@ export function unresolvedSlots(text: string, unresolved: string[], schema: Libr
           els.forEach((e, at) => {
             const c = e.k === 'Ref' ? classify(e.n, st.id) : isCall(e) ? { id: ids.get(e) } : /^(Str|Num|Bool|Null|Obj)$/.test(e.k) ? null : {};
             // any: алиас или тернарник — ребёнок с другим componentId, берём следующий неиспользованный по порядку
-            if (c) entries.push({ ...c, kind: 'block', at, any: e.k !== 'Comp' && (e.k !== 'Ref' || c.id !== undefined) });
+            if (c) entries.push({ ...c, kind: 'block', at, any: c.any || e.k !== 'Comp' && (e.k !== 'Ref' || c.id !== undefined) });
           });
           if (key === undefined || !entries.some((e) => e.ref)) continue;
           const texty = els.some((e) => isCall(e) && NEIGH.test(e.name)) || /^(Buttons|TagBlock|Chips)$/.test((node as Call).name);

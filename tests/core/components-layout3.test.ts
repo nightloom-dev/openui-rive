@@ -6,6 +6,7 @@ import { createCore } from '../../src/modules/core/index';
 import { createRuntime, type LibrarySpec } from '../../src/modules/core/runtime/index';
 import type { El, VNode } from '../../src/modules/core/types';
 import spec from '../../spec/openui-library.json';
+import { cut, streamCheck } from './ac4';
 import { el, fakeCtx } from './fake-ctx';
 
 const NAMES = ['Accordion', 'AccordionItem', 'Steps', 'StepsItem', 'Carousel', 'Modal', 'ImageBlock', 'ImageGallery', 'EditableTable'];
@@ -117,7 +118,7 @@ describe('Carousel', () => {
 describe('Modal', () => {
   const modal = (open: unknown) => el('Modal', { title: 'Dlg', open, children: [T('body')] }, 'mo');
   it('закрыт (false, undefined) — пустой контейнер; открыт — Scrim и Surface modal, клик пишет false', () => {
-    const { ctx, fields } = fakeCtx();
+    const { ctx, fields, locals } = fakeCtx();
     for (const open of [false, undefined]) expect(prims(renderElement(modal(open), ctx))).toEqual([]);
     const n = renderElement(modal(true), ctx);
     const scrim = byId(n, 'scrim');
@@ -127,15 +128,18 @@ describe('Modal', () => {
     expect(texts(surface)).toEqual(['Dlg', 'body', 'Close']);
     expect(byId(surface, 'title').props!.style).toBe('h2');
     scrim.on!.click!();
-    expect(fields.get('/mo:open')).toBe(false);
-    fields.clear();
+    expect(locals.get('mo/shut')).toBe(true); // литерал: локальное состояние, в поля формы не пишется
+    expect(fields.size).toBe(0);
+    expect(prims(renderElement(modal(true), ctx))).toEqual([]);
+  });
+  it('open с $binding читается и пишется через ctx.field: значение поля важнее', () => {
+    const { ctx, fields } = fakeCtx();
+    const bound = (v: unknown) => ({ __reactive: 'assign', target: '$o', expr: v });
+    fields.set('/mo:open', true);
+    const n = renderElement(modal(bound(false)), ctx);
+    expect(prims(n).length).toBeGreaterThan(0);
     find(n, 'Close').on!.click!();
     expect(fields.get('/mo:open')).toBe(false);
-  });
-  it('open читается через ctx.field: значение поля важнее литерала', () => {
-    const { ctx, fields } = fakeCtx();
-    fields.set('/mo:open', true);
-    expect(prims(renderElement(modal(false), ctx)).length).toBeGreaterThan(0);
   });
 });
 
@@ -293,6 +297,30 @@ describe('createCore', () => {
     const left = lay(c).nodes.filter((n) => n.primitive === 'Scrim');
     expect(left.map((n) => n.key.split('/')[0])).toEqual(['m2']);
   });
+  it('Modal: после Open/Close formState в событии без :open — и с литералом, и с $open (в $state пишется)', () => {
+    const run = (prog: string) => {
+      const c = createCore(), events: unknown[] = [];
+      c.onHostAction((a) => events.push(a.event));
+      c.reset(prog);
+      return { c, events };
+    };
+    const lit = run('root = Stack([btn, mo])\nbtn = Button("Go", @ToAssistant("go"))\nmo = Modal("Dlg", true, [TextContent("hi")])\n');
+    click(lit.c, (n) => n.label === 'Close');
+    click(lit.c, (n) => n.label === 'Go');
+    expect(lit.events).toHaveLength(1);
+    expect(JSON.stringify(lit.events)).not.toContain(':open');
+    const bound = run(OPEN.replace('Button("Open", @Set($open, true))', 'Button("Open", @Set($open, true))\nbtn2 = Button("Go", @ToAssistant("go"))').replace('[btn, mo,', '[btn, btn2, mo,'));
+    click(bound.c, (n) => n.label === 'Open');
+    click(bound.c, (n) => n.label === 'Close');
+    click(bound.c, (n) => n.label === 'Go');
+    expect(bound.c.state().$open).toBe(false);
+    expect(bound.events).toHaveLength(1);
+    expect(JSON.stringify(bound.events)).not.toContain(':open');
+  });
+  for (const [name, prog] of [['литерал', 'root = Stack([TextContent("p"), mo])\nmo = Modal("Dlg", true, [TextContent("hi")])\n'], ['$open', OPEN]] as const)
+    it(`Modal (${name}): посимвольный стрим без нарушений AC-4`, () => {
+      expect(streamCheck(prog, cut(prog, 1)).viol).toEqual([]);
+    });
   it('Modal: Button открывает через $open, Scrim и Close закрывают', () => {
     const c = createCore();
     c.reset(OPEN);
