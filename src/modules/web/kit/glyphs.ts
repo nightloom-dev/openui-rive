@@ -5,7 +5,7 @@
 // shifts an Input's caret by the difference. Upgrade: a symbols font through the runtime's setFallbackFontCallback.
 const SUBSTITUTES: Record<string, string> = {
   '→': '->', '←': '<-', '↔': '<->', '⇒': '=>', '⇐': '<=', '⟶': '->', '➔': '->', '➜': '->',
-  '↑': '˄', '↓': '˅', '▲': '˄', '▼': '˅', '▶': '˃', '►': '˃', '▸': '˃', '◀': '˂', '◄': '˂', '◂': '˂',
+  '↑': '˄', '↓': '˅', '▲': '˄', '▼': '˅', '▶': '‣', '►': '‣', '▸': '‣', '◀': '<', '◄': '<', '◂': '<',
   '−': '-', '≈': '~', '≠': '!=', '≤': '<=', '≥': '>=',
   '✓': '+', '✔': '+', '✗': '×', '✘': '×', '✕': '×', '✖': '×',
   '●': '•', '■': '•', '▪': '•', '★': '*', '☆': '·',
@@ -16,6 +16,6 @@ export function createDrawable(advances: Record<string, number>): (text: string)
   const swap = new Map(Object.entries(SUBSTITUTES).filter(([ch]) => !Object.hasOwn(advances, ch)));
   if (!swap.size) return (text) => text;
   // U+FE0F after a symbol asks for its emoji form; it goes with the symbol.
-  const missing = new RegExp(`[${[...swap.keys()].join('')}]\\uFE0F?`, 'g');
-  return (text) => text.replace(missing, (m) => swap.get(m[0]!)!);
+  const missing = new RegExp(`[${[...swap.keys()].join('')}]\\uFE0F?`, 'gu');
+  return (text) => text.replace(missing, (m) => swap.get(String.fromCodePoint(m.codePointAt(0)!))!);
 }

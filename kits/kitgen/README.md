@@ -13,7 +13,7 @@ Each kit writes three files next to each other:
 - `<kit>.manifest.json`: the artboards, view models, state machines and `Tokens` read back from the written
   objects, for `kits/kit-lint.ts`.
 - `<kit>.metrics.json`: font advances (Latin, Cyrillic, punctuation, and the arrows, math operators, shapes and
-  dingbats the font has: a host replaces the ones it lacks, `src/modules/web/kit/glyphs.ts`; `fallback` = the widest), ascender/descender,
+  dingbats the font has: a host replaces a fixed set of the ones it lacks, `src/modules/web/kit/glyphs.ts`; `fallback` = the widest), ascender/descender,
   and per text style (`h1`…`code`) and primitive text run: `size`, `lineHeight` and `firstLine`, all in px. Text of
   n lines is `firstLine + (n - 1) * lineHeight` high, as the runtime lays it out (formula and source in
   `metrics.ts`). Kerning is not included.

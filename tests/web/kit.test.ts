@@ -72,6 +72,7 @@ test('drawable: symbols the kit font lacks are replaced by characters it has; wh
     const draw = createDrawable(m.advances);
     expect(draw('Growth (Oct → Dec)')).toBe('Growth (Oct -> Dec)'); // the q4-revenue replay
     expect(draw('↑ 12% ▼ 3% −4.2 ≥ 5 ★★★☆ ✔\uFE0F Done ✗ No')).toBe('˄ 12% ˅ 3% -4.2 >= 5 ***· + Done × No');
+    expect(draw('▶ Play ◀ Back')).toBe('‣ Play < Back');
     expect(draw('Plain — text, «as is» 🙂')).toBe('Plain — text, «as is» 🙂'); // no table entry: untouched
     // Whatever the table holds, a replacement is made of characters the font has. Swept over the symbol blocks.
     let swapped = 0;
@@ -82,7 +83,7 @@ test('drawable: symbols the kit font lacks are replaced by characters it has; wh
       swapped++;
       for (const c of out) expect(Object.hasOwn(m.advances, c), `${kit} U+${cp.toString(16)} -> ${out}`).toBe(true);
     }
-    expect(swapped, kit).toBeGreaterThan(30);
+    expect(swapped, kit).toBe(34); // every entry of the table
     // The text is measured as it is drawn.
     const measure = createMeasure(m);
     expect(measure('body', 'Oct → Dec', 1000)).toEqual(measure('body', 'Oct -> Dec', 1000));
