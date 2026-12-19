@@ -12,7 +12,10 @@ export interface KitMetrics {
 
 export function createMeasure(m: KitMetrics): Kit['measure'] {
   return (style, text, maxWidth) => {
-    const s = (Object.hasOwn(m.styles, style) ? m.styles[style] : undefined) ?? m.styles.body ?? Object.values(m.styles)[0];
+    const own = (k: string) => (Object.hasOwn(m.styles, k) ? m.styles[k] : undefined);
+    // Core measures a Number node in the kit's `Number` style. A metrics file without it (a user kit dropped into the
+    // sandbox) gets h1, the size the kits' Number artboard draws in (kits/kitgen/editorial.ts), not body: half the drawing.
+    const s = own(style) ?? (style === 'Number' ? own('h1') : undefined) ?? m.styles.body ?? Object.values(m.styles)[0];
     if (!s) return { w: 0, h: 0 };
     const k = s.size / m.unitsPerEm;
     const adv = (ch: string) => (m.advances[ch] ?? m.fallback) * k;
