@@ -114,6 +114,6 @@ test('AC-16: a click on a canvas button reaches onHostAction (@ToAssistant, logg
   await playOnRive(page, 'form');
   await expect(page.getByTestId('source')).toHaveAttribute('data-ended', '1');
   await page.mouse.click(...center((await onScreen(page, 'button', 'Send')).rect));
-  // objectContaining: the host action also carries `event` (ADR-0007). 15 s: this poll times out in CI now and then (bug openui_rive-flg).
-  await expect.poll(() => actions, { timeout: 15_000 }).toEqual([expect.objectContaining({ action: 'ToAssistant', args: ['send', undefined] })]);
+  // objectContaining: the host action also carries `event` (ADR-0007).
+  await expect.poll(() => actions).toEqual([expect.objectContaining({ action: 'ToAssistant', args: ['send', undefined] })]);
 });

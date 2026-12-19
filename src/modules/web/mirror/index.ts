@@ -90,7 +90,7 @@ export function createMirror(container: HTMLElement, { dispatch, focusedKey }: M
         e.preventDefault();
         const ks = focusable();
         els.get(ks[(ks.indexOf(k) + next + ks.length) % ks.length]!)?.focus();
-      } else if ((e.key === 'Enter' || e.key === ' ') && el.tagName !== 'BUTTON' && n.role !== 'input' && n.role !== 'slider') {
+      } else if ((e.key === 'Enter' || e.key === ' ') && el.localName !== 'button' && n.role !== 'input' && n.role !== 'slider') {
         e.preventDefault(); // a <button> clicks itself; the option div does it here
         el.click();
       }
