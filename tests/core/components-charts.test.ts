@@ -8,6 +8,7 @@ import type { El, VNode } from '../../src/modules/core/types';
 import spec from '../../spec/openui-library.json';
 import { createCore } from '../../src/index';
 import { createMeasure, type KitMetrics } from '../../src/modules/web/kit';
+import { cut, streamCheck } from './ac4';
 import { el, fakeCtx } from './fake-ctx';
 
 const NAMES = ['LineChart', 'AreaChart', 'RadarChart', 'HorizontalBarChart', 'PieChart', 'RadialChart', 'SingleStackedBarChart', 'Slice', 'ScatterChart', 'ScatterSeries', 'Point'];
@@ -505,4 +506,44 @@ describe('прореживание подписей: равномерный ша
     c.layout(720);
     expect(calls).toBe(24); // один замер на подпись (как на базе)
   });
+});
+
+// openui_rive-0et.66: полоса подписей Line и Area — те же at-подписи, что у BarChart (прореживание в layout, 0et.32)
+describe('LineChart/AreaChart: плотные подписи недель', () => {
+  const ed = { tokens: { ...stubKit().tokens }, measure: createMeasure(JSON.parse(fs.readFileSync('kits/editorial.metrics.json', 'utf8')) as KitMetrics) };
+  const weeks = (n: number) => Array.from({ length: n }, (_, i) => `W${((39 + i) % 52) + 1}`); // W40…W52, W1…W13 при n = 26
+  const prog = (name: string, n: number) => `root = ${name}(${JSON.stringify(weeks(n))}, [Series("s", [${Array.from({ length: n }, (_, i) => i)}])])`;
+  const labels = (name: string, n: number, w: number, kit: ReturnType<typeof stubKit>) => {
+    const c = createCore(); c.setKit(kit); c.reset(prog(name, n));
+    return c.layout(w).nodes.filter((x) => /^root\/labels\/\d+$/.test(x.key));
+  };
+  for (const name of ['LineChart', 'AreaChart']) {
+    it(`${name}: 26 подписей на 375/720 — зазор видимых ≥ 2 px, шаг равномерный, ключи на месте`, () => {
+      for (const kit of [stubKit(), ed]) for (const w of [375, 720]) {
+        const all = labels(name, 26, w, kit), vis = all.filter((x) => x.props.text);
+        expect(all, `${name} ${w}`).toHaveLength(26);
+        expect(vis.length).toBeGreaterThan(1);
+        expect(vis.length).toBeLessThan(26 + (w === 720 && kit === ed ? 0 : 1));
+        vis.slice(1).forEach((b, i) => expect(b.rect.x - (vis[i]!.rect.x + vis[i]!.rect.w), `${name} ${w}`).toBeGreaterThanOrEqual(2));
+        const idx = vis.map((x) => all.indexOf(x)), step = idx[1]! - idx[0]!;
+        const body = idx[idx.length - 1] === (idx.length - 1) * step ? idx : idx.slice(0, -1); // последняя — вне шага, если не пересекается
+        body.slice(1).forEach((x, i) => expect(x - body[i]!).toBe(step));
+        expect(idx[0]).toBe(0);
+      }
+    });
+    it(`${name}: мало подписей — все видны`, () => {
+      for (const kit of [stubKit(), ed]) for (const w of [375, 720]) {
+        const all = labels(name, 4, w, kit);
+        expect(all.map((x) => x.props.text)).toEqual(weeks(4));
+      }
+    });
+    it(`${name}: посимвольный стрим — 0 нарушений AC-4`, () => {
+      const p = prog(name, 26);
+      for (const w of [375, 720]) expect(streamCheck(p, cut(p, 1), { width: w }).viol).toEqual([]);
+    });
+  }
+  it('charts-heavy посимвольно: графики с подписями не мигают', () => {
+    const p = fs.readFileSync('playground/streams/charts-heavy.jsonl', 'utf8').trim().split('\n').map((l) => (JSON.parse(l) as { chunk: string }).chunk).join('');
+    expect(streamCheck(p, cut(p, 1), { width: 375 }).viol).toEqual([]);
+  }, 60000);
 });
