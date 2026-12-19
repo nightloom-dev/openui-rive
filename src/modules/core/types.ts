@@ -1,5 +1,5 @@
 // Внутренний контракт модуля core: компоненты → VNode → раскладка → Scene (docs/modules/core.md).
-import type { Primitive, Role } from '../../contracts/index';
+import type { CoreError, Primitive, Role } from '../../contracts/index';
 
 export type Props = Record<string, string | number | boolean>;
 
@@ -94,6 +94,8 @@ export interface Ctx {
   local<T>(el: El, name: string, initial: T): [value: T, set: (value: T) => void];
   /** Отправка формы-предка; ставит `Form` через `within`, вне формы не определена. */
   readonly submit?: () => void;
+  /** Ошибка рендера текущего кадра (исключение компонента, превышение глубины); Core покажет её в `errors()` после end(). */
+  report?(e: CoreError): void;
   /** Контекст для потомков формы. */
   within(formName: string, submit?: () => void): Ctx;
 }

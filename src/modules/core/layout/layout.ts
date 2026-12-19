@@ -56,11 +56,22 @@ function intersect(a: Rect, b: Rect): Rect {
 
 const MEASURE_EPS = 0.01; // ponytail: запас 0.005…0.015 px после округления до сотых; шум float32 (полшага) превысит 0.005 на ширинах ≥ 131072 px — тогда допуск брать от ulp(w)
 
-/** VNode → Yoga → плоская Scene + обработчики по ключу (SPEC §5.4). */
-export function layoutScene(root: VNode | null, width: number, kit: Kit): { scene: Scene; handlers: Map<string, Handlers> } {
+// Yoga wasm падает (memory access out of bounds) и остаётся мёртвым на глубине ~410+ узлов (замер: Stack, row, Card, узлы с measure);
+// предел — менее половины. Порог 414–418 измерен без absolute на каждом уровне; с absolute на каждом уровне Yoga падает на 348–350 —
+// сейчас недостижимо (absolute только у листа Arc и overlay Modal, overlay — отдельное дерево). Глубже — один Fallback на месте узла: тот же id/owner, ключ не меняется (AC-4).
+const MAX_DEPTH = 200;
+const tooDeep = (v: VNode, d = 1): boolean => d > MAX_DEPTH || !!v.children?.some((c) => tooDeep(c, d + 1));
+const clamp = (v: VNode, d = 1): VNode => d > MAX_DEPTH
+  ? { id: v.id, owner: v.owner, primitive: 'Fallback', props: { text: 'nesting too deep' }, text: { style: 'Fallback', text: 'nesting too deep' } }
+  : v.children ? { ...v, children: v.children.map((c) => clamp(c, d + 1)) } : v;
+
+/** VNode → Yoga → плоская Scene + обработчики по ключу (SPEC §5.4). `deep` — дерево глубже предела, поддеревья заменены на Fallback. */
+export function layoutScene(root: VNode | null, width: number, kit: Kit): { scene: Scene; handlers: Map<string, Handlers>; deep: boolean } {
   const nodes: SceneNode[] = [];
   const handlers = new Map<string, Handlers>();
-  if (!root) return { scene: { width, height: 0, nodes }, handlers };
+  if (!root) return { scene: { width, height: 0, nodes }, handlers, deep: false };
+  const deep = tooDeep(root);
+  if (deep) root = clamp(root);
 
   const cache = new Map<string, { width: number; height: number }>();
   const created: YNode[] = [];
@@ -168,7 +179,7 @@ export function layoutScene(root: VNode | null, width: number, kit: Kit): { scen
       });
     };
     walk(root, yroot, 0, 0, 'root', 0);
-    return { scene: { width, height: r2(bottom), nodes }, handlers };
+    return { scene: { width, height: r2(bottom), nodes }, handlers, deep };
   } finally {
     for (const n of created) n.free();
   }

@@ -137,11 +137,12 @@ export function ghostPlan(text: string, unresolved: string[], sticky: Set<string
 /** Вариант «в»: имена, которые не нашлись или чей родитель не отрисован (lang-core выбросил), — Ghost block в конце root. */
 export function finishPlan(plan: GhostPlan, root: El | null): VNode[] {
   const placed = new Set<string>([...plan.seen, ...plan.live]), present = new Set<string>();
-  const visit = (v: unknown): void => {
-    if (Array.isArray(v)) v.forEach(visit);
-    else if (isElementNode(v)) { present.add(v.componentId!); Object.values(v.props).forEach(visit); }
-  };
-  if (plan.slots.size) visit(root);
+  const todo: unknown[] = plan.slots.size ? [root] : []; // стек, не рекурсия: обход идёт по полному дереву, до среза глубины (AC-6)
+  while (todo.length) {
+    const v = todo.pop();
+    if (Array.isArray(v)) for (const x of v) todo.push(x);
+    else if (isElementNode(v)) { present.add(v.componentId!); for (const x of Object.values(v.props)) todo.push(x); }
+  }
   // Родитель есть в дереве, но не читает детей через ctx.children (Tabs.items) — призрак ему не нужен; хозяин выброшенного родителя не рисуется
   // (неактивная вкладка, закрытая модалка) — тоже;
   // родитель — ссылка, у которой свой призрак (`form = Form(…)`), — дети живут под ним.

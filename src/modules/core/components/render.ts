@@ -53,14 +53,24 @@ export const row = (id: string, children: VNode[], gap: Len = 1): VNode => ({ id
 const fallback = (name: string): VNode =>
   ({ id: '', primitive: 'Fallback', props: { text: name }, text: { style: 'Fallback', text: name } });
 
-/** Элемент → VNode. Неизвестный компонент или исключение → Fallback, не падает (AC-6). */
+const MAX_EL_DEPTH = 200; // как MAX_DEPTH в layout.ts: дальше рекурсия компонентов не идёт (стек JS), глубину узлов режет раскладка
+let depth = 0;
+
+/** Элемент → VNode. Неизвестный компонент, исключение или глубина > MAX_EL_DEPTH → Fallback, не падает (AC-6); исключение и глубина уходят в `ctx.report`. */
 export function renderElement(el: El, ctx: Ctx, components: Record<string, ComponentFn>): VNode {
   const fn = Object.hasOwn(components, el.typeName) ? components[el.typeName] : undefined;
   let node: VNode;
+  depth++;
   try {
-    node = fn ? fn(el, ctx) : fallback(el.typeName);
-  } catch {
+    if (depth > MAX_EL_DEPTH) {
+      ctx.report?.({ code: 'max-depth', message: 'nesting too deep: subtree replaced with Fallback' });
+      node = fallback('nesting too deep');
+    } else node = fn ? fn(el, ctx) : fallback(el.typeName);
+  } catch (e) {
+    ctx.report?.({ code: 'render-error', statementId: el.statementId ?? el.componentId?.split('.')[0], message: e instanceof Error ? e.message : typeof e === 'string' ? e : 'component threw' });
     node = fallback(el.typeName);
+  } finally {
+    depth--;
   }
   return { ...node, owner: el.componentId ?? el.statementId };
 }

@@ -34,6 +34,7 @@ export const createCore: CreateCore = (opts = {}) => {
   const saved = new Map<string, { key: string; prior: unknown }>(); // componentId → привязка, куда перенос записал введённое, и что там было
   const wrote = new Map<string, string>(); // componentId → ключ, куда пользователь писал через поле (переносится только записанное им)
   let actionErrors: CoreError[] = [];
+  let frameErrors: CoreError[] = []; // ошибки рендера текущего кадра: сбрасываются на каждой перерисовке, не копятся
   let rt: Runtime;
   let text = '';
   let patch = '';
@@ -77,6 +78,7 @@ export const createCore: CreateCore = (opts = {}) => {
 
   const makeCtx = (view: RendererView, streaming: boolean, formName?: string, plan?: GhostPlan, submit?: () => void): Ctx => {
     const ctx: Ctx = {
+      report: (e) => { if (e.code !== 'max-depth' || !frameErrors.some((x) => x.code === e.code)) frameErrors.push(e); }, // глубина — одна запись на видимое дерево кадра
       streaming,
       formName,
       submit,
@@ -137,6 +139,7 @@ export const createCore: CreateCore = (opts = {}) => {
     width = w;
     if (cache && !dirty && cache.width === w && cache.kit === kit) return cache.scene;
     drawing = true;
+    frameErrors = [];
     try {
       const { root, view } = rt.draw(text, !ended);
       const plan = opts.ghosts !== false && !ended ? ghostPlan(text, rt.parseResult()?.meta.unresolved ?? [], sticky, library.schema) : undefined;
@@ -144,7 +147,9 @@ export const createCore: CreateCore = (opts = {}) => {
       const extra = plan ? finishPlan(plan, root) : [];
       sticky = plan?.seen ?? new Set();
       const vnode = top && extra.length ? { ...top, children: [...(top.children ?? []), ...extra] } : top;
-      cache = { ...layoutScene(vnode, w, kit), width: w, kit };
+      const { deep, ...laid } = layoutScene(vnode, w, kit);
+      if (deep && !frameErrors.some((x) => x.code === 'max-depth')) frameErrors.push({ code: 'max-depth', message: 'nesting too deep: subtree replaced with Fallback' });
+      cache = { ...laid, width: w, kit };
       dirty = false;
       if (focused !== null && !cache.scene.nodes.some((n) => n.key === focused)) focused = null; // узел пропал (патч, вкладка)
     } finally {
@@ -214,7 +219,7 @@ export const createCore: CreateCore = (opts = {}) => {
     errors: () => {
       if (!ended) return [];
       if (dirty) layout(width); // ошибка запроса попадает в runtime.errors() только после перерисовки
-      return [...rt.errors(), ...actionErrors];
+      return [...rt.errors(), ...actionErrors, ...frameErrors];
     },
     state: () => rt.state(),
   } satisfies Core;
