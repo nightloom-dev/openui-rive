@@ -45,7 +45,7 @@ export const Carousel: ComponentFn = (el, ctx) => {
   const at = Math.max(0, Math.min(found >= 0 ? found : stored.i, n - 1));
   const go = (to: number) => () => { if (to >= 0 && to < n) set({ key: keys[to]!, i: to }); }; // за границей остаёмся
   return column('', [
-    { id: 'frame', clip: true, style: { dir: 'column' }, children: n ? [column(`s:${keys[at]}`, ctx.children({ ...el, props: { slide: slides[at] } }, 'slide'))] : [] },
+    { id: 'frame', clip: true, style: { dir: 'column' }, children: n ? [column(`s:${keys[at]}`, ctx.children({ ...el, props: { [`slide${at}`]: slides[at] } }, `slide${at}`))] : [] },
     { id: 'bar', style: { dir: 'row', gap: 1, align: 'center', justify: 'center' }, children: [
       button('prev', '‹', go(at - 1), at <= 0), textLeaf('caption', 'caption', `${Math.min(at + 1, n)} / ${n}`), button('next', '›', go(at + 1), at >= n - 1),
     ] },

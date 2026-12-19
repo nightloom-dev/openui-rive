@@ -61,17 +61,21 @@ export function unresolvedSlots(text: string, unresolved: string[], schema: Libr
     for (const [node, id] of ids) {
       const keys = Object.keys(schema.$defs?.[(node as Call).name]?.properties ?? {});
       (node as Call).args.forEach((a, i) => {
-        const els = a.k === 'Arr' ? a.els : [a], entries: Entry[] = [];
-        walkAST(a, (e) => { if (e.k === 'Ref' && e.n !== st.id && parents.has(e.n)) holders.set(e.n, `${/^(Modal|Carousel)$/.test((node as Call).name) ? '!' : ''}${id}:${keys[i]}`); }); // ponytail: один хозяин на имя (последний)
-        els.forEach((e, at) => {
-          const c = e.k === 'Ref' ? classify(e.n, st.id) : isCall(e) ? { id: ids.get(e) } : /^(Str|Num|Bool|Null|Obj)$/.test(e.k) ? null : {};
-          // any: алиас или тернарник — ребёнок с другим componentId, берём следующий неиспользованный по порядку
-          if (c) entries.push({ ...c, kind: 'block', at, any: e.k !== 'Comp' && (e.k !== 'Ref' || c.id !== undefined) });
-        });
-        if (keys[i] === undefined || !entries.some((e) => e.ref)) return;
-        const texty = els.some((e) => isCall(e) && NEIGH.test(e.name)) || /^(Buttons|TagBlock|Chips)$/.test((node as Call).name);
-        for (const e of entries) if (e.ref) { e.kind = /chart|graph|plot/i.test(e.ref) ? 'chart' : texty || TEXTY.test(e.ref) ? 'line' : 'block'; found.push(e); }
-        slots.set(`${id}:${keys[i]}`, [...(slots.get(`${id}:${keys[i]}`) ?? []), ...entries]);
+        // Carousel: слайды — вложенные массивы, каждый слайд — свой слот `slide<N>` (Carousel просит `slide<номер видимого>`)
+        const groups: [string | undefined, ASTNode[]][] = (node as Call).name === 'Carousel' && a.k === 'Arr' ? a.els.map((s, j) => [`slide${j}`, s.k === 'Arr' ? s.els : [s]]) : [[keys[i], a.k === 'Arr' ? a.els : [a]]];
+        for (const [key, els] of groups) for (const x of els) walkAST(x, (e) => { if (e.k === 'Ref' && e.n !== st.id && parents.has(e.n)) holders.set(e.n, `${/^(Modal|Carousel)$/.test((node as Call).name) ? '!' : ''}${id}:${key}`); }); // ponytail: один хозяин на имя (последний)
+        for (const [key, els] of groups) {
+          const entries: Entry[] = [];
+          els.forEach((e, at) => {
+            const c = e.k === 'Ref' ? classify(e.n, st.id) : isCall(e) ? { id: ids.get(e) } : /^(Str|Num|Bool|Null|Obj)$/.test(e.k) ? null : {};
+            // any: алиас или тернарник — ребёнок с другим componentId, берём следующий неиспользованный по порядку
+            if (c) entries.push({ ...c, kind: 'block', at, any: e.k !== 'Comp' && (e.k !== 'Ref' || c.id !== undefined) });
+          });
+          if (key === undefined || !entries.some((e) => e.ref)) continue;
+          const texty = els.some((e) => isCall(e) && NEIGH.test(e.name)) || /^(Buttons|TagBlock|Chips)$/.test((node as Call).name);
+          for (const e of entries) if (e.ref) { e.kind = /chart|graph|plot/i.test(e.ref) ? 'chart' : texty || TEXTY.test(e.ref) ? 'line' : 'block'; found.push(e); }
+          slots.set(`${id}:${key}`, [...(slots.get(`${id}:${key}`) ?? []), ...entries]);
+        }
       });
     }
     if (si === stmts.length - 1) lastFound = found;
@@ -149,6 +153,6 @@ export function finishPlan(plan: GhostPlan, root: El | null): VNode[] {
   // родитель — ссылка, у которой свой призрак (`form = Form(…)`), — дети живут под ним.
   // Хозяин выброшенного родителя виден, если его слот запрошен, либо хозяин сам нарисован (графики, Table, списки рисуют детей через elsOf).
   const shown = (h?: string) => { const k = h?.replace(/^!/, ''), o = k?.split(':')[0]; return !h || plan.drawn.has(k!) || (!h.startsWith('!') && (plan.rendered.has(o!) || o === root?.componentId)); };
-  const slotRefs = [...plan.slots].filter(([k]) => { const p = k.split(':')[0]!; return !present.has(p) && !plan.seen.has(p.split('.')[0]!) && shown(plan.holders.get(p.split('.')[0]!)); }).flatMap(([, es]) => es).filter((e) => e.ref).map((e) => e.ref!);
+  const slotRefs = [...plan.slots].filter(([k]) => { const p = k.split(':')[0]!; return !/:slide[1-9]\d*$/.test(k) && !present.has(p) && !plan.seen.has(p.split('.')[0]!) && shown(plan.holders.get(p.split('.')[0]!)); }).flatMap(([, es]) => es).filter((e) => e.ref).map((e) => e.ref!);
   return [...new Set([...plan.lost, ...slotRefs])].filter((n) => !placed.has(n)).map((n) => ghost(plan, n, '', 'block'));
 }

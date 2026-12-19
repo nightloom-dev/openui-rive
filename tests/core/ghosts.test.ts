@@ -387,3 +387,32 @@ describe('K2: прыжки вверх на стриме', () => {
     expect(r.maxUp).toBeLessThanOrEqual(4); // раскладка детерминирована, от CI не зависит
   });
 });
+
+describe('egl.31: Carousel по слайдам', () => {
+  const CAR = 'root = Stack([Carousel([[a, TextContent("x"), b], [c]])])\na = TextContent("A")\nb = TextContent("B")\nc = TextContent("C")\n';
+  it('Carousel: призраки на видимом слайде есть, на скрытом нет', () => {
+    const c = createCore();
+    c.push(CAR.split('a = ')[0]!);
+    expect(ghosts(c.layout(400)).map((n) => n.key)).toEqual(['a/~ghost', 'b/~ghost']);
+  });
+  for (const n of [1, 7]) it(`Carousel, чанки по ${n}: призраки были, AC-4 цел, финал = reset`, () => {
+    expect(stream(CAR, cut(CAR, n), {}, false).sawGhost).toBe(true);
+  });
+  const CAR2 = 'root = Stack([Carousel([[a, TextContent("x"), b], [c]])])\n';
+  it('next: на втором слайде призрак c, a и b нет', () => {
+    const c = createCore();
+    c.push(CAR2);
+    c.dispatch({ type: 'click', key: c.layout(400).nodes.find((n) => n.key.endsWith('/bar/next'))!.key });
+    expect(ghosts(c.layout(400)).map((n) => n.key)).toEqual(['c/~ghost']);
+  });
+  it('выброшенный родитель: на видимом слайде призрак ребёнка есть, на скрытом нет', () => {
+    for (const [t, g] of [
+      ['root = Stack([Carousel([[fc, TextContent("x")], [TextContent("y")]])])\nfc = FormControl("L", inp)\n', ['inp/~ghost']],
+      ['root = Stack([Carousel([[TextContent("x")], [fc]])])\nfc = FormControl("L", inp)\n', []],
+    ] as const) { const c = createCore(); c.push(t); expect(ghosts(c.layout(400)).map((n) => n.key), t).toEqual(g); }
+  });
+  it('Carousel в @Each, список после шаблона: AC-4', () => {
+    const p = 'root = Stack(@Each(rows, "r", Carousel([[TextContent(r), a], [b]])))\nrows = ["p", "q"]\na = TextContent("A")\nb = TextContent("B")\n';
+    for (const n of [1, 7]) stream(p, cut(p, n), {}, false);
+  });
+});
