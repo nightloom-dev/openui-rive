@@ -1,9 +1,11 @@
 // Kit loader (SPEC §6.3): base + active kit, per-primitive artboard choice, Tokens, measure from metrics.json.
 import type { File, RiveCanvas } from '@rive-app/webgl2-advanced';
 import type { Kit, KitTokens, Primitive } from '../../../contracts';
+import { createDrawable } from './glyphs';
 import { createMeasure, type KitMetrics } from './measure';
 import { pickArtboard, type Pick } from './select';
 
+export { createDrawable } from './glyphs';
 export { createMeasure, imageReady, type KitMetrics } from './measure';
 export { pickArtboard, type Pick, type Source } from './select';
 
@@ -14,6 +16,8 @@ export interface LoadedKit {
   files: { base: File; active: File | null };
   /** Artboard names in each file (a user kit may carry names KIT.md does not know: they are never drawn). */
   artboards: { base: ReadonlySet<string>; active: ReadonlySet<string> };
+  /** A string prop as the kit's font can draw it (`glyphs.ts`); `kit.measure` measures the same string. */
+  drawable(text: string): string;
   /** Where a primitive is drawn from, or null: skip the node. */
   resolve(primitive: Primitive): (Pick & { file: File }) | null;
   /** Releases both files; call once no host draws with it (destroyed, or `setKit` to another kit). */
@@ -73,6 +77,7 @@ export async function loadKit(rive: RiveCanvas, base: KitSource, active?: KitSou
     kit: { tokens: readTokens(activeFile, baseFile), measure: createMeasure(metrics) },
     files: { base: baseFile, active: activeFile },
     artboards: names,
+    drawable: createDrawable(metrics.advances),
     resolve(primitive) {
       const p = pickArtboard(primitive, names.active, names.base);
       return p && { ...p, file: p.source === 'active' ? activeFile! : baseFile };

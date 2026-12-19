@@ -85,6 +85,10 @@ kit; the scene on screen stays. A metrics file needs the type styles (`h1` `h2` 
 primitive without its own entry is measured in the style the base kits draw it in (`Number` in `h1`, `Tag` and `Fallback`
 in `caption`, the controls in `label`), so add an entry only for a primitive you draw at another size.
 
+Symbols the kit font has no glyph for would draw as empty boxes, so the host replaces the common ones with characters the
+font has (`→` with `->`, `↑` with `˄`, `−` with `-`, `✓` with `+`; the table is `src/modules/web/kit/glyphs.ts`) and
+measures the text so. A symbol your font does draw must be in the `advances` of your metrics file, or it is replaced too.
+
 - The toast at the top reads `<file>: N/21 KIT.md artboards · from editorial: ... · skipped: ... · swap N ms`. `N/21` is
   how many primitives the file defines, `from editorial` lists the ones the base kit still draws, `skipped` lists
   artboards that are not primitives of the table above; each of these two parts shows only when its list is not empty.

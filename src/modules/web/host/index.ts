@@ -118,7 +118,7 @@ export function createHost(
     if (!vmi) return;
     for (const [k, v] of Object.entries(props)) {
       const type = t.get(k);
-      if (typeof v === 'string' && type === 'string') vmi.string(k).value = v;
+      if (typeof v === 'string' && type === 'string') vmi.string(k).value = kit.drawable(v);
       else if (typeof v === 'string' && type === 'enumType') vmi.enum(k).value = v;
       else if (typeof v === 'number' && type === 'number') vmi.number(k).value = v;
       else if (typeof v === 'boolean' && type === 'boolean') vmi.boolean(k).value = v;
