@@ -27,7 +27,8 @@ test('AC-11 sandbox: q4-revenue plays on Rive, instances only for new keys, canv
     const host = s.host()!;
     const setScene = host.setScene;
     const steps: Step[] = ((window as Win).steps = []);
-    // Animation frames up to the last scene: the sandbox hands the host at most one scene per frame.
+    // Animation frames up to the last scene: the sandbox hands the host one scene per frame at most, plus the empty
+    // one play() hands over on the click.
     let frame = 0;
     const tick = () => { frame++; requestAnimationFrame(tick); };
     requestAnimationFrame(tick);
@@ -64,8 +65,8 @@ test('AC-11 sandbox: q4-revenue plays on Rive, instances only for new keys, canv
       nodeCount: Number(document.querySelector('[data-testid="node-count"]')!.textContent),
     };
   });
-  // The stream reaches the host scene by scene: more than 20 scenes. A loaded machine runs fewer frames than that
-  // during the replay (software WebGL), and then at least every second frame must have brought one.
+  // The stream reaches the host scene by scene: more than 20 scenes. A loaded machine (software WebGL) may run fewer
+  // than twice that many frames during the replay, and then at least every second frame must have brought one.
   expect(r.steps.length).toBeGreaterThan(Math.min(20, r.frames / 2));
   for (const s of r.steps) {
     expect(s.created).toBe(s.fresh); // kept keys are never re-mounted
