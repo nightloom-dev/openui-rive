@@ -90,6 +90,12 @@ export function layoutScene(root: VNode | null, width: number, kit: Kit): { scen
 
   const cache = new Map<string, { width: number; height: number }>();
   const created: YNode[] = [];
+  const measure = (style: string, text: string, maxW: number) => {
+    const k = `${style}\0${text}\0${maxW}`;
+    let m = cache.get(k);
+    if (!m) { const r = kit.measure(style, text, maxW); m = { width: r.w, height: r.h }; cache.set(k, m); }
+    return m;
+  };
   const build = (v: VNode): YNode => {
     const n = Yoga.Node.create(config);
     created.push(n);
@@ -100,9 +106,7 @@ export function layoutScene(root: VNode | null, width: number, kit: Kit): { scen
         // ponytail: число не переносится — меряем без предела, а ширину при любом выравнивании обрезаем по доступной (кит рисует с обрезкой); шрифт по ширине не ужимаем
         // допуск float32: Yoga перемеряет лист на его же ширине, округлённой до float32 вниз (61.599998 вместо 61.6); +MEASURE_EPS и округление до сотых дают запас 0.005…0.015 px; w = 0 не трогаем — заглушка считает 0 «без предела»
         const maxW = wm === MeasureMode.Undefined || v.primitive === 'Number' ? Infinity : w > 0 ? r2(w + MEASURE_EPS) : w;
-        const k = `${style}\0${text}\0${maxW}`;
-        let m = cache.get(k);
-        if (!m) { const r = kit.measure(style, text, maxW); m = { width: r.w, height: r.h }; cache.set(k, m); }
+        const m = measure(style, text, maxW);
         return wm !== MeasureMode.Undefined && m.width > w ? { width: w, height: m.height } : m;
       });
     }
@@ -148,16 +152,17 @@ export function layoutScene(root: VNode | null, width: number, kit: Kit): { scen
       }
       const cz = v.primitive ? z + 1 : z;
       // content-box: rect без padding; от него считаются доли line/at (лениво: вызовы в wasm дорогие)
-      const contentBox = () => {
+      let cbm: Rect | undefined; // кеш на родителя: 4 вызова wasm на ребёнка дороги
+      const contentBox = (): Rect => cbm ??= (() => {
         const pl = y.getComputedPadding(Edge.Left), pt = y.getComputedPadding(Edge.Top);
         return { x: x + pl, y: yy + pt, w: w - pl - y.getComputedPadding(Edge.Right), h: h - pt - y.getComputedPadding(Edge.Bottom) };
-      };
+      })();
       // подписи в точках (оси графиков): без style.w ширина — текст с запасом (float32 в Yoga и округление rect не должны её сузить, иначе кит переносит по буквам); в пределах сцены
       const isLabel = (c: VNode) => !!(c.at && !c.line && !c.overlay && c.text && c.style?.w === undefined && !c.children?.some((k) => !detached(k)));
       const labelBox = (c: VNode, cb: Rect) => {
-        const m = kit.measure(c.text!.style, c.text!.text, Infinity), w = Math.ceil(m.w + 0.05);
+        const m = measure(c.text!.style, c.text!.text, Infinity), w = Math.ceil(m.width + 0.05);
         const x = Math.max(0, Math.min(cb.x + c.at![0] * cb.w - w / 2, width - w));
-        return { x, y: cb.y + c.at![1] * cb.h - m.h / 2, w, h: m.h };
+        return { x, y: cb.y + c.at![1] * cb.h - m.height / 2, w, h: m.height };
       };
       // ponytail: прореживание равномерным шагом — наименьшее k, при котором подписи 0, k, 2k… не пересекаются с зазором; последняя — только если не пересекается с показанными (иначе скрыта она, ряд не мигает при дописывании меток); скрытая подпись остаётся узлом с пустым текстом — ключи стабильны (AC-4); upgrade — усечение «…»
       const hidden = new Set<VNode>();
@@ -192,9 +197,12 @@ export function layoutScene(root: VNode | null, width: number, kit: Kit): { scen
           walk(oc, yc, 0, 0, prefix, OVERLAY_Z + cz);
         } else if (c.line || c.at) {
           const cb = contentBox();
-          // подпись без style.w/h: размер даёт measure, иначе 1 единица
-          const m = c.text && !boxes.has(c) && !c.children?.some((k) => !detached(k)) ? kit.measure(c.text.style, c.text.text, Infinity) : undefined;
-          const lb = boxes.get(c), dw = lb?.w ?? m?.w ?? kit.tokens.space, dh = lb?.h ?? m?.h ?? kit.tokens.space;
+          // подпись at без style.w/h: размер даёт measure (maxWidth = style.w, если задан), иначе 1 единица; line и узел с детьми в потоке — без measure
+          const lb = boxes.get(c), sw = c.style?.w, sh = c.style?.h;
+          const fit = c.at && !c.line && c.text && !lb && !c.children?.some((k) => !detached(k)) && (sw === undefined || sh === undefined);
+          const wFix = sw === undefined ? undefined : len(sw, cb.w, 0);
+          const m = fit ? measure(c.text!.style, c.text!.text, wFix ?? Infinity) : undefined;
+          const dw = lb?.w ?? m?.width ?? kit.tokens.space, dh = lb?.h ?? m?.height ?? kit.tokens.space;
           let cw: number, ch: number, cx: number, cy: number, rot: number | undefined;
           if (c.line) {
             const [x1, y1, x2, y2] = c.line.map((f, i) => (i % 2 ? cb.y + f * cb.h : cb.x + f * cb.w)) as [number, number, number, number];

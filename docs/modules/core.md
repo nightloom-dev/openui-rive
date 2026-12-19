@@ -39,6 +39,7 @@
   UI-состояние (вкладка, каретка) — `ctx.local`.
 - Узел с `primitive` попадает в сцену со своим rect; его `children` рисуются поверх (z = глубина).
 - Графики и модалки: `VNode.line` (Segment между точками), `VNode.at` (Dot в точке), `VNode.overlay` (поверх сцены).
+  Размер `at` с `text`: `Kit.measure` через общий кеш вызова `layoutScene`, maxWidth = `style.w`, если задан; при заданных `w` и `h`, у `line` и у узла с детьми в потоке measure не зовётся. Content-box родителя считается один раз на всех его `line`/`at`-детей.
 - Ключ узла сцены = `owner` (componentId элемента: имя statement, у inline-вызова — `имя.n`; без него —
   statementId) + путь из `VNode.id`; повтор ключа в сцене — суффикс `#n`. Префикс — всегда имя statement, как
   требует контракт (`statementId/путь`).
