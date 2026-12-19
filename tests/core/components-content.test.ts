@@ -6,6 +6,7 @@ import { createCore } from '../../src/modules/core/index';
 import { createRuntime, type LibrarySpec } from '../../src/modules/core/runtime/index';
 import type { VNode } from '../../src/modules/core/types';
 import spec from '../../spec/openui-library.json';
+import { streamCheck } from './ac4';
 import { el, fakeCtx } from './fake-ctx';
 
 const NAMES = ['Callout', 'TextCallout', 'CodeBlock', 'InlineHeader', 'Separator', 'Tag', 'TagBlock', 'Icon', 'IconButton', 'ListBlock', 'ListItem', 'EntityList', 'Image'];
@@ -171,6 +172,26 @@ describe('Image', () => {
   });
 });
 
+describe('Image без src и режим призраков (0et.60)', () => {
+  const bare = (ghosts: boolean, props: Record<string, unknown>) => r(el('Image', props, 'im'), fakeCtx({ ghosts }).ctx);
+  for (const props of [{ alt: 'cat' }, { alt: 'cat', src: '' }]) {
+    it(`${JSON.stringify(props)}: ghosts=false — пустой Image на пути image, ghosts=true — Ghost`, () => {
+      expect(prims(bare(false, props)).map((w) => [w.path, w.node.primitive])).toEqual([['im/image', 'Image']]);
+      expect(at(bare(false, props), 'im/image')).toMatchObject({ props: { src: '' }, label: 'cat' });
+      expect(prims(bare(true, props)).map((w) => [w.path, w.node.primitive])).toEqual([['im/ghost', 'Ghost']]);
+    });
+  }
+  const text = 'root = Image("alt", "https://x/y.png")';
+  const cardText = 'root = Card([Stack([ImageText("t", "s", "https://x/y.png", "alt"), ImageBlock("alt", "https://x/y.png")])])';
+  for (const program of [text, cardText]) for (const ghosts of [false, true]) {
+    it(`посимвольный стрим ${program.slice(0, 24)}…, ghosts=${ghosts}: AC-4 без нарушений${ghosts ? '' : ', ни одного Ghost'}`, () => {
+      const r = streamCheck(program, [...program], { ghosts, elements: true });
+      expect(r.viol).toEqual([]);
+      if (!ghosts) expect(r.sawGhost).toBe(false);
+    });
+  }
+});
+
 describe('неполные данные', () => {
   it('мусорные props: не бросает, нет Fallback, undefined и NaN в props', () => {
     const junk = [{}, { title: 3, description: [], variant: 5, text: {}, tags: 'x', items: 7, rows: 'x', header: 3, footer: [], image: 'x', src: 4, name: null, icon: 5, orientation: 2, visible: 'no' },
@@ -284,5 +305,13 @@ describe('посимвольный стрим через runtime.draw (AC-4)', (
     expect(Math.max(...counts)).toBeGreaterThan(0);
     expect(counts.at(-1)).toBe(0);
     rt.dispose();
+  });
+});
+
+describe('CoreOptions.ghosts по умолчанию', () => {
+  it('createCore() без опций: Image без src — Ghost (призраки включены)', () => {
+    const c = createCore();
+    c.reset('root = Image("a")');
+    expect(c.layout(320).nodes.map((n) => n.primitive)).toContain('Ghost');
   });
 });

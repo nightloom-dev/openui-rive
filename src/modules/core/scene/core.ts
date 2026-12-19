@@ -24,6 +24,7 @@ const toHost = (e: ActionEvent): { action: string; args: unknown[]; event: Actio
 });
 
 export const createCore: CreateCore = (opts = {}) => {
+  const ghosts = opts.ghosts !== false; // CoreOptions.ghosts: по умолчанию true
   const library = (opts.library ?? spec) as LibrarySpec;
   const components = registryFor(library);
   const changeCbs = new Set<() => void>();
@@ -80,6 +81,7 @@ export const createCore: CreateCore = (opts = {}) => {
     const ctx: Ctx = {
       report: (e) => { if (e.code !== 'max-depth' || !frameErrors.some((x) => x.code === e.code)) frameErrors.push(e); }, // глубина — одна запись на видимое дерево кадра
       streaming,
+      ghosts,
       formName,
       submit,
       children: (el, prop) => childrenOf(plan, el, prop, (c) => renderElement(c, ctx, components)),
@@ -142,7 +144,7 @@ export const createCore: CreateCore = (opts = {}) => {
     frameErrors = [];
     try {
       const { root, view } = rt.draw(text, !ended);
-      const plan = opts.ghosts !== false && !ended ? ghostPlan(text, rt.parseResult()?.meta.unresolved ?? [], sticky, library.schema) : undefined;
+      const plan = ghosts && !ended ? ghostPlan(text, rt.parseResult()?.meta.unresolved ?? [], sticky, library.schema) : undefined;
       const top = root && renderElement(root, makeCtx(view, !ended, undefined, plan), components);
       const extra = plan ? finishPlan(plan, root) : [];
       sticky = plan?.seen ?? new Set();

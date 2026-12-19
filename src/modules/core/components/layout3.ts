@@ -69,14 +69,14 @@ export const Modal: ComponentFn = (el, ctx) => {
 };
 
 const caption = (text: string): VNode[] => (text ? [textLeaf('caption', 'caption', text)] : []);
-export const ImageBlock: ComponentFn = (el) =>
-  column('', [picture(str(el.props.src), str(el.props.alt), { aspect: 16 / 9, w: '100%' }), ...caption(str(el.props.alt))]);
+export const ImageBlock: ComponentFn = (el, ctx) =>
+  column('', [picture(ctx, str(el.props.src), str(el.props.alt), { aspect: 16 / 9, w: '100%' }), ...caption(str(el.props.alt))]);
 // ponytail: сетка без лайтбокса; upgrade — Modal-просмотр по клику
-export const ImageGallery: ComponentFn = (el) => ({
+export const ImageGallery: ComponentFn = (el, ctx) => ({
   id: '', style: { dir: 'row', wrap: true, gap: 1 },
   children: asArray(el.props.images).map((v, i) => {
     const im = obj(v);
-    return { ...column(`g${i}`, [picture(str(im.src), str(im.alt), { aspect: 4 / 3, w: '100%' }), ...caption(str(im.details))], 0.5), style: { dir: 'column', gap: 0.5, w: 20 } } satisfies VNode;
+    return { ...column(`g${i}`, [picture(ctx, str(im.src), str(im.alt), { aspect: 4 / 3, w: '100%' }), ...caption(str(im.details))], 0.5), style: { dir: 'column', gap: 0.5, w: 20 } } satisfies VNode;
   }),
 });
 

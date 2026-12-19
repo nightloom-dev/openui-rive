@@ -66,6 +66,16 @@ describe('drawScene', () => {
     expect(calls.some((c) => c[0] === 'fillText' && c[1] === 'hi')).toBe(true);
   });
 
+  it('подписи обрезаются по ширине rect узла (после контура, до текста)', () => {
+    const calls = draw({ width: 1, height: 1, nodes: [{ key: 'k', primitive: 'Text', rect: { x: 10, y: 10, w: 5, h: 7 }, z: 0, props: { text: 'long long text' } }] });
+    const names = calls.map((c) => c[0]);
+    expect(calls.find((c) => c[0] === 'rect')!.slice(1)).toEqual([-2.5, -1e4, 5, 2e4]);
+    expect(names[names.lastIndexOf('rect') - 1]).toBe('beginPath'); // иначе clip — объединение rect всех прежних узлов
+    expect(names.indexOf('strokeRect')).toBeLessThan(names.indexOf('clip'));
+    expect(names.indexOf('clip')).toBeLessThan(names.indexOf('fillText'));
+    expect(names.lastIndexOf('clip')).toBeLessThan(names.indexOf('fillText'));
+  });
+
   it.each([['label'], ['value']])('главный текст из props.%s', (prop) => {
     const calls = draw({ width: 1, height: 1, nodes: [{ key: 'k', primitive: 'Text', rect: { x: 0, y: 0, w: 5, h: 5 }, z: 0, props: { [prop]: 'main' } }] });
     expect(calls.some((c) => c[0] === 'fillText' && c[1] === 'main')).toBe(true);

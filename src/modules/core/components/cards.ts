@@ -46,22 +46,22 @@ const lead = (el: El, media: VNode, big = false): VNode => {
   ] };
   return { id: '', style: { dir: vertical ? 'column' : 'row', gap: 1, align: vertical ? 'start' : 'center' }, children: [media, text] };
 };
-const imageText = (big: boolean): ComponentFn => (el) => {
+const imageText = (big: boolean): ComponentFn => (el, ctx) => {
   const n = el.props.imageSize, px = typeof n === 'number' && Number.isFinite(n) && n > 0 ? `${Math.min(n, 120)}px` as Len : big ? 12 : 6;
-  return lead(el, picture(str(el.props.src), str(el.props.alt), { w: px, h: px }), big);
+  return lead(el, picture(ctx, str(el.props.src), str(el.props.alt), { w: px, h: px }), big);
 };
 // ponytail: iconVariant/iconSize игнорируются, пока кит не рисует иконки
 const IconText: ComponentFn = (el, ctx) => lead(el, slot(ctx, el, 'icon'));
 
 // Карточки: пять пар Block/Item отличаются только содержимым (Body).
 type Body = (it: El, ctx: Ctx) => VNode[];
-const image = (it: El): VNode[] => // ponytail: bgImage — картинка над текстом, без наложения; наложение — Surface с absolute-слоем
-  str(it.props.bgImageSrc) ? [picture(str(it.props.bgImageSrc), str(it.props.bgImageAlt), { aspect: 16 / 9 })] : []; // без w: 100% — иначе basis карточки = ширина ряда
+const image = (it: El, ctx: Ctx): VNode[] => // ponytail: bgImage — картинка над текстом, без наложения; наложение — Surface с absolute-слоем
+  str(it.props.bgImageSrc) ? [picture(ctx, str(it.props.bgImageSrc), str(it.props.bgImageAlt), { aspect: 16 / 9 })] : []; // без w: 100% — иначе basis карточки = ширина ряда
 const KINDS: [string, Body][] = [
   ['Snippet', (it, ctx) => [{ id: 'main', style: { dir: 'row', gap: 1, align: 'center' }, children: [slot(ctx, it, 'lhs', { grow: 1, w: 0 }), slot(ctx, it, 'rhs', { self: 'center' })] }]],
   ['Overview', (it, ctx) => [slot(ctx, it, 'top'), slot(ctx, it, 'bottom')]],
   ['Context', (it, ctx) => [
-    ...image(it),
+    ...image(it, ctx),
     ...(typeof it.props.title === 'string' ? (it.props.title ? [textLeaf('title', 'h3', it.props.title)] : []) : [slot(ctx, it, 'title', { self: 'start' })]),
     ...(str(it.props.body) ? [textLeaf('body', 'body', str(it.props.body))] : []),
   ]],
@@ -73,7 +73,7 @@ const KINDS: [string, Body][] = [
       ...(it.props.footer === undefined ? [] : [{ id: 'footer', style: { dir: 'row', gap: 1, justify: 'between', align: 'center' }, children: [slot(ctx, foot, 'price'), slot(ctx, foot, 'button')] } as VNode]),
     ];
   }],
-  ['Visual', (it, ctx) => [...image(it), slot(ctx, it, 'tag', { self: 'start' }), slot(ctx, it, 'body')]],
+  ['Visual', (it, ctx) => [...image(it, ctx), slot(ctx, it, 'tag', { self: 'start' }), slot(ctx, it, 'body')]],
 ];
 
 const GAP: Record<string, number> = { xs: 0.5, s: 1, sm: 1, m: 2, md: 2, l: 3, lg: 3, xl: 4 };

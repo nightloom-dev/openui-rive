@@ -21,6 +21,11 @@ export function drawScene(ctx: CanvasRenderingContext2D, scene: Scene): void {
     if (n.rotate) ctx.rotate(n.rotate);
     ctx.strokeStyle = ctx.fillStyle = color(n.primitive);
     ctx.strokeRect(-w / 2, -h / 2, w, h);
+    // подпись не выходит за ширину rect узла: соседи в ряду не накладываются; по высоте не режем — текст
+    // рисуется от y+14 шрифтом 10px, а Text body ниже 17 px (иначе в 2D-виде строка почти не видна)
+    ctx.beginPath();
+    ctx.rect(-w / 2, -1e4, w, 2e4);
+    ctx.clip();
     ctx.fillText(`${n.primitive} ${n.key}`, -w / 2 + 2, -h / 2 + 2);
     const main = n.props.text ?? n.props.label ?? n.props.value;
     if (main !== undefined) ctx.fillText(String(main), -w / 2 + 2, -h / 2 + 14);
