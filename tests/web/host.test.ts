@@ -179,6 +179,24 @@ test('rect spring with the kit tokens, time only through frame(dt); artboard siz
   expect(stiff.path[5]).toBeGreaterThan(kit.path[5]! + 20);
 });
 
+test('an artboard with measured text is never narrower than its rect: snapping must not wrap the last character', async () => {
+  // dpr 1, x 0.6: the edges snap to 1 and 23, a device px rect 22 wide for a rect of 22.476 (the caption "Nov").
+  const at = { x: 0.6, y: 0, w: 22.476, h: 16 };
+  const { host, draws } = await setup({}, { name: 'base', artboards: ['Text', 'Number', 'Button', 'Bar'] });
+  host.setScene({ width: 100, height: 100, nodes: (['Text', 'Number', 'Button', 'Bar'] as const).map((primitive, i) => node(primitive, { ...at, y: i * 20 }, { primitive })) });
+  host.frame(0);
+  // Drawn where it was; a primitive with a body keeps the snapped size, so neighbours still share an edge.
+  expect(draws.map((d) => [d.label, d.tx, d.w])).toEqual([['Text', 1, 23], ['Number', 1, 23], ['Button', 1, 22], ['Bar', 1, 22]]);
+  // A rect of a whole number of device px stays as it is.
+  host.setScene({ width: 100, height: 100, nodes: [node('Text', { x: 0, y: 0, w: 20, h: 16 }, { primitive: 'Text' })] });
+  for (let i = 0; i < 240; i++) host.frame(1 / 60);
+  expect(draws.map((d) => [d.tx, d.w])).toEqual([[0, 20]]);
+  const hi = await setup({ dpr: 2 }, { name: 'base', artboards: ['Text'] });
+  hi.host.setScene({ width: 100, height: 100, nodes: [node('Text', { x: 0.3, y: 0, w: 22.476, h: 16 }, { primitive: 'Text' })] });
+  hi.host.frame(0);
+  expect(hi.draws.map((d) => [d.tx, d.w])).toEqual([[1, 22.5]]); // edges 1 and 46: 45 device px, the rect needs 44.952
+});
+
 const column = (n: number, clip?: SceneNode['clip']): Scene => ({
   width: 100,
   height: n * 50,
