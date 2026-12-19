@@ -35,6 +35,8 @@ export const createCore: CreateCore = (opts = {}) => {
   const wrote = new Map<string, string>(); // componentId → ключ, куда пользователь писал через поле (переносится только записанное им)
   let actionErrors: CoreError[] = [];
   let frameErrors: CoreError[] = []; // ошибки рендера текущего кадра: сбрасываются на каждой перерисовке, не копятся
+  let skipping = false; // сбойный патч: чанки до done игнорируются
+  let patchErrors: CoreError[] = []; // сбой разбора/слияния патча; живёт до начала следующего патча или reset
   let rt: Runtime;
   let text = '';
   let patch = '';
@@ -67,6 +69,8 @@ export const createCore: CreateCore = (opts = {}) => {
     patch = '';
     ended = false;
     actionErrors = [];
+    patchErrors = [];
+    skipping = false;
     locals.clear();
     fieldKeys.clear();
     wrote.clear();
@@ -159,43 +163,71 @@ export const createCore: CreateCore = (opts = {}) => {
     return cache.scene;
   };
 
+  // SPEC §5.6. Всегда mergeStatements(base, часть патча), а не поверх уже слитого: итог не зависит от разбиения
+  // на чанки. Границы statements даёт сам язык: mergeStatements('', патч) снимает ограду, split(tokenize()) режет
+  // (скобки, строки, многострочный тернарный оператор). Сливаются все statements, кроме последнего: его граница
+  // предварительная, пока не начался следующий (или не пришёл done), поэтому слияние отстаёт на один statement.
+  // Push посреди патча дописывается в base; патч применяется к тексту на этот момент (ended не трогаем).
+  // ponytail: разбор всего патча, O(патч), на непробельные чанки между `=` и началом тела statement (весь патч одним statement или `=` в одном чанке с телом — на каждом чанке); merge от base — когда завершённая часть изменилась. Инкрементальный разбор, если патчи станут большими
+  // Глубина скобок вне строк и комментариев (`#`, `//`), внутри ограды, если она есть. lang-core на глубине в тысячи уровней падает по стеку
+  // (и в mergeStatements, и позже в парсере рантайма, где именно — зависит от прогрева JIT), поэтому слишком глубокий патч отвергаем сами,
+  // детерминированно. ponytail: лимит 1000 скобок: глубже 200 уровней Fallback отдаёт сам Core (0et.15), самое раннее падение lang-core —
+  // около 2100 скобок, 1000 вдвое ниже; точный счёт — только если падение сдвинется ниже
+  const tooDeep = (t: string) => {
+    const s = t.includes('```') ? [...t.matchAll(/```[^\n]*\n([\s\S]*?)(?:```|$)/g)].map((m) => m[1]).join('\n') : t; // все блоки: lang-core склеивает их
+    let d = 0, q = '';
+    for (let i = 0; i < s.length; i++) {
+      const c = s[i]!;
+      if (q) { if (c === '\\') i++; else if (c === q) q = ''; }
+      else if (c === '"' || c === "'") q = c;
+      else if (c === '#' || (c === '/' && s[i + 1] === '/')) { while (i < s.length && s[i] !== '\n') i++; }
+      else if (c === '(' || c === '[' || c === '{') { if (++d > 1000) return true; }
+      else if ((c === ')' || c === ']' || c === '}') && d > 0) d--;
+    }
+    return false;
+  };
+  const applyPart = (chunk: string, done: boolean) => {
+    if (patch === '') { base = applied = text; lastPart = ''; armed = false; seen = 0; }
+    else if (text !== applied) { base += text.slice(applied.length); applied = text; }
+    patch += chunk;
+    if (tooDeep(patch)) throw new RangeError('patch nested deeper than 1000 brackets');
+    let part = patch;
+    if (!done) {
+      // Завершённая часть растёт, когда у следующего statement появилось тело, то есть после его `=`: разбираем патч
+      // на каждом непробельном чанке от `=` (или ограды) до чанка без `=`, на котором число statements выросло.
+      // Взводит только непробельный чанк, поэтому `seen` на момент взвода всегда свежий.
+      const eq = /[=`]/.test(chunk);
+      if (eq) armed = true;
+      if (!armed || !/\S/.test(chunk)) return;
+      const clean = mergeStatements('', patch), stmts = split(tokenize(clean));
+      if (!eq && stmts.length > seen) armed = false;
+      seen = stmts.length;
+      part = stmts.length > 1 ? clean.slice(0, stmts[stmts.length - 1]!.start) : '';
+      if (!part || part === lastPart) return;
+      lastPart = part;
+    }
+    const merged = mergeStatements(base, part);
+    // mergeStatements отдаёт текст без завершающего "\n": следующий push склеился бы со строкой
+    const next = (base === '' || base.endsWith('\n')) && !merged.endsWith('\n') ? merged + '\n' : merged;
+    const was = text;
+    text = applied = next;
+    if (done) patch = '';
+    if (done || next !== was) changed();
+  };
   start('');
   return {
     push: (chunk) => { text += chunk; changed(); },
     end: () => { ended = true; changed(); },
     reset: (program = '') => { start(program); ended = true; changed(); },
-    // SPEC §5.6. Всегда mergeStatements(base, часть патча), а не поверх уже слитого: итог не зависит от разбиения
-    // на чанки. Границы statements даёт сам язык: mergeStatements('', патч) снимает ограду, split(tokenize()) режет
-    // (скобки, строки, многострочный тернарный оператор). Сливаются все statements, кроме последнего: его граница
-    // предварительная, пока не начался следующий (или не пришёл done), поэтому слияние отстаёт на один statement.
-    // Push посреди патча дописывается в base; патч применяется к тексту на этот момент (ended не трогаем).
-    // ponytail: разбор всего патча, O(патч), на непробельные чанки между `=` и началом тела statement (весь патч одним statement или `=` в одном чанке с телом — на каждом чанке); merge от base — когда завершённая часть изменилась. Инкрементальный разбор, если патчи станут большими
+    // mergeStatements/split на очень глубоком патче (Stack×1999) падают по стеку: сбой — в errors(), буфер патча сброшен, остаётся сцена последнего удачного слияния
     applyPatch: (chunk, done) => {
-      if (patch === '') { base = applied = text; lastPart = ''; armed = false; seen = 0; }
-      else if (text !== applied) { base += text.slice(applied.length); applied = text; }
-      patch += chunk;
-      let part = patch;
-      if (!done) {
-        // Завершённая часть растёт, когда у следующего statement появилось тело, то есть после его `=`: разбираем патч
-        // на каждом непробельном чанке от `=` (или ограды) до чанка без `=`, на котором число statements выросло.
-        // Взводит только непробельный чанк, поэтому `seen` на момент взвода всегда свежий.
-        const eq = /[=`]/.test(chunk);
-        if (eq) armed = true;
-        if (!armed || !/\S/.test(chunk)) return;
-        const clean = mergeStatements('', patch), stmts = split(tokenize(clean));
-        if (!eq && stmts.length > seen) armed = false;
-        seen = stmts.length;
-        part = stmts.length > 1 ? clean.slice(0, stmts[stmts.length - 1]!.start) : '';
-        if (!part || part === lastPart) return;
-        lastPart = part;
+      if (skipping) { skipping = !done; return; } // остаток сбойного патча не применяем
+      if (patch === '') patchErrors = [];
+      try { applyPart(chunk, done); } catch (e) {
+        patch = ''; lastPart = ''; armed = false; seen = 0; skipping = !done;
+        patchErrors = [{ code: 'parse-exception', message: `Parser crashed: ${e instanceof Error ? e.message : String(e)}` }];
+        changed();
       }
-      const merged = mergeStatements(base, part);
-      // mergeStatements отдаёт текст без завершающего "\n": следующий push склеился бы со строкой
-      const next = (base === '' || base.endsWith('\n')) && !merged.endsWith('\n') ? merged + '\n' : merged;
-      const was = text;
-      text = applied = next;
-      if (done) patch = '';
-      if (done || next !== was) changed();
     },
     setKit: (k) => { kit = k; changed(); },
     layout,
@@ -219,7 +251,7 @@ export const createCore: CreateCore = (opts = {}) => {
     errors: () => {
       if (!ended) return [];
       if (dirty) layout(width); // ошибка запроса попадает в runtime.errors() только после перерисовки
-      return [...rt.errors(), ...actionErrors, ...frameErrors];
+      return [...rt.errors(), ...actionErrors, ...frameErrors, ...patchErrors];
     },
     state: () => rt.state(),
   } satisfies Core;
