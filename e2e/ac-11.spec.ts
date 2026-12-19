@@ -11,6 +11,7 @@ test(`AC-11 ${name} to the end: instances are created only for keys new to the s
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   page.on('pageerror', (e) => errors.push(String(e)));
   await page.goto('/playground/host/index.html');
+  await page.waitForFunction(() => 'hostPage' in window); // модуль страницы мог ещё не выполниться (или Vite перезагрузил её): иначе window.hostPage — undefined
   const steps = await page.evaluate(async ([name, size]) => {
     const p = await window.hostPage;
     const core = p.createCore();

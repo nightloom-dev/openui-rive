@@ -11,6 +11,7 @@ async function open(page: Page, query = '') {
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   page.on('pageerror', (e) => errors.push(String(e)));
   await page.goto(`/playground/host/index.html${query}`);
+  await page.waitForFunction(() => 'hostPage' in window); // модуль страницы мог ещё не выполниться (или Vite перезагрузил её): иначе window.hostPage — undefined
   await page.evaluate(() => window.hostPage);
   return errors;
 }

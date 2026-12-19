@@ -90,6 +90,7 @@ test('a label-only change reaches aria-label; the element is kept', async ({ pag
 
 test('mirror follows host scroll: elements stay on their drawn nodes', async ({ page }) => {
   await page.goto('/playground/host/index.html?height=200');
+  await page.waitForFunction(() => 'hostPage' in window); // модуль страницы мог ещё не выполниться (или Vite перезагрузил её): иначе window.hostPage — undefined
   await page.evaluate(() => window.hostPage);
   await page.evaluate(async (url) => {
     const { host, canvas } = await window.hostPage;
