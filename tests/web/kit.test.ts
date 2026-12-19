@@ -55,6 +55,17 @@ test('measure: a style the metrics lack falls back to body; Number falls back to
   expect(createMeasure({ unitsPerEm: 1000, advances: {}, fallback: 500, styles: { body: st(16), h1: st(32) } })('toString', '1', 1000)).toEqual({ w: 8, h: 16 });
 });
 
+test('measure: a metrics file with the type styles only measures every primitive as the shipped kits do', () => {
+  const TYPE = ['h1', 'h2', 'h3', 'body', 'caption', 'label', 'code'];
+  for (const kit of ['editorial', 'arcade', 'blueprint', 'hud']) {
+    const full = JSON.parse(readFileSync(`kits/${kit}.metrics.json`, 'utf8')) as KitMetrics;
+    const runs = Object.keys(full.styles).filter((k) => !TYPE.includes(k));
+    expect(runs.length, kit).toBe(10);
+    const bare = createMeasure({ ...full, styles: Object.fromEntries(TYPE.map((k) => [k, full.styles[k]!])) });
+    for (const run of runs) expect(bare(run, 'Quarterly revenue 1,204', 90), `${kit} ${run}`).toEqual(createMeasure(full)(run, 'Quarterly revenue 1,204', 90));
+  }
+});
+
 test('image src loads only when stable or after end', () => {
   expect(imageReady('h', 'ht', false)).toBe(false);
   expect(imageReady('ht', 'ht', false)).toBe(true);
