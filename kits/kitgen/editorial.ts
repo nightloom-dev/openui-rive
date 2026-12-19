@@ -178,13 +178,6 @@ export function themeKit(th: Theme, font: Uint8Array): KitOutput {
     minInput: 0, maxInput: 1, minOutput, maxOutput });
   const clamped = unit(0, 1);
   const flipped = unit(1, 0);
-  // Input.caret is a character index; the caret sits at index × the mean advance of a pangram (spaces included) in the
-  // Input style.
-  // ponytail: off the real glyph edge by how far the text before the caret is from the mean (wide caps, narrow i/l);
-  // exact needs the caret x in px from the host (it has metrics.json), a KIT.md change.
-  const sample = Array.from('the quick brown fox jumps over the lazy dog', (ch) => metrics.advances[ch]!);
-  const caretX = f.add('DataConverterOperationValue', { operationType: 2,
-    operationValue: (sample.reduce((a, b) => a + b) / sample.length) * RUN_STYLES.Input!.size / metrics.unitsPerEm });
   // Arc: the hole is 1 - thickness of the circle, in percent (thickness 1: no hole, a pie).
   const holeSize = unit(100, 0);
 
@@ -457,7 +450,7 @@ export function themeKit(th: Theme, font: Uint8Array): KitOutput {
         [border.color, K.color, 'color', button(x).border], [t.color, K.color, 'color', button(x).ink]] });
     },
     // One text box holds the value and the placeholder runs; the placeholder shows only while `text` is "". The caret
-    // is a bar after a gap of caretX(caret) px, both flex items of `scroll`; the text box is not a flex item (a text
+    // is a bar after a gap of `caretX` px (the host measures the text before the caret), both flex items of `scroll`; the text box is not a flex item (a text
     // takes the whole box of its layout, padding included, hence the layouts inside the padded body), so it lies under
     // them. `scroll` hugs the caret but is never narrower than `line`, which clips it and holds it at its right end:
     // a single line text longer than the field scrolls to the caret while focused. Blurred or multiline, `scroll` is
@@ -475,7 +468,7 @@ export function themeKit(th: Theme, font: Uint8Array): KitOutput {
       run(box, RUN_STYLES.Input!, INK, 'text');
       const hint = run(box, RUN_STYLES.Input!, MUTED, 'placeholder');
       const gap = f.add('LayoutComponent', { name: 'caretX', parentId: scroll, styleId: f.peek('slot') + 1 });
-      f.add('DataBindContext', { propertyKey: K.width, converterId: caretX, sourcePathIds: path(vm.id, vm.P.caret!) });
+      bindVm(K.width, 'caretX');
       f.add('LayoutComponentStyle', { parentId: gap });
       const caret = layout('caret', scroll, {}, { width: 1.5, height: RUN_STYLES.Input!.lineHeight, opacity: 0 });
       fill(caret, INK);

@@ -26,7 +26,7 @@ const SCENE: [string, number, number, [string, string | number | boolean][]][] =
   ['Scrim', 240, 160, [['tone', 'accent']]],
   ['Fallback', 240, 40, [['text', 'MysteryWidget']]],
   ['Button', 120, 40, [['label', 'Send']]],
-  ['Input', 240, 40, [['text', 'Hello'], ['caret', 5], ['focused', true]]],
+  ['Input', 240, 40, [['text', 'Hello'], ['caretX', 34], ['focused', true]]],
   ['Toggle', 160, 28, [['label', 'Notify'], ['kind', 'switch'], ['checked', true]]],
   ['Slider', 240, 48, [['label', 'Volume'], ['value', 0.7]]],
   ['Select', 200, 40, [['label', 'Country']]],

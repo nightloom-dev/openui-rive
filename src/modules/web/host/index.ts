@@ -120,8 +120,16 @@ export function createHost(
   };
 
   // A kit may lack a property (KIT.md): skip it silently.
-  function writeProps({ vmi, types: t }: Inst, props: SceneNode['props']) {
+  function writeProps({ vmi, types: t, node }: Inst, props: SceneNode['props']) {
     if (!vmi) return;
+    // Input.caretX (KIT.md): where the caret stands, in px from the start of the text. Core sends the index; the kit
+    // cannot measure text, the host can.
+    // ponytail: advances only (no kerning), and in a multiline Input the x is right only on a line that did not wrap
+    // (the kit keeps the caret on the first line anyway); exact needs glyph positions from the runtime.
+    if (t.get('caretX') === 'number' && ('text' in props || 'caret' in props)) {
+      const before = String(node.props.text ?? '').slice(0, Math.max(0, Number(node.props.caret) || 0));
+      vmi.number('caretX').value = kit.runWidth('Input', before.slice(before.lastIndexOf('\n') + 1));
+    }
     for (const [k, v] of Object.entries(props)) {
       const type = t.get(k);
       if (typeof v === 'string' && type === 'string') vmi.string(k).value = kit.drawable(v);

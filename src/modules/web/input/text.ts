@@ -1,6 +1,6 @@
 // Hidden DOM <input> for text entry (SPEC §3.2 item 5, §6.2): the browser edits (typing, paste, arrows, IME, mobile
 // keyboard), every change goes to Core as `HostEvent.input` {value, caret}, Enter as `HostEvent.submit`, and Rive draws
-// `text` and `caret` from the VM. One element for the host's lifetime, rebound to whichever Input has focus: redraws
+// `text` and the caret from the VM (the host turns `caret` into `caretX`, host/index.ts). One element for the host's lifetime, rebound to whichever Input has focus: redraws
 // never recreate it.
 import type { HostEvent, Rect, SceneNode } from '../../../contracts';
 
