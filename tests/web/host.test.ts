@@ -6,14 +6,14 @@ import { expect, test } from 'vitest';
 import type { HostEvent, KitTokens, Scene, SceneNode } from '../../src/contracts';
 import { createHost, loadKit, type HostOptions } from '../../src/modules/web';
 
-interface Draw { from: string; label: string; w: number; h: number; tx: number; ty: number; clip: number[] | null; flags: Record<string, boolean> }
+interface Draw { from: string; label: string; w: number; h: number; tx: number; ty: number; clip: number[] | null; flags: Record<string, boolean>; numbers: Record<string, number> }
 
 /**
  * A stand-in .riv: `artboards` (each with a VM that has `label` and, if `triggers`, `enter` and `exit`) and `tokens`.
  * `sm`: each artboard has a state machine `SM`, with or without pointer listeners, and the VM booleans of an interactive
  * artboard (KIT.md).
  */
-interface FakeFile { name: string; artboards: string[]; triggers?: boolean; tokens?: Partial<KitTokens>; sm?: 'listeners' | 'none' }
+interface FakeFile { name: string; artboards: string[]; triggers?: boolean; tokens?: Partial<KitTokens>; sm?: 'listeners' | 'none'; numbers?: string[] }
 
 function fakeRive() {
   const draws: Draw[] = [];
@@ -36,19 +36,20 @@ function fakeRive() {
     delete() {},
   };
   const files = new Map<Uint8Array, unknown>();
-  const file = ({ name: fileName, artboards, triggers = true, tokens = {}, sm }: FakeFile) => {
+  const file = ({ name: fileName, artboards, triggers = true, tokens = {}, sm, numbers = [] }: FakeFile) => {
     const props = [
       { name: 'label', type: 'string' },
       ...(triggers ? ['enter', 'exit'].map((name) => ({ name, type: 'trigger' })) : []),
       ...(sm ? ['hover', 'pressed', 'focused', 'disabled'].map((name) => ({ name, type: 'boolean' })) : []),
+      ...numbers.map((name) => ({ name, type: 'number' })),
     ];
     const artboard = (name: string) => {
       const ab = {
-        name, width: 0, height: 0, label: '', flags: {} as Record<string, boolean>,
+        name, width: 0, height: 0, label: '', flags: {} as Record<string, boolean>, numbers: {} as Record<string, number>,
         stateMachineCount: () => (sm ? 1 : 0),
         stateMachineByIndex: () => ({ name: 'SM', listens: sm === 'listeners' }),
         advance() {},
-        draw: () => draws.push({ from: `${fileName}/${name}`, label: ab.label, w: ab.width, h: ab.height, tx: state.tx, ty: state.ty, clip: state.clip, flags: { ...ab.flags } }),
+        draw: () => draws.push({ from: `${fileName}/${name}`, label: ab.label, w: ab.width, h: ab.height, tx: state.tx, ty: state.ty, clip: state.clip, flags: { ...ab.flags }, numbers: { ...ab.numbers } }),
         bindViewModelInstance() {},
         delete: () => deleted++,
       };
@@ -67,6 +68,7 @@ function fakeRive() {
           return {
             string: () => ({ set value(v: string) { ab.label = v; } }),
             boolean: (k: string) => ({ set value(v: boolean) { ab.flags[k] = v; } }),
+            number: (k: string) => ({ set value(v: number) { ab.numbers[k] = v; } }),
             trigger: (k: string) => ({ trigger: () => fired.push(`${k} ${ab.label}`) }),
             unref() {},
           };
@@ -137,6 +139,27 @@ test('a string prop reaches the kit as its font can draw it: symbols the metrics
   host.setScene({ width: 100, height: 100, nodes: [node('a', { x: 0, y: 0, w: 10, h: 10 }, { props: { label: 'Growth (Oct → Dec) ✔\uFE0F −4%' } })] });
   host.frame(0);
   expect(draws.map((d) => d.label)).toEqual(['Growth (Oct -> Dec) + -4%']);
+});
+
+test('Input.caretX: the host measures the text before the caret as the kit draws it, spaces included; a kit without the prop is left alone', async () => {
+  // 10 px label style (Input has no style of its own here): a character is 5 px, a space 2.5, "->" 2.5 + 7.5.
+  const metrics = { unitsPerEm: 1000, advances: { ' ': 250, '-': 250, '>': 750 }, fallback: 500, styles: { label: { size: 10, lineHeight: 12, firstLine: 12 } } };
+  const scene = (text: string, caret: number): Scene =>
+    ({ width: 200, height: 40, nodes: [node('in', { x: 0, y: 0, w: 200, h: 40 }, { primitive: 'Input', props: { text, caret } })] });
+  const at = async (numbers: string[]) => {
+    const f = fakeRive();
+    const kit = await loadKit(f.rive, { riv: f.riv({ name: 'base', artboards: ['Input'], numbers }), metrics });
+    const host = createHost(f.canvas as unknown as HTMLCanvasElement, { rive: f.rive, kit, dpr: 1 });
+    return (text: string, caret: number) => { host.setScene(scene(text, caret)); host.frame(0); return f.draws.at(-1)!.numbers; };
+  };
+  const x = await at(['caretX']);
+  expect(x('Wide iii', 4)).toEqual({ caretX: 20 });
+  expect(x('Wide iii', 5)).toEqual({ caretX: 22.5 }); // only the caret changed; the space counts
+  expect(x('ab  ', 4)).toEqual({ caretX: 15 }); // trailing spaces too
+  expect(x('one\ntwo', 5)).toEqual({ caretX: 5 }); // from the start of the caret's line
+  expect(x('a → b', 3)).toEqual({ caretX: 17.5 }); // "a ->": the string the kit draws (glyphs.ts)
+  expect(x('abc', 99)).toEqual({ caretX: 15 });
+  expect((await at([]))('abc', 2)).toEqual({});
 });
 
 test('kit without enter/exit triggers: a removed node is destroyed at once, not after exitMs', async () => {

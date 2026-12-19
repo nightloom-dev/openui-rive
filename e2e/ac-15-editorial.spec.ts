@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { parseKitMd, TOKEN_FIELDS } from '../kits/kit-lint.ts';
 import { EDITORIAL } from '../kits/kitgen/editorial.ts';
 import type { Metrics } from '../kits/kitgen/metrics.ts';
-import { createMeasure } from '../src/modules/web/kit/measure.ts';
+import { createMeasure, createRunWidth } from '../src/modules/web/kit/measure.ts';
 
 // AC-15 (K1 openui_rive-l9z.20, K2 openui_rive-l9z.21, K3 openui_rive-l9z.22): kits/editorial.riv, written by
 // kits/kitgen, holds all 21 primitives with the view models of KIT.md. In @rive-app/webgl2-advanced each artboard
@@ -13,6 +13,9 @@ import { createMeasure } from '../src/modules/web/kit/measure.ts';
 // thickness, Ghost pulses for ever in the shape of its kind, Image draws the VM image over a placeholder.
 const kit = parseKitMd(readFileSync(new URL('../kits/KIT.md', import.meta.url), 'utf8'));
 const metrics = JSON.parse(readFileSync(new URL('../kits/editorial.metrics.json', import.meta.url), 'utf8')) as Metrics;
+// Input.caretX as the host sets it: px of the first `n` characters in the Input run style.
+const runWidth = createRunWidth(metrics);
+const caretX = (text: string, n: number) => runWidth('Input', text.slice(0, n));
 
 // [artboard, rect w, h, prop, new value]
 const CASES: [string, number, number, string, string | number | boolean][] = [
@@ -43,7 +46,7 @@ const PICTURE = { w: 64, h: 32, left: '#ff0000', right: '#0000ff' };
 /** Ghost pulses for ever: its frames are compared by painted area and box, not by hash. */
 const PULSING = ['Ghost'];
 const STATES = ['hover', 'pressed', 'focused', 'disabled'];
-// [artboard, rect w, h, changes]: every KIT.md prop but Input.caret (own test) and every enum value, then the states.
+// [artboard, rect w, h, changes]: every KIT.md prop but Input.caretX (own tests) and Input.caret (the index: the host turns it into caretX) and every enum value, then the states.
 const INTERACTIVE: [string, number, number, [string, string | number | boolean][]][] = [
   ['Button', 120, 40, [['label', 'Send'], ['variant', 'secondary'], ['variant', 'tertiary'], ['variant', 'danger']]],
   ['Input', 240, 64, [['text', 'Hello'], ['placeholder', 'Search'], ['invalid', true], ['multiline', true]]],
@@ -180,7 +183,7 @@ test('AC-15 kitgen: Text hugs its height, Surface clear and Tokens.radius, Bar a
 // One test per artboard: all seven in one ran close to the timeout on a loaded machine.
 for (const [name, w, h, changes] of INTERACTIVE) {
   test(`AC-15 kitgen: every VM prop and state of ${name} changes its frame`, async ({ page }) => {
-    const covered = new Set([...changes.map(([prop]) => prop), ...(name === 'Input' ? ['caret'] : [])]);
+    const covered = new Set([...changes.map(([prop]) => prop), ...(name === 'Input' ? ['caret', 'caretX'] : [])]);
     expect([...covered].sort(), name).toEqual(Object.keys(kit[name]!.props).sort());
     const errors = await load(page);
     const r = await page.evaluate(async ([name, w, h, changes, states]) => {
@@ -280,7 +283,7 @@ test('AC-15 kitgen: Kit.measure is the width the runtime needs for one line: a T
 test('AC-15 kitgen: a long single line Input scrolls to the caret while focused and its line clips the text at the padding', async ({ page }) => {
   const errors = await load(page);
   const long = 'The quick brown fox jumps over the lazy dog and keeps on running far away';
-  const r = await page.evaluate(async (text) => {
+  const r = await page.evaluate(async ([text, xs]) => {
     const k = await window.kit;
     // Pixels that differ between two frames.
     const diff = (a: Uint8ClampedArray, b: Uint8ClampedArray) => {
@@ -288,23 +291,23 @@ test('AC-15 kitgen: a long single line Input scrolls to the caret while focused 
       for (let i = 0; i < a.length; i += 4) if ([0, 1, 2, 3].some((c) => a[i + c] !== b[i + c])) n++;
       return n;
     };
-    // Pixels that change when the caret goes from `from` to `to`.
+    // Pixels that change when the caret goes from index `from` to `to` (xs: the caretX of each index).
     const caretMoves = (a: ReturnType<typeof k.open>, from: number, to: number) => {
-      a.set('caret', from);
+      a.set('caretX', xs[from]!);
       const px = a.pixels();
-      a.set('caret', to);
+      a.set('caretX', xs[to]!);
       return diff(px, a.pixels());
     };
     const i = k.open('Input', 240, 40);
     i.set('text', text);
-    const blurred = [i.set('caret', 0).hash, i.set('caret', text.length).hash];
+    const blurred = [i.set('caretX', 0).hash, i.set('caretX', xs[text.length]!).hash];
     i.set('focused', true);
     const single = [caretMoves(i, 1, 0), caretMoves(i, text.length, text.length - 1)];
     // The field is at (80, 80): ring 3 px, border, then 8 px of padding on both sides. The text starts after the left
     // padding at caret 0 and ends at the right one after caret `text.length`, so it runs past both ends of the line.
-    i.set('caret', 0);
+    i.set('caretX', 0);
     const start = i.pixels();
-    i.set('caret', text.length);
+    i.set('caretX', xs[text.length]!);
     const end = i.pixels();
     const columns = (px: Uint8ClampedArray, xs: number[]) => xs.map((x) => Array.from({ length: 32 }, (_, n) =>
       Array.from(px.subarray(((84 + n) * 400 + x) * 4, ((84 + n) * 400 + x) * 4 + 4)).join()).join(';')).join('|');
@@ -317,7 +320,7 @@ test('AC-15 kitgen: a long single line Input scrolls to the caret while focused 
     m.set('focused', true, 0);
     const multi = [caretMoves(m, 1, 0), caretMoves(m, text.length, 0)];
     return { blurred, single, multi, edges };
-  }, long);
+  }, [long, Array.from({ length: long.length + 1 }, (_, n) => caretX(long, n))] as [string, number[]]);
   expect(errors).toEqual([]);
   // Blurred, the text shows from its start wherever the caret is. Focused, a caret past the field's width scrolls
   // the text (the whole line changes), not only the caret. Multiline, the text wraps at the field's width wherever the
@@ -330,17 +333,51 @@ test('AC-15 kitgen: a long single line Input scrolls to the caret while focused 
   expect(r.edges).toEqual([true, true, true, true]);
 });
 
+test('AC-15 kitgen: the Input caret stands caretX px from the start of the text: right after the last glyph, narrow or wide', async ({ page }) => {
+  const errors = await load(page);
+  const words = ['iiii', 'WWWW', 'Hello, world'];
+  const r = await page.evaluate(async (cases) => {
+    const k = await window.kit;
+    return cases.map(([text, x]) => {
+      const i = k.open('Input', 240, 40);
+      i.set('text', text, 0);
+      i.set('caretX', x);
+      const blurred = i.pixels();
+      i.set('focused', true);
+      const focused = i.pixels();
+      // Dark columns of the text band. The field is at (80, 80) on a canvas 400 px wide; ring, border and padding
+      // end before x 92.
+      const dark = (px: Uint8ClampedArray, x: number) =>
+        Array.from({ length: 24 }, (_, n) => ((88 + n) * 400 + x) * 4).some((o) => px[o + 3]! > 128 && px[o]! + px[o + 1]! + px[o + 2]! < 300);
+      const cols = Array.from({ length: 208 }, (_, n) => 92 + n);
+      const caret = cols.filter((c) => dark(focused, c) && !dark(blurred, c));
+      return { textEnd: Math.max(...cols.filter((c) => dark(blurred, c))), from: caret[0]!, to: caret.at(-1)! };
+    });
+  }, words.map((w) => [w, caretX(w, w.length)] as [string, number]));
+  expect(errors).toEqual([]);
+  // The caret (1.5 px) starts within 3 px after the last dark column of the text: the glyph's side bearing and its
+  // antialiased edge. A caret placed by a mean advance was 15 px off for "iiii" and inside the text for "WWWW".
+  r.forEach(({ textEnd, from, to }, n) => {
+    expect(from - textEnd, words[n]).toBeGreaterThanOrEqual(1);
+    expect(from - textEnd, words[n]).toBeLessThanOrEqual(3);
+    expect(to - from, words[n]).toBeLessThanOrEqual(2);
+  });
+  // And it moves by the difference of the two widths.
+  expect(Math.abs(r[1]!.from - r[0]!.from - (caretX('WWWW', 4) - caretX('iiii', 4)))).toBeLessThanOrEqual(1);
+});
+
 test('AC-15 kitgen: Input caret moves only while focused, Slider value is clamped, Toggle switch slides', async ({ page }) => {
   const errors = await load(page);
-  const r = await page.evaluate(async () => {
+  const r = await page.evaluate(async ([x3, x5]) => {
     const k = await window.kit;
     const i = k.open('Input', 240, 40);
     i.set('text', 'Hello');
     const blurred = i.settle();
     const hint = i.set('placeholder', 'Search'); // text is not empty: the placeholder stays hidden
-    const blurredMoved = i.set('caret', 3);
+    const blurredMoved = i.set('caretX', x3);
     const focused = i.set('focused', true);
-    const moved = i.set('caret', 5);
+    const moved = i.set('caretX', x5);
+    const index = i.set('caret', 1); // the index alone moves nothing: the kit draws the caret at caretX
     i.set('text', '');
     const emptyA = i.settle();
     const emptyB = i.set('placeholder', 'Find'); // text is empty: the placeholder shows
@@ -353,14 +390,15 @@ test('AC-15 kitgen: Input caret moves only while focused, Slider value is clampe
     t.set('kind', 'switch');
     const off = t.settle();
     const on = t.set('checked', true);
-    return { blurred, hint, blurredMoved, focused, moved, emptyA, emptyB, full, over, empty, under, off, on };
-  });
+    return { blurred, hint, blurredMoved, focused, moved, index, emptyA, emptyB, full, over, empty, under, off, on };
+  }, [caretX('Hello', 3), caretX('Hello', 5)] as [number, number]);
   expect(errors).toEqual([]);
   expect(r.hint.hash).toBe(r.blurred.hash);
   expect(r.emptyB.hash).not.toBe(r.emptyA.hash);
   expect(r.blurredMoved.hash).toBe(r.blurred.hash);
   expect(r.focused.hash).not.toBe(r.blurred.hash);
   expect(r.moved.hash).not.toBe(r.focused.hash);
+  expect(r.index.hash).toBe(r.moved.hash);
   expect(r.over.hash).toBe(r.full.hash);
   expect(r.under.hash).toBe(r.empty.hash);
   expect(r.full.hash).not.toBe(r.empty.hash);

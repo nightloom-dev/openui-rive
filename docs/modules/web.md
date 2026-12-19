@@ -16,8 +16,8 @@ Draws Core scenes with Rive on one WebGL2 canvas (SPEC §6). Done: the host (`ho
 
 - `loadKit(rive, base, active?): Promise<LoadedKit>`: `{ riv, metrics }` sources. `LoadedKit`: `kit` (`Kit`:
   `tokens` active → base → defaults, `measure` from metrics), `files`, `artboards` (names),
-  `resolve(primitive)` (active → base → `Fallback` → null), `drawable(text)` (`kit/glyphs.ts`), `dispose()` (once no
-  host uses it). Not a .riv: throws.
+  `resolve(primitive)` (active → base → `Fallback` → null), `drawable(text)` (`kit/glyphs.ts`), `runWidth(style, text)` (one
+  line, spaces counted), `dispose()` (once no host uses it). Not a .riv: throws.
 - `createHost(canvas, opts): Host`. `opts`: `rive` (runtime), `kit` (`LoadedKit`), `dpr` (default
   `window.devicePixelRatio`, read every frame), `exitMs` (default 300), `height` (at most viewport CSS px, or a function
   read every frame; a taller scene scrolls; default the scene height), `core` (Core's `dispatch`, `focusedKey`; without
@@ -30,8 +30,8 @@ Draws Core scenes with Rive on one WebGL2 canvas (SPEC §6). Done: the host (`ho
 - `Host.setKit(kit)` (hot-swap, SPEC §6.3): every node of the current scene gets a new instance from `kit` (props
   from the scene, `enter` staggered); drawn rect and spring velocity carry over, the spring takes the new tokens. Keys,
   scene, scroll, Core focus, the hidden `<input>` and a slider drag (new instance pressed) stay; nodes playing `exit` go
-  at once. Then the caller disposes the old kit. Timed in the sandbox overlay and `npm run bench -- --swap`.
-- `Host.frame(dt)`: advance by `dt` seconds and draw. The rAF loop and tests call it.
+  at once. Then the caller disposes the old kit. Timed by `npm run bench -- --swap`.
+- `Host.frame(dt)`: advance by `dt` seconds and draw (the rAF loop, tests).
 - `Host.stats()`: `instances`, `exiting`, `created` (new keys, `setKit`), `drawn` (last frame), `scrollY`.
 - `Host.destroy()`.
 - `createMirror(container, { dispatch, focusedKey }): Mirror` (`mirror/`): `setScene`, `setScroll`, `syncFocus`, `destroy`.
@@ -41,12 +41,11 @@ Draws Core scenes with Rive on one WebGL2 canvas (SPEC §6). Done: the host (`ho
 
 - A prop missing from the next scene keeps its previous value in the VM: Core always sends the full prop set.
 - Geometry (`host/diff.ts`): both rect edges are rounded to device px (`snap`), the artboard is `(x1 − x0) / dpr` CSS px
-  wide (Fit.layout: artboard size = rect) and scaled by dpr. Neighbours share an edge at any dpr: no seams. An
+  wide (Fit.layout: artboard size = rect) and scaled by dpr. Neighbours share an edge: no seams. An
   artboard of `Text` or `Number` is a little wider than its rect (no wrap).
 - Spring (`host/spring.ts`): damped spring per rect field, mass 1, substeps of 1/240 s; time comes only from `dt`.
-- Clip: `SceneNode.clip` in scene px, drawn through `saveClipRect`/`restoreClipRect` of `WebGL2Renderer` (present in
-  runtime 2.60.0, missing from its `.d.ts`; the host declares them). A node outside its clip or the viewport is not
-  drawn.
+- Clip: `SceneNode.clip` in scene px, drawn through `saveClipRect`/`restoreClipRect` of `WebGL2Renderer` (runtime
+  2.60.0 has them, its `.d.ts` does not). A node outside its clip or the viewport is skipped.
 - Scroll: wheel and touch move `scrollY` only while the scene can move that way; else the page scrolls on.
   Snapped to device px: never changes a snapped size. Core focus moving to a node out of view scrolls it to the middle.
   No per-container scroll in contract v0: containers clip, the viewport scrolls.
@@ -60,10 +59,11 @@ Draws Core scenes with Rive on one WebGL2 canvas (SPEC §6). Done: the host (`ho
   DOM focus where it is when that is a scene element (`data-key`: the mirror's, the text field), else it goes as usual.
 - `mirrorScope`: the mirror container; the field finds its key's element (Tab, focus back) only there.
 - Text (`input/text.ts`): one hidden `<input>` (`data-testid="host-text-input"`, fixed over the focused Input, `opacity: 0`, no
-  pointer, 16px font) binds to the Input that has Core's focus; `input` and `selectionchange` send
+  pointer, 16px) binds to the Input that has Core's focus; `input` and `selectionchange` send
   `HostEvent.input` {value, caret}. While bound it owns value and caret (IME-safe): scenes that echo what it sent do
-  not write it back; other text (Core's own change) does, except mid-composition. Unbound it is `hidden` (out of the
-  Tab order) and keeps its value. Leaving it for the page sends `blur`. Enter (no Shift, no IME) sends `submit`.
+  not write it back; other text (Core's own change) does, except mid-composition. Unbound it is `hidden` (no Tab
+  stop) and keeps its value. Leaving it for the page sends `blur`. Enter (no Shift, no IME) sends `submit`.
+  The host sets `Input.caretX` (KIT.md): `kit.runWidth` of the text before the caret.
 
 ## DOM mirror
 
@@ -85,8 +85,8 @@ Draws Core scenes with Rive on one WebGL2 canvas (SPEC §6). Done: the host (`ho
   `data-key`) and focuses it; Tab or Shift+Tab in the field focuses the mirror element of its key first, and the browser
   moves on from there. Each move is one `blur` and one `focus` (e2e AC-18).
 - Scroll: `mirror.setScroll(host.stats().scrollY)` (the sandbox calls it every frame and clips the container to the
-  canvas) moves the layer by `translateY(-y)`: each element stays on its drawn node.
-- Not done: rotation of the element (a turned node keeps its rect), exit animations.
+  canvas) moves the layer by `translateY(-y)`.
+- Not done: element rotation (a turned node keeps its rect), exit animations.
 
 ## Depends on
 

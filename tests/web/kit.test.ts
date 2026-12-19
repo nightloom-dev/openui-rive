@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
-import { createDrawable, createMeasure, imageReady, pickArtboard, type KitMetrics } from '../../src/modules/web/kit';
+import { createDrawable, createMeasure, createRunWidth, imageReady, pickArtboard, type KitMetrics } from '../../src/modules/web/kit';
 
 const metrics = JSON.parse(readFileSync('playground/probe/gen/button.metrics.json', 'utf8')) as KitMetrics;
 const measure = createMeasure(metrics);
@@ -36,6 +36,9 @@ test('measure: width matches the formula by hand (advances rounded to 2048 units
   // The plain sum (639 + 615 + 413) * 12 / 1000 = 20.004 is narrower than the runtime's line: "Ap" / "r".
   const editorial = JSON.parse(readFileSync('kits/editorial.metrics.json', 'utf8')) as KitMetrics;
   expect(createMeasure(editorial)('caption', 'Apr', 1000).w).toBe(((1309 + 1260 + 846) * 12) / 2048);
+  // The runtime's multiplier is truncated 16.16 fixed point: 698 * 2.048 = 1429.504 comes out as 1429 (Cyrillic Che).
+  expect(editorial.advances['\u0427']).toBe(698);
+  expect(createMeasure(editorial)('caption', '\u0427'.repeat(4), 1000).w).toBe((4 * 1429 * 12) / 2048);
 });
 
 test('measure: wraps greedily, adds lineHeight per line, respects newlines and long words', () => {
@@ -68,6 +71,18 @@ test('measure: a metrics file with the type styles only measures every primitive
     expect(runs.length, kit).toBe(10);
     const bare = createMeasure({ ...full, styles: Object.fromEntries(TYPE.map((k) => [k, full.styles[k]!])) });
     for (const run of runs) expect(bare(run, 'Quarterly revenue 1,204', 90), `${kit} ${run}`).toEqual(createMeasure(full)(run, 'Quarterly revenue 1,204', 90));
+  }
+});
+
+test('runWidth: one line as drawn, every space counted (measure drops the ones a line breaker would)', () => {
+  for (const kit of ['editorial', 'arcade', 'blueprint', 'hud']) {
+    const m = JSON.parse(readFileSync(`kits/${kit}.metrics.json`, 'utf8')) as KitMetrics;
+    const px = (t: string) => ([...t].reduce((a, ch) => a + Math.round((m.advances[ch]! * 2048) / m.unitsPerEm), 0) * m.styles.Input!.size) / 2048; // none of these is a 698
+    const runWidth = createRunWidth(m);
+    expect(runWidth('Input', 'Hi  there '), kit).toBeCloseTo(px('Hi  there '), 9);
+    expect(runWidth('Input', 'Hi  there ')).toBeGreaterThan(createMeasure(m)('Input', 'Hi  there ', 1e6).w);
+    expect(runWidth('Input', '→')).toBeCloseTo(px('->'), 9);
+    expect(runWidth('Input', '')).toBe(0);
   }
 });
 

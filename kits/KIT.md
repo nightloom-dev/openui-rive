@@ -50,7 +50,7 @@ Assumption: `Divider` and `Scrim` have only `tone` (SPEC 4.3).
 | Text | text:string, style:enum(h1,h2,h3,body,caption,label,code), tone:enum(neutral,accent,positive,negative,warning) | no |
 | Number | value:number, prefix:string, suffix:string, decimals:number | no |
 | Button | label:string, variant:enum(primary,secondary,tertiary,danger) | yes |
-| Input | text:string, placeholder:string, caret:number, invalid:boolean, multiline:boolean | yes |
+| Input | text:string, placeholder:string, caret:number, caretX:number, invalid:boolean, multiline:boolean | yes |
 | Toggle | checked:boolean, kind:enum(checkbox,radio,switch), label:string | yes |
 | Slider | value:number, label:string | yes |
 | Select | label:string, open:boolean | yes |
@@ -72,6 +72,8 @@ Notes: `Surface.variant` `clear` draws no background (OpenUI `Card` variant `cle
 `Bar.value` is carried by the rect (the host sizes the bar to it, SPEC §5.3); the kit does not draw it.
 `Slider.value`, `Progress.value`, `Bar.value`, `Arc.start`, `Arc.end`, `Arc.thickness` are 0..1. `Segment` length = rect width,
 angle = `SceneNode.rotate` (set by host, not a VM prop). `Number.value` is animated by the kit itself.
+`Input.caretX` is the caret's x in px from the start of the text; the host sets it from the kit's metrics (Core neither
+sends nor reads it). `Input.caret` stays the character index.
 
 ## Fixed sizes
 

@@ -17,19 +17,39 @@ export interface KitMetrics {
 const RUN_FALLBACK = new Map<string, string>([['Number', 'h1'], ['Tag', 'caption'], ['Fallback', 'caption'],
   ...['Button', 'Input', 'Toggle', 'Slider', 'Select', 'MenuItem', 'Tab'].map((n): [string, string] => [n, 'label'])]);
 
-// The runtime shapes text at 2048 units per em whatever the font's own unitsPerEm: every advance is rounded to that
-// grid, then scaled by size / 2048. The plain sum of font advances is off by up to size / 4096 px per character, which
-// is enough to make a text narrower than the runtime needs: caption "Apr" sums to 20.004 px and takes 20.0098.
+// The runtime shapes text at 2048 units per em whatever the font's own unitsPerEm: every advance is scaled to that
+// grid with a 16.16 fixed-point multiplier (truncated) and rounded, then scaled by size / 2048. The plain sum of font
+// advances is off by up to size / 4096 px per character, which is enough to make a text narrower than the runtime
+// needs: caption "Apr" sums to 20.004 px and takes 20.0098. The truncated multiplier matters for a few advances
+// (698 of 1000 is 1429, not the 1430 that rounding 1429.504 gives).
 const SHAPING_UPM = 2048;
+const shaped = (m: KitMetrics, ch: string) =>
+  Math.floor(((m.advances[ch] ?? m.fallback) * Math.trunc((SHAPING_UPM * 65536) / m.unitsPerEm) + 32768) / 65536);
+
+const styleOf = (m: KitMetrics, style: string) => {
+  const own = (k: string | undefined) => (k !== undefined && Object.hasOwn(m.styles, k) ? m.styles[k] : undefined);
+  return own(style) ?? own(RUN_FALLBACK.get(style)) ?? m.styles.body ?? Object.values(m.styles)[0];
+};
+
+/** Width in px of `raw` on one line as the kit draws it. Every character counts, spaces too: `measure` drops the
+ * spaces a line breaker would, and an Input caret (KIT.md `caretX`) must move when a space is typed. */
+export function createRunWidth(m: KitMetrics): (style: string, raw: string) => number {
+  const drawable = createDrawable(m.advances);
+  return (style, raw) => {
+    const s = styleOf(m, style);
+    let units = 0;
+    for (const ch of drawable(raw)) units += shaped(m, ch);
+    return s ? (units * s.size) / SHAPING_UPM : 0;
+  };
+}
 
 export function createMeasure(m: KitMetrics): Kit['measure'] {
   const drawable = createDrawable(m.advances);
   return (style, raw, maxWidth) => {
     const text = drawable(raw); // what the host writes to the kit
-    const own = (k: string | undefined) => (k !== undefined && Object.hasOwn(m.styles, k) ? m.styles[k] : undefined);
-    const s = own(style) ?? own(RUN_FALLBACK.get(style)) ?? m.styles.body ?? Object.values(m.styles)[0];
+    const s = styleOf(m, style);
     if (!s) return { w: 0, h: 0 };
-    const adv = (ch: string) => (Math.round(((m.advances[ch] ?? m.fallback) * SHAPING_UPM) / m.unitsPerEm) * s.size) / SHAPING_UPM;
+    const adv = (ch: string) => (shaped(m, ch) * s.size) / SHAPING_UPM;
     const width = (t: string) => [...t].reduce((a, ch) => a + adv(ch), 0);
     const space = adv(' ');
     let lines = 0;
