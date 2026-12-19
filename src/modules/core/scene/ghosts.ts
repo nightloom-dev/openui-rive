@@ -67,7 +67,9 @@ export function unresolvedSlots(text: string, unresolved: string[], schema: Libr
         for (const [key, els] of groups) {
           const entries: Entry[] = [];
           els.forEach((e, at) => {
-            const c = e.k === 'Ref' ? classify(e.n, st.id) : isCall(e) ? { id: ids.get(e) } : /^(Str|Num|Bool|Null|Obj)$/.test(e.k) ? null : {};
+            let c = e.k === 'Ref' ? classify(e.n, st.id) : isCall(e) ? { id: ids.get(e) } : /^(Str|Num|Bool|Null|Obj)$/.test(e.k) ? null : {};
+            // Недописанный или выброшенный родитель в слоте Modal (`f = Form("f", bs, [f`): держит свой призрак на месте, иначе призрак ребёнка стоит в конце root и уезжает (AC-4)
+            if (e.k === 'Ref' && c && !c.ref && (node as Call).name === 'Modal' && parents.has(e.n) && byId.get(e.n)!.tokens.some((t) => typeof t.v === 'string' && names.has(t.v))) c = { id: e.n, ref: e.n };
             // any: алиас или тернарник — ребёнок с другим componentId, берём следующий неиспользованный по порядку
             if (c) entries.push({ ...c, kind: 'block', at, any: c.any || e.k !== 'Comp' && (e.k !== 'Ref' || c.id !== undefined) });
           });

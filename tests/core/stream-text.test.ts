@@ -68,3 +68,15 @@ describe('egl.9: регулярка оператора линейна', () => {
     for (const s of ['x = a' + ' '.repeat(200000), 'x = a' + '+'.repeat(200000), 'x = a' + ' '.repeat(200000) + 'x', 'x = a' + ' +'.repeat(60000) + 'x']) streamText(s);
   }, 5000);
 });
+
+describe('egl.32: чётность кавычек', () => {
+  it('апостроф в комментарии `#` и `//` не открывает строку', () => {
+    expect(streamText('# it\'s\nx = Text("a") +')).toBe('# it\'s\nx = Text("a") ');
+    expect(streamText('// don\'t\nx = Text("a") +')).toBe('// don\'t\nx = Text("a") ');
+  });
+  it('оператор внутри строки в одинарных кавычках или после `\\"` не срезается; вне строки срезается', () => {
+    for (const x of [`x = Text('a +`, `x = Text("a \\" +`, `x = Text('it"s +`]) expect(streamText(x), x).toBe(x);
+    expect(streamText(`x = Text('a') +`)).toBe(`x = Text('a') `);
+    expect(streamText(`x = Text("a \\"b") +`)).toBe(`x = Text("a \\"b") `);
+  });
+});
