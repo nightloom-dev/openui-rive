@@ -59,6 +59,10 @@ export const createCore: CreateCore = (opts = {}) => {
   let seen = 0; // число statements патча на прошлом разборе
   let applied = ''; // text после последнего merge патча
   let ended = false;
+  let phase: 'idle' | 'streaming' | 'settled' = 'idle'; // StreamTelemetry без error (его выводит layout из errors) и stalled (часы у хоста)
+  let patched = new Set<string>(); // statements, реально изменённые последним патчем: узлы сцены с таким префиксом ключа получают justPatched
+  let known: Map<string, string> | undefined; // sigs(text) после последнего слияния патча; push и reset сбрасывают
+  let ticks = 0; // число уведомлений changed: патч сообщает о смене фазы, только если текст его не вызвал
   let scan: ReturnType<typeof scanner>; // глубина накопленного текста (reset/push); глубже лимита парсер на тексте не вызывается
   let good = ''; // последний текст в пределах лимита: его и показываем, пока текст глубже
   let focused: string | null = null;
@@ -74,6 +78,7 @@ export const createCore: CreateCore = (opts = {}) => {
   const changed = () => {
     if (drawing) return;
     dirty = true;
+    ticks++;
     if (!busy) safe(changeCbs);
   };
   const rescan = () => { scan = scanFeed(scanner(), text); good = scan.bad ? text.slice(0, scan.cut) : text; };
@@ -88,6 +93,9 @@ export const createCore: CreateCore = (opts = {}) => {
     rescan();
     patch = '';
     ended = false;
+    phase = program ? 'settled' : 'idle';
+    known = undefined;
+    patched = new Set();
     actionErrors = [];
     patchErrors = [];
     skipping = false;
@@ -225,6 +233,9 @@ export const createCore: CreateCore = (opts = {}) => {
     return ctx;
   };
 
+  const collect = () => [...rt.errors(), ...actionErrors, ...frameErrors, ...patchErrors, ...(scan.bad ? [{ code: 'parse-exception' as const, message: 'Parser crashed: text nested deeper than 1000 brackets' }] : [])];
+  // подпись statement без пробелов: слово в слово = тот же набор токенов
+  const sigs = (t: string) => new Map(split(tokenize(t)).map((s) => [s.id, s.tokens.map((k) => `${k.t}:${k.v ?? ''}`).join(' ')]));
   const layout = (w: number): Scene => {
     width = w;
     if (cache && !dirty && cache.width === w && cache.kit === kit) return cache.scene;
@@ -246,6 +257,10 @@ export const createCore: CreateCore = (opts = {}) => {
       const vnode = top && extra.length ? { ...top, children: [...(top.children ?? []), ...extra] } : top;
       const { deep, ...laid } = layoutScene(vnode, w, kit);
       if (deep && !frameErrors.some((x) => x.code === 'max-depth')) frameErrors.push({ code: 'max-depth', message: deep });
+      const errs = ended ? collect() : [];
+      const keys: string[] = [];
+      for (const n of laid.scene.nodes) if (patched.has(/^[^/.#]*/.exec(n.key)![0])) { n.justPatched = true; keys.push(n.key); } // ключ = componentId[/…][#n]; componentId = statement или statement.n (inline)
+      laid.scene.stream = { phase: phase === 'settled' && errs.length ? 'error' : phase, ...(keys.length ? { patchedKeys: keys } : {}) };
       cache = { ...laid, width: w, kit };
       dirty = false;
       if (focused !== null && !cache.scene.nodes.some((n) => n.key === focused)) focused = null; // узел пропал (патч, вкладка)
@@ -329,23 +344,32 @@ export const createCore: CreateCore = (opts = {}) => {
     const was = text;
     text = applied = next;
     if (done) patch = '';
-    if (next !== was) rescan();
+    if (next !== was) {
+      rescan();
+      // ponytail: изменённым считается statement с другим набором токенов; узлы чужого statement, читающего его значение (`data = [...]` под графиком), не помечаются; два разбора текста на слияние, апгрейд — id из mergeStatements
+      const old = known ?? sigs(was);
+      known = sigs(next);
+      for (const [id, sig] of known) if (old.get(id) !== sig) patched.add(id);
+    }
     if (done || next !== was) changed();
   };
   start('');
   return {
-    push: (chunk) => { text += chunk; if (!scan.bad) { scanFeed(scan, chunk); good = scan.bad ? text.slice(0, scan.cut) : text; } changed(); },
-    end: () => { ended = true; changed(); },
+    push: (chunk) => { phase = 'streaming'; patched.clear(); known = undefined; text += chunk; if (!scan.bad) { scanFeed(scan, chunk); good = scan.bad ? text.slice(0, scan.cut) : text; } changed(); },
+    end: () => { ended = true; phase = 'settled'; changed(); },
     reset: (program = '') => { start(program); ended = true; changed(); },
     // mergeStatements/split на очень глубоком патче (Stack×1999) падают по стеку: сбой — в errors(), буфер патча сброшен, остаётся сцена последнего удачного слияния
     applyPatch: (chunk, done) => {
-      if (skipping) { skipping = !done; return; } // остаток сбойного патча не применяем
-      if (patch === '') patchErrors = [];
+      if (skipping) { skipping = !done; if (done) { phase = 'settled'; changed(); } return; } // остаток сбойного патча не применяем
+      const t = ticks, stale = phase !== (done ? 'settled' : 'streaming') || (patch === '' && patched.size > 0);
+      phase = done ? 'settled' : 'streaming';
+      if (patch === '') { patchErrors = []; patched.clear(); } // новый патч начинает набор заново
       try { applyPart(chunk, done); } catch (e) {
         patch = ''; lastPart = ''; armed = false; seen = 0; skipping = !done;
         patchErrors = [{ code: 'parse-exception', message: `Parser crashed: ${e instanceof Error ? e.message : String(e)}` }];
         changed();
       }
+      if (ticks === t && stale) changed();
     },
     setKit: (k) => { kit = k; changed(); },
     layout,
@@ -377,7 +401,7 @@ export const createCore: CreateCore = (opts = {}) => {
     errors: () => {
       if (!ended) return [];
       if (dirty) layout(width); // ошибка запроса попадает в runtime.errors() только после перерисовки
-      return [...rt.errors(), ...actionErrors, ...frameErrors, ...patchErrors, ...(scan.bad ? [{ code: 'parse-exception' as const, message: 'Parser crashed: text nested deeper than 1000 brackets' }] : [])];
+      return collect();
     },
     state: () => rt.state(),
     restoreState: (values) => { busy++; try { layout(width); rt.setState(values); } finally { busy--; } changed(); },

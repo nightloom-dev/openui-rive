@@ -268,10 +268,10 @@ describe('createCore', () => {
     const wake = vi.fn();
     c.onChange(wake);
     c.applyPatch('root = Stack([TextContent("b")', false);
-    expect(c.layout(400)).toBe(before);
-    expect(wake).not.toHaveBeenCalled();
+    expect(wake).toHaveBeenCalledTimes(1); // фаза settled -> streaming
+    expect(c.layout(400).nodes).toEqual(before.nodes);
     c.applyPatch('])\n', true);
-    expect(wake).toHaveBeenCalledTimes(1);
+    expect(wake).toHaveBeenCalledTimes(2);
     expect(JSON.stringify(c.layout(400))).toContain('"b"');
     // текст кончался на "\n": следующая строка не склеивается
     const d = createCore();
@@ -386,6 +386,6 @@ describe('createCore', () => {
   });
 
   it('Core реализует интерфейс', () => {
-    expect(createCore().layout(100)).toEqual({ width: 100, height: 0, nodes: [] });
+    expect(createCore().layout(100)).toEqual({ width: 100, height: 0, nodes: [], stream: { phase: 'idle' } });
   });
 });
