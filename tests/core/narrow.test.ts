@@ -226,3 +226,65 @@ describe('ряды: Buttons переносятся, Tag и Image не ломаю
     });
   }
 });
+
+describe('ряд Stack без wrap: текст не уже слова, Image не уже минимума (0et.64)', () => {
+  const IMG = `Image("pic", "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 9'/%3E")`;
+  const IMG_MIN = 4 * 8; // layout.ts IMAGE_MIN: 4 единицы, space 8
+  const T = (t: string) => `TextContent("${t}")`;
+  const rows: Record<string, string> = {
+    texts: `Stack([${T('Internationalization')}, ${T('Responsibilities everywhere')}, ${T('short')}], "row")`,
+    txtbtn: `Stack([${T('Configuration management')}, ${BTN}, Button("Cancel", @ToAssistant("y"))], "row")`,
+    txtimg: `Stack([${T('Extraordinarily descriptive caption')}, ${IMG}], "row")`,
+    imgimg: `Stack([${IMG}, ${IMG}, ${T('Photographs')}], "row")`,
+    imgtxts: `Stack([${IMG}, ${T('Configuration')}, ${T('Responsibilities')}], "row")`,
+  };
+  const word = (kit: Kit | undefined, n: { props: Record<string, unknown> }) =>
+    Math.max(...String(n.props.text).split(/\s+/).map((x) => (kit ?? stubKit()).measure(String(n.props.style), x, Infinity).w));
+  for (const [kn, kit] of KITS) for (const w of WIDTHS) for (const [name, p] of Object.entries(rows)) {
+    it(`${name} @${w} ${kn}`, () => {
+      const s = run(p, w, kit);
+      const texts = prim(s, 'Text'), imgs = prim(s, 'Image');
+      expect(texts.length).toBeGreaterThan(0);
+      for (const t of texts) expect(t.rect.w, String(t.props.text)).toBeGreaterThanOrEqual(word(kit, t) - 0.01);
+      for (const i of imgs) expect(i.rect.w).toBeGreaterThanOrEqual(IMG_MIN - 0.01);
+      if (name === 'txtbtn' && w >= 320) expect(outside(s, w)).toEqual([]); // текст сжат до слова — ряд помещается (на базе Cancel за краем)
+    });
+  }
+
+  it('подпись рядом с полем: естественная ширина, поле сжимается первым', () => {
+    for (const [, kit] of KITS) for (const w of WIDTHS) {
+      const lbl = prim(run(`Stack([${T('Your full name here')}], "row")`, w, kit), 'Text')[0]!.rect.w;
+      const s = run(`Stack([${T('Your full name here')}, Input("q", "Search")], "row")`, w, kit);
+      expect(prim(s, 'Text')[0]!.rect.w).toBeCloseTo(lbl, 2);
+      expect(prim(s, 'Input')[0]!.rect.w).toBeGreaterThanOrEqual(FIELD_MIN - 0.5);
+    }
+  });
+
+  it('колонка и ряд с wrap: текст не сжимается и не растягивается (как на main)', () => {
+    for (const [, kit] of KITS) {
+      const WRAP = '"row", "m", "start", "start", true';
+      const alone = prim(run(`Stack([${T('Internationalization')}], ${WRAP})`, 240, kit), 'Text')[0]!.rect.w; // та же ширина: на 1280 TextContent растянут grown() (0et.52)
+      expect(prim(run(`Stack([${T('Internationalization')}, ${T('b')}])`, 240, kit), 'Text')[0]!.rect.w).toBe(240);
+      expect(prim(run(`Stack([${T('Internationalization')}, ${IMG}], ${WRAP})`, 240, kit), 'Text')[0]!.rect.w).toBeCloseTo(alone, 2);
+    }
+  });
+
+  it('слово шире ряда не уходит за край: URL один в ряду, CJK + Button', () => {
+    const url = `Stack([${T('https://example.com/a/very/long/path/that/does/not/break/anywhere/at/all/really/long/indeed')}], "row")`;
+    const cjk = `Stack([${T('这是一个没有空格的很长的中文句子用来测试换行行为是否正常工作')}, Button("确定", @ToAssistant("x"))], "row")`;
+    for (const [, kit] of KITS) {
+      expect(outside(run(url, 240, kit), 240)).toEqual([]);
+      expect(prim(run(cjk, 320, kit), 'Text')[0]!.rect.w).toBeLessThanOrEqual(320); // как на базе: слово шире ряда рвётся внутри, не вылезает (Button сам вылезает и на базе)
+    }
+  });
+
+  it('широкий экран: текст рядом с Image не сжимается, пока ряд помещается', () => {
+    const p = `Stack([${IMG}, ${T('Sunset over the bay, taken in May')}], "row")`;
+    const q = `Stack([${T('Sunset over the bay, taken in May')}], "row")`;
+    for (const [, kit] of KITS) for (const w of [720, 1280]) {
+      const t = prim(run(p, w, kit), 'Text')[0]!, a = prim(run(q, w, kit), 'Text')[0]!;
+      expect(t.rect.w).toBeCloseTo(a.rect.w, 1);
+      expect(t.rect.h).toBeCloseTo(a.rect.h, 1);
+    }
+  });
+});

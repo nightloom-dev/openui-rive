@@ -96,10 +96,54 @@ export function layoutScene(root: VNode | null, width: number, kit: Kit): { scen
     if (!m) { const r = kit.measure(style, text, maxW); m = { width: r.w, height: r.h }; cache.set(k, m); }
     return m;
   };
-  const build = (v: VNode): YNode => {
+  // min-content (openui_rive-0et.64): ширина самого длинного слова текстового листа или колонки без padding из таких листов; undefined — не текст или своя ширина
+  const minContent = (v: VNode): number | undefined => {
+    if (v.style?.w !== undefined) return undefined; // своя ширина (Icon w 2, w 0 + grow): не текст на естественной ширине
+    if (v.text && !v.children) return v.primitive === 'Text' ? Math.max(0, ...v.text.text.split(/[ \n]+/).map((w) => measure(v.text!.style, w, Infinity).width)) : undefined;
+    if (!v.children) return 0;
+    if (v.primitive || v.style?.dir === 'row' || v.style?.pad !== undefined) return undefined;
+    const ms = v.children.filter((c) => !detached(c)).map(minContent);
+    return ms.includes(undefined) ? undefined : Math.max(0, ...(ms as number[]));
+  };
+  // Image в ряду: 4 единицы (32 px при space 8) — минимальная читаемая миниатюра, при 6 (48 px) вылезали ряды, помещавшиеся на базе (Image 33 px на 320); без минимума Yoga сжимал до 0×0. Вне ряда минимума нет (0et.34).
+  // ponytail: минимум фиксирован — 4 Image + текст на 240 вытесняют текст за край; апгрейд — минимум от доли ряда
+  const IMAGE_MIN = 4;
+  // Минимум задаётся не minWidth (Yoga wasm при minWidth у нескольких shrink-детей ряда отдаёт ширины ~1e9 или не сжимает вовсе), а как в CSS: узлы, сжатые Yoga ниже минимума, закрепляются
+  // на нём (width, shrink 0), раскладка повторяется — остаток сжимают остальные. Закрепляется только то, что реально не вошло; итераций не больше, чем узлов с минимумом.
+  // ponytail: поле и Image узнаются по значениям (w '100%' + minW 8 — forms.ts fieldBox; обёртка shrink 1 с одним Image — content.ts Image): неявная связь, апгрейд — признак в VStyle (types.ts, лид)
+  // ponytail: потолок цикла — N+2 раскладок: первый проход, не больше N закреплений, проход soft (ряд из 50 текстов — 3 раскладки, 2.3–3.5 → 3.6–6.2 мс под нагрузкой)
+  const mined: [YNode, number, boolean][] = [];
+  const inner = (p: YNode) => p.getComputedWidth() - p.getComputedPadding(Edge.Left) - p.getComputedPadding(Edge.Right);
+  const overflow = (p: YNode) => { const k = p.getChildCount(); if (!k) return false; const a = p.getChild(0), z = p.getChild(k - 1); return a.getComputedLeft() < p.getComputedPadding(Edge.Left) - 0.005 || z.getComputedLeft() + z.getComputedWidth() > p.getComputedWidth() - p.getComputedPadding(Edge.Right) + 0.005; };
+  const calc = (mk: () => YNode, run: (y: YNode) => void): YNode => {
+    mined.length = 0;
+    const y = mk();
+    run(y);
+    const pin = () => {
+      for (let i = 0; i < mined.length; i++) {
+        const low = mined.filter(([n, m]) => n.getComputedWidth() < m - 0.005 && n.getFlexShrink() > 0);
+        if (!low.length) return;
+        for (const [n, m] of low) { n.setWidth(r2(Math.min(m, inner(n.getParent()!)))); n.setFlexShrink(0); }
+        run(y);
+      }
+    };
+    pin();
+    const soft = mined.filter(([n, , s]) => s && overflow(n.getParent()!));
+    if (soft.length) { for (const [n] of soft) n.setFlexShrink(1); run(y); pin(); }
+    return y;
+  };
+  const build = (v: VNode, p?: VNode): YNode => {
     const n = Yoga.Node.create(config);
     created.push(n);
     if (v.style) applyStyle(n, v.style, kit.tokens.space);
+    // ряд без wrap: текст (колонка текстовых листов) сжимается, но не уже самого длинного слова; Image — не уже IMAGE_MIN. Ряд с полем (fieldBox 0et.34: w 100%, minW 8) не трогаем: поле сжимается первым, подпись естественной ширины.
+    if (p?.style?.dir === 'row' && !p.style.wrap && v.style?.w === undefined && v.style?.minW === undefined && !p.children!.some((c) => c.style?.w === '100%' && c.style.minW === 8)) {
+      if (v.children?.length === 1 && v.children[0]!.primitive === 'Image' && v.style?.shrink === 1) mined.push([n, IMAGE_MIN * kit.tokens.space, false]);
+      else if (!v.primitive || v.primitive === 'Text') {
+        const mc = minContent(v);
+        if (mc) mined.push([n, mc, v.style?.shrink === undefined]);
+      }
+    }
     if (v.text && !v.children?.some((c) => !detached(c))) { // measure только у листьев: Yoga падает на узле с measure и детьми
       const { style, text } = v.text;
       n.setMeasureFunc((w, wm) => {
@@ -111,14 +155,12 @@ export function layoutScene(root: VNode | null, width: number, kit: Kit): { scen
       });
     }
     // line/at/overlay вне потока: их Yoga-узлы строятся в walk, когда известен родитель
-    v.children?.filter((c) => !detached(c)).forEach((c, i) => n.insertChild(build(c), i));
+    v.children?.filter((c) => !detached(c)).forEach((c, i) => n.insertChild(build(c, v), i));
     return n;
   };
 
   try {
-    const yroot = build(root);
-    yroot.setWidth(width);
-    yroot.calculateLayout(width, undefined);
+    const yroot = calc(() => build(root!), (y) => { y.setWidth(width); y.calculateLayout(width, undefined); });
 
     const sceneH = yroot.getComputedHeight();
     let bottom = sceneH; // низ самого нижнего overlay-узла: сцена не короче модалки
@@ -185,14 +227,16 @@ export function layoutScene(root: VNode | null, width: number, kit: Kit): { scen
       let yi = 0;
       v.children?.forEach((c) => {
         if (c.overlay) {
-          const wrap = Yoga.Node.create(config);
-          created.push(wrap);
-          wrap.setWidth(width);
-          wrap.setHeight(sceneH);
           const oc = { ...c, style: { ...c.style, absolute: c.style?.absolute ?? true } };
-          const yc = build(oc);
-          wrap.insertChild(yc, 0);
-          wrap.calculateLayout(width, sceneH);
+          const yc = calc(() => {
+            const wrap = Yoga.Node.create(config);
+            created.push(wrap);
+            wrap.setWidth(width);
+            wrap.setHeight(sceneH);
+            const y = build(oc);
+            wrap.insertChild(y, 0);
+            return y;
+          }, (y) => y.getParent()!.calculateLayout(width, sceneH));
           bottom = Math.max(bottom, yc.getComputedTop() + yc.getComputedHeight());
           walk(oc, yc, 0, 0, prefix, OVERLAY_Z + cz);
         } else if (c.line || c.at) {
