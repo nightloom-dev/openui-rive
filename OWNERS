@@ -1,4 +1,5 @@
 # Владение модулями. Заполняется в M0, меняется только людьми.
+# 2026-12-19: unwinned вышел из проекта (openui_rive-wisp-xvb), по слову человека все модули ведёт naezo.
 # Формат: <модуль> <машина> <путь> [<путь>...]   (каталог — с / на конце)
 # Ветка воркера <модуль>/<id> может менять только пути своей машины и общие (не указанные здесь).
 # Деление работы и оценки — docs/spec/PHASE0.md §1–2. Пути не вкладываются (verify считает вложенный путь чужим).
@@ -7,8 +8,8 @@ contract     naezo     src/contracts/
 core         naezo     src/modules/core/ tests/core/ spec/ scripts/gen-spec.sh
 debug        naezo     src/modules/debug/
 conformance  naezo     tests/conformance/
-web          unwinned  src/modules/web/ tests/web/
-llm          unwinned  src/modules/llm/ tests/llm/ scripts/record.ts
-playground   unwinned  playground/
-kits         unwinned  kits/ scripts/kit-lint.ts
-native       unwinned  native/
+web          naezo     src/modules/web/ tests/web/
+llm          naezo     src/modules/llm/ tests/llm/ scripts/record.ts
+playground   naezo     playground/
+kits         naezo     kits/ scripts/kit-lint.ts
+native       naezo     native/

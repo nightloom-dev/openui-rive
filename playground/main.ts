@@ -1,7 +1,7 @@
 // Sandbox (SPEC §7.3): plain HTML around the stage. Replays feed OpenUI Lang into the real Core, no key needed;
 // the Rive host (src/modules/web) draws the scene with a kit from loadKit and takes pointer and text input into Core;
 // the 2D debug renderer is a draw-only toggle. The theme select and a .riv dropped on the page swap the kit live (U9).
-import { PRIMITIVES, type Core, type HostEvent, type Scene } from '../src/contracts';
+import { KIT_PRIMITIVES, type Core, type HostEvent, type Scene } from '../src/contracts';
 import { createCore } from '../src/index';
 import { createHost, createMeasure, createMirror, loadKit, type Host, type KitMetrics, type KitSource, type LoadedKit } from '../src/modules/web';
 import { createPlayer, replayDuration, SPEEDS } from './player';
@@ -274,9 +274,9 @@ async function swap(name: string, dropped?: Promise<KitSource>) {
       if (![...themeSel.options].some((o) => o.value === name)) themeSel.add(new Option(name, name));
     }
     const names = next!.artboards[active ? 'active' : 'base'];
-    const missing = PRIMITIVES.filter((p) => !names.has(p));
-    const unknown = [...names].filter((n) => !(PRIMITIVES as readonly string[]).includes(n));
-    say([`${name}: ${PRIMITIVES.length - missing.length}/${PRIMITIVES.length} KIT.md artboards`,
+    const missing = KIT_PRIMITIVES.filter((p) => !names.has(p));
+    const unknown = [...names].filter((n) => !(KIT_PRIMITIVES as readonly string[]).includes(n));
+    say([`${name}: ${KIT_PRIMITIVES.length - missing.length}/${KIT_PRIMITIVES.length} KIT.md artboards`,
       missing.length ? `from ${BASE}: ${missing.join(', ')}` : '', unknown.length ? `skipped: ${unknown.join(', ')}` : '',
       `swap ${ms.toFixed(0)} ms`].filter(Boolean).join(' · '), 'ok');
   } catch (e) {

@@ -2,7 +2,7 @@
 import { isReactiveAssign, mergeStatements, resolveStateField, split, tokenize, type ActionEvent } from '@openuidev/lang-core';
 import type { RendererView } from '@openuidev/lang-core/runtime';
 import spec from '../../../../spec/openui-library.json';
-import type { Core, CoreError, CreateCore, Kit, Scene } from '../../../contracts/index.js';
+import type { Core, CoreError, CreateCore, Kit, LibrarySpec, Scene } from '../../../contracts/index.js';
 import { registryFor, renderElement } from '../components/index';
 import { layoutScene, stubKit } from '../layout/index';
 import { createRuntime, type Runtime } from '../runtime/index';
@@ -311,5 +311,7 @@ export const createCore: CreateCore = (opts = {}) => {
       return [...rt.errors(), ...actionErrors, ...frameErrors, ...patchErrors, ...(scan.bad ? [{ code: 'parse-exception' as const, message: 'Parser crashed: text nested deeper than 1000 brackets' }] : [])];
     },
     state: () => rt.state(),
+    // ponytail: контракт v1 (ADR-0013) — метод есть; расширение библиотеки и рендер `Custom` делает задача WP-3 (M4), пока спека возвращается как есть
+    registerCustomComponents: () => library as LibrarySpec,
   } satisfies Core;
 };

@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { PRIMITIVES } from '../../src/contracts/index.ts';
+import { KIT_PRIMITIVES } from '../../src/contracts/index.ts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { isFullKit, lintManifest, parseKitMd, TOKEN_FIELDS, type Manifest } from '../../kits/kit-lint.ts';
 
@@ -23,7 +23,7 @@ function fullManifest(): Manifest {
 describe('KIT.md', () => {
   it('lists all 21 primitives with SPEC 4.3 props', () => {
     expect(Object.keys(contract)).toHaveLength(21);
-    expect(Object.keys(contract).sort()).toEqual([...PRIMITIVES].sort());
+    expect(Object.keys(contract).sort()).toEqual([...KIT_PRIMITIVES].sort());
     expect(contract.Surface?.props).toEqual({ variant: 'enum', tone: 'enum' });
     expect(contract.Surface?.enums).toEqual({ variant: ['card', 'panel', 'inset', 'modal', 'header', 'clear'],
       tone: ['neutral', 'accent', 'positive', 'negative', 'warning'] });
