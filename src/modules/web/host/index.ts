@@ -24,8 +24,8 @@ export interface HostOptions {
   /** Input (SPEC §6.2): pointer, slider drag and text entry go to `core.dispatch`; the VM `focused` and the hidden
    *  <input> follow `core.focusedKey()`. Without it the host only draws. */
   core?: Pick<Core, 'dispatch' | 'focusedKey'>;
-  /** Where the DOM mirror of this host lives (its container). The text field hands Tab to the mirror element inside it,
-   *  so two hosts on one page do not mix up keys. Default: the whole document. */
+  /** Where the DOM mirror of this host lives (its container). The text field hands Tab to the mirror element inside it
+   *  and takes focus back from it there, so two hosts on one page do not mix up keys. Default: the whole document. */
   mirrorScope?: ParentNode;
 }
 

@@ -111,6 +111,24 @@ test('AC-17: focus leaving the field for the page blurs the Input in Core and hi
   await expect(input).toBeVisible();
 });
 
+test('AC-17: focus put on the Input\'s own mirror element (assistive tech, a script) comes back to the field; typing goes on', async ({ page }) => {
+  const { key, rect } = await field(page);
+  await page.mouse.click(...center(rect));
+  const input = page.getByTestId('host-text-input');
+  await expect(input).toBeFocused();
+  await page.keyboard.type('Ad');
+  const role = await page.evaluate((k) => {
+    const el = [...document.querySelectorAll<HTMLElement>(`[data-key="${CSS.escape(k)}"]`)].find((x) => x.dataset.testid !== 'host-text-input')!;
+    el.focus();
+    return el.getAttribute('role');
+  }, key);
+  expect(role).toBe('textbox');
+  await expect(input).toBeFocused();
+  await page.keyboard.type('a');
+  await expect.poll(() => page.evaluate((k) => window.sandbox.then((s) => s.core()!.layout(720).nodes.find((x) => x.key === k)!.props.text), key)).toBe('Ada');
+  expect(await page.evaluate(() => window.sandbox.then((s) => s.core()!.focusedKey()))).toBe(key);
+});
+
 // Needs the Input artboard (K2, Editorial on main): the sandbox kit until then draws Input nodes with the Button
 // artboard, whose VM has no `text` or `caret`.
 test.fixme('AC-17: the Input artboard draws the VM text and caret the DOM has', async ({ page }) => {
