@@ -30,3 +30,29 @@ test('Tab to a node clipped by the canvas bottom: the page does not scroll, the 
   }
   expect(hostMoved).toBe(true);
 });
+
+// Tab from an Input's text field goes through the node's own mirror element (focus by script) to the next one: two
+// focus events for one Tab, and it is the second that makes Chrome scroll the page.
+test('Tab from an Input text field to a node the canvas bottom cuts: the page stays, the host scrolls', async ({ page }) => {
+  await page.setViewportSize({ width: 900, height: 420 });
+  await playOnRive(page, 'settings', 4);
+  await expect(page.getByTestId('source')).toHaveAttribute('data-ended', '1', { timeout: 60_000 });
+  // The last Input, the node after it, and a window whose bottom cuts that node in half.
+  const cut = await page.evaluate(() => window.sandbox.then((s) => {
+    const nodes = s.core()!.layout(720).nodes.filter((n) => n.role);
+    const i = nodes.map((n) => n.primitive).lastIndexOf('Input');
+    const next = nodes[i + 1]!;
+    const top = document.querySelector('[data-testid="rive-stage"]')!.getBoundingClientRect().top;
+    return { input: nodes[i]!.key, next: next.key, height: Math.round(top + next.rect.y + next.rect.h / 2) };
+  }));
+  await page.setViewportSize({ width: 900, height: cut.height });
+  await playOnRive(page, 'settings', 4);
+  await expect(page.getByTestId('source')).toHaveAttribute('data-ended', '1', { timeout: 60_000 });
+  await page.locator(`div[data-key="${cut.input}"]`).focus();
+  await expect(page.locator(`input[data-key="${cut.input}"]`)).toBeFocused(); // the host's text field took it
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  await page.keyboard.press('Tab');
+  await expect(page.locator(`[data-key="${cut.next}"]`)).toBeFocused();
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  await expect.poll(() => page.evaluate(() => window.sandbox.then((s) => s.host()!.stats().scrollY))).toBeGreaterThan(0);
+});

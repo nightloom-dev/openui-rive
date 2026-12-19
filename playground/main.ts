@@ -9,6 +9,7 @@ import { getRive } from './probe/rive.ts';
 import { replays } from './replays';
 import { drawScene } from '../src/modules/debug';
 import { createOverlay } from './overlay';
+import './sandbox.css';
 
 // Themes (SPEC §6.4): kits/<theme>.riv over the Editorial base, fetched on first pick; their canvas background.
 // ponytail: background by a table here until the kits carry it in Tokens (egl.20).
@@ -41,26 +42,41 @@ const speedSel = select('speed-select', SPEEDS.map(String), '1');
 const themeSel = select('theme-select', Object.keys(BG));
 const strict = el('input', 'strict-toggle', (i) => { i.type = 'checkbox'; });
 const playBtn = el('button', 'play-button', (b) => { b.textContent = 'Play'; });
-const duration = el('span', 'duration');
-const nodeCount = el('span', 'node-count');
+const duration = el('span', 'duration'); // a replay's length in ms, or what a live request waits for
+const nodeCount = el('span', 'node-count', (s) => { s.dataset.unit = 'nodes'; });
 // Live mode (AC-21): a request and the user's own key. The key lives in this field only, for the life of the page.
 const promptInput = el('input', 'prompt-input', (i) => { i.type = 'text'; i.placeholder = 'Describe an interface'; i.ariaLabel = 'Request'; i.size = 48; });
 const keyInput = el('input', 'key-input', (i) => { i.type = 'password'; i.placeholder = 'Your Anthropic API key (kept in this tab only)'; i.ariaLabel = 'API key'; i.autocomplete = 'off'; i.size = 36; });
 const liveBtn = el('button', 'live-button', (b) => { b.textContent = 'Send'; });
-const source = el('pre', 'source');
-const errors = el('ul', 'errors');
-const toast = el('div', 'toast', (d) => {
-  d.hidden = true;
-  Object.assign(d.style, { position: 'fixed', left: '50%', top: '8px', transform: 'translateX(-50%)', padding: '6px 10px', font: '13px sans-serif', background: '#222', color: '#fff', borderRadius: '4px', zIndex: '9999' });
-});
+const source = el('pre', 'source', (p) => { p.className = 'source'; });
+const errors = el('ul', 'errors', (u) => { u.className = 'errors'; });
+const toast = el('div', 'toast', (d) => { d.hidden = true; d.className = 'toast'; });
 
-const bar = document.createElement('div');
-bar.append(rendererSel, replaySel, speedSel, themeSel, el('label', 'strict-label', (l) => l.append(strict, ' strict')), playBtn, duration, nodeCount);
-const side = document.createElement('div');
-side.append(el('div', 'live-bar', (d) => d.append(promptInput, keyInput, liveBtn)), source, errors);
-stage.after(riveStage);
-document.body.prepend(bar);
-document.body.append(side, toast);
+// The shell (sandbox.css): a bar of controls, the stage on a sheet in the theme's colour, the side column.
+const box = <K extends keyof HTMLElementTagNameMap>(tag: K, className: string, ...children: (Node | string)[]) => {
+  const e = document.createElement(tag);
+  e.className = className;
+  e.append(...children);
+  return e;
+};
+const field = (name: string, control: HTMLElement) => box('label', 'field', name, control);
+const brand = box('h1', 'brand', 'openui-', box('b', '', 'rive'));
+const strictLabel = el('label', 'strict-label', (l) => {
+  l.className = 'field';
+  l.title = 'No ghosts where a reference is not defined yet';
+  l.append(strict, 'strict');
+});
+const bar = box('header', 'bar', brand, field('Replay', replaySel), field('Speed', speedSel), field('Theme', themeSel),
+  field('Renderer', rendererSel), strictLabel, playBtn, box('div', 'stats', duration, nodeCount));
+const sheet = box('div', 'sheet');
+stage.before(sheet);
+sheet.append(stage, riveStage);
+const hint = box('p', 'hint', 'Replays feed recorded OpenUI Lang into the real Core, no key needed. Drop a .riv kit, optionally with ' +
+  'its .metrics.json, anywhere on the page to swap the theme live. ', box('kbd', '', '`'), ' shows the debug overlay.');
+const liveBar = el('div', 'live-bar', (d) => { d.className = 'live'; d.append(promptInput, keyInput, liveBtn); });
+const side = box('aside', 'side', box('h2', '', 'Live request'), liveBar, box('h2', '', 'Source'), source, errors, hint);
+document.body.prepend(bar, box('main', 'work', sheet, side));
+document.body.append(toast);
 
 // Rive and the base kit load once; without them (no WebGL2, no wasm) the sandbox stays on the 2D renderer.
 const bytes = async (url: string) => new Uint8Array(await (await fetch(url)).arrayBuffer());
@@ -89,7 +105,11 @@ let core: Core | undefined;
 let host: Host | undefined;
 let scene: Scene | undefined;
 let unsub = () => {};
-const onChunk = (text: string) => { source.textContent += text; };
+const onChunk = (text: string) => {
+  const follow = source.scrollHeight - source.scrollTop - source.clientHeight < 24; // the reader has not scrolled up
+  source.textContent += text;
+  if (follow) source.scrollTop = source.scrollHeight;
+};
 const onEnd = () => {
   source.dataset.ended = '1';
   errors.replaceChildren(...core!.errors().map((e) => Object.assign(document.createElement('li'), { textContent: `${e.code}: ${e.message}` })));
@@ -104,8 +124,10 @@ document.body.append(mirrorBox);
 const mirror = createMirror(mirrorBox, input);
 
 const followScroll = () => {
-  const { width, height } = (host ? riveStage : stage).style;
-  Object.assign(mirrorBox.style, { width, height });
+  const shown = host ? riveStage : stage;
+  const { width, height } = shown.style;
+  // Every frame: the layout can move the stage (the bar wraps, the window is resized).
+  Object.assign(mirrorBox.style, { left: `${shown.offsetLeft}px`, top: `${shown.offsetTop}px`, width, height });
   mirror.setScroll(host?.stats().scrollY ?? 0);
   requestAnimationFrame(followScroll);
 };
@@ -118,6 +140,7 @@ function draw2d(s: Scene) {
   stage.width = s.width * dpr;
   stage.height = s.height * dpr;
   Object.assign(stage.style, { width: `${s.width}px`, height: `${s.height}px`, background: bg(theme) });
+  sheet.style.background = bg(theme);
   const ctx = stage.getContext('2d');
   if (!ctx) return;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -127,8 +150,6 @@ const draw = () => {
   if (!core) return;
   scene = core.layout(SCENE_WIDTH);
   overlay.scene(scene);
-  const shown = host ? riveStage : stage;
-  Object.assign(mirrorBox.style, { left: `${shown.offsetLeft}px`, top: `${shown.offsetTop}px` });
   mirror.setScene(scene);
   nodeCount.textContent = String(scene.nodes.length);
   if (host) host.setScene(scene);
@@ -182,6 +203,7 @@ function play() {
   const speed = Number(speedSel.value);
   const c = start();
   duration.textContent = String(replayDuration(r, speed));
+  duration.dataset.unit = 'ms';
   player.play(c, r, speed);
 }
 
@@ -195,6 +217,7 @@ async function live() {
   if (!key || !prompt) return say('Live: enter a request and your API key', 'error');
   player.stop();
   const c = start();
+  delete duration.dataset.unit;
   duration.textContent = 'waiting for the model…';
   let chunks = 0;
   try {
@@ -240,7 +263,7 @@ async function swap(name: string, dropped?: Promise<KitSource>) {
       const old = kit!;
       kit = next;
       theme = name;
-      riveStage.style.background = bg(name);
+      riveStage.style.background = sheet.style.background = bg(name);
       host?.setKit(next); // after this no instance refers to the old kit's files
       core?.setKit(next.kit); // new measure and tokens: a new layout, the rects spring to it
       draw();
