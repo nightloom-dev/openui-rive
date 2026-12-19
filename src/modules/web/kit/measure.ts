@@ -17,6 +17,11 @@ export interface KitMetrics {
 const RUN_FALLBACK = new Map<string, string>([['Number', 'h1'], ['Tag', 'caption'], ['Fallback', 'caption'],
   ...['Button', 'Input', 'Toggle', 'Slider', 'Select', 'MenuItem', 'Tab'].map((n): [string, string] => [n, 'label'])]);
 
+// The runtime shapes text at 2048 units per em whatever the font's own unitsPerEm: every advance is rounded to that
+// grid, then scaled by size / 2048. The plain sum of font advances is off by up to size / 4096 px per character, which
+// is enough to make a text narrower than the runtime needs: caption "Apr" sums to 20.004 px and takes 20.0098.
+const SHAPING_UPM = 2048;
+
 export function createMeasure(m: KitMetrics): Kit['measure'] {
   const drawable = createDrawable(m.advances);
   return (style, raw, maxWidth) => {
@@ -24,8 +29,7 @@ export function createMeasure(m: KitMetrics): Kit['measure'] {
     const own = (k: string | undefined) => (k !== undefined && Object.hasOwn(m.styles, k) ? m.styles[k] : undefined);
     const s = own(style) ?? own(RUN_FALLBACK.get(style)) ?? m.styles.body ?? Object.values(m.styles)[0];
     if (!s) return { w: 0, h: 0 };
-    const k = s.size / m.unitsPerEm;
-    const adv = (ch: string) => (m.advances[ch] ?? m.fallback) * k;
+    const adv = (ch: string) => (Math.round(((m.advances[ch] ?? m.fallback) * SHAPING_UPM) / m.unitsPerEm) * s.size) / SHAPING_UPM;
     const width = (t: string) => [...t].reduce((a, ch) => a + adv(ch), 0);
     const space = adv(' ');
     let lines = 0;

@@ -1,5 +1,6 @@
 // <kit>.metrics.json: what the kit's text needs for Kit.measure (host) and the kit stub (tests), read from the same
-// TrueType font the .riv embeds. Width of a line = sum(advances[ch] ?? fallback) * size / unitsPerEm.
+// TrueType font the .riv embeds. Width of a line = sum(round((advances[ch] ?? fallback) * 2048 / unitsPerEm))
+// * size / 2048: the runtime shapes at 2048 units per em (src/modules/web/kit/measure.ts).
 // Height of n lines = firstLine + (n - 1) * lineHeight, as rive-runtime d729d2a3 lays out a style with a fixed
 // lineHeight L (src/text/line_breaker.cpp GlyphLine::ComputeLineSpacing; Text::measure = bottom of the last line):
 // the first baseline sits at the font's real ascent, size * A / upm, each line then reaches L * D / (A + D) below

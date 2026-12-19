@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { parseKitMd, TOKEN_FIELDS } from '../kits/kit-lint.ts';
 import { EDITORIAL } from '../kits/kitgen/editorial.ts';
 import type { Metrics } from '../kits/kitgen/metrics.ts';
+import { createMeasure } from '../src/modules/web/kit/measure.ts';
 
 // AC-15 (K1 openui_rive-l9z.20, K2 openui_rive-l9z.21, K3 openui_rive-l9z.22): kits/editorial.riv, written by
 // kits/kitgen, holds all 21 primitives with the view models of KIT.md. In @rive-app/webgl2-advanced each artboard
@@ -249,6 +250,31 @@ test('AC-15 kitgen: the focus ring shows its full width inside the artboard edge
   const rgb = [(color >> 16) & 255, (color >> 8) & 255, color & 255, 255];
   expect(r.ring).toEqual(r.ring.map(() => rgb));
   expect(r.gap.map((px) => px[3])).toEqual([0, 0]);
+});
+
+test('AC-15 kitgen: Kit.measure is the width the runtime needs for one line: a Text that wide stays on it, an unkerned one 0.004 px narrower wraps', async ({ page }) => {
+  const errors = await load(page);
+  const measure = createMeasure(metrics);
+  // The first three sum to 20.004, 35.004 and 32.004 px by the font's own advances, which the runtime wraps; they
+  // have no kerned pair, so measure is exact for them. The runtime kerns the other two: measure errs wide, never narrow.
+  const cases = ([['caption', 'Apr', true], ['caption', 'Actual', true], ['label', 'Born', true], ['body', 'Revenue by region', false], ['h1', 'Q4 Revenue Breakdown', false]] as const)
+    .map(([style, text, exact]) => ({ style, text, exact, w: measure(style, text, 1e6).w }));
+  const r = await page.evaluate(async (cases) => {
+    const k = await window.kit;
+    // Height of what is painted in a Text artboard `width` px wide: one line or two.
+    const height = (style: string, text: string, width: number) => {
+      const a = k.open('Text', width, 120);
+      a.set('style', style, 0);
+      return a.set('text', text).box.h;
+    };
+    return cases.map(({ style, text, w }) => [height(style, text, w + 0.001), height(style, text, w - 0.004)]);
+  }, cases);
+  expect(errors).toEqual([]);
+  cases.forEach(({ style, text, exact }, i) => {
+    const line = metrics.styles[style]!.lineHeight;
+    expect(r[i]![0], `${text}: fits`).toBeLessThan(line);
+    if (exact) expect(r[i]![1], `${text}: wraps`).toBeGreaterThan(line);
+  });
 });
 
 test('AC-15 kitgen: a long single line Input scrolls to the caret while focused and its line clips the text at the padding', async ({ page }) => {
