@@ -79,7 +79,8 @@ const fit = (v: VNode, st: { hugged: boolean }, d = 1, p?: VNode): [VNode, numbe
   if (d > MAX_DEPTH) return [{ id: v.id, owner: v.owner, primitive: 'Fallback', props: { text: 'nesting too deep' }, text: { style: 'Fallback', text: 'nesting too deep' } }, 1];
   const k = v.children?.map((c) => fit(c, st, d + 1, v)), h = 1 + Math.max(0, ...(k ?? []).filter((_, i) => !detached(v.children![i]!)).map((x) => x[1])); // дети вне потока (overlay/line/at) высоту не дают
   let o = k ? { ...v, children: k.map((x) => x[0]) } : v;
-  if (h > (d - 1 + h > TALL ? MAX_H_TALL : MAX_H) && hug(v, p)) { st.hugged = true; o = { ...o, style: p?.style?.dir === 'row' ? { ...v.style, w: 0, grow: v.style?.grow ?? 1 } : { ...v.style, w: '100%' } }; }
+  // ряд: minW 1 — когда текст съел ширину, w 0 + grow даёт ширину 0 — при 0 Yoga считает высоты потомков по другой ширине (egl.34)
+  if (h > (d - 1 + h > TALL ? MAX_H_TALL : MAX_H) && hug(v, p)) { st.hugged = true; o = { ...o, style: p?.style?.dir === 'row' ? { ...v.style, w: 0, ...(v.style?.minW === undefined && v.style?.pad === undefined && { minW: 1 }), grow: v.style?.grow ?? 1 } : { ...v.style, w: '100%' } }; }
   return [o, h];
 };
 
