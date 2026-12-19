@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { sceneProblems, type SceneNode } from '../../src/contracts/index';
 import { registry, renderElement } from '../../src/modules/core/components/index';
@@ -5,6 +6,8 @@ import { layoutScene, stubKit } from '../../src/modules/core/layout/index';
 import { createRuntime, type LibrarySpec } from '../../src/modules/core/runtime/index';
 import type { El, VNode } from '../../src/modules/core/types';
 import spec from '../../spec/openui-library.json';
+import { createCore } from '../../src/index';
+import { createMeasure, type KitMetrics } from '../../src/modules/web/kit';
 import { el, fakeCtx } from './fake-ctx';
 
 const NAMES = ['LineChart', 'AreaChart', 'RadarChart', 'HorizontalBarChart', 'PieChart', 'RadialChart', 'SingleStackedBarChart', 'Slice', 'ScatterChart', 'ScatterSeries', 'Point'];
@@ -352,5 +355,154 @@ describe('графики после раскладки', () => {
       const a = lay(el(name, { labels: ['a', 'b'], values: [1, 2] }), 240)('Arc')[0]!.rect;
       expect(a.x).toBeGreaterThanOrEqual(16); expect(a.x + a.w).toBeLessThanOrEqual(240 - 16); expect(a.w).toBe(a.h);
     }
+  });
+});
+
+// openui_rive-0et.32: подпись оси не уже своего текста, не выходит за сцену, не пересекается с соседней (видимой)
+describe('подписи осей: ширина, сцена, прореживание', () => {
+  const editorial = { tokens: { ...stubKit().tokens }, measure: createMeasure(JSON.parse(fs.readFileSync('kits/editorial.metrics.json', 'utf8')) as KitMetrics) };
+  const kitsUnderTest = { editorial, stub: stubKit() };
+  const labs = { short: (i: number) => `P${i}`, mid: (i: number) => `Mon ${i + 1}`, long: (i: number) => `Category ${i + 1} long` };
+  const progs: Record<string, (l: string, v: string) => string> = {
+    BarChart: (l, v) => `root = BarChart(${l}, [Series("s", ${v}), Series("t", ${v})])`,
+    LineChart: (l, v) => `root = LineChart(${l}, [Series("s", ${v}), Series("t", ${v})])`,
+    AreaChart: (l, v) => `root = AreaChart(${l}, [Series("s", ${v})])`,
+    RadarChart: (l, v) => `root = RadarChart(${l}, [Series("s", ${v})])`,
+    HorizontalBarChart: (l, v) => `root = HorizontalBarChart(${l}, [Series("s", ${v}), Series("t", ${v})])`,
+    PieChart: (l, v) => `root = PieChart(${l}, ${v})`,
+    RadialChart: (l, v) => `root = RadialChart(${l}, ${v})`,
+    SingleStackedBarChart: (l, v) => `root = SingleStackedBarChart(${l}, ${v})`,
+  };
+  const scene = (src: string, w: number, kit = stubKit()) => { const c = createCore(); c.setKit(kit); c.reset(src); return c.layout(w); };
+  for (const [kn, kit] of Object.entries(kitsUnderTest)) for (const [name, prog] of Object.entries(progs)) it(`${name} @${kn}: 240/320/720/1280 × 3/6/12/24 точек`, () => {
+    for (const w of [240, 320, 720, 1280]) for (const n of [3, 6, 12, 24]) for (const [ln, lab] of Object.entries(labs)) {
+      const ls = JSON.stringify(Array.from({ length: n }, (_, i) => lab(i))), vs = JSON.stringify(Array.from({ length: n }, (_, i) => i + 1));
+      const s = scene(prog(ls, vs), w, kit);
+      const ts = s.nodes.filter((x) => x.primitive === 'Text' && x.props.text);
+      const at = `${name} ${w} ${n} ${ln}`;
+      for (const t of ts) {
+        const nat = kit.measure(String(t.props.style), String(t.props.text), Infinity);
+        // у HorizontalBarChart колонка подписей общая (96 px): подпись переносится по словам, не уже самого длинного слова
+        const need = name === 'HorizontalBarChart' ? Math.max(...String(t.props.text).split(' ').map((x) => kit.measure('caption', x, Infinity).w)) : nat.w;
+        expect(t.rect.w, `${at} ${t.props.text} уже текста`).toBeGreaterThanOrEqual(need - 0.01); // rect округлён до 0.01
+        if (name !== 'HorizontalBarChart') expect(t.rect.h, `${at} ${t.props.text} перенос`).toBeLessThan(nat.h * 1.5); // у HBar подпись тянется по высоте ряда
+        expect(t.rect.x, `${at} ${t.props.text} за краем`).toBeGreaterThanOrEqual(-0.005);
+        expect(t.rect.x + t.rect.w, `${at} ${t.props.text} за краем`).toBeLessThanOrEqual(w + 0.005);
+      }
+      ts.forEach((a, i) => ts.slice(i + 1).forEach((b) => {
+        const x = a.rect, y = b.rect;
+        expect(x.x < y.x + y.w && y.x < x.x + x.w && x.y < y.y + y.h && y.y < x.y + x.h, `${at} ${a.props.text} x ${b.props.text}`).toBe(false);
+      }));
+    }
+  });
+  it('случай из карточки: 12 месяцев на 720 — «Nov», «Feb», «Mar» в одну строку, не уже текста', () => {
+    const months = JSON.stringify(['Oct', 'Nov', 'Dec', 'Jan', 'Feb', 'Mar']);
+    const s = scene(`root = LineChart(${months}, [Series("a", [4.2, 4.6, 5.4, 5.6, 5.9, 6.3])])`, 720, editorial);
+    for (const m of ['Oct', 'Nov', 'Dec', 'Jan', 'Feb', 'Mar']) {
+      const t = s.nodes.find((x) => x.props.text === m)!;
+      const nat = editorial.measure('caption', m, Infinity);
+      expect(t.rect.w).toBeGreaterThanOrEqual(nat.w);
+      expect(t.rect.h).toBeCloseTo(nat.h, 1);
+    }
+  });
+  it('прореживание: первая видима, скрытые — узлы с пустым текстом (ключи стабильны)', () => {
+    const ls = JSON.stringify(Array.from({ length: 24 }, (_, i) => `Month ${i + 1}`));
+    const s = scene(`root = LineChart(${ls}, [Series("s", ${JSON.stringify(Array.from({ length: 24 }, (_, i) => i))})])`, 240, editorial);
+    const lbl = s.nodes.filter((x) => x.key.startsWith('root/labels/'));
+    expect(lbl).toHaveLength(24);
+    expect(lbl[0]!.props.text).toBe('Month 1');
+    expect(lbl.filter((x) => x.props.text === '').length).toBeGreaterThan(10);
+  });
+});
+
+describe('HorizontalBarChart: общая колонка подписей, полосы честные', () => {
+  const bars = (src: string, w: number, kit = stubKit()) => { const c = createCore(); c.setKit(kit); c.reset(src); return c.layout(w).nodes.filter((n) => n.primitive === 'Bar'); };
+  const ed = { tokens: { ...stubKit().tokens }, measure: createMeasure(JSON.parse(fs.readFileSync('kits/editorial.metrics.json', 'utf8')) as KitMetrics) };
+  it('длинная подпись: все полосы с общего x, большее значение не короче', () => {
+    for (const kit of [stubKit(), ed]) {
+      const b = bars('root = HorizontalBarChart(["Customer support escalations", "Sales"], [Series("Tickets", [100, 60])])', 320, kit);
+      expect(b[0]!.rect.x).toBe(b[1]!.rect.x);
+      expect(b[0]!.rect.w).toBeGreaterThan(b[1]!.rect.w);
+    }
+  });
+  it('равные значения — равные полосы с общего x', () => {
+    for (const kit of [stubKit(), ed]) {
+      const b = bars('root = HorizontalBarChart(["Customer support", "Sales", "Engineering and research"], [Series("s", [40, 40, 40])])', 720, kit);
+      expect(new Set(b.map((n) => n.rect.x)).size).toBe(1);
+      expect(new Set(b.map((n) => n.rect.w)).size).toBe(1);
+    }
+  });
+});
+
+describe('BarChart: подписи — at-подписи полосой', () => {
+  const sc = (src: string, w: number, kit = stubKit()) => { const c = createCore(); c.setKit(kit); c.reset(src); return c.layout(w); };
+  const ed = { tokens: { ...stubKit().tokens }, measure: createMeasure(JSON.parse(fs.readFileSync('kits/editorial.metrics.json', 'utf8')) as KitMetrics) };
+  const check = (src: string, w: number, kit: ReturnType<typeof stubKit>) => {
+    const s = sc(src, w, kit);
+    const ls = s.nodes.filter((n) => /\/labels\/\d+$/.test(n.key));
+    expect(ls.length).toBeGreaterThan(0);
+    const vis = ls.filter((n) => n.props.text);
+    for (const n of vis) {
+      const nat = kit.measure('caption', String(n.props.text), Infinity);
+      expect(n.rect.w).toBeGreaterThanOrEqual(nat.w - 0.01);
+      expect(n.rect.h).toBeLessThan(nat.h * 1.5);
+      expect(n.rect.x).toBeGreaterThanOrEqual(0);
+      expect(n.rect.x + n.rect.w).toBeLessThanOrEqual(w);
+    }
+    return vis;
+  };
+  const months = JSON.stringify(Array.from({ length: 12 }, (_, i) => `Month ${i + 1}`));
+  it('12 месяцев на 240/320/375/720; пять тарифов на 240/320; chartRevenue на 240…1280', () => {
+    for (const kit of [stubKit(), ed]) {
+      for (const w of [240, 320, 375, 720]) check(`root = BarChart(${months}, [Series("s", [${Array(12).fill(1)}])])`, w, kit);
+      for (const w of [240, 320]) check('root = BarChart(["Free", "Starter", "Business", "Enterprise", "Custom"], [Series("s", [1, 2, 3, 4, 5])])', w, kit);
+      for (const w of [240, 320, 375, 600, 720, 1280]) check('root = Stack([Card([BarChart(["Free", "Starter", "Business", "Enterprise"], [Series("s", [1, 2, 3, 4])])])])', w, kit);
+    }
+  });
+  it('зазор между видимыми подписями одной полосы не меньше space/2', () => {
+    for (const kit of [stubKit(), ed]) {
+      const vis = check(`root = BarChart(${months}, [Series("s", [${Array(12).fill(1)}])])`, 240, kit);
+      expect(vis.length).toBeLessThan(12);
+      vis.slice(1).forEach((b, i) => expect(vis[i]!.rect.x + vis[i]!.rect.w + kit.tokens.space / 2).toBeLessThanOrEqual(b.rect.x + 0.005));
+    }
+  });
+});
+
+describe('прореживание подписей: равномерный шаг', () => {
+  const kit = stubKit();
+  const run = (n: number, w: number) => {
+    const ls = JSON.stringify(Array.from({ length: n }, (_, i) => `Wk ${i + 1}`));
+    const c = createCore(); c.setKit(kit); c.reset(`root = LineChart(${ls}, [Series("s", [${Array.from({ length: n }, (_, i) => i)}])])`);
+    return c.layout(w).nodes.filter((x) => x.key.startsWith('root/labels/')).map((x) => !!x.props.text);
+  };
+  const idx = (v: boolean[]) => v.flatMap((b, i) => (b ? [i] : []));
+  it('шаг между видимыми постоянный (последняя — не считается), число видимых не убывает с шириной', () => {
+    for (const n of [12, 26]) {
+      let prev = 0;
+      for (let w = 240; w <= 1280; w += 8) {
+        const v = idx(run(n, w));
+        const body = v.length > 1 && v[v.length - 1] !== (v.length - 1) * (v[1]! - v[0]!) ? v.slice(0, -1) : v;
+        body.slice(1).forEach((x, i) => expect(x - body[i]!, `${n}@${w}`).toBe(body[1]! - body[0]!));
+        expect(v.length, `${n}@${w}`).toBeGreaterThanOrEqual(prev);
+        prev = v.length;
+      }
+    }
+  });
+  it('стрим: при дописывании меток по одной скрытий меньше 25 (жадное прореживание давало 32)', () => {
+    let prev: boolean[] = [], hides = 0;
+    for (let n = 2; n <= 24; n++) {
+      const v = run(n, 240);
+      v.forEach((b, i) => { if (prev[i] && !b) hides++; });
+      prev = v;
+    }
+    expect(hides).toBeLessThan(25);
+  });
+  it('подсчёт measure: один вызов на подпись', () => {
+    let calls = 0;
+    const k = { tokens: kit.tokens, measure: (...a: Parameters<typeof kit.measure>) => { calls++; return kit.measure(...a); } };
+    const c = createCore(); c.setKit(k);
+    c.reset(`root = LineChart(${JSON.stringify(Array.from({ length: 24 }, (_, i) => `L${i}`))}, [Series("s", [${Array.from({ length: 24 }, (_, i) => i)}])])`);
+    c.layout(720);
+    expect(calls).toBe(24); // один замер на подпись (как на базе)
   });
 });

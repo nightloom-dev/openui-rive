@@ -177,10 +177,10 @@ describe('BarChart / Series', () => {
     const n = renderElement(el('BarChart', { labels: ['a', 'bbbbbbbbbbbb', 'c'], series: [s([3, 1, 2], 'p'), s([1, 5, 0], 'q')] }), fakeCtx().ctx);
     const rect = Object.fromEntries(layoutScene(n, 600, stubKit()).scene.nodes.map((x) => [x.key, x.rect]));
     const lab = [0, 1, 2].map((i) => rect[`barchart/labels/${i}`]!);
-    expect(new Set(lab.map((r) => r.w)).size).toBe(1);
+    // at-подписи (0et.32): центр подписи — центр группы с точностью до половины gap (4 px)
     lab.forEach((r, i) => {
-      expect(r.x).toBe(rect[`barchart/bar/${i}/p`]!.x);
-      expect(r.x + r.w).toBe(rect[`barchart/bar/${i}/q`]!.x + rect[`barchart/bar/${i}/q`]!.w);
+      const x0 = rect[`barchart/bar/${i}/p`]!.x, x1 = rect[`barchart/bar/${i}/q`]!.x + rect[`barchart/bar/${i}/q`]!.w;
+      expect(Math.abs(r.x + r.w / 2 - (x0 + x1) / 2)).toBeLessThanOrEqual(4.01);
     });
     const bottoms = Object.keys(rect).filter((k) => k.includes('/bar/')).map((k) => rect[k]!.y + rect[k]!.h);
     expect(new Set(bottoms).size).toBe(1);

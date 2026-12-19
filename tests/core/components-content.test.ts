@@ -87,8 +87,11 @@ describe('Tag / TagBlock / Icon / IconButton', () => {
     expect(n.style).toMatchObject({ dir: 'row', wrap: true });
     expect(kids(n).map((c) => [c.id, c.primitive, c.props!.label])).toEqual([['0', 'Tag', 'a'], ['2', 'Tag', 'c']]);
   });
-  it('Icon: подпись с именем шириной 2', () => {
-    expect(r(el('Icon', { name: 'star' }))).toMatchObject({ primitive: 'Text', props: { text: 'star', style: 'caption' }, style: { w: 2 } });
+  it('Icon: имя не печатается, пустое место 2×2 (0et.32)', () => {
+    const n = r(el('Icon', { name: 'star' }));
+    expect(n.primitive).toBeUndefined();
+    expect(n.text).toBeUndefined();
+    expect(n.style).toEqual({ w: 2, h: 2 });
   });
   it('IconButton: label = name или имя иконки, role button, действие', () => {
     const f = fakeCtx();
@@ -244,7 +247,7 @@ describe('раскладка', () => {
 describe('посимвольный стрим через runtime.draw (AC-4)', () => {
   // [нижняя граница числа узлов с primitive в конце стрима, программа]
   const PROGRAMS: [number, string][] = [
-    [15,
+    [14,
       'root = Stack([c, tc, cb, ih, sp, tg, tb, ic, ib])\nc = Callout("warning", "Title", "Body text", true)\ntc = TextCallout("danger", "T2", "D2")\n' +
       'cb = CodeBlock("ts", "let x = 1")\nih = InlineHeader("Head", "Sub")\nsp = Separator("vertical", true)\ntg = Tag("new", ic, "md", "success")\n' +
       'tb = TagBlock(["a", "bb"], "sm")\nic = Icon("star", "x")\nib = IconButton("Save", ic, @ToAssistant("go"), "primary", "small", "circle")\n'],

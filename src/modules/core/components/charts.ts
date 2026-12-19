@@ -1,11 +1,12 @@
 import type { ComponentFn, El, VNode } from '../types';
 import { card, chartHeight, labelsOf, norm, num, toneOf, valuesOf } from './data';
-import { asArray, cell, column, divider, elsOf, keysOf, look, row, str, textLeaf } from './render';
+import { asArray, column, divider, elsOf, keysOf, look, row, str, textLeaf } from './render';
 
 const empty: ComponentFn = () => ({ id: '' });
 const fin = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+// wrap и естественная ширина подписей: в узкой карточке подпись уходит на новую строку, а не сжимается и рвётся по буквам
 const legend = (labels: string[]): VNode =>
-  row('legend', labels.map((l, i) => cell(`leg/${i}`, 'caption', l)));
+  ({ ...row('legend', labels.map((l, i) => textLeaf(`leg/${i}`, 'caption', l)), 2), style: { dir: 'row', wrap: true, gap: 2 } });
 const dot = (id: string, j: number, at: [number, number]): VNode =>
   ({ id, primitive: 'Dot', props: { tone: toneOf(j) }, at, style: { w: 1, h: 1 } });
 const seg = (id: string, j: number, line: [number, number, number, number]): VNode =>
@@ -91,6 +92,7 @@ export const HorizontalBarChart: ComponentFn = (el) => {
   const series = sers.map(valuesOf);
   const keys = keysOf(sers);
   const max = Math.max(0, ...series.flat());
+  // ponytail: колонка подписей общая (w 12), длинная подпись переносится по словам; слово длиннее 96px рвётся по буквам, upgrade — ширина колонки по самой длинной подписи
   const rows = labels.map((l, i) => row(`r${i}`, [
     { ...textLeaf('label', 'caption', l), style: { w: 12 } },
     {

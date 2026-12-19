@@ -53,8 +53,8 @@ export const TagBlock: ComponentFn = (el) => ({
   children: asArray(el.props.tags).flatMap((t, i) => (typeof t === 'string' ? [tag(String(i), t, 'neutral')] : [])),
 });
 
-// ponytail: примитива иконки нет — подпись-имя; upgrade — кит с иконками
-export const Icon: ComponentFn = (el) => ({ ...textLeaf('', 'caption', str(el.props.name)), style: { w: 2 } });
+// ponytail: примитива иконки нет — пустое место 2×2 под будущую иконку, имя не печатается (было: текст в 2 единицах, перенос по буквам); upgrade — кит с иконками
+export const Icon: ComponentFn = () => ({ id: '', style: { w: 2, h: 2 } });
 
 export const IconButton: ComponentFn = (el, ctx) => {
   const label = str(el.props.name) || str(obj(obj(el.props.icon).props).name);
