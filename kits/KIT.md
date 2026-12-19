@@ -81,7 +81,9 @@ None in v0.
 
 Run `npm run dev` and open the sandbox (the root page). Drop the `.riv` anywhere on the page, together with its
 `.metrics.json` if it has one (without it the base Editorial kit measures the text). The kit is swapped live over the base
-kit; the scene on screen stays.
+kit; the scene on screen stays. A metrics file needs the type styles (`h1` `h2` `h3` `body` `caption` `label` `code`); a
+primitive without its own entry is measured in the style the base kits draw it in (`Number` in `h1`, `Tag` and `Fallback`
+in `caption`, the controls in `label`), so add an entry only for a primitive you draw at another size.
 
 - The toast at the top reads `<file>: N/21 KIT.md artboards · from editorial: ... · skipped: ... · swap N ms`. `N/21` is
   how many primitives the file defines, `from editorial` lists the ones the base kit still draws, `skipped` lists

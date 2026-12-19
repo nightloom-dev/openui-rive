@@ -10,12 +10,16 @@ export interface KitMetrics {
   styles: Record<string, { size: number; lineHeight: number; firstLine: number }>;
 }
 
+// Core measures the text of a primitive other than Text in a style named after the primitive. A metrics file without
+// that entry (a user kit dropped into the sandbox) gets the type style the kits draw the primitive in (RUN_STYLES in
+// kits/kitgen/editorial.ts), not body: body is twice too small for Number and 14-33% too large for the rest.
+const RUN_FALLBACK = new Map<string, string>([['Number', 'h1'], ['Tag', 'caption'], ['Fallback', 'caption'],
+  ...['Button', 'Input', 'Toggle', 'Slider', 'Select', 'MenuItem', 'Tab'].map((n): [string, string] => [n, 'label'])]);
+
 export function createMeasure(m: KitMetrics): Kit['measure'] {
   return (style, text, maxWidth) => {
-    const own = (k: string) => (Object.hasOwn(m.styles, k) ? m.styles[k] : undefined);
-    // Core measures a Number node in the kit's `Number` style. A metrics file without it (a user kit dropped into the
-    // sandbox) gets h1, the size the kits' Number artboard draws in (kits/kitgen/editorial.ts), not body: half the drawing.
-    const s = own(style) ?? (style === 'Number' ? own('h1') : undefined) ?? m.styles.body ?? Object.values(m.styles)[0];
+    const own = (k: string | undefined) => (k !== undefined && Object.hasOwn(m.styles, k) ? m.styles[k] : undefined);
+    const s = own(style) ?? own(RUN_FALLBACK.get(style)) ?? m.styles.body ?? Object.values(m.styles)[0];
     if (!s) return { w: 0, h: 0 };
     const k = s.size / m.unitsPerEm;
     const adv = (ch: string) => (m.advances[ch] ?? m.fallback) * k;
