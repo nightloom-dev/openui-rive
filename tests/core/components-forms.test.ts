@@ -74,7 +74,7 @@ describe('Select', () => {
   it('геометрия: у Select высота 5, у пункта меню текст стиля MenuItem', () => {
     const { ctx } = fakeCtx();
     const n = renderElement(e, ctx);
-    expect(kids(n)[0]!.style).toEqual({ h: 5 });
+    expect(kids(n)[0]!.style).toEqual({ h: 5, pad: [0, '21px'] });
     kids(n)[0]!.on!.click!();
     expect(kids(renderElement(e, ctx)).slice(1).map((c) => c.text)).toEqual([{ style: 'MenuItem', text: 'Alpha' }, { style: 'MenuItem', text: 'Beta' }]);
   });

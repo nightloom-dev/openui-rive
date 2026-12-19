@@ -55,10 +55,15 @@ export const Select: ComponentFn = (el, ctx) => {
   const keys = keysOf(items);
   // ponytail: Select.size не читается — кит рисует один размер; апгрейд: size в KIT
   const label = str(items.find((i) => i.props.value === field.value)?.props.label) || str(el.props.placeholder);
+  // Ширина по содержимому: каждая из подписей (значение, placeholder, пункты) меряется стилем Select отдельным невидимым ребёнком (h 0, без primitive — в сцену не попадает);
+  // ширина узла = максимум + поля артборда, поэтому выбор пункта не двигает ряд. Кит рисует подпись из props.label.
+  // ponytail: поля — 21px с каждой стороны = space (макс. 10, blueprint) + focus.gap (макс. 4) + 6 (половина шеврона 12px) + 1 запас под snap ширины хостом; точнее — если Kit отдаст поля
+  const probes = [label, str(el.props.placeholder), ...items.map((i) => str(i.props.label))].filter(Boolean)
+    .map((t, i): VNode => ({ id: `w${i}`, text: { style: 'Select', text: t }, style: { h: 0 } }));
   return {
     id: '', style: { dir: 'column', gap: 0.5, ...fieldBox() },
     children: [
-      { id: 'select', primitive: 'Select', role: 'select', label: label || name, props: { label, open }, style: { h: 5 }, on: { click: () => setOpen(!open) } },
+      { id: 'select', primitive: 'Select', role: 'select', label: label || name, props: { label, open }, style: { h: 5, pad: [0, '21px'] }, ...(probes.length && { children: probes }), on: { click: () => setOpen(!open) } },
       // ponytail: пункты в общем потоке и сдвигают форму: overlay привязан к корню сцены, а не к rect Select (layout.ts); апгрейд — привязка overlay к якорю openui_rive-egl.29
       ...(open ? items.map((item, i): VNode => {
         const text = str(item.props.label);
