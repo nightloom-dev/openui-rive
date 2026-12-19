@@ -41,8 +41,12 @@ export const Carousel: ComponentFn = (el, ctx) => {
   const keys = keysOf(slides.map((s): El => s.find(isEl) ?? { typeName: '', props: {} }));
   // {key, i}: ключ первого элемента стабилен для слайдов-ссылок, индекс — для литеральных (пустые внутренние массивы остаются на местах)
   const [stored, set] = ctx.local(el, 'slide', { key: '', i: 0 });
-  const n = slides.length, found = keys.indexOf(stored.key);
-  const at = Math.max(0, Math.min(found >= 0 ? found : stored.i, n - 1));
+  // пока стрим и не листали, держим показанный слайд (ключ и запасной номер): ранний слайд с неразрешённым содержимым выбрасывается и позже не должен перехватывать показ (AC-4); после end() — первый
+  const [first, setFirst] = ctx.local(el, 'first', { key: '', i: 0 });
+  const held = stored.key || !ctx.streaming ? stored : first; // ключ показанного не найден (в слайд пришёл новый первый элемент) — его прежний номер
+  const n = slides.length, found = keys.indexOf(held.key);
+  const at = Math.max(0, Math.min(found >= 0 ? found : held.i, n - 1));
+  if (ctx.streaming && !stored.key && n && (first.key !== keys[at] || first.i !== at)) setFirst({ key: keys[at]!, i: at });
   const go = (to: number) => () => { if (to >= 0 && to < n) set({ key: keys[to]!, i: to }); }; // за границей остаёмся
   return column('', [
     { id: 'frame', clip: true, style: { dir: 'column' }, children: n ? [column(`s:${keys[at]}`, ctx.children({ ...el, props: { [`slide${at}`]: slides[at] } }, `slide${at}`))] : [] },
