@@ -15,7 +15,8 @@ async function main() {
   const rive = await getRive();
   // ?kit=<url of .riv> (default the kitgen Button), ?height=<viewport CSS px> (default the scene height)
   const q = new URLSearchParams(location.search);
-  // Metrics only feed Kit.measure, which no scene on this page uses: the Button kit's serve any ?kit.
+  // Metrics feed Kit.measure, which no scene on this page uses, and an Input's caretX: the Button kit's serve any
+  // ?kit (its label style is Editorial's Input style; another theme's caret would be measured at that size).
   const riv = new Uint8Array(await (await fetch(q.get('kit') ?? buttonUrl)).arrayBuffer());
   const kit = await loadKit(rive, { riv, metrics: buttonMetrics as KitMetrics });
   const host = createHost(canvas, { rive, kit, height: Number(q.get('height')) || undefined });

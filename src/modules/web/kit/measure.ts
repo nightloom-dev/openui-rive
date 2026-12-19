@@ -1,5 +1,6 @@
 // Kit.measure without Rive: greedy word wrap over `<kit>.metrics.json` advances (kits/kitgen/metrics.ts has the formula).
-// ponytail: kerning is not counted, so widths run about 1-2% too wide (Noto Sans keeps kerning in GPOS only); textScale is
+// ponytail: kerning is not counted (Noto Sans keeps it in GPOS only), so widths run wide: 0.3 to 2 px on an ordinary
+// sentence, up to 9% on a run of kerned pairs ("AVAV"); an Input's caret stands that far past such text. textScale is
 // not applied either. Runs of spaces collapse to one and leading/trailing spaces are dropped (the runtime keeps them). Ceiling: a line that fits by <2% may wrap here; parse GPOS PairPos if layout needs it.
 import type { Kit } from '../../../contracts';
 import { createDrawable } from './glyphs';

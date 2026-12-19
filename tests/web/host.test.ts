@@ -159,6 +159,8 @@ test('Input.caretX: the host measures the text before the caret as the kit draws
   expect(x('one\ntwo', 5)).toEqual({ caretX: 5 }); // from the start of the caret's line
   expect(x('a → b', 3)).toEqual({ caretX: 17.5 }); // "a ->": the string the kit draws (glyphs.ts)
   expect(x('abc', 99)).toEqual({ caretX: 15 });
+  expect(x('abcd', 99)).toEqual({ caretX: 20 }); // only the text changed
+  expect(x('abcd', -3)).toEqual({ caretX: 0 }); // not a slice from the end
   expect((await at([]))('abc', 2)).toEqual({});
 });
 

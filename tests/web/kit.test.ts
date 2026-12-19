@@ -83,6 +83,8 @@ test('runWidth: one line as drawn, every space counted (measure drops the ones a
     expect(runWidth('Input', 'Hi  there ')).toBeGreaterThan(createMeasure(m)('Input', 'Hi  there ', 1e6).w);
     expect(runWidth('Input', '→')).toBeCloseTo(px('->'), 9);
     expect(runWidth('Input', '')).toBe(0);
+    // A character outside the BMP is one glyph: one fallback advance, not one per UTF-16 unit.
+    expect(runWidth('Input', '\u{1F600}')).toBeCloseTo(runWidth('Input', '\u2603'), 9);
   }
 });
 

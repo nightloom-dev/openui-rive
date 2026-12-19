@@ -129,9 +129,8 @@ test('AC-17: focus put on the Input\'s own mirror element (assistive tech, a scr
   expect(await page.evaluate(() => window.sandbox.then((s) => s.core()!.focusedKey()))).toBe(key);
 });
 
-// Needs the Input artboard (K2, Editorial on main): the sandbox kit until then draws Input nodes with the Button
-// artboard, whose VM has no `text` or `caret`.
-test.fixme('AC-17: the Input artboard draws the VM text and caret the DOM has', async ({ page }) => {
+// The whole path of a caret: DOM selection, Core's `caret` index, the host's `caretX`, the kit's frame.
+test('AC-17: the Input artboard draws the VM text and caret the DOM has', async ({ page }) => {
   const { rect } = await field(page);
   await page.mouse.click(...center(rect));
   const slow = { timeout: 60_000 };

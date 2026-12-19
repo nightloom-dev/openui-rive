@@ -468,7 +468,7 @@ export function themeKit(th: Theme, font: Uint8Array): KitOutput {
       run(box, RUN_STYLES.Input!, INK, 'text');
       const hint = run(box, RUN_STYLES.Input!, MUTED, 'placeholder');
       const gap = f.add('LayoutComponent', { name: 'caretX', parentId: scroll, styleId: f.peek('slot') + 1 });
-      f.add('DataBindContext', { propertyKey: K.width, sourcePathIds: path(vm.id, vm.P.caretX!) });
+      bindVm(K.width, 'caretX');
       f.add('LayoutComponentStyle', { parentId: gap });
       const caret = layout('caret', scroll, {}, { width: 1.5, height: RUN_STYLES.Input!.lineHeight, opacity: 0 });
       fill(caret, INK);
