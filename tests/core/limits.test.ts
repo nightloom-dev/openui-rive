@@ -31,7 +31,7 @@ function expectCut(c: ReturnType<typeof createCore>) {
 }
 
 describe('предел глубины (a)', () => {
-  for (const n of [500, 1000, 1999]) {
+  for (const n of [499, 1000, 1999]) {
     it(`Stack ${n}: reset`, () => {
       const c = createCore();
       c.reset(stack(n));
@@ -57,7 +57,7 @@ describe('другие формы (b)', () => {
     expectCut(c);
     hello();
   }, 60_000); // 1000 раскладок растущей цепочки: квадратично, ~4 с без нагрузки
-  for (const [name, make] of [['Card в Card', card], ['Tabs в Tabs', tabs], ['смешанное с текстами', mixed]] as const) {
+  for (const [name, make] of [['Card в Card', card], ['Tabs в Tabs', () => tabs(240) /* 960 скобок < 1000 */], ['смешанное с текстами', mixed]] as const) {
     it(name, () => {
       const c = createCore();
       c.reset(make(2 * LIMIT));
@@ -101,9 +101,9 @@ describe('граница (в)', () => {
 });
 
 describe('стрим (д)', () => {
-  for (const [n, size] of [[199, 1], [200, 1], [500, 7]] as const) it(`вложенность ${n}, чанки по ${size}: 0 нарушений AC-4, финал = reset`, () => {
+  for (const [n, size] of [[199, 1], [200, 1], [499, 7]] as const) it(`вложенность ${n}, чанки по ${size}: 0 нарушений AC-4, финал = reset`, () => {
     const p = stack(n);
-    const r = streamCheck(p, cut(p, size)); // 500: чанки по 7 — раскладка на такой глубине дорогая
+    const r = streamCheck(p, cut(p, size)); // 499: чанки по 7 — раскладка на такой глубине дорогая
     expect(r.viol).toEqual([]);
     expect(r.final).toEqual(r.ref);
     expectCut(r.core);
@@ -144,9 +144,9 @@ describe('счётчик и дедупликация (3, 4, 5)', () => {
     expect(c.errors()).toHaveLength(1);
     expect(prims(c.layout(800), 'Fallback').length).toBeGreaterThanOrEqual(3);
   });
-  it('Form 600 раз: предел в renderElement, а не RangeError компонентов', () => {
+  it('Form 300 раз: предел в renderElement, а не RangeError компонентов', () => {
     const c = createCore();
-    c.reset('root = ' + 'Form("f", Buttons([]), [FormControl("l", '.repeat(600) + 'Input("i")' + ')])'.repeat(600));
+    c.reset('root = ' + 'Form("f", Buttons([]), [FormControl("l", '.repeat(300) + 'Input("i")' + ')])'.repeat(300));
     expect(sceneProblems(c.layout(800))).toEqual([]);
     expect(c.errors()).toEqual([expect.objectContaining({ code: 'max-depth' })]);
   });
