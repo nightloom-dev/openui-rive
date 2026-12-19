@@ -102,14 +102,13 @@ describe('Table / Col', () => {
     const n = renderElement(el('Table', { columns: cols }), fakeCtx().ctx);
     expect(n).toMatchObject({ primitive: 'Surface', props: { variant: 'card', tone: 'neutral' } });
     const head = byId(n, 'head');
-    expect(kids(head).map((c) => [c.props!.text, c.props!.style, c.style!.grow])).toEqual([['N', 'label', 1], ['V', 'label', 1], ['W', 'label', 1]]);
+    expect(kids(head).map((c) => [c.props!.text || kids(c)[0]?.props!.text, c.props!.style, c.style!.grow])).toEqual([['N', 'label', 1], ['V', 'label', 1], ['W', 'label', 1]]);
     const rows = kids(n).filter((c) => /^r\d/.test(c.id));
     expect(rows).toHaveLength(4);
     expect(rows.flatMap(kids)).toHaveLength(12);
-    expect(kids(rows[1]!).map((c) => c.props)).toEqual([
-      { text: 'b', style: 'body', tone: 'neutral' }, { text: '2.5', style: 'body', tone: 'neutral' }, { text: 'y', style: 'body', tone: 'neutral' },
-    ]);
-    expect(kids(rows[2]!)[1]!.props!.text).toBe('0');
+    const txt = (c: VNode) => c.props!.text || kids(c)[0]?.props!.text; // числовая колонка: текст в дочернем Text у правого края
+    expect(kids(rows[1]!).map((c) => [txt(c), c.props!.style, c.props!.tone])).toEqual([['b', 'body', 'neutral'], ['2.5', 'body', 'neutral'], ['y', 'body', 'neutral']]);
+    expect(txt(kids(rows[2]!)[1]!)).toBe('0');
     expect(count(n, 'Divider')).toBe(4);
     expect(kids(n).map((c) => c.id)).toEqual(['head', 'sep', 'r0', 'd0', 'r1', 'd1', 'r2', 'd2', 'r3']);
     expect(byId(n, 'sep')).toMatchObject({ props: { tone: 'neutral' }, style: { h: '1px' } });

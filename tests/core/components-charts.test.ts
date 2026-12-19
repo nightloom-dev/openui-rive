@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { sceneProblems, type SceneNode } from '../../src/contracts/index';
+import { sceneProblems, type Scene, type SceneNode } from '../../src/contracts/index';
 import { registry, renderElement } from '../../src/modules/core/components/index';
 import { layoutScene, stubKit } from '../../src/modules/core/layout/index';
 import { createRuntime, type LibrarySpec } from '../../src/modules/core/runtime/index';
@@ -17,12 +17,12 @@ function walk(n: VNode, path: string[] = []): { path: string; node: VNode }[] {
   const p = [...path, n.owner ?? '', n.id].filter(Boolean);
   return [{ path: p.join('/'), node: n }, ...kids(n).flatMap((c) => walk(c, p))];
 }
-const prims = (n: VNode, primitive?: string) => walk(n).filter((w) => w.node.primitive && (!primitive || w.node.primitive === primitive));
+const prims = (n: VNode, primitive?: string) => walk(n).filter((w) => w.node.primitive && !w.path.includes('series/') && (!primitive || w.node.primitive === primitive));
 const draw = (e: El) => renderElement(e, fakeCtx().ctx);
 const lay = (e: El, w = 400) => {
   const { scene } = layoutScene(draw(e), w, stubKit());
   expect(sceneProblems(scene)).toEqual([]);
-  return (primitive: string) => scene.nodes.filter((n) => n.primitive === primitive);
+  return (primitive: string) => scene.nodes.filter((n) => n.primitive === primitive && !n.key.includes('series/'));
 };
 const cx = (n: SceneNode) => [n.rect.x + n.rect.w / 2, n.rect.y + n.rect.h / 2];
 // у каждой серии свой componentId: он — ключ в id узлов
@@ -56,7 +56,7 @@ describe('LineChart / AreaChart', () => {
     expect(by['lc/plot/dot/s5_4_3_2_1/0']).toMatchObject({ at: [0, 0], props: { tone: 'neutral' } });
     expect(by['lc/plot/seg/s5_4_3_2_1/3']).toMatchObject({ line: [0.75, 0.6, 1, 0.8], props: { tone: 'neutral' } });
     expect(prims(n, 'Divider')).toHaveLength(1);
-    expect(walk(n).filter((w) => w.node.text).map((w) => w.node.text!.text)).toEqual(labels5);
+    expect(prims(n, 'Text').map((w) => w.node.text!.text)).toEqual(labels5);
   });
   it('значения около ±1e308: hi − lo не переполняется — точки на нижнем крае, середине и верхнем, без NaN', () => {
     const e = el('LineChart', { labels: ['a', 'b', 'c'], series: [ser(-1e308, 0, 1e308)] }, 'lc');
@@ -546,4 +546,114 @@ describe('LineChart/AreaChart: плотные подписи недель', () =
     const p = fs.readFileSync('playground/streams/charts-heavy.jsonl', 'utf8').trim().split('\n').map((l) => (JSON.parse(l) as { chunk: string }).chunk).join('');
     for (const ghosts of [true, false]) expect(streamCheck(p, cut(p, 1), { width: 375, ghosts }).viol, `ghosts ${ghosts}`).toEqual([]);
   }, 120000);
+});
+
+// openui_rive-b49.5: stacked, подписи осей, легенда, числовые колонки Table вправо
+describe('stacked, подписи осей, легенда', () => {
+  const prog = (name: string, variant: string) => `root = ${name}(["a","b","c"], [s1, s2], "${variant}", "Month", "Revenue")\ns1 = Series("X", [10, 20, 30])\ns2 = Series("Y", [5, 10, 15])\n`;
+  const scene = (p: string, w = 400) => { const c = createCore(); c.reset(p); const s = c.layout(w); expect(sceneProblems(s)).toEqual([]); return s; };
+  const bars = (p: string, w?: number) => scene(p, w).nodes.filter((n) => n.primitive === 'Bar');
+  it('BarChart stacked: серии категории в одном столбце, высота — сумма, шкала по максимальной сумме', () => {
+    const b = bars(prog('BarChart', 'stacked'));
+    const [s1, s2] = [b.filter((n) => n.key.endsWith('s1')), b.filter((n) => n.key.endsWith('s2'))];
+    for (let i = 0; i < 3; i++) {
+      expect(s1[i]!.rect.x).toBeCloseTo(s2[i]!.rect.x, 1);
+      expect(s2[i]!.rect.y + s2[i]!.rect.h).toBeCloseTo(s1[i]!.rect.y, 0); // s2 лежит на s1 без зазора, s1 — у базовой линии
+    }
+    const base = s1[0]!.rect.y + s1[0]!.rect.h;
+    for (let i = 1; i < 3; i++) expect(s1[i]!.rect.y + s1[i]!.rect.h).toBeCloseTo(base, 0);
+    // высшая стопка (45) занимает всю высоту области (25 единиц = 200 px), сегмент = значение / максимум суммы × область
+    expect(base - s2[2]!.rect.y).toBeCloseTo(200, 0);
+    expect(s1[2]!.rect.h).toBeCloseTo((30 / 45) * 200, 0);
+    expect(s2[0]!.rect.h).toBeCloseTo((5 / 45) * 200, 0);
+    const tot = (i: number) => s1[i]!.rect.h + s2[i]!.rect.h;
+    expect(tot(0) / tot(2)).toBeCloseTo(15 / 45, 2);
+    expect(tot(1) / tot(2)).toBeCloseTo(30 / 45, 2);
+    expect(s1[2]!.rect.h / s2[2]!.rect.h).toBeCloseTo(2, 1);
+  });
+  it('BarChart grouped: столбцы рядом, шкала по максимуму значения', () => {
+    const b = bars(prog('BarChart', 'grouped'));
+    const [s1, s2] = [b.filter((n) => n.key.endsWith('s1')), b.filter((n) => n.key.endsWith('s2'))];
+    expect(s2[2]!.rect.x).toBeGreaterThan(s1[2]!.rect.x + s1[2]!.rect.w - 0.5);
+    expect(s1[2]!.rect.y).toBeCloseTo(s2[2]!.rect.y - (s1[2]!.rect.h - s2[2]!.rect.h), 0);
+    expect(s2[2]!.rect.h / s1[2]!.rect.h).toBeCloseTo(0.5, 2);
+  });
+  it('HorizontalBarChart stacked: сегменты в одной строке, длина — сумма', () => {
+    const b = bars(prog('HorizontalBarChart', 'stacked'));
+    const [s1, s2] = [b.filter((n) => n.key.endsWith('s1')), b.filter((n) => n.key.endsWith('s2'))];
+    for (let i = 0; i < 3; i++) { expect(s1[i]!.rect.y).toBeCloseTo(s2[i]!.rect.y, 1); expect(s1[i]!.rect.x + s1[i]!.rect.w).toBeCloseTo(s2[i]!.rect.x, 0); }
+    expect((s1[0]!.rect.w + s2[0]!.rect.w) / (s1[2]!.rect.w + s2[2]!.rect.w)).toBeCloseTo(15 / 45, 2);
+  });
+  it('stacked: нулевое значение — сегмент нулевой высоты, узел на месте', () => {
+    const b = bars('root = BarChart(["a","b"], [s1, s2], "stacked")\ns1 = Series("X", [10, 0])\ns2 = Series("Y", [0, 10])\n');
+    expect(b.map((n) => n.rect.h > 1)).toEqual([true, false, false, true]);
+  });
+  it('HorizontalBarChart stacked: сегмент на всю высоту ряда, нулевое значение — нулевая ширина', () => {
+    const b = bars('root = HorizontalBarChart(["a","b"], [s1, s2], "stacked")\ns1 = Series("X", [10, 0])\ns2 = Series("Y", [0, 10])\n');
+    expect(b.map((n) => n.rect.w > 1)).toEqual([true, false, false, true]);
+    expect(b.map((n) => n.rect.h)).toEqual([36, 36, 36, 36]); // ряд двух серий: 2.5 * 2 - 0.5 = 4.5 единицы
+  });
+  it('HorizontalBarChart: смена grouped -> stacked после столбцов не сдвигает вверх ничего, кроме самих сегментов (Bar растёт на весь ряд)', () => {
+    const p = 'root = HorizontalBarChart(["a","b","c"], [Series("X", [1, 2, 3]), Series("Y", [3, 2, 1])], "stacked")\n';
+    expect(streamCheck(p, cut(p, 1), { width: 400 }).maxUp).toBe(0);
+  });
+  it('BarChart с inline Series: grouped -> stacked посимвольно, 0 нарушений', () => {
+    const p = 'root = BarChart(["a","b","c"], [Series("X", [1, 2, 3]), Series("Y", [3, 2, 1])], "stacked", "x", "y")\n';
+    for (const ghosts of [true, false]) expect(streamCheck(p, cut(p, 1), { ghosts }).viol).toEqual([]);
+  });
+  it('ключи столбцов одни и те же в grouped и stacked', () => {
+    const k = (v: string) => bars(prog('BarChart', v)).map((n) => n.key);
+    expect(k('stacked')).toEqual(k('grouped'));
+  });
+  for (const name of ['BarChart', 'HorizontalBarChart', 'LineChart'])
+    for (const w of [320, 720, 1280]) it(`${name} @${w}: подписи осей и легенда на месте, внутри сцены`, () => {
+      const s = scene(prog(name, name === 'LineChart' ? 'linear' : 'stacked'), w);
+      const text = (t: string) => s.nodes.find((n) => n.primitive === 'Text' && n.props.text === t)!;
+      const [x, y] = [text('Month'), text('Revenue')];
+      expect(x && y).toBeTruthy();
+      expect(Math.abs(x.rect.x + x.rect.w / 2 - w / 2)).toBeLessThan(2);
+      const plot = Math.min(...s.nodes.filter((n) => n.primitive === 'Bar' || n.primitive === 'Dot' && !n.key.includes('series/')).map((n) => n.rect.y));
+      expect(y.rect.y + y.rect.h).toBeLessThanOrEqual(plot);
+      const leg = s.nodes.filter((n) => n.key.includes('series/'));
+      expect(leg.filter((n) => n.primitive === 'Dot').map((n) => n.props.tone)).toEqual(['accent', 'neutral']);
+      expect(leg.filter((n) => n.primitive === 'Text').map((n) => n.props.text)).toEqual(['X', 'Y']);
+      expect(x.rect.y).toBeGreaterThan(plot);
+      for (const n of [x, y, ...leg]) { expect(n.rect.x).toBeGreaterThanOrEqual(0); expect(n.rect.x + n.rect.w).toBeLessThanOrEqual(w); }
+    });
+  it('одна серия — без легенды', () => {
+    const s = scene('root = BarChart(["a"], [s1])\ns1 = Series("X", [1])\n');
+    expect(s.nodes.some((n) => n.key.includes('series'))).toBe(false);
+  });
+  it('стрим посимвольно (stacked + xLabel/yLabel): 0 нарушений AC-4', () => {
+    const p = prog('BarChart', 'stacked');
+    for (const w of [320, 720]) expect(streamCheck(p, cut(p, 1), { width: w }).viol).toEqual([]);
+  }, 60000);
+  it('maxUp реплеев не вырос относительно main', () => {
+    const base: Record<string, number> = { 'charts-heavy': 178.64, 'support-dashboard': 0, table: 0 };
+    for (const [n, up] of Object.entries(base)) {
+      const ch = fs.readFileSync(`playground/streams/${n}.jsonl`, 'utf8').trim().split('\n').map((l) => (JSON.parse(l) as { chunk: string }).chunk);
+      const r = streamCheck(ch.join(''), ch, { width: 400 });
+      expect(r.viol, n).toEqual([]);
+      expect(r.maxUp, n).toBeLessThanOrEqual(up + 0.01);
+    }
+  });
+});
+
+describe('Table: числовая колонка вправо', () => {
+  const p = 'root = Table([Col("Name", ["a", "bbb", "cc"]), Col("Salary", [1, 22, 333], "number")])\n';
+  const right = (s: Scene, col: string) => s.nodes.filter((n) => n.primitive === 'Text' && new RegExp(`/${col}/0$`).test(n.key)).map((n) => n.rect.x + n.rect.w);
+  for (const w of [320, 720]) it(`правые края ячеек и заголовка совпадают @${w}`, () => {
+    const c = createCore(); c.reset(p);
+    const s = c.layout(w);
+    expect(sceneProblems(s)).toEqual([]);
+    const r = right(s, 'root\\.1');
+    expect(r).toHaveLength(4);
+    for (const v of r) expect(v).toBeCloseTo(r[0]!, 1);
+    expect(r[0]).toBeCloseTo(w - 16, 0);
+  });
+  it('посимвольный стрим: 0 нарушений AC-4', () => expect(streamCheck(p, cut(p, 1), { width: 400 }).viol).toEqual([]));
+  it('числовая колонка из @Each(Tag), данные после root: 0 нарушений при cut 1 и 7, ghosts true/false', () => {
+    const q = 'root = Table([Col("A", ["x","y","z"]), Col("N", @Each(rows, "r", Tag(r.n)), "number")])\nrows = [{n: "1"}, {n: "2"}, {n: "3"}]\n';
+    for (const ghosts of [true, false]) for (const n of [1, 7]) expect(streamCheck(q, cut(q, n), { ghosts }).viol, `${ghosts} ${n}`).toEqual([]);
+  });
 });

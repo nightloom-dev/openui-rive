@@ -1,5 +1,5 @@
 import type { ComponentFn, El, VNode } from '../types';
-import { card, chartHeight, labelsOf, norm, num, toneOf, valuesOf } from './data';
+import { barMax, card, chartHeight, labelsOf, norm, num, stackedOf, toneOf, valuesOf, withAxes } from './data';
 import { asArray, column, divider, elsOf, keysOf, look, row, str, textLeaf } from './render';
 
 const empty: ComponentFn = () => ({ id: '' });
@@ -29,7 +29,7 @@ const polyline = (j: number, k: string, pts: Pt[], close = false): VNode[] => {
 };
 const caption = (id: string, l: string, at: [number, number]): VNode[] => (l ? [{ ...textLeaf(id, 'caption', l), at }] : []);
 
-// ponytail: variant natural/step как linear, xLabel/yLabel не рисуются, у AreaChart нет заливки; upgrade — кривые и Surface-заливка
+// ponytail: variant natural/step как linear, у AreaChart нет заливки; upgrade — кривые и Surface-заливка
 export const LineChart: ComponentFn = (el) => {
   const labels = labelsOf(el.props.labels);
   // null в values — пропущенное значение (разрыв), целиком, не дописывается из числа; отрицательные остаются (базовая линия min(0, min))
@@ -43,7 +43,7 @@ export const LineChart: ComponentFn = (el) => {
   const lines = series.flatMap((s, j) => polyline(j, s.k, s.vals.map((v, i): Pt => (v === null ? null : [x(i), 1 - (hi > lo ? (v / 2 - lo / 2) / (hi / 2 - lo / 2) : 0)]))));
   // подписи — под точками (at по тем же долям и тому же pad, что у области)
   const strip: VNode = { id: 'labels', style: { h: 3, pad: [0, 1] }, children: labels.flatMap((l, i) => caption(String(i), l, [x(i), 0.5])) };
-  return card([plot(lines, { h: chartHeight(el.props.height) }), divider('axis'), strip]);
+  return withAxes(el, [plot(lines, { h: chartHeight(el.props.height) }), divider('axis'), strip], sers);
 };
 export const AreaChart = LineChart;
 
@@ -62,7 +62,7 @@ export const RadarChart: ComponentFn = (el) => {
   // радиус от 0.08: нулевое значение не схлопывает вершины в центр (Segment нулевой длины)
   const polys = series.flatMap((vals, j) => polyline(j, keys[j]!, vals.map((v, i) => at(i, 0.08 + 0.72 * norm(v, max))), true));
   const names = labels.flatMap((l, i) => caption(`lbl/${i}`, l, at(i, 0.95)));
-  return card([square(plot([...polys, ...names], {}))]);
+  return withAxes(el, [square(plot([...polys, ...names], {}))], sers);
 };
 
 const slices = (el: El): { label: string; value: number }[] => {
@@ -85,25 +85,28 @@ export const PieChart: ComponentFn = (el) => arcs(el, look({ pie: 1, donut: 0.35
 // ponytail: RadialChart — кольцо секторов как donut, не концентрические кольца
 export const RadialChart: ComponentFn = (el) => arcs(el, 0.35);
 
-// ponytail: variant stacked как grouped
 export const HorizontalBarChart: ComponentFn = (el) => {
   const labels = labelsOf(el.props.labels);
   const sers = elsOf(el.props.series, 'Series');
   const series = sers.map(valuesOf);
   const keys = keysOf(sers);
-  const max = Math.max(0, ...series.flat());
+  const stacked = stackedOf(el);
+  const max = barMax(series, stacked);
   // ponytail: колонка подписей общая (w 12), длинная подпись переносится по словам; слово длиннее 96px рвётся по буквам, upgrade — ширина колонки по самой длинной подписи
   const rows = labels.map((l, i) => row(`r${i}`, [
     { ...textLeaf('label', 'caption', l), style: { w: 12 } },
     {
-      id: 'bars', style: { dir: 'column', gap: 0.5, grow: 1, w: 0, align: 'start' },
+      // stacked: высота ряда не меньше, чем у grouped с теми же сериями ("stacked" приходит после столбцов, ряды не должны схлопнуться — K2);
+      // сегменты тянутся на всю высоту ряда, иначе тонкий бар висит между подписями соседних рядов
+      // ponytail: при 4+ сериях бар толстый (2.5n − 0.5), upgrade — предел толщины с подписью по центру ряда
+      id: 'bars', style: stacked ? { dir: 'row', grow: 1, w: 0, minH: 2.5 * series.length - 0.5 } : { dir: 'column', gap: 0.5, grow: 1, w: 0, align: 'start' },
       children: series.map((vals, j): VNode => {
         const value = norm(vals[i] ?? 0, max);
-        return { id: keys[j]!, primitive: 'Bar', props: { value, tone: toneOf(j), horizontal: true }, style: { w: `${value * 100}%`, minW: 0.25, h: 2 } };
+        return { id: keys[j]!, primitive: 'Bar', props: { value, tone: toneOf(j), horizontal: true }, style: { w: `${value * 100}%`, ...(!stacked || value > 0 ? { minW: 0.25 } : {}), ...(stacked ? {} : { h: 2 }) } };
       }),
     },
   ]));
-  return card([column('rows', rows), divider('axis')]);
+  return withAxes(el, [column('rows', rows), divider('axis')], sers);
 };
 
 export const SingleStackedBarChart: ComponentFn = (el) => {
@@ -114,7 +117,7 @@ export const SingleStackedBarChart: ComponentFn = (el) => {
   return card([{ id: 'stack', style: { dir: 'row', h: 3 }, children: bars }, legend(labelsOf(el.props.labels))]);
 };
 
-// ponytail: min-max по всем точкам, xLabel/yLabel не рисуются; upgrade — «красивые» границы и подписи осей
+// ponytail: min-max по всем точкам; upgrade — «красивые» границы и подписи осей
 export const ScatterChart: ComponentFn = (el) => {
   const dsets = elsOf(el.props.datasets, 'ScatterSeries');
   const sets = dsets.map((s) => { const pts = elsOf(s.props.points, 'Point'), pk = keysOf(pts); return pts.map((p, i) => [p.props.x, p.props.y, pk[i]!] as const); });
@@ -126,7 +129,7 @@ export const ScatterChart: ComponentFn = (el) => {
   const dots = sets.flatMap((pts, j) => pts.flatMap(([x, y, pk]) =>
     fin(x) && fin(y) ? [dot(`dot/${dkeys[j]}/${pk}`, j, [unit(x, x0, x1), 1 - unit(y, y0, y1)])] : []));
   const names = dsets.map((s) => str(s.props.name));
-  return card([plot(dots), divider('axis'), legend(names)]);
+  return withAxes(el, [plot(dots), divider('axis'), legend(names)], []);
 };
 export const ScatterSeries = empty;
 export const Point = empty;
