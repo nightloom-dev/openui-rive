@@ -436,3 +436,28 @@ describe('egl.31: Carousel по слайдам', () => {
     for (const n of [1, 7]) stream(p, cut(p, n), {}, false);
   });
 });
+
+describe('egl.32: недописанный родитель в слоте Modal', () => {
+  const MODAL = '$o = false\nroot = Stack([TextContent("x"), btn, Modal("m", $o, [f])])\nbtn = Button("Open", @Set($o, true))\nf = Form("f", bs, [fc])\nbs = Buttons([Button("Go")])\nfc = FormControl("E", Input("e"))\n';
+  it('Modal открыта кликом на любом символе определения f: AC-4 цел, после end() призраков нет', () => {
+    for (let at = MODAL.indexOf('f = Form') - 3; at < MODAL.length; at++) {
+      let done = false;
+      const r = streamCheck(MODAL, cut(MODAL, 1), { afterPush: (c, text) => {
+        if (done || text.length < at) return;
+        done = true;
+        c.dispatch({ type: 'click', key: 'btn' });
+        return true;
+      } });
+      expect(r.viol, `клик на ${at}`).toEqual([]);
+      expect(ghosts(r.final)).toEqual([]);
+      expect(r.maxUp, `клик на ${at}`).toBe(0);
+    }
+  });
+  it('две ссылки-родителя в Modal: растущий хвост `inp` не прячет призрак родителя', () => {
+    const TWO = '$o = false\nroot = Stack([TextContent("x"), btn, Modal("m", $o, [f, TextContent("mid"), g])])\nbtn = Button("Open", @Set($o, true))\nf = Form("f", bs, [fc])\ng = FormControl("L", inp)\nbs = Buttons([Button("Go")])\nfc = FormControl("E", Input("e"))\ninp = Input("n", "p", "text")\n';
+    const at = TWO.indexOf('\ninp =') + 4;
+    let done = false;
+    const r = streamCheck(TWO, cut(TWO, 1), { afterPush: (c, text) => { if (done || text.length < at) return; done = true; c.dispatch({ type: 'click', key: 'btn' }); return true; } });
+    expect(r.viol).toEqual([]);
+  });
+});
