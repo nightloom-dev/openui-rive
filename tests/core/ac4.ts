@@ -64,8 +64,8 @@ export function streamCheck(program: string, chunks: string[], opts: StreamOpts 
       for (const n of scene.nodes) {
         if (n.primitive !== 'Ghost') continue;
         sawGhost = true;
-        if (/\/ghost$/.test(n.key)) { compGhosts.add(n.key); continue; } // допустима и в строгом режиме; позже должна смениться на P/image (проверка в конце)
-        if (opts.ghosts === false) viol.push(`Ghost при ghosts:false ${n.key} @${at}`);
+        if (opts.ghosts === false) { viol.push(`Ghost при ghosts:false ${n.key} @${at}`); continue; } // строгий режим: любой Ghost, и Image без src тоже (0et.60)
+        if (/\/ghost$/.test(n.key)) { compGhosts.add(n.key); continue; } // позже должна смениться на P/image (проверка в конце)
         if (opts.elements && hasPrefix({ ...scene, nodes: scene.nodes.filter((x) => x !== n) }, n.key.replace(/\/~ghost.*$/, ''))) viol.push(`${n.key} остался рядом с узлом @${at}`);
       }
       if (prev) { // порядок ранее появившихся ключей не меняется
