@@ -87,6 +87,8 @@ interface ClipRect {
 
 /** Primitives that draw their text and nothing else. */
 const TEXT_ONLY: ReadonlySet<string> = new Set(['Text', 'Number']);
+/** CSS px over the rect of such a primitive: Core's 0.01 rounding (0.005) and the runtime's float32 sums of advances. */
+const TEXT_SLACK = 0.01;
 
 export function createHost(
   canvas: HTMLCanvasElement,
@@ -188,14 +190,15 @@ export function createHost(
   };
 
   // The artboard's layout size in CSS px: the snapped rect (Fit.layout: artboard size = rect). Core makes the rect of a
-  // text exactly as wide as Kit.measure and the kit lays the text out again inside the artboard: snapping can shave up
-  // to a device px off the rect, and then the last character wraps ("No" / "v"). So the artboard of a primitive that is
-  // only its text is never narrower than its rect, rounded up to a whole device px. It draws nothing at its edge, so
-  // the extra pixel shows nowhere; a primitive with a body keeps the snapped size (neighbours share an edge).
-  // ponytail: Button, Tag and the other bodies with a label can still wrap it by the same shave (their labels should
-  // not wrap in the kit); and a rect that is already whole device px gets no slack for the runtime's float32 sums.
+  // text as wide as Kit.measure, rounded to 0.01 px, and the kit lays the text out again inside the artboard. A width
+  // that lost any fraction wraps the last character: snapping shaves up to a device px ("No" / "v"), the rounding
+  // 0.005 px ("Apr" measures 20.004, its rect is 20: "Ap" / "r"). So the artboard of a primitive that is only its text
+  // is its rect rounded up to a whole device px, plus TEXT_SLACK. It draws nothing at its edge, so the extra width
+  // shows nowhere; a primitive with a body keeps the snapped size (neighbours share an edge).
+  // ponytail: the shipped kits leave a label inside a body (Button, Tag, Tab) 10 px or more of room, so those are not
+  // widened; a user kit whose label box is exactly the measure can still wrap it.
   const size = ({ ab, rect, node }: Inst, d: Rect) => {
-    const w = (TEXT_ONLY.has(node.primitive) ? Math.max(d.w, Math.ceil(rect.w * dpr)) : d.w) / dpr;
+    const w = TEXT_ONLY.has(node.primitive) ? Math.max(d.w, Math.ceil(rect.w * dpr)) / dpr + TEXT_SLACK : d.w / dpr;
     // Assign only on change: a write re-lays-out the artboard.
     if (ab.width !== w) ab.width = w;
     if (ab.height !== d.h / dpr) ab.height = d.h / dpr;

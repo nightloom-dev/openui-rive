@@ -127,4 +127,21 @@ test.describe('AC-19 scroll, DPR, clip', () => {
       expect(errors).toEqual([]);
     });
   });
+
+  test.describe('text at device pixel ratio 2', () => {
+    test.use({ deviceScaleFactor: 2 });
+    test('a text whose rect is its measure rounded to 0.01 px stays on one line', async ({ page }) => {
+      const errors = await open(page, '?kit=/kits/editorial.riv');
+      // Caption (12 px, line 16): "Apr" measures 20.004 and "Actual" 35.004; Core rounds the rects to 20 and 35.
+      const text = (key: string, y: number, w: number): SceneNode =>
+        ({ key, primitive: 'Text', rect: { x: 10, y, w, h: 16 }, z: 0, props: { text: key, style: 'caption', tone: 'neutral' } });
+      await page.evaluate((s) => window.hostPage.then((p) => p.host.setScene(s)), { width: 120, height: 100, nodes: [text('Apr', 10, 20), text('Actual', 50, 35)] });
+      // Device px, per text: where its last letter stands on the first line (r from 15.05, l from 31.91 CSS px into
+      // the text), then the line below it.
+      const boxes = [{ x: 51, y: 20, w: 9, h: 32 }, { x: 0, y: 56, w: 240, h: 28 }, { x: 84, y: 100, w: 7, h: 32 }, { x: 0, y: 136, w: 240, h: 28 }];
+      const [r, underApr, l, underActual] = await page.evaluate((b) => window.hostPage.then((p) => p.shot(b).map((q) => q.painted)), boxes);
+      expect([r! > 0, underApr, l! > 0, underActual]).toEqual([true, 0, true, 0]);
+      expect(errors).toEqual([]);
+    });
+  });
 });

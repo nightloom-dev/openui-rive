@@ -42,7 +42,7 @@ Draws Core scenes with Rive on one WebGL2 canvas (SPEC §6). Done: the host (`ho
 - A prop missing from the next scene keeps its previous value in the VM: Core always sends the full prop set.
 - Geometry (`host/diff.ts`): both rect edges are rounded to device px (`snap`), the artboard is `(x1 − x0) / dpr` CSS px
   wide (Fit.layout: artboard size = rect) and scaled by dpr. Neighbours share an edge at any dpr: no seams. An
-  artboard of `Text` or `Number` is no narrower than its rect (no wrap).
+  artboard of `Text` or `Number` is a little wider than its rect (no wrap).
 - Spring (`host/spring.ts`): damped spring per rect field, mass 1, substeps of 1/240 s; time comes only from `dt`.
 - Clip: `SceneNode.clip` in scene px, drawn through `saveClipRect`/`restoreClipRect` of `WebGL2Renderer` (present in
   runtime 2.60.0, missing from its `.d.ts`; the host declares them). A node outside its clip or the viewport is not
