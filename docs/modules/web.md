@@ -30,7 +30,7 @@ Draws Core scenes with Rive on one WebGL2 canvas (SPEC §6). Done: the host (`ho
 - `Host.setKit(kit)` (hot-swap, SPEC §6.3): every node of the current scene gets a new instance from `kit` (props
   from the scene, `enter` staggered); drawn rect and spring velocity carry over, the spring takes the new tokens. Keys,
   scene, scroll, Core focus, the hidden `<input>` and a slider drag (new instance pressed) stay; nodes playing `exit` go
-  at once. Then the caller disposes the old kit. Timed by `npm run bench -- --swap`.
+  at once. Then the caller disposes the old kit.
 - `Host.frame(dt)`: advance by `dt` seconds and draw (the rAF loop, tests).
 - `Host.stats()`: `instances`, `exiting`, `created` (new keys, `setKit`), `drawn` (last frame), `scrollY`.
 - `Host.destroy()`.
@@ -50,7 +50,7 @@ Draws Core scenes with Rive on one WebGL2 canvas (SPEC §6). Done: the host (`ho
   Snapped to device px: never changes a snapped size. Core focus moving to a node out of view scrolls it to the middle.
   No per-container scroll in contract v0: containers clip, the viewport scrolls.
 - Input (SPEC §6.2, `core` given): hit test on the scene as drawn (last frame's dpr and springing rect, rotation, clip,
-  scroll), topmost first, only nodes with a `role` and without `props.disabled`. The hit node's SM gets
+  scroll), topmost first, only nodes with a `role` and without `props.disabled`; a role-less Scrim blocks all below. The hit node's SM gets
   `pointerMove/Down/Up/Exit` in artboard px; a pressed node keeps the pointer until up. Its SM without listeners
   (`rive.hasListeners`): the host writes the VM `hover` and `pressed`. HostEvents: `focus` on press, `blur` on a press
   off every node, `click` on press and release over the same node (not Slider, Input), `change` while a Slider is
