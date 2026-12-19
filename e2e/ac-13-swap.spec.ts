@@ -34,6 +34,9 @@ const timing = async (page: Page) => {
   return { ms: Number(await o.getAttribute('data-swap-ms')), cpuMs: Number(await o.getAttribute('data-swap-cpu-ms')) };
 };
 
+// The page colour behind each theme (the sandbox's table): bare Text, Divider and Dot ink must stay visible on it.
+const PAGE: Record<string, string> = { editorial: 'rgb(255, 255, 255)', arcade: 'rgb(0, 0, 0)', blueprint: 'rgb(18, 63, 134)', hud: 'rgb(10, 42, 51)' };
+
 /** Swap by `how`; check that nothing but the kit changed. Returns the state after and the swap times. */
 async function swapKeeps(page: Page, how: () => Promise<unknown>, name: string) {
   await page.evaluate(() => { (window as W).ae = document.activeElement; });
@@ -43,6 +46,7 @@ async function swapKeeps(page: Page, how: () => Promise<unknown>, name: string) 
   await page.evaluate(() => window.sandbox.then((s) => s.swapped()));
   await expect(page.getByTestId('toast')).toHaveAttribute('data-kind', 'ok');
   await expect(page.getByTestId('toast')).toContainText(`${name}: 21/21 KIT.md artboards`);
+  await expect(page.getByTestId('rive-stage')).toHaveCSS('background-color', PAGE[name.replace('.riv', '')]!); // a dropped arcade.riv too
   const after = await snap(page);
   expect(after.state).toEqual(before.state);
   expect(after.focused).toBe(before.focused);
