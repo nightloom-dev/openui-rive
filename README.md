@@ -1,6 +1,6 @@
 # openui-rive
 
-Live sandbox (no key needed): https://nightloom-dev.github.io/openui-rive/ , [gallery](https://nightloom-dev.github.io/openui-rive/playground/gallery/), [conformance report](https://nightloom-dev.github.io/openui-rive/playground/report/).
+Live sandbox (no key needed): https://nightloom-dev.github.io/openui-rive/ , [gallery](https://nightloom-dev.github.io/openui-rive/playground/gallery/), [conformance report](https://nightloom-dev.github.io/openui-rive/playground/report/), [landing](https://nightloom-dev.github.io/openui-rive/landing/) (placeholder).
 
 A renderer for [OpenUI Lang](https://www.openui.com) 1.0 that draws the UI on a single WebGL2 canvas through
 [Rive](https://rive.app). Every primitive is a Rive artboard with a state machine; there is no React and components are not
