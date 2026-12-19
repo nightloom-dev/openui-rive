@@ -27,6 +27,9 @@ function applyStyle(n: YNode, s: VStyle, space: number): void {
     const [v, h] = Array.isArray(s.pad) ? s.pad : [s.pad, s.pad];
     n.setPadding(Edge.Vertical, l(v));
     n.setPadding(Edge.Horizontal, l(h));
+    // content-box ≥ 1 px: при 0 (падинги глубокой вложенности съели ширину) Yoga в shrink-to-fit даёт высоты до 1e38
+    const ph = l(h);
+    if (typeof ph === 'number' && s.minW === undefined) n.setMinWidth(2 * ph + 1);
   }
   if (s.w !== undefined) n.setWidth(l(s.w));
   if (s.h !== undefined) n.setHeight(l(s.h));
