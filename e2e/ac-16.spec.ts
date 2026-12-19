@@ -24,8 +24,8 @@ test('AC-16: Q4 on Rive — slider drag mid-stream drives $state, keys and focus
       dispatch(e);
     };
   }));
-  // The price slider's statement is complete once the next one starts; the stream has ~5 s to go.
-  await expect(page.getByTestId('source')).toContainText('growthCol =', { timeout: 60_000 });
+  // The price slider's statement is complete once the next one starts; the stream has ~6.6 s to go.
+  await expect(page.getByTestId('source')).toContainText('growthRow =', { timeout: 60_000 });
   const slider = await onScreen(page, 'slider');
   const { rect: r } = slider;
   await page.mouse.move(r.x + 2, r.y + r.h / 2);
@@ -38,7 +38,7 @@ test('AC-16: Q4 on Rive — slider drag mid-stream drives $state, keys and focus
 
   const state = () => page.evaluate(() => window.sandbox.then((s) => ({ vars: s.core()!.state(), focused: s.core()!.focusedKey() })));
   const price = ((await state()).vars.$price as number[])[0]!;
-  expect(price).toBeGreaterThan(10); // -10..20 by 1: ~90 % of the track
+  expect(price).toBeGreaterThan(10); // -20..20, continuous: ~90 % of the track
 
   await expect(page.getByTestId('source')).toHaveAttribute('data-ended', '1', { timeout: 30_000 });
   const after = await nodes(page);
@@ -47,9 +47,9 @@ test('AC-16: Q4 on Rive — slider drag mid-stream drives $state, keys and focus
   expect((await state()).focused).toBe(slider.key);
   const texts = after.map((n) => String(n.props.text ?? ''));
   expect(texts).toContain(`Price change: ${price}%`);
-  // projected = baseline · (1 + price / 100) · (1 + (growth · mult − 0.4 · price) / 100), base scenario, growth 5
-  const projected = 17.8 * (1 + price / 100) * (1 + (5 - 0.4 * price) / 100);
-  expect(texts).toContain(`$${Math.round(projected * 10) / 10}M`);
+  // projected = total · (1 + price / 100) · (1 + growth / 100) · mult, base scenario, growth 0, total 14.2 ($M), rounded to 2 places
+  const projected = 14.2 * (1 + price / 100) * (1 + 0 / 100) * 1;
+  expect(texts).toContain(`$${Math.round(projected * 100) / 100}M`);
 
   // Hover: the Reset button's listeners draw it hovered (kitgen Button: another fill); leaving draws it as before.
   const { rect: b } = await onScreen(page, 'button', 'Reset');
@@ -57,7 +57,7 @@ test('AC-16: Q4 on Rive — slider drag mid-stream drives $state, keys and focus
   const idle = await frameAt(page, b, true);
   await page.mouse.move(...center(b));
   await expect.poll(() => frameAt(page, b), slow).not.toBe(idle);
-  await page.mouse.move(b.x + b.w + 100, b.y + b.h / 2); // the card around the button: not interactive
+  await page.mouse.move(b.x + b.w + 100, b.y + b.h / 2); // past the right edge of the canvas: not interactive
   await expect.poll(() => frameAt(page, b, true), slow).toBe(idle);
 
   // Click: HostEvent.click -> Core runs the button's Action (@Reset) -> $state back to the defaults.
@@ -103,7 +103,7 @@ test('AC-16: pressing the focused node again keeps Core focus — a button click
   expect(events[0]).toBe(`focus ${slider.key}`);
   expect(events).not.toContain(`blur ${slider.key}`); // (the mirror reports the Reset element's DOM blur: Core ignores it)
   expect(events.filter((e) => e === `change ${slider.key}`).length).toBeGreaterThanOrEqual(2);
-  expect((await page.evaluate(() => window.sandbox.then((s) => s.core()!.state().$price as number[])))[0]).toBeLessThan(5); // ~30 %: -10..20
+  expect((await page.evaluate(() => window.sandbox.then((s) => s.core()!.state().$price as number[])))[0]).toBeLessThan(5); // ~30 %: -20..20
 });
 
 test('AC-16: a click on a canvas button reaches onHostAction (@ToAssistant, logged by the sandbox)', async ({ page }) => {

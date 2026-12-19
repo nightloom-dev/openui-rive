@@ -72,21 +72,21 @@ test('AC-13: kit dropped mid-stream, then every theme — $state, text and caret
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   await playOnRive(page, 'settings', 0.5);
-  await expect(page.getByTestId('source')).toContainText('emailInput =', { timeout: 60_000 }); // the name Input is whole
+  await expect(page.getByTestId('source')).toContainText('emailField =', { timeout: 60_000 }); // the name Input is whole
   const field = await onScreen(page, 'input');
   await page.mouse.click(...center(field.rect));
   const input = page.getByTestId('host-text-input');
   await expect(input).toBeFocused();
   await page.keyboard.type('Ada Lovelace');
   for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowLeft');
-  await expect.poll(() => page.evaluate(() => window.sandbox.then((s) => s.core()!.state().$name))).toBe('Ada Lovelace');
+  await expect.poll(() => page.evaluate(() => window.sandbox.then((s) => s.core()!.state().$displayName))).toBe('Ada Lovelace');
 
   const mid = await swapKeeps(page, () => dropKit(page, 'arcade'), 'arcade.riv');
   expect(mid.before.ended).toBe(false); // the swap came mid-stream
   expect(mid.after.active).toMatchObject({ key: field.key, value: 'Ada Lovelace', caret: 8 });
   expect(mid.after.focused).toBe(field.key);
   await page.keyboard.type('!'); // the field is still bound: typing goes on at the caret
-  await expect.poll(() => page.evaluate(() => window.sandbox.then((s) => s.core()!.state().$name))).toBe('Ada Love!lace');
+  await expect.poll(() => page.evaluate(() => window.sandbox.then((s) => s.core()!.state().$displayName))).toBe('Ada Love!lace');
 
   await expect(page.getByTestId('source')).toHaveAttribute('data-ended', '1', { timeout: 60_000 }); // the stream went on
   const tab = await onScreen(page, 'tab', 'Notifications');
@@ -107,7 +107,7 @@ test('AC-13: kit dropped mid-stream, then every theme — $state, text and caret
   for (const theme of ['blueprint', 'hud', 'editorial', 'arcade']) {
     const s = await swapKeeps(page, () => page.getByTestId('theme-select').selectOption(theme), theme);
     expect(s.after.focused).toBe(slider.key);
-    expect(s.after.state.$name).toBe('Ada Love!lace');
+    expect(s.after.state.$displayName).toBe('Ada Love!lace');
   }
   expect(errors).toEqual([]);
 });

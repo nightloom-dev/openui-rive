@@ -12,7 +12,7 @@ test('sandbox: no WebGL2 falls back to the 2D renderer', async ({ page }) => {
   await expect(page.locator('canvas#stage')).toBeVisible();
   await expect(page.getByTestId('rive-stage')).toBeHidden();
   await page.getByTestId('play-button').click();
-  await expect(page.getByTestId('source')).toHaveAttribute('data-ended', '1', { timeout: 15_000 });
+  await expect(page.getByTestId('source')).toHaveAttribute('data-ended', '1', { timeout: 35_000 });
   const painted = await page.evaluate(() => {
     const c = document.querySelector<HTMLCanvasElement>('canvas#stage')!;
     const d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data;

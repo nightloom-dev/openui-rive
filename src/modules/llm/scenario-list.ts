@@ -8,7 +8,7 @@ export interface Scenario {
 }
 
 export const SCENARIOS: Scenario[] = [
-  { name: 'q4-revenue', prompt: 'Q4 revenue breakdown with a forecast and a scenario calculator. Include KPI cards (total revenue, growth, margin), a monthly revenue chart, a regional table, and a calculator: sliders for price change and customer growth, a Select for the scenario, and a result computed with $variables and @-functions.' },
+  { name: 'q4-revenue', prompt: 'Q4 revenue breakdown with a forecast and a scenario calculator. Include KPI cards (total revenue, growth, margin), a monthly revenue chart, a regional table, and a calculator: sliders for price change and customer growth, a Select for the scenario, and a result computed with $variables and @-functions. Show each slider\'s current value as text next to it (like "Price change: 0%"), and add a Reset button that restores the sliders and the Select to their defaults with @Reset. No @ToAssistant in this scenario.' },
   { name: 'q4-revenue-weekly', basedOn: 'q4-revenue', prompt: 'Change the monthly revenue chart to show revenue by week. Keep everything else as it is.' },
   { name: 'signup', prompt: 'A registration form: name, email, password, a country Select, a terms-accepted switch (SwitchItem), and a Sign up button that sends the form to the assistant.' },
   { name: 'support-dashboard', prompt: 'A customer support dashboard: KPI cards (open tickets, average first response, CSAT), tickets by priority as a chart, and a table of the 8 newest tickets with status Tags.' },

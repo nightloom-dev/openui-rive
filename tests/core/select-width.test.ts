@@ -16,6 +16,8 @@ const kitOf = (name: keyof typeof KITS) => ({
 });
 const chrome = (name: keyof typeof KITS) => 2 * (KITS[name][0] + KITS[name][1]) + 12;
 const LABELS = ['Base', 'Conservative', 'Aggressive', 'Choose scenario'];
+// the layout guard keeps the frozen Sonnet program (Select in a row with two sliders); the new Opus recording is streamed below
+const q4Row = fs.readFileSync(path.join(root, 'tests/core/fixtures/q4-revenue-sonnet.oui'), 'utf8');
 const q4 = fs.readFileSync(path.join(root, 'playground/streams/q4-revenue.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l).chunk as string);
 
 const ITEMS = 'SelectItem("conservative", "Conservative"), SelectItem("base", "Base"), SelectItem("aggressive", "Aggressive")';
@@ -52,7 +54,7 @@ describe('Select: ширина по подписи', () => {
 
   it('q4-revenue: Select реплея не уже подписи, ряд на 375+ в пределах сцены', () => {
     for (const kit of Object.keys(KITS) as (keyof typeof KITS)[]) for (const w of [375, 720, 1280]) {
-      const c = open(q4.join(''), kit);
+      const c = open(q4Row, kit);
       const s = c.layout(w);
       expect(select(s).rect.w, `${kit} @${w}`).toBeGreaterThanOrEqual(Math.max(...LABELS.map((t) => kitOf(kit).measure('Select', t, Infinity).w)) + chrome(kit) + 1);
       expect(outside(s, w), `${kit} @${w}`).toEqual([]);

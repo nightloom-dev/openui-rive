@@ -51,8 +51,8 @@ test('AC-20: no requests to LLM providers', async ({ page }) => {
   page.on('request', (r) => { if (!r.url().startsWith('http://localhost')) external.push(r.url()); });
   await page.goto('/');
   await page.getByTestId('play-button').click();
-  // the default replay is the recorded q4-revenue: 7.3 s at x1
-  await expect(page.getByTestId('source')).toHaveAttribute('data-ended', '1', { timeout: 15_000 });
+  // the default replay is the recorded q4-revenue: 11.7 s at x1
+  await expect(page.getByTestId('source')).toHaveAttribute('data-ended', '1', { timeout: 35_000 });
   expect(external).toEqual([]);
 });
 
