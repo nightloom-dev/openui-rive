@@ -190,9 +190,9 @@ describe('BarChart / Series', () => {
     const n = renderElement(el('BarChart', { labels: ['a'], series: Array.from({ length: 7 }, (_, i) => tone(`s${i}`)) }), fakeCtx().ctx);
     expect(bars(n).map((b) => b.node.props!.tone)).toEqual(['accent', 'neutral', 'positive', 'warning', 'negative', 'accent', 'neutral']);
   });
-  it('height задаёт высоту области, мусор → 25', () => {
+  it('height — px (зажим 80…800), мусор → 25 единиц', () => {
     const h = (height: unknown) => byId(renderElement(chart({ height }), fakeCtx().ctx), 'bar').style!.h;
-    expect([h(40), h(0), h('9'), h(NaN), h(-1), h(undefined)]).toEqual([40, 25, 25, 25, 25, 25]);
+    expect([h(240), h(10), h(5000), h(0), h('9'), h(NaN), h(-1), h(undefined)]).toEqual(['240px', '80px', '800px', 25, 25, 25, 25, 25]);
   });
   it('пустые, отрицательные и нечисловые значения → 0, Bar остаётся', () => {
     const n = renderElement(el('BarChart', { labels: ['a', 'b', 'c', 'd', 'e'], series: [s([-5, '7', null, NaN, 3])] }), fakeCtx().ctx);

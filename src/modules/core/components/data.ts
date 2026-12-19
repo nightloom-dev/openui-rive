@@ -1,5 +1,5 @@
-import type { ComponentFn, El, VNode } from '../types';
-import { asArray, cell, column, divider, elsOf, keysOf, row, str, textLeaf } from './render';
+import type { ComponentFn, El, Len, VNode } from '../types';
+import { asArray, cell, column, divider, elsOf, isEl, keysOf, row, str, textLeaf } from './render';
 
 export const Tabs: ComponentFn = (el, ctx) => {
   const items = elsOf(el.props.items, 'TabItem');
@@ -27,6 +27,16 @@ export const TabItem: ComponentFn = (el, ctx) => column('', ctx.children(el, 'co
 export const Table: ComponentFn = (el, ctx) => {
   const cols = elsOf(el.props.columns, 'Col');
   const data = cols.map((c) => asArray(c.props.data));
+  // @Each(rows, x, Tag(...)) даёт массив элементов, а не значений: рисуем их своими компонентами (ctx.children), по одному на строку
+  // ponytail: литеральные элементы в Col.data появляются в конце стрима; upgrade — позиции ссылок из исходника (unresolvedSlots) и в строгом режиме
+  // (lang-core выбрасывает неразрешённую ссылку из массива: элемент уезжал бы в соседнюю строку); @Each — два и больше элемента одного componentId, решение держим в local
+  const kids = cols.map((c, j) => {
+    const els = data[j]!.filter(isEl);
+    const each = els.length > 1 && els.every((x) => x.componentId === els[0]!.componentId);
+    const [live, keep] = ctx.local(el, `each:${keysOf(cols)[j]}`, false);
+    if (each && ctx.streaming && !live) keep(true);
+    return els.length && (!ctx.streaming || each || live) ? ctx.children(c, 'data') : undefined;
+  });
   // ponytail: числа и строки одинаково слева; upgrade — выравнивание по Col.type
   const text = (v: unknown) => (typeof v === 'string' ? v : typeof v === 'number' || typeof v === 'boolean' ? String(v) : '');
   const keys = keysOf(cols);
@@ -36,8 +46,17 @@ export const Table: ComponentFn = (el, ctx) => {
   const rows = ctx.streaming ? Math.max(seen, held) : seen;
   if (rows > held) hold(rows);
   const body: VNode[] = [];
+  const used = new Set<VNode>();
   for (let r = 0; r < rows; r++) {
-    body.push(row(`r${r}`, data.map((d, j) => cell(keys[j]!, 'body', text(d[r])))));
+    body.push(row(`r${r}`, data.map((d, j) => {
+      const t = cell(keys[j]!, 'body', text(d[r]));
+      // элемент — ребёнок обычной Text-ячейки (пустой текст): узел r{r}/{col} не меняет примитив, пока данные дописываются (AC-4)
+      // по componentId, не по счётчику: children отдаёт элементы без пропущенных
+      const e = d[r], kid = isEl(e) ? kids[j]?.find((k) => !used.has(k) && k.owner === e.componentId) : undefined;
+      if (kid) used.add(kid);
+      // ключ — под ячейкой, не componentId элемента: id вызова внутри @Each сдвигается, пока ссылка на массив не разрешилась
+      return kid ? { ...t, style: { ...t.style, dir: 'row' }, children: [{ ...kid, id: '0', owner: undefined }] } : t;
+    })));
     if (r < rows - 1) body.push(divider(`d${r}`));
   }
   return {
@@ -58,7 +77,10 @@ export const norm = (v: number, max: number) => (max > 0 ? v / max : 0);
 export const labelsOf = (v: unknown) => asArray(v).map((l) => (typeof l === 'string' || typeof l === 'number' ? String(l) : ''));
 /** Значения серий (Series.values); отрицательные и нечисловые → 0. */
 export const valuesOf = (s: El) => asArray(s.props.values).map(num);
-export const chartHeight = (v: unknown) => (typeof v === 'number' && v > 0 && Number.isFinite(v) ? v : 25);
+/** Высота графика: `height` библиотеки — пиксели, отдаём как Len в px (не зависит от space темы); нет/не число → 25 единиц space. */
+// ponytail: зажим 80…800 px (10…100 единиц при space 8) — разумный диапазон графика; upgrade — брать границы из токенов kit
+export const chartHeight = (v: unknown): Len =>
+  typeof v === 'number' && v > 0 && Number.isFinite(v) ? `${Math.min(800, Math.max(80, Math.round(v)))}px` : 25;
 export const card = (children: VNode[]): VNode =>
   ({ id: '', primitive: 'Surface', props: { variant: 'card', tone: 'neutral' }, style: { dir: 'column', gap: 1, pad: 2 }, children });
 /** Ось (Divider) и ряд подписей меток. */
