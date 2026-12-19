@@ -132,6 +132,13 @@ test('artboards come from the kit loader: active, then base, then Fallback; a no
   expect(bare.host.stats()).toMatchObject({ instances: 1, created: 1, drawn: 1 });
 });
 
+test('a string prop reaches the kit as its font can draw it: symbols the metrics do not list are replaced', async () => {
+  const { host, draws } = await setup();
+  host.setScene({ width: 100, height: 100, nodes: [node('a', { x: 0, y: 0, w: 10, h: 10 }, { props: { label: 'Growth (Oct → Dec) ✔️ −4%' } })] });
+  host.frame(0);
+  expect(draws.map((d) => d.label)).toEqual(['Growth (Oct -> Dec) + -4%']);
+});
+
 test('kit without enter/exit triggers: a removed node is destroyed at once, not after exitMs', async () => {
   for (const triggers of [true, false]) {
     const { host, deleted } = await setup({}, { name: 'base', artboards: ['Button'], triggers });

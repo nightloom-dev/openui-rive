@@ -16,7 +16,8 @@ export type Metrics = {
   unitsPerEm: number;
   ascender: number;
   descender: number;
-  /** Advance width in font units per character: printable ASCII, Latin-1, Cyrillic, General Punctuation. */
+  /** Advance width in font units per character the font has: printable ASCII, Latin-1, Cyrillic, General Punctuation,
+   *  arrows, math operators, shapes and dingbats. */
   advances: Record<string, number>;
   /** Advance for characters not listed: the widest one, so measure errs wide. */
   fallback: number;
@@ -24,7 +25,10 @@ export type Metrics = {
   styles: Record<string, StyleMetrics>;
 };
 
-const RANGES = [[0x20, 0x7e], [0xa0, 0xff], [0x400, 0x4ff], [0x2010, 0x2027]] as const;
+// The last five: the symbols a host replaces when a font lacks them (src/modules/web/kit/glyphs.ts) and the arrowheads
+// it replaces some of them with, so a font that has them says so.
+const RANGES = [[0x20, 0x7e], [0xa0, 0xff], [0x400, 0x4ff], [0x2010, 0x2027],
+  [0x2c2, 0x2c5], [0x2190, 0x21ff], [0x2200, 0x22ff], [0x25a0, 0x25ff], [0x2600, 0x27ff]] as const;
 
 export function fontMetrics(font: Uint8Array, name: string, styles: Record<string, TextStyle>): Metrics {
   const v = new DataView(font.buffer, font.byteOffset, font.byteLength);

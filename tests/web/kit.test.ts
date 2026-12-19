@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
-import { createMeasure, imageReady, pickArtboard, type KitMetrics } from '../../src/modules/web/kit';
+import { createDrawable, createMeasure, imageReady, pickArtboard, type KitMetrics } from '../../src/modules/web/kit';
 
 const metrics = JSON.parse(readFileSync('playground/probe/gen/button.metrics.json', 'utf8')) as KitMetrics;
 const measure = createMeasure(metrics);
@@ -64,6 +64,34 @@ test('measure: a metrics file with the type styles only measures every primitive
     const bare = createMeasure({ ...full, styles: Object.fromEntries(TYPE.map((k) => [k, full.styles[k]!])) });
     for (const run of runs) expect(bare(run, 'Quarterly revenue 1,204', 90), `${kit} ${run}`).toEqual(createMeasure(full)(run, 'Quarterly revenue 1,204', 90));
   }
+});
+
+test('drawable: symbols the kit font lacks are replaced by characters it has; what the metrics list stays', () => {
+  for (const kit of ['editorial', 'arcade', 'blueprint', 'hud']) {
+    const m = JSON.parse(readFileSync(`kits/${kit}.metrics.json`, 'utf8')) as KitMetrics;
+    const draw = createDrawable(m.advances);
+    expect(draw('Growth (Oct → Dec)')).toBe('Growth (Oct -> Dec)'); // the q4-revenue replay
+    expect(draw('↑ 12% ▼ 3% −4.2 ≥ 5 ★★★☆ ✔\uFE0F Done ✗ No')).toBe('˄ 12% ˅ 3% -4.2 >= 5 ***· + Done × No');
+    expect(draw('Plain — text, «as is» 🙂')).toBe('Plain — text, «as is» 🙂'); // no table entry: untouched
+    // Whatever the table holds, a replacement is made of characters the font has. Swept over the symbol blocks.
+    let swapped = 0;
+    for (let cp = 0x2190; cp <= 0x27ff; cp++) {
+      const ch = String.fromCodePoint(cp);
+      const out = draw(ch);
+      if (out === ch) continue;
+      swapped++;
+      for (const c of out) expect(Object.hasOwn(m.advances, c), `${kit} U+${cp.toString(16)} -> ${out}`).toBe(true);
+    }
+    expect(swapped, kit).toBeGreaterThan(30);
+    // The text is measured as it is drawn.
+    const measure = createMeasure(m);
+    expect(measure('body', 'Oct → Dec', 1000)).toEqual(measure('body', 'Oct -> Dec', 1000));
+    expect(measure('body', '↑', 1000).w).toBeLessThan(measure('body', '\u2603', 1000).w); // the arrowhead's own advance, not the fallback
+  }
+  const own = createDrawable({ '→': 500, '✓': 500 }); // a kit whose font has them
+  expect(own('a → b ✓ ↑')).toBe('a → b ✓ ˄');
+  const all = createDrawable(Object.fromEntries([...'→←↔⇒⇐⟶➔➜↑↓▲▼▶►▸◀◄◂−≈≠≤≥✓✔✗✘✕✖●■▪★☆'].map((c) => [c, 1])));
+  expect(all('→ ✔\uFE0F')).toBe('→ ✔\uFE0F');
 });
 
 test('image src loads only when stable or after end', () => {

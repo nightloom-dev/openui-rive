@@ -2,6 +2,7 @@
 // ponytail: kerning is not counted, so widths run about 1-2% too wide (Noto Sans keeps kerning in GPOS only); textScale is
 // not applied either. Runs of spaces collapse to one and leading/trailing spaces are dropped (the runtime keeps them). Ceiling: a line that fits by <2% may wrap here; parse GPOS PairPos if layout needs it.
 import type { Kit } from '../../../contracts';
+import { createDrawable } from './glyphs';
 
 export interface KitMetrics {
   unitsPerEm: number;
@@ -17,7 +18,9 @@ const RUN_FALLBACK = new Map<string, string>([['Number', 'h1'], ['Tag', 'caption
   ...['Button', 'Input', 'Toggle', 'Slider', 'Select', 'MenuItem', 'Tab'].map((n): [string, string] => [n, 'label'])]);
 
 export function createMeasure(m: KitMetrics): Kit['measure'] {
-  return (style, text, maxWidth) => {
+  const drawable = createDrawable(m.advances);
+  return (style, raw, maxWidth) => {
+    const text = drawable(raw); // what the host writes to the kit
     const own = (k: string | undefined) => (k !== undefined && Object.hasOwn(m.styles, k) ? m.styles[k] : undefined);
     const s = own(style) ?? own(RUN_FALLBACK.get(style)) ?? m.styles.body ?? Object.values(m.styles)[0];
     if (!s) return { w: 0, h: 0 };
