@@ -23,4 +23,14 @@ describe('Carousel в стриме: показанный слайд не пер�
     expect(texts).toContain('x');
     expect(texts).not.toContain('y');
   });
+
+  it('призрак слайда-ссылки не рисуется в показанном литеральном слайде: y не прыгает (K2)', () => {
+    for (const p of [two, `root = Stack([Carousel([s1, [TextContent("y")]])])\ns1 = cont\ncont = [TextContent("x"), b]\nb = TextContent("B")\n`]) {
+      for (const n of [1, 7]) {
+        const r = streamCheck(p, cut(p, n));
+        expect(r.viol).toEqual([]);
+        expect(r.maxUp).toBe(0);
+      }
+    }
+  });
 });
