@@ -90,12 +90,12 @@ test('AC-21: live BYOK — the provider stream renders chunk by chunk; the key s
   expect(errors).toEqual([]);
 });
 
-test('AC-21: without a key or a request nothing is sent; a provider error and an empty answer are shown; the page stays usable', async ({ page }) => {
+test('AC-21: without a key or a request nothing is sent; a provider error and an empty, cut or broken answer are shown; the page stays usable', async ({ page }) => {
   let calls = 0;
-  let empty = false;
+  let answer: string | undefined; // the provider's 200 body; none yet: it answers 401
   await page.route(`https://${PROVIDER}/**`, async (route) => {
     calls++;
-    if (empty) return route.fulfill({ status: 200, headers: { 'content-type': 'text/event-stream', 'access-control-allow-origin': '*' }, body: body.replace(/event: content_block_delta\n.*\n\n/g, '') });
+    if (answer !== undefined) return route.fulfill({ status: 200, headers: { 'content-type': 'text/event-stream', 'access-control-allow-origin': '*' }, body: answer });
     await route.fulfill({
       status: 401, headers: { 'content-type': 'application/json', 'access-control-allow-origin': '*' },
       body: JSON.stringify({ type: 'error', error: { type: 'authentication_error', message: 'invalid x-api-key' } }),
@@ -121,11 +121,24 @@ test('AC-21: without a key or a request nothing is sent; a provider error and an
   await expect(page.getByTestId('source')).toHaveAttribute('data-ended', '1');
   expect(calls).toBe(1); // an authentication error is not retried
 
-  empty = true;
+  answer = body.replace(/event: content_block_delta\n.*\n\n/g, '');
   await page.getByTestId('live-button').click();
   await expect(page.getByTestId('toast')).toContainText('the model returned nothing');
   await expect(page.getByTestId('source')).toHaveAttribute('data-ended', '1');
   await expect(page.getByTestId('source')).toHaveText('');
+
+  // An answer that is not whole: what arrived stays on the page, and the page says why it stops there.
+  const cut = body.replace('"stop_reason":"end_turn"', '"stop_reason":"max_tokens"');
+  expect(cut).not.toBe(body);
+  const closed = body.slice(0, body.indexOf('event: message_delta')); // the connection drops after the text
+  for (const [reply, why] of [[cut, 'the answer was cut at the limit of 16000 tokens'], [closed, 'the connection closed before the answer ended']] as const) {
+    answer = reply;
+    await page.getByTestId('live-button').click();
+    await expect(page.getByTestId('toast')).toContainText(why);
+    await expect(page.getByTestId('source')).toHaveAttribute('data-ended', '1');
+    await expect(page.getByTestId('source')).toHaveText(chunks.join(''), { useInnerText: false });
+    await expect(page.getByTestId('duration')).toHaveText('');
+  }
 
   // Replays still play.
   await page.getByTestId('replay-select').selectOption('form');
