@@ -43,6 +43,10 @@ const strict = el('input', 'strict-toggle', (i) => { i.type = 'checkbox'; });
 const playBtn = el('button', 'play-button', (b) => { b.textContent = 'Play'; });
 const duration = el('span', 'duration');
 const nodeCount = el('span', 'node-count');
+// Live mode (AC-21): a request and the user's own key. The key lives in this field only, for the life of the page.
+const promptInput = el('input', 'prompt-input', (i) => { i.type = 'text'; i.placeholder = 'Describe an interface'; i.size = 48; });
+const keyInput = el('input', 'key-input', (i) => { i.type = 'password'; i.placeholder = 'Your Anthropic API key (kept in this tab only)'; i.autocomplete = 'off'; i.size = 36; });
+const liveBtn = el('button', 'live-button', (b) => { b.textContent = 'Send'; });
 const source = el('pre', 'source');
 const errors = el('ul', 'errors');
 const toast = el('div', 'toast', (d) => {
@@ -53,7 +57,7 @@ const toast = el('div', 'toast', (d) => {
 const bar = document.createElement('div');
 bar.append(rendererSel, replaySel, speedSel, themeSel, el('label', 'strict-label', (l) => l.append(strict, ' strict')), playBtn, duration, nodeCount);
 const side = document.createElement('div');
-side.append(source, errors);
+side.append(el('div', 'live-bar', (d) => d.append(promptInput, keyInput, liveBtn)), source, errors);
 stage.after(riveStage);
 document.body.prepend(bar);
 document.body.append(side, toast);
@@ -85,13 +89,12 @@ let core: Core | undefined;
 let host: Host | undefined;
 let scene: Scene | undefined;
 let unsub = () => {};
-const player = createPlayer(
-  (text) => { source.textContent += text; },
-  () => {
-    source.dataset.ended = '1';
-    errors.replaceChildren(...core!.errors().map((e) => Object.assign(document.createElement('li'), { textContent: `${e.code}: ${e.message}` })));
-  },
-);
+const onChunk = (text: string) => { source.textContent += text; };
+const onEnd = () => {
+  source.dataset.ended = '1';
+  errors.replaceChildren(...core!.errors().map((e) => Object.assign(document.createElement('li'), { textContent: `${e.code}: ${e.message}` })));
+};
+const player = createPlayer(onChunk, onEnd);
 
 // Input into Core from the DOM mirror and the Rive host; `core` changes with every replay, so it is read at call time.
 const input = { dispatch: (e: HostEvent) => core?.dispatch(e), focusedKey: () => core?.focusedKey() ?? null };
@@ -150,10 +153,9 @@ async function setRenderer() {
   draw();
 }
 
-function play() {
+/** A new run: a fresh Core wired to the page; the previous run's nodes leave, its source and errors are cleared. */
+function start(): Core {
   unsub();
-  const r = replays.find((x) => x.name === replaySel.value)!;
-  const speed = Number(speedSel.value);
   core = createCore({ ghosts: !strict.checked });
   const c = core;
   void ready.then(() => kit && c.setKit(kit.kit)); // text measure of the kit; before the first chunk once Rive is up
@@ -172,8 +174,39 @@ function play() {
   source.textContent = '';
   delete source.dataset.ended;
   errors.replaceChildren();
+  return c;
+}
+
+function play() {
+  const r = replays.find((x) => x.name === replaySel.value)!;
+  const speed = Number(speedSel.value);
+  const c = start();
   duration.textContent = String(replayDuration(r, speed));
   player.play(c, r, speed);
+}
+
+// Live: the provider's text deltas go into Core as replay chunks do. A run started meanwhile (Play, another Send)
+// takes over: this stream is dropped.
+async function live() {
+  const key = keyInput.value;
+  const prompt = promptInput.value.trim();
+  if (!key || !prompt) return say('Live: enter a request and your API key', 'error');
+  player.stop();
+  const c = start();
+  duration.textContent = '';
+  try {
+    const { liveStream } = await import('./live');
+    for await (const chunk of liveStream(key, prompt)) {
+      if (core !== c) return;
+      c.push(chunk);
+      onChunk(chunk);
+    }
+  } catch (e) {
+    if (core === c) say(`Live: ${e instanceof Error ? e.message : String(e)}`.slice(0, 300), 'error');
+  }
+  if (core !== c) return;
+  c.end();
+  onEnd();
 }
 
 let toastTimer = 0;
@@ -241,6 +274,8 @@ addEventListener('drop', (e) => {
 });
 
 playBtn.onclick = play;
+liveBtn.onclick = () => void live();
+promptInput.onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing) void live(); };
 themeSel.onchange = () => void swapTo(themeSel.value);
 rendererSel.onchange = () => void setRenderer();
 play();
