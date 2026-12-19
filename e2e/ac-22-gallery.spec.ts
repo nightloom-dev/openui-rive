@@ -32,7 +32,7 @@ async function drawn(page: Page, key: string) {
   return r;
 }
 
-test('gallery: every library component is in the program; each tab and the dialog reach the host, no Fallback or Ghost, no errors', async ({ page }) => {
+for (let rep = 0; rep < 8; rep++) test(`gallery: every library component is in the program; each tab and the dialog reach the host, no Fallback or Ghost, no errors #${rep}`, async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
