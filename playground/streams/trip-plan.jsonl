@@ -1,354 +1,258 @@
-{"t":888,"chunk":"root"}
-{"t":889,"chunk":" = Stack([header, day"}
-{"t":943,"chunk":"1Card, day2Card"}
-{"t":943,"chunk":", day3Card, budg"}
-{"t":956,"chunk":"etCard, packC"}
-{"t":991,"chunk":"ard], \"column"}
-{"t":1029,"chunk":"\", \"l"}
-{"t":1067,"chunk":"\")\n\nheader = Card([C"}
-{"t":1102,"chunk":"ardHeader(\"Lis"}
-{"t":1135,"chunk":"bon Get"}
-{"t":1169,"chunk":"away\", \"3 days ·"}
-{"t":1203,"chunk":" May 15"}
-{"t":1239,"chunk":" – May 17, 2"}
-{"t":1277,"chunk":"025\"), tags"}
-{"t":1310,"chunk":"])\ntags = TagB"}
-{"t":1348,"chunk":"lock([\"Cul"}
-{"t":1383,"chunk":"ture\", \"Food\", \""}
-{"t":1416,"chunk":"Vi"}
-{"t":1451,"chunk":"ew"}
-{"t":1486,"chunk":"points\", \"T"}
-{"t":1526,"chunk":"ram"}
-{"t":1561,"chunk":" r"}
-{"t":1593,"chunk":"ides\"], \"md\")\n\nday"}
-{"t":1635,"chunk":"1Card = Card([C"}
-{"t":1665,"chunk":"ardHeader(\"Day "}
-{"t":1701,"chunk":"1 ·"}
-{"t":1740,"chunk":" Th"}
-{"t":1772,"chunk":"u, May 15\", \""}
-{"t":1808,"chunk":"Alf"}
-{"t":1841,"chunk":"ama & Baixa –"}
-{"t":1876,"chunk":" histor"}
-{"t":1914,"chunk":"ic he"}
-{"t":1951,"chunk":"art\"), day1Steps"}
-{"t":1977,"chunk":"])\nday1Ste"}
-{"t":2044,"chunk":"ps = Steps(["}
-{"t":2044,"chunk":"d1s1, d1"}
-{"t":2099,"chunk":"s2, d1s3"}
-{"t":2119,"chunk":", d1s4, d"}
-{"t":2154,"chunk":"1s5])\nd1"}
-{"t":2191,"chunk":"s1 = Steps"}
-{"t":2227,"chunk":"Item(\"09:00 "}
-{"t":2264,"chunk":"– Breakfast at"}
-{"t":2300,"chunk":" Pastéis de"}
-{"t":2337,"chunk":" Belém\", \"Start with"}
-{"t":2373,"chunk":" the famous custard tar"}
-{"t":2414,"chunk":"ts and a bica"}
-{"t":2453,"chunk":" coffee.\")"}
-{"t":2488,"chunk":"\nd1s2"}
-{"t":2528,"chunk":" = Steps"}
-{"t":2566,"chunk":"Item(\"10:"}
-{"t":2603,"chunk":"30 – J"}
-{"t":2642,"chunk":"erónimos"}
-{"t":2683,"chunk":" Monastery &"}
-{"t":2719,"chunk":" Belém Tower"}
-{"t":2758,"chunk":"\", \"Explore"}
-{"t":2798,"chunk":" Manueline archit"}
-{"t":2838,"chunk":"ecture and the ri"}
-{"t":2869,"chunk":"verfront.\")"}
-{"t":2904,"chunk":"\nd1s3"}
-{"t":2940,"chunk":" = Steps"}
-{"t":2975,"chunk":"Item(\"13:"}
-{"t":3010,"chunk":"00 – L"}
-{"t":3044,"chunk":"unch at Time"}
-{"t":3079,"chunk":" Out Market\","}
-{"t":3125,"chunk":" \"Sample d"}
-{"t":3148,"chunk":"ishes from top local"}
-{"t":3186,"chunk":" chefs.\")"}
-{"t":3217,"chunk":"\nd1s4"}
-{"t":3263,"chunk":" = StepsIt"}
-{"t":3292,"chunk":"em(\"15:00"}
-{"t":3322,"chunk":" – Alf"}
-{"t":3355,"chunk":"ama walking tour"}
-{"t":3389,"chunk":"\", \"Wander"}
-{"t":3418,"chunk":" the narrow l"}
-{"t":3457,"chunk":"anes, visit the"}
-{"t":3496,"chunk":" Sé Cath"}
-{"t":3534,"chunk":"edral and Castel"}
-{"t":3587,"chunk":"o de São Jor"}
-{"t":3615,"chunk":"ge.\")\nd1"}
-{"t":3647,"chunk":"s5 = Step"}
-{"t":3689,"chunk":"sItem(\"20:"}
-{"t":3721,"chunk":"00 – Fado d"}
-{"t":3754,"chunk":"inner\", \"Live f"}
-{"t":3789,"chunk":"ado music in an Alf"}
-{"t":3837,"chunk":"ama tavern.\")"}
-{"t":3861,"chunk":"\n\nday2Card = Card"}
-{"t":3892,"chunk":"([CardHeader(\""}
-{"t":3926,"chunk":"Day 2 ·"}
-{"t":3962,"chunk":" Fri, May 16\","}
-{"t":3995,"chunk":" \"Sintra day tr"}
-{"t":4031,"chunk":"ip\"), day2Ste"}
-{"t":4070,"chunk":"ps])\nday2Steps"}
-{"t":4111,"chunk":" = Steps([d2s"}
-{"t":4148,"chunk":"1, d2s2"}
-{"t":4181,"chunk":", d2s3,"}
-{"t":4216,"chunk":" d2s4, d"}
-{"t":4249,"chunk":"2s5])\nd"}
-{"t":4287,"chunk":"2s1 = St"}
-{"t":4324,"chunk":"epsItem(\"08"}
-{"t":4356,"chunk":":30 – Train"}
-{"t":4392,"chunk":" from Rossio to"}
-{"t":4430,"chunk":" Sintra\", \""}
-{"t":4460,"chunk":"40-minute ride"}
-{"t":4499,"chunk":"; buy a Vi"}
-{"t":4536,"chunk":"va Viagem card."}
-{"t":4566,"chunk":"\")\nd2s"}
-{"t":4599,"chunk":"2 = Step"}
-{"t":4634,"chunk":"sItem(\"10:"}
-{"t":4673,"chunk":"00 – Pena"}
-{"t":4708,"chunk":" Palace\", \""}
-{"t":4746,"chunk":"Colorful hillt"}
-{"t":4782,"chunk":"op palace; arr"}
-{"t":4823,"chunk":"ive early to beat cr"}
-{"t":4857,"chunk":"owds.\")\nd"}
-{"t":4894,"chunk":"2s3 = St"}
-{"t":4925,"chunk":"epsItem(\"13"}
-{"t":4963,"chunk":":00 – L"}
-{"t":4998,"chunk":"unch in"}
-{"t":5033,"chunk":" Sintra village"}
-{"t":5068,"chunk":"\", \"Try"}
-{"t":5116,"chunk":" travessei"}
-{"t":5139,"chunk":"ros pastries"}
-{"t":5176,"chunk":" and a light l"}
-{"t":5211,"chunk":"unch.\")"}
-{"t":5247,"chunk":"\nd2s"}
-{"t":5282,"chunk":"4 = St"}
-{"t":5316,"chunk":"epsItem"}
-{"t":5356,"chunk":"(\"15:00"}
-{"t":5388,"chunk":" – Qu"}
-{"t":5423,"chunk":"inta da Rega"}
-{"t":5462,"chunk":"leira\", \"G"}
-{"t":5502,"chunk":"ardens, tunn"}
-{"t":5529,"chunk":"els and the Initi"}
-{"t":5565,"chunk":"ation Well.\")"}
-{"t":5601,"chunk":"\nd2s5 ="}
-{"t":5635,"chunk":" StepsItem(\""}
-{"t":5671,"chunk":"19:30 –"}
-{"t":5706,"chunk":" Dinner in B"}
-{"t":5749,"chunk":"airro Alto\","}
-{"t":5778,"chunk":" \"Return to L"}
-{"t":5812,"chunk":"isbon and enj"}
-{"t":5848,"chunk":"oy peti"}
-{"t":5883,"chunk":"scos and dr"}
-{"t":5916,"chunk":"inks.\")"}
-{"t":5950,"chunk":"\n\nday3"}
-{"t":5985,"chunk":"Card = Card"}
-{"t":6018,"chunk":"([CardH"}
-{"t":6053,"chunk":"eader(\""}
-{"t":6090,"chunk":"Day 3 "}
-{"t":6122,"chunk":"· Sat"}
-{"t":6157,"chunk":", May 17"}
-{"t":6203,"chunk":"\", \"Trams"}
-{"t":6242,"chunk":", views & LX"}
-{"t":6279,"chunk":" Factory\"), day3"}
-{"t":6312,"chunk":"Steps])\nday3"}
-{"t":6343,"chunk":"Steps = Steps"}
-{"t":6379,"chunk":"([d3s1, d"}
-{"t":6412,"chunk":"3s2, d3s"}
-{"t":6453,"chunk":"3, d3s4, d"}
-{"t":6512,"chunk":"3s5])\nd3s"}
-{"t":6553,"chunk":"1 = StepsItem"}
-{"t":6591,"chunk":"(\"09:30 – T"}
-{"t":6620,"chunk":"ram 28 ride\", \""}
-{"t":6659,"chunk":"Ride the iconic y"}
-{"t":6702,"chunk":"ellow tram through Graça"}
-{"t":6731,"chunk":" and Estr"}
-{"t":6765,"chunk":"ela.\")"}
-{"t":6797,"chunk":"\nd3s2"}
-{"t":6825,"chunk":" = Step"}
-{"t":6862,"chunk":"sItem(\"11"}
-{"t":6900,"chunk":":00 –"}
-{"t":6942,"chunk":" Miradouro da"}
-{"t":6977,"chunk":" Senhora do"}
-{"t":7013,"chunk":" Monte\", \""}
-{"t":7051,"chunk":"The best panoram"}
-{"t":7087,"chunk":"ic view of the city"}
-{"t":7128,"chunk":".\")\nd3"}
-{"t":7161,"chunk":"s3 = Step"}
-{"t":7192,"chunk":"sItem(\"13:"}
-{"t":7243,"chunk":"00 – Lun"}
-{"t":7260,"chunk":"ch at LX Fact"}
-{"t":7296,"chunk":"ory\", \"Creative"}
-{"t":7329,"chunk":" hub with cafés"}
-{"t":7362,"chunk":", shops and book"}
-{"t":7410,"chunk":"stores.\")\nd"}
-{"t":7435,"chunk":"3s4 = St"}
-{"t":7469,"chunk":"epsItem(\"16:"}
-{"t":7510,"chunk":"00 – Sunset"}
-{"t":7551,"chunk":" at Miradouro de"}
-{"t":7587,"chunk":" Santa"}
-{"t":7616,"chunk":" Catarina\", \""}
-{"t":7651,"chunk":"Relax with a"}
-{"t":7689,"chunk":" drink as the s"}
-{"t":7724,"chunk":"un sets over the"}
-{"t":7763,"chunk":" river.\")\nd"}
-{"t":7796,"chunk":"3s5 ="}
-{"t":7832,"chunk":" StepsItem"}
-{"t":7867,"chunk":"(\"20:00 "}
-{"t":7906,"chunk":"– Farewell"}
-{"t":7942,"chunk":" seafood din"}
-{"t":7979,"chunk":"ner\", \"Gr"}
-{"t":8011,"chunk":"illed f"}
-{"t":8053,"chunk":"ish or c"}
-{"t":8081,"chunk":"ataplana"}
-{"t":8114,"chunk":" in C"}
-{"t":8148,"chunk":"ais do"}
-{"t":8183,"chunk":" Sodré"}
-{"t":8223,"chunk":".\")"}
-{"t":8255,"chunk":"\n\nbudget"}
-{"t":8285,"chunk":"Card ="}
-{"t":8319,"chunk":" Card(["}
-{"t":8360,"chunk":"CardHe"}
-{"t":8402,"chunk":"ader(\"Bud"}
-{"t":8434,"chunk":"get Breakdown"}
-{"t":8469,"chunk":"\", \"Estimated"}
-{"t":8501,"chunk":" per person, in EU"}
-{"t":8535,"chunk":"R\"), budget"}
-{"t":8567,"chunk":"Table, budget"}
-{"t":8602,"chunk":"Chart])\nbudg"}
-{"t":8634,"chunk":"etTable = Table"}
-{"t":8668,"chunk":"([Col(\"Category"}
-{"t":8707,"chunk":"\", [\"Accommod"}
-{"t":8753,"chunk":"ation (3 nights)"}
-{"t":8800,"chunk":"\", \"Food & drin"}
-{"t":8829,"chunk":"ks\", \"Transport\","}
-{"t":8860,"chunk":" \"Attractions"}
-{"t":8887,"chunk":"\", \"Shop"}
-{"t":8925,"chunk":"ping & misc\"]"}
-{"t":8961,"chunk":"), Col(\"C"}
-{"t":8997,"chunk":"ost (€)\", ["}
-{"t":9034,"chunk":"270, 120, "}
-{"t":9071,"chunk":"45, 70, "}
-{"t":9106,"chunk":"60], \"number\")])"}
-{"t":9143,"chunk":"\nbudgetChart"}
-{"t":9180,"chunk":" = PieChart("}
-{"t":9218,"chunk":"[\"Accommodation"}
-{"t":9254,"chunk":"\", \"Food & dr"}
-{"t":9289,"chunk":"inks\", \"Trans"}
-{"t":9315,"chunk":"port\", \"Attract"}
-{"t":9350,"chunk":"ions\", \"Shop"}
-{"t":9383,"chunk":"ping & misc\"], ["}
-{"t":9435,"chunk":"270, 120, 45"}
-{"t":9456,"chunk":", 70, 60],"}
-{"t":9494,"chunk":" \"donut\")\n\npackC"}
-{"t":9533,"chunk":"ard = Card([Card"}
-{"t":9574,"chunk":"Header(\"Packing"}
-{"t":9604,"chunk":" Checklist\", \""}
-{"t":9641,"chunk":"Check off items as you pack"}
-{"t":9679,"chunk":"\"), packForm])"}
-{"t":9713,"chunk":"\npackForm = Form"}
-{"t":9744,"chunk":"(\"packing\", packBut"}
-{"t":9775,"chunk":"tons, [cloth"}
-{"t":9808,"chunk":"esCtl, g"}
-{"t":9843,"chunk":"earCtl, doc"}
-{"t":9871,"chunk":"sCtl])"}
-{"t":9915,"chunk":"\nclothesCtl ="}
-{"t":9950,"chunk":" FormControl(\"Cl"}
-{"t":9987,"chunk":"othing\", clothesG"}
-{"t":10027,"chunk":"roup)\nclothes"}
-{"t":10073,"chunk":"Group = Check"}
-{"t":10107,"chunk":"BoxGroup(\""}
-{"t":10138,"chunk":"clothes\", [c"}
-{"t":10171,"chunk":"1, c2, c3"}
-{"t":10227,"chunk":", c4])\nc1"}
-{"t":10281,"chunk":" = CheckBo"}
-{"t":10284,"chunk":"xItem(\"Comf"}
-{"t":10315,"chunk":"ortable walking shoes"}
-{"t":10348,"chunk":"\", \"Lisbon"}
-{"t":10385,"chunk":"'s hills and cobbl"}
-{"t":10420,"chunk":"estones are tough\", \""}
-{"t":10457,"chunk":"shoes\")\nc2"}
-{"t":10493,"chunk":" = CheckBo"}
-{"t":10554,"chunk":"xItem(\"Light lay"}
-{"t":10571,"chunk":"ers\", \"M"}
-{"t":10614,"chunk":"ild days, coo"}
-{"t":10631,"chunk":"ler evenings\","}
-{"t":10665,"chunk":" \"layers\")"}
-{"t":10700,"chunk":"\nc3 = C"}
-{"t":10734,"chunk":"heckBox"}
-{"t":10766,"chunk":"Item(\"Light"}
-{"t":10800,"chunk":" rain jacket"}
-{"t":10840,"chunk":"\", \"Occas"}
-{"t":10875,"chunk":"ional spring showers\","}
-{"t":10926,"chunk":" \"jacket\")"}
-{"t":10985,"chunk":"\nc4 = Che"}
-{"t":10988,"chunk":"ckBoxItem"}
-{"t":11017,"chunk":"(\"Sunglas"}
-{"t":11053,"chunk":"ses & hat\", \""}
-{"t":11080,"chunk":"Bright sun at"}
-{"t":11117,"chunk":" viewpoints\", \""}
-{"t":11155,"chunk":"sun\")\ngearC"}
-{"t":11193,"chunk":"tl = FormControl"}
-{"t":11234,"chunk":"(\"Gear\", gear"}
-{"t":11269,"chunk":"Group)\ngear"}
-{"t":11304,"chunk":"Group = Check"}
-{"t":11345,"chunk":"BoxGroup(\""}
-{"t":11381,"chunk":"gear\", [g1,"}
-{"t":11414,"chunk":" g2, g3"}
-{"t":11445,"chunk":"])\ng1 "}
-{"t":11480,"chunk":"= CheckB"}
-{"t":11510,"chunk":"oxItem(\""}
-{"t":11543,"chunk":"Power adapter"}
-{"t":11577,"chunk":" (Type C/F"}
-{"t":11615,"chunk":")\", \"European plug"}
-{"t":11656,"chunk":"s\", \"adapter"}
-{"t":11694,"chunk":"\")\ng2 ="}
-{"t":11733,"chunk":" CheckBox"}
-{"t":11771,"chunk":"Item(\"Portable"}
-{"t":11806,"chunk":" charger\", \"Long"}
-{"t":11838,"chunk":" days of photos and"}
-{"t":11868,"chunk":" maps\", \"char"}
-{"t":11900,"chunk":"ger\")\ng3"}
-{"t":11935,"chunk":" = CheckB"}
-{"t":11975,"chunk":"oxItem(\""}
-{"t":12010,"chunk":"Reusable water bott"}
-{"t":12047,"chunk":"le\", \"Stay"}
-{"t":12084,"chunk":" hydrated on h"}
-{"t":12130,"chunk":"ills\", \"bottle"}
-{"t":12160,"chunk":"\")\ndocsCt"}
-{"t":12195,"chunk":"l = FormControl"}
-{"t":12232,"chunk":"(\"Documents\", doc"}
-{"t":12266,"chunk":"sGroup)\ndoc"}
-{"t":12302,"chunk":"sGroup = Che"}
-{"t":12349,"chunk":"ckBoxGroup"}
-{"t":12387,"chunk":"(\"docs\", [p1"}
-{"t":12414,"chunk":", p2, p3])"}
-{"t":12446,"chunk":"\np1 = Che"}
-{"t":12485,"chunk":"ckBoxItem(\""}
-{"t":12522,"chunk":"Passport / ID\","}
-{"t":12556,"chunk":" \"Check validity\", \""}
-{"t":12587,"chunk":"passport\")\np2 "}
-{"t":12621,"chunk":"= CheckBox"}
-{"t":12664,"chunk":"Item(\"Travel ins"}
-{"t":12694,"chunk":"urance\", \""}
-{"t":12727,"chunk":"Printed or"}
-{"t":12766,"chunk":" saved offline"}
-{"t":12790,"chunk":"\", \"insur"}
-{"t":12825,"chunk":"ance\")\np"}
-{"t":12858,"chunk":"3 = C"}
-{"t":12931,"chunk":"heckBo"}
-{"t":12932,"chunk":"xItem(\""}
-{"t":12969,"chunk":"Booking confir"}
-{"t":13003,"chunk":"mations\", \""}
-{"t":13043,"chunk":"Hotel, tr"}
-{"t":13085,"chunk":"ains, fado d"}
-{"t":13117,"chunk":"inner\", \"bookings"}
-{"t":13157,"chunk":"\")\npackButtons ="}
-{"t":13186,"chunk":" Buttons([save"}
-{"t":13219,"chunk":"Btn])\nsave"}
-{"t":13257,"chunk":"Btn = Button(\""}
-{"t":13290,"chunk":"Save checklist\", @"}
-{"t":13325,"chunk":"ToAssistant(\""}
-{"t":13366,"chunk":"Save my packing checklist\""}
-{"t":13426,"chunk":"), \"primary\")"}
+{"t":460,"chunk":"root"}
+{"t":692,"chunk":" = Stack([header, day"}
+{"t":692,"chunk":"1, day2, day3,"}
+{"t":692,"chunk":" budgetCard, packC"}
+{"t":698,"chunk":"ard],"}
+{"t":745,"chunk":" \"column"}
+{"t":796,"chunk":"\", \"l\")\nheader ="}
+{"t":846,"chunk":" Card([CardHeader(\""}
+{"t":897,"chunk":"Lisbon"}
+{"t":946,"chunk":" Get"}
+{"t":996,"chunk":"away —"}
+{"t":1044,"chunk":" 3 Days\", \""}
+{"t":1095,"chunk":"F"}
+{"t":1145,"chunk":"ri, June"}
+{"t":1194,"chunk":" 13 – Sun,"}
+{"t":1245,"chunk":" June 15, 2025\""}
+{"t":1298,"chunk":"), T"}
+{"t":1346,"chunk":"agBlock([\"Port"}
+{"t":1396,"chunk":"ugal\", \"City"}
+{"t":1448,"chunk":" Break"}
+{"t":1498,"chunk":"\", \"Food & Culture"}
+{"t":1551,"chunk":"\"], \"sm\")])"}
+{"t":1598,"chunk":"\nday1 = Card([C"}
+{"t":1646,"chunk":"ardHeader(\"Day "}
+{"t":1698,"chunk":"1 · Friday, June"}
+{"t":1749,"chunk":" 13\", \"Ba"}
+{"t":1800,"chunk":"ixa,"}
+{"t":1848,"chunk":" Alfama & Cast"}
+{"t":1896,"chunk":"le"}
+{"t":1946,"chunk":"\"), day1Steps])"}
+{"t":1997,"chunk":"\nday1Steps ="}
+{"t":2048,"chunk":" Steps([St"}
+{"t":2098,"chunk":"epsItem(\"09:00"}
+{"t":2142,"chunk":" — Bre"}
+{"t":2188,"chunk":"akfast at"}
+{"t":2245,"chunk":" Manteig"}
+{"t":2289,"chunk":"aria\", \""}
+{"t":2331,"chunk":"Grab f"}
+{"t":2378,"chunk":"resh past"}
+{"t":2419,"chunk":"éis de n"}
+{"t":2476,"chunk":"ata near Praça"}
+{"t":2530,"chunk":" Luís de"}
+{"t":2584,"chunk":" Camões.\"), St"}
+{"t":2639,"chunk":"epsItem(\""}
+{"t":2697,"chunk":"10:30 —"}
+{"t":2760,"chunk":" Praça do Com"}
+{"t":2805,"chunk":"ércio\", \"Wal"}
+{"t":2858,"chunk":"k the riverside square"}
+{"t":2905,"chunk":" and through Rua"}
+{"t":2960,"chunk":" Augusta Arch"}
+{"t":3012,"chunk":".\"), StepsIt"}
+{"t":3068,"chunk":"em(\"13:00 "}
+{"t":3118,"chunk":"— Lunch in"}
+{"t":3170,"chunk":" Alfama\", \""}
+{"t":3221,"chunk":"Grilled sard"}
+{"t":3285,"chunk":"ines at a local tasca"}
+{"t":3349,"chunk":".\"), StepsItem"}
+{"t":3396,"chunk":"(\"15:00 —"}
+{"t":3445,"chunk":" Castelo de São J"}
+{"t":3497,"chunk":"orge\", \"Explore"}
+{"t":3546,"chunk":" the castle and enjo"}
+{"t":3598,"chunk":"y panoramic city views"}
+{"t":3651,"chunk":".\"), StepsItem"}
+{"t":3701,"chunk":"(\"20:00 —"}
+{"t":3747,"chunk":" Fado dinner\", \""}
+{"t":3797,"chunk":"Live fado music and d"}
+{"t":3845,"chunk":"inner at Clube de"}
+{"t":3899,"chunk":" Fado.\")])"}
+{"t":3950,"chunk":"\nday2 = Card(["}
+{"t":3994,"chunk":"CardHeader(\""}
+{"t":4040,"chunk":"Day 2 · Sa"}
+{"t":4092,"chunk":"turday, June 14\","}
+{"t":4135,"chunk":" \"Belém & LX"}
+{"t":4189,"chunk":" Factory\"), day2"}
+{"t":4231,"chunk":"Steps])\nday2"}
+{"t":4282,"chunk":"Steps = Steps"}
+{"t":4325,"chunk":"([StepsItem(\""}
+{"t":4379,"chunk":"09:30 — Jer"}
+{"t":4464,"chunk":"ónimos Monastery\","}
+{"t":4495,"chunk":" \"Visit the Manue"}
+{"t":4547,"chunk":"line masterpiece; book"}
+{"t":4598,"chunk":" tickets in advance"}
+{"t":4679,"chunk":".\"), StepsIt"}
+{"t":4693,"chunk":"em(\"11:30 "}
+{"t":4741,"chunk":"— Pastéis"}
+{"t":4794,"chunk":" de Belém\", \""}
+{"t":4884,"chunk":"Try the original custard"}
+{"t":4887,"chunk":" tart recipe.\""}
+{"t":4977,"chunk":"), StepsItem"}
+{"t":4984,"chunk":"(\"12:30 —"}
+{"t":5051,"chunk":" Belém Tower"}
+{"t":5111,"chunk":" & MAAT\", \""}
+{"t":5153,"chunk":"Riverside walk between"}
+{"t":5297,"chunk":" the tower and the"}
+{"t":5297,"chunk":" art museum.\"),"}
+{"t":5297,"chunk":" StepsItem"}
+{"t":5441,"chunk":"(\"15:30 "}
+{"t":5442,"chunk":"— LX Factory"}
+{"t":5442,"chunk":"\", \"Browse b"}
+{"t":5483,"chunk":"ookshops, bout"}
+{"t":5637,"chunk":"iques, and street art"}
+{"t":5637,"chunk":".\"), StepsIt"}
+{"t":5646,"chunk":"em(\"19:30 "}
+{"t":5696,"chunk":"— Sunset at"}
+{"t":5851,"chunk":" Miradouro de"}
+{"t":5851,"chunk":" Santa Catarina"}
+{"t":5855,"chunk":"\", \"Drinks with"}
+{"t":5911,"chunk":" a view over the Tag"}
+{"t":6048,"chunk":"us.\")])\nday3"}
+{"t":6048,"chunk":" = Card([Card"}
+{"t":6072,"chunk":"Header(\"Day "}
+{"t":6126,"chunk":"3 · Sunday"}
+{"t":6251,"chunk":", June 15\", \""}
+{"t":6251,"chunk":"Sintra Day Tr"}
+{"t":6288,"chunk":"ip\"), day3Ste"}
+{"t":6455,"chunk":"ps])\nday3Ste"}
+{"t":6455,"chunk":"ps = Steps([St"}
+{"t":6457,"chunk":"epsItem(\"08"}
+{"t":6495,"chunk":":30 — Train"}
+{"t":6661,"chunk":" to Sintra\","}
+{"t":6661,"chunk":" \"40-minute "}
+{"t":6661,"chunk":"ride from Rossio"}
+{"t":6683,"chunk":" Station.\"), Step"}
+{"t":6731,"chunk":"sItem(\"10:"}
+{"t":6876,"chunk":"00 — Pena"}
+{"t":6876,"chunk":" Palace\", \""}
+{"t":6884,"chunk":"Colorful palace and g"}
+{"t":6940,"chunk":"ardens on the hillt"}
+{"t":7109,"chunk":"op.\"), StepsIt"}
+{"t":7109,"chunk":"em(\"13:"}
+{"t":7109,"chunk":"00 — L"}
+{"t":7145,"chunk":"unch in S"}
+{"t":7277,"chunk":"intra village\", \""}
+{"t":7277,"chunk":"Try travesse"}
+{"t":7295,"chunk":"iros at Pi"}
+{"t":7346,"chunk":"riquita.\"),"}
+{"t":7480,"chunk":" StepsItem"}
+{"t":7480,"chunk":"(\"14:30 "}
+{"t":7495,"chunk":"— Quinta"}
+{"t":7545,"chunk":" da Regale"}
+{"t":7691,"chunk":"ira\", \"Desc"}
+{"t":7691,"chunk":"end the famous"}
+{"t":7691,"chunk":" Initiation Well"}
+{"t":7730,"chunk":".\"), Steps"}
+{"t":7890,"chunk":"Item(\"18:"}
+{"t":7890,"chunk":"30 — Return &"}
+{"t":7890,"chunk":" farewell dinner"}
+{"t":7932,"chunk":"\", \"Seafood"}
+{"t":8096,"chunk":" dinner at C"}
+{"t":8096,"chunk":"ervejaria "}
+{"t":8096,"chunk":"Ramiro.\")])"}
+{"t":8146,"chunk":"\nbudgetCard"}
+{"t":8219,"chunk":" = Card([Card"}
+{"t":8242,"chunk":"Header(\"Budget"}
+{"t":8312,"chunk":" Breakdown\", \""}
+{"t":8336,"chunk":"Estimated per person ("}
+{"t":8414,"chunk":"EUR)\"), bud"}
+{"t":8425,"chunk":"getChart, budg"}
+{"t":8472,"chunk":"etList])\nbudget"}
+{"t":8529,"chunk":"Chart = PieChart("}
+{"t":8584,"chunk":"budgetLabels, bud"}
+{"t":8636,"chunk":"getValues, \"donut"}
+{"t":8693,"chunk":"\")\nbudgetLabels"}
+{"t":8742,"chunk":" = [\"Accommodation"}
+{"t":8822,"chunk":"\", \"Food & Drink"}
+{"t":8842,"chunk":"\", \"Attractions"}
+{"t":8891,"chunk":"\", \"Transport\","}
+{"t":8953,"chunk":" \"Shopping\""}
+{"t":8990,"chunk":"]\nbudgetVal"}
+{"t":9026,"chunk":"ues = [360, "}
+{"t":9073,"chunk":"210, 95, "}
+{"t":9126,"chunk":"45, 90]\nbud"}
+{"t":9180,"chunk":"getList = Entity"}
+{"t":9234,"chunk":"List([{left: \""}
+{"t":9289,"chunk":"Accommodation (3 "}
+{"t":9346,"chunk":"nights)\", right: \""}
+{"t":9397,"chunk":"€360\", rightVari"}
+{"t":9450,"chunk":"ant: \"number\"}, {"}
+{"t":9497,"chunk":"left: \"Food & Dr"}
+{"t":9546,"chunk":"ink\", right: \"€210\","}
+{"t":9598,"chunk":" rightVariant: \"number"}
+{"t":9646,"chunk":"\"}, {left: \""}
+{"t":9696,"chunk":"Attractions\", right: \"€"}
+{"t":9747,"chunk":"95\", rightVariant:"}
+{"t":9797,"chunk":" \"number\"}, {left:"}
+{"t":9847,"chunk":" \"Transport\", right: \""}
+{"t":9902,"chunk":"€45\", rightVariant"}
+{"t":9947,"chunk":": \"number\"}, {left"}
+{"t":9997,"chunk":": \"Shopping\", right"}
+{"t":10043,"chunk":": \"€90\", right"}
+{"t":10094,"chunk":"Variant: \"number\"}"}
+{"t":10143,"chunk":"], \"default\", {left: \""}
+{"t":10194,"chunk":"Category\", right: \"C"}
+{"t":10243,"chunk":"ost\"}, {left: \""}
+{"t":10305,"chunk":"Total\", right: \"€\""}
+{"t":10345,"chunk":" + @Sum(budg"}
+{"t":10397,"chunk":"etValues), rightVari"}
+{"t":10446,"chunk":"ant: \"number\"})\npack"}
+{"t":10500,"chunk":"Card = Card([Card"}
+{"t":10552,"chunk":"Header(\"Packing"}
+{"t":10598,"chunk":" Checklist\", \"Tick"}
+{"t":10646,"chunk":" items off as you p"}
+{"t":10693,"chunk":"ack\"), packFor"}
+{"t":10742,"chunk":"m])\npackFor"}
+{"t":10785,"chunk":"m = Form(\""}
+{"t":10829,"chunk":"packing\", packBut"}
+{"t":10877,"chunk":"tons, [pack"}
+{"t":10925,"chunk":"Control])\npack"}
+{"t":10979,"chunk":"Control = FormContro"}
+{"t":11042,"chunk":"l(\"Essentials"}
+{"t":11094,"chunk":"\", packGroup)"}
+{"t":11143,"chunk":"\npackGroup ="}
+{"t":11198,"chunk":" CheckBox"}
+{"t":11246,"chunk":"Group(\"packList"}
+{"t":11286,"chunk":"\", [CheckB"}
+{"t":11330,"chunk":"oxItem(\""}
+{"t":11375,"chunk":"Passport / ID\","}
+{"t":11428,"chunk":" \"Required for travel\","}
+{"t":11485,"chunk":" \"passport\"), Che"}
+{"t":11541,"chunk":"ckBoxItem(\""}
+{"t":11586,"chunk":"Comfortable walking"}
+{"t":11642,"chunk":" shoes\", \"L"}
+{"t":11692,"chunk":"isbon is hilly"}
+{"t":11744,"chunk":" with cobblestones\","}
+{"t":11797,"chunk":" \"shoes\"), C"}
+{"t":11845,"chunk":"heckBoxIt"}
+{"t":11893,"chunk":"em(\"Sunsc"}
+{"t":11937,"chunk":"reen & sungl"}
+{"t":11986,"chunk":"asses\", \"June s"}
+{"t":12031,"chunk":"un is strong\", \""}
+{"t":12079,"chunk":"sun\"), Che"}
+{"t":12124,"chunk":"ckBoxItem"}
+{"t":12182,"chunk":"(\"Light jacket\","}
+{"t":12234,"chunk":" \"Evenings can be"}
+{"t":12289,"chunk":" breezy\", \"jac"}
+{"t":12345,"chunk":"ket\"), CheckB"}
+{"t":12405,"chunk":"oxItem(\"Power"}
+{"t":12475,"chunk":" adapter (Type"}
+{"t":12489,"chunk":" F)\", \"European pl"}
+{"t":12538,"chunk":"ug\", \"adapter"}
+{"t":12585,"chunk":"\"), CheckB"}
+{"t":12630,"chunk":"oxItem(\""}
+{"t":12680,"chunk":"Reusable water bott"}
+{"t":12724,"chunk":"le\", \"Stay"}
+{"t":12782,"chunk":" hydrated on hills"}
+{"t":12833,"chunk":"\", \"bottle\"),"}
+{"t":12894,"chunk":" CheckBoxIt"}
+{"t":12942,"chunk":"em(\"Viva Vi"}
+{"t":13002,"chunk":"agem card\", \"For met"}
+{"t":13044,"chunk":"ro, trams & tr"}
+{"t":13090,"chunk":"ains\", \"transitC"}
+{"t":13134,"chunk":"ard\")])\npackBut"}
+{"t":13181,"chunk":"tons = Butt"}
+{"t":13233,"chunk":"ons([Button(\"Save"}
+{"t":13286,"chunk":" Checklist\", @"}
+{"t":13340,"chunk":"ToAssistant(\""}
+{"t":13396,"chunk":"Save my packing checklist"}
+{"t":13447,"chunk":"\"), \"primary\")])"}

@@ -1,6 +1,6 @@
 import Anthropic from '@anthropic-ai/sdk';
 
-export const DEFAULT_MODEL = 'claude-sonnet-5-5';
+export const DEFAULT_MODEL = 'claude-opus-5-5';
 
 /** Smallest provider surface (ADR-0010): a prompt in, text chunks out. The iterable throws after the last chunk when
  * the answer is not whole: cut at `maxTokens`, refused, or the connection closed before the message ended. */

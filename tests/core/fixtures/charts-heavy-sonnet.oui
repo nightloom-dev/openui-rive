@@ -1,0 +1,29 @@
+root = Stack([pageHeader, row1, row2, row3], "column", "l")
+pageHeader = CardHeader("Product Analytics", "Key engagement, revenue and acquisition metrics")
+row1 = Stack([cardDau, cardRevenue], "row", "l", "stretch", "start", true)
+row2 = Stack([cardTraffic, cardFeatures], "row", "l", "stretch", "start", true)
+row3 = Stack([cardSignups, cardScatter], "row", "l", "stretch", "start", true)
+
+cardDau = Card([hDau, chartDau])
+hDau = CardHeader("Daily Active Users", "Last 14 days")
+chartDau = LineChart(["Mon","Tue","Wed","Thu","Fri","Sat","Sun","Mon","Tue","Wed","Thu","Fri","Sat","Sun"], [Series("DAU", [1200,1260,1310,1285,1400,980,940,1320,1380,1450,1420,1530,1050,1010])], "natural", "Day", "Users")
+
+cardRevenue = Card([hRevenue, chartRevenue])
+hRevenue = CardHeader("Revenue by Plan", "Monthly recurring revenue (USD)")
+chartRevenue = BarChart(["Free","Starter","Pro","Business","Enterprise"], [Series("Revenue", [0,4200,18500,27300,41000])], "grouped", "Plan", "Revenue ($)")
+
+cardTraffic = Card([hTraffic, chartTraffic])
+hTraffic = CardHeader("Traffic Sources", "Share of visits by channel")
+chartTraffic = PieChart(["Organic","Direct","Referral","Social","Paid"], [4200,2800,1500,1100,1900], "donut")
+
+cardFeatures = Card([hFeatures, chartFeatures])
+hFeatures = CardHeader("Feature Usage", "Adoption score by feature (0-100)")
+chartFeatures = RadarChart(["Dashboards","Reports","Alerts","Integrations","Collaboration","API"], [Series("Usage", [88,72,55,63,47,35])])
+
+cardSignups = Card([hSignups, chartSignups])
+hSignups = CardHeader("Signups", "New accounts per month")
+chartSignups = AreaChart(["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug"], [Series("Signups", [320,410,460,520,610,580,720,810])], "natural", "Month", "Signups")
+
+cardScatter = Card([hScatter, chartScatter])
+hScatter = CardHeader("Session Length vs. Purchases", "Each point is a user segment")
+chartScatter = ScatterChart([ScatterSeries("Users", [Point(2,0),Point(4,1),Point(6,1),Point(8,2),Point(10,2),Point(12,3),Point(15,4),Point(18,4),Point(22,5),Point(26,6)])], "Session length (min)", "Purchases")

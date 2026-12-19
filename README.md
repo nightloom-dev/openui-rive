@@ -233,7 +233,7 @@ The sandbox has a live mode (AC-21): under the scene are a request field, an API
 from the page straight to the provider through the SDK; the key lives only in the field of that tab and is not stored.
 Replays need no key. The provider is the `llm`
 module (`src/modules/llm`): a provider with one method, `stream({ model, system?, prompt }) -> AsyncIterable<string>`
-of text deltas, over the Anthropic API (`provider.ts`, default model `claude-sonnet-5-5`), and `npm run record`, which
+of text deltas, over the Anthropic API (`provider.ts`, default model `claude-opus-5-5`), and `npm run record`, which
 turns a live stream into a replay file:
 
 ```bash
