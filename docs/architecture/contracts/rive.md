@@ -1,6 +1,6 @@
 # Contract: rive (runtime calls, limits, probe and bench numbers)
 
-Owner: unwinned. Consumers: `src/modules/web/` (host, kit loader, input), `playground/probe/`, `kits/kitgen/` (ADR-0012, see `kits/kitgen/README.md`).
+Owner: naezo. Consumers: `src/modules/web/` (host, kit loader, input), `playground/probe/`, `kits/kitgen/` (ADR-0012, see `kits/kitgen/README.md`).
 Decision: ADR-0004. Core never imports Rive (INV-6).
 
 ## Package
@@ -43,6 +43,19 @@ Loop and release:
 - `rive.requestAnimationFrame(cb)` / `cancelAnimationFrame(id)`; probes call `rive.resolveAnimationFrame()` when they draw outside it.
 - Release order per instance: `sm.delete()`, `vmi.unref()`, `ab.delete()`. At host destroy: all instances, then `m.delete()`, `renderer.delete()`; the kit's files after that (`LoadedKit.dispose()` -> `file.unref()`).
 - A `File` borrowed for `artboardNames` must free each probe artboard (`ab.delete()`).
+
+## Runtime in Node (no canvas)
+
+Checked 2026-12-19 on 2.60.0: `import Rive from '@rive-app/webgl2-advanced/webgl2_advanced.mjs'`, then
+`await Rive({ wasmBinary: readFileSync('.../rive.wasm') })` starts in plain Node. Without a renderer these work: `rive.load`,
+artboards, `StateMachineInstance`, view models and their instances, `sm.pointerMove/Down/Up`, `sm.advance`, `ab.advance`,
+`rive.hasListeners`, `sm.reportedEventCount()` / `reportedEventAt(i)`. A listener in the file that writes a view model
+property is seen from the host as a changed `vmi.<type>(k).value` (kit `Button`: `hover` false, `pointerMove`, true). So
+kit and component behaviour is tested in vitest with the real runtime; only drawing needs a browser.
+
+No path API: the runtime object has no `RenderPath`, `RenderPaint`, `makeRenderPath` or `makeRenderPaint` (`Factory` only
+decodes audio, images and fonts); `Renderer.drawPath` exists but nothing can build its arguments. The host cannot draw its
+own vector shapes on the Rive canvas (ASSUMPTIONS A-17).
 
 ## Limits and traps
 
