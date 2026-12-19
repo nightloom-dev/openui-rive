@@ -313,10 +313,12 @@ export function createHost(
   const hitAt = (x: number, y: number) => {
     for (let k = order.length - 1; k >= 0; k--) {
       const i = order[k]!;
-      const swallow = i.node.primitive === 'Scrim' && !i.node.role;
-      if ((!i.node.role && !swallow) || i.node.props.disabled === true || !live(i) || i.enterAt !== null) continue;
+      const scrim = i.node.primitive === 'Scrim';
+      if ((!i.node.role && !scrim) || i.node.props.disabled === true || !live(i) || i.enterAt !== null) continue;
       const p = at(i, x, y);
-      if (p.on) return { i, swallow, ...p };
+      // A Scrim is also swallowed when something is drawn above it at the point (Modal's role-less sheet): only a Scrim, so
+      // text inside a button or card still clicks the node below.
+      if (p.on) return { i, swallow: scrim && (!i.node.role || order.slice(k + 1).some((j) => live(j) && j.enterAt === null && at(j, x, y).on)), ...p };
     }
     return null;
   };
@@ -388,8 +390,9 @@ export function createHost(
     const [x, y] = point(e);
     const h = hitAt(x, y);
     const fk = core!.focusedKey();
-    if (h?.swallow) return;
+    if (h?.swallow) { core!.dispatch({ type: 'dismiss' }); return; } // closes Select menus; the Modal stays
     if (!h) {
+      core!.dispatch({ type: 'dismiss' });
       if (fk !== null) core!.dispatch({ type: 'blur', key: fk });
     } else {
       const { key, role } = h.i.node;

@@ -70,6 +70,7 @@ export function createTextField(doc: Document, dispatch: (e: HostEvent) => void,
     i.addEventListener('compositionend', () => { composing = false; });
     i.addEventListener('keydown', (e) => {
       if (key === null) return;
+      if (e.key === 'Escape') { dispatch({ type: 'dismiss' }); return; }
       // Enter sends the form: Core finds it from the Input's key and does nothing outside a form. Not Shift+Enter, not
       // the Enter that commits an IME composition (keyCode 229: Safari sends it after `compositionend`), and once per
       // press: a held key would send the form on every auto-repeat. Ctrl+Enter and Cmd+Enter send it too.

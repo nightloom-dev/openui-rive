@@ -403,10 +403,56 @@ test('a role-less Scrim swallows pointer down, move and up for nodes below it; n
   canvas.dispatchEvent(ptr('pointerdown', 10, 10));
   canvas.dispatchEvent(ptr('pointerup', 10, 10));
   expect(pointers).toEqual([]);
-  expect(events).toEqual([]);
+  expect(events).toEqual([{ type: 'dismiss' }]); // swallowed: only Select menus close
+  events.splice(0);
   canvas.dispatchEvent(ptr('pointerdown', 10, 60));
   canvas.dispatchEvent(ptr('pointerup', 10, 60));
   expect(events).toEqual([{ type: 'focus', key: 'ok' }, { type: 'click', key: 'ok' }]);
+});
+
+test('Modal: a press on the role-less sheet does not reach the Scrim (dismiss only); beside the sheet the Scrim gets the click', async () => {
+  const { events, core } = fakeCore();
+  const { host, canvas } = await setup({ core }, { ...scrimKit, artboards: ['Button', 'Scrim', 'Surface', 'Text'] });
+  host.setScene({ width: 200, height: 100, nodes: [
+    node('scrim', { x: 0, y: 0, w: 200, h: 100 }, { primitive: 'Scrim', z: 1, role: 'button' }),
+    node('sheet', { x: 50, y: 20, w: 100, h: 60 }, { primitive: 'Surface', z: 2 }),
+    node('title', { x: 60, y: 30, w: 80, h: 10 }, { primitive: 'Text', z: 3 }),
+  ] });
+  host.frame(0);
+  for (const [x, y] of [[100, 50], [70, 35]] as const) { // the sheet, its title
+    canvas.dispatchEvent(ptr('pointerdown', x, y));
+    canvas.dispatchEvent(ptr('pointerup', x, y));
+  }
+  expect(events).toEqual([{ type: 'dismiss' }, { type: 'dismiss' }]);
+  events.splice(0);
+  canvas.dispatchEvent(ptr('pointerdown', 10, 10));
+  canvas.dispatchEvent(ptr('pointerup', 10, 10));
+  expect(events).toEqual([{ type: 'focus', key: 'scrim' }, { type: 'click', key: 'scrim' }]);
+});
+
+test('a role-less node over an ordinary interactive node: the click still goes to the node below (text in a button)', async () => {
+  const { events, core } = fakeCore();
+  const { host, canvas } = await setup({ core }, { ...scrimKit, artboards: ['Button', 'Text'] });
+  host.setScene({ width: 200, height: 100, nodes: [
+    node('card', { x: 0, y: 0, w: 200, h: 100 }, { role: 'button', z: 1 }),
+    node('text', { x: 10, y: 10, w: 80, h: 10 }, { primitive: 'Text', z: 2 }),
+  ] });
+  host.frame(0);
+  canvas.dispatchEvent(ptr('pointerdown', 20, 15));
+  canvas.dispatchEvent(ptr('pointerup', 20, 15));
+  expect(events).toEqual([{ type: 'focus', key: 'card' }, { type: 'click', key: 'card' }]);
+});
+
+test('no dismiss on a click on an interactive node or on a Scrim with a role with nothing drawn above the point', async () => {
+  const { events, core } = fakeCore();
+  const { host, canvas } = await setup({ core }, scrimKit);
+  host.setScene(scrimScene({ role: 'button' }));
+  host.frame(0);
+  canvas.dispatchEvent(ptr('pointerdown', 10, 60)); // 'ok'
+  canvas.dispatchEvent(ptr('pointerup', 10, 60));
+  canvas.dispatchEvent(ptr('pointerdown', 10, 10)); // the Scrim itself
+  canvas.dispatchEvent(ptr('pointerup', 10, 10));
+  expect(events.map((e) => e.type)).toEqual(['focus', 'click', 'focus', 'click']);
 });
 
 test('moving onto a role-less Scrim takes hover off the node below', async () => {
@@ -450,13 +496,14 @@ test('no pointer into disabled nodes; release off the pressed node is no click; 
   canvas.dispatchEvent(ptr('pointerdown', 10, 10));
   canvas.dispatchEvent(ptr('pointerup', 10, 10));
   expect(pointers).toEqual([]);
-  expect(events).toEqual([]);
+  expect(events).toEqual([{ type: 'dismiss' }]); // a press that hits no node
+  events.splice(0);
   canvas.dispatchEvent(ptr('pointerdown', 10, 60));
   canvas.dispatchEvent(ptr('pointermove', 10, 10)); // the pressed node keeps the pointer
   canvas.dispatchEvent(ptr('pointerup', 10, 10));
   canvas.dispatchEvent(ptr('pointerdown', 10, 95)); // between nodes
   expect(pointers).toEqual(['down on 10,10', 'move on 10,-40', 'up on 10,-40']);
-  expect(events).toEqual([{ type: 'focus', key: 'on' }, { type: 'blur', key: 'on' }]);
+  expect(events).toEqual([{ type: 'focus', key: 'on' }, { type: 'dismiss' }, { type: 'blur', key: 'on' }]);
 });
 
 test('slider drag: value = pointer share of the artboard width, clamped, sent only when it changes; no click', async () => {
@@ -653,10 +700,10 @@ test('a node waiting for its enter is not hit: the pointer goes through to what 
   f.host.frame(0); // b1 enters at 50 ms
   f.canvas.dispatchEvent(ptr('pointerdown', 10, 60));
   f.canvas.dispatchEvent(ptr('pointerup', 10, 60));
-  expect(events).toEqual([]);
+  expect(events).toEqual([{ type: 'dismiss' }]);
   f.host.frame(0.05);
   f.canvas.dispatchEvent(ptr('pointerdown', 10, 60));
-  expect(events).toEqual([{ type: 'focus', key: 'b1' }]);
+  expect(events).toEqual([{ type: 'dismiss' }, { type: 'focus', key: 'b1' }]);
 });
 
 test('entered(key): false for an unknown key and for a node waiting for its stagger step, true from the frame its enter fires', async () => {

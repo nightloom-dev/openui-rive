@@ -77,6 +77,7 @@ export function createMirror(container: HTMLElement, { dispatch, focusedKey }: M
     el.onclick = () => { const k = el.dataset.key!; if (nodeOf(k)?.props.disabled !== true) dispatch({ type: 'click', key: k }); };
     el.onkeydown = (e) => {
       const k = el.dataset.key!;
+      if (e.key === 'Escape') { dispatch({ type: 'dismiss' }); return; }
       const n = nodeOf(k);
       if (!n || e.ctrlKey || e.metaKey) return;
       // WAI-ARIA combobox: Down/Up (also Alt+Down) opens the list, as Enter does; focus stays on the combobox.
