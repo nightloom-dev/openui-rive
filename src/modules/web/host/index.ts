@@ -293,8 +293,8 @@ export function createHost(
   // Input (SPEC §6.2). The hit test runs on the scene as drawn (last frame's dpr, springing snapped rect, rotation, clip,
   // scroll), topmost first; only interactive nodes (`role`) that are not disabled take the pointer, which goes to their
   // state machine in artboard px (KIT.md: listeners draw hover and press) and to Core as HostEvents.
-  // ponytail: non-interactive nodes do not block the pointer (a Scrim over buttons lets clicks through); add when
-  // Modal and Scrim reach Core.
+  // A Scrim blocks the pointer for everything below it: with a `role` (Core's Modal: click closes it) it is an ordinary
+  // hit; without one it is a hit that goes nowhere (`swallow`: no SM calls, no HostEvents, hover off).
   const text = core && createTextField(canvas.ownerDocument, (e) => core.dispatch(e), () => core.focusedKey(), mirrorScope);
   const byKey = (key: string | null) => (key === null ? undefined : pool.get(key));
   const live = (i: Inst | null): i is Inst => !!i && pool.get(i.node.key) === i; // not exiting or destroyed
@@ -313,9 +313,10 @@ export function createHost(
   const hitAt = (x: number, y: number) => {
     for (let k = order.length - 1; k >= 0; k--) {
       const i = order[k]!;
-      if (!i.node.role || i.node.props.disabled === true || !live(i) || i.enterAt !== null) continue;
+      const swallow = i.node.primitive === 'Scrim' && !i.node.role;
+      if ((!i.node.role && !swallow) || i.node.props.disabled === true || !live(i) || i.enterAt !== null) continue;
       const p = at(i, x, y);
-      if (p.on) return { i, ...p };
+      if (p.on) return { i, swallow, ...p };
     }
     return null;
   };
@@ -379,14 +380,15 @@ export function createHost(
       return;
     }
     const h = hitAt(x, y);
-    hover(h?.i ?? null, x, y, e.pointerId);
-    h?.i.sm?.pointerMove(h.x, h.y, e.pointerId);
+    hover(h && !h.swallow ? h.i : null, x, y, e.pointerId);
+    if (!h?.swallow) h?.i.sm?.pointerMove(h.x, h.y, e.pointerId);
   };
   const onPointerDown = (e: PointerEvent) => {
     if (press || e.button !== 0) return; // one pointer at a time, primary button only
     const [x, y] = point(e);
     const h = hitAt(x, y);
     const fk = core!.focusedKey();
+    if (h?.swallow) return;
     if (!h) {
       if (fk !== null) core!.dispatch({ type: 'blur', key: fk });
     } else {

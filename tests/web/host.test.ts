@@ -387,6 +387,57 @@ test('hit test on the scene as drawn: rotation, clip and scroll', async () => {
   expect(pointers.filter((p) => p.startsWith('down'))).toEqual(['down turned 90,5', 'down clipped 20,50', 'down low 10,10']);
 });
 
+const scrimScene = (scrim: Partial<SceneNode>): Scene => ({ width: 200, height: 100, nodes: [
+  node('under', { x: 0, y: 0, w: 200, h: 40 }, { role: 'button', z: 1 }),
+  node('scrim', { x: 0, y: 0, w: 200, h: 100 }, { primitive: 'Scrim', z: 2, ...scrim }),
+  node('ok', { x: 0, y: 50, w: 100, h: 30 }, { role: 'button', z: 3 }), // on the modal, above the Scrim
+] });
+const scrimKit: FakeFile = { name: 'base', artboards: ['Button', 'Scrim'], sm: 'listeners' };
+
+test('a role-less Scrim swallows pointer down, move and up for nodes below it; nodes above it work', async () => {
+  const { events, core } = fakeCore();
+  const { host, canvas, pointers } = await setup({ core }, scrimKit);
+  host.setScene(scrimScene({}));
+  host.frame(0);
+  canvas.dispatchEvent(ptr('pointermove', 10, 10));
+  canvas.dispatchEvent(ptr('pointerdown', 10, 10));
+  canvas.dispatchEvent(ptr('pointerup', 10, 10));
+  expect(pointers).toEqual([]);
+  expect(events).toEqual([]);
+  canvas.dispatchEvent(ptr('pointerdown', 10, 60));
+  canvas.dispatchEvent(ptr('pointerup', 10, 60));
+  expect(events).toEqual([{ type: 'focus', key: 'ok' }, { type: 'click', key: 'ok' }]);
+});
+
+test('moving onto a role-less Scrim takes hover off the node below', async () => {
+  const { core } = fakeCore();
+  const { host, canvas, pointers } = await setup({ core }, scrimKit);
+  host.setScene({ width: 200, height: 100, nodes: [
+    node('under', { x: 0, y: 0, w: 200, h: 40 }, { role: 'button', z: 1 }),
+    node('scrim', { x: 100, y: 0, w: 100, h: 100 }, { primitive: 'Scrim', z: 2 }), // covers the right half of 'under'
+  ] });
+  host.frame(0);
+  canvas.dispatchEvent(ptr('pointermove', 10, 10));
+  canvas.dispatchEvent(ptr('pointermove', 150, 10));
+  expect(pointers).toEqual(['move under 10,10', 'exit under 150,10']);
+});
+
+test('a Scrim with a role takes the click itself (Core closes the Modal); without a Scrim the node below is hit', async () => {
+  const { events, core } = fakeCore();
+  const { host, canvas } = await setup({ core }, scrimKit);
+  host.setScene(scrimScene({ role: 'button' }));
+  host.frame(0);
+  canvas.dispatchEvent(ptr('pointerdown', 10, 10));
+  canvas.dispatchEvent(ptr('pointerup', 10, 10));
+  expect(events).toEqual([{ type: 'focus', key: 'scrim' }, { type: 'click', key: 'scrim' }]);
+  events.splice(0);
+  host.setScene({ ...scrimScene({}), nodes: scrimScene({}).nodes.filter((n) => n.key !== 'scrim') });
+  host.frame(1);
+  canvas.dispatchEvent(ptr('pointerdown', 10, 10));
+  canvas.dispatchEvent(ptr('pointerup', 10, 10));
+  expect(events).toEqual([{ type: 'focus', key: 'under' }, { type: 'click', key: 'under' }]);
+});
+
 test('no pointer into disabled nodes; release off the pressed node is no click; a press on empty canvas blurs', async () => {
   const { events, core } = fakeCore();
   const { host, canvas, pointers } = await setup({ core }, interactive);
