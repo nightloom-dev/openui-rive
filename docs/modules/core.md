@@ -30,6 +30,7 @@
 - Tabs в стриме (egl.33): пока нет клика, активна первая показанная (`first` в `ctx.local`; lang-core выбрасывает вкладку с неразрешённым содержимым), после end() — первая, как в batch.
 - Поля в ряду (0et.34): `fieldBox` в `forms.ts`, `minW: 8`; в колонке = stretch.
 - Ряд с `wrap` (0et.52, 0et.67): дети делят ряд (`w: 24`, `grow: 1`, `maxW: 100%`), кроме короткого списка `NATURAL` в `components/layout.ts` (текст, Tag, Button(s), TagBlock, Select, Image, Callout, CodeBlock, Stack-ряд без wrap) и узлов со своей `w`; новый компонент по умолчанию растёт.
+- Текст и Image в ряду без wrap (0et.64): `layout.ts` — min-content из `Kit.measure` самого длинного слова, не шире ряда; Image не уже 4 единиц и уступает первым — shrink 1 у текста, только если ряд переполнен и после этого; ряд с полем не трогается.
 - Внутренний контракт — `src/modules/core/types.ts`: `VNode`, `VStyle`, `Len`, `Handlers`, `El`, `Ctx`,
   `ComponentFn`. Меняет его только лид.
 - `runtime/` — `createRendererRuntime` из `@openuidev/lang-core/runtime` с Library-подобным объектом, собранным из
