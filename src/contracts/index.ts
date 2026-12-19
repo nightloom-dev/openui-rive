@@ -46,7 +46,9 @@ export type HostEvent =
   | { type: 'change'; key: string; value: number | boolean | string }
   | { type: 'focus' | 'blur'; key: string }
   /** v0+ (ADR-0007): Enter в однострочном поле `key`; Core выполняет действие формы-предка, без формы — ничего. */
-  | { type: 'submit'; key: string };
+  | { type: 'submit'; key: string }
+  /** v0+ (egl.40): клик мимо узлов, по узлу без роли или по Scrim, Escape; Core закрывает открытое меню Select. Не по blur: при Tab blur(Select) приходит раньше focus(пункта). */
+  | { type: 'dismiss' };
 
 /** v0+ (ADR-0007): событие действия в том виде, в каком его выдаёт рантайм языка; сверяется в conformance L2. */
 export interface ActionEvent {

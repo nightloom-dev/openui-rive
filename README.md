@@ -102,8 +102,8 @@ API (`src/contracts/index.ts`):
 - `layout(width): Scene`, `setKit(kit)` (`Kit` = `{ tokens, measure(style, text, maxWidth) }`), `focusedKey()`,
   `errors()`, `state()`.
 - `dispatch(event)`: `{type:'click'|'focus'|'blur'|'submit', key}`, `{type:'input', key, value, caret}`,
-  `{type:'change', key, value}`. The `submit` type is in the contract, but neither the host nor Core handles it yet
-  (in progress).
+  `{type:'change', key, value}`, `{type:'dismiss'}`. `submit` is Enter in a one-line field (runs the enclosing form's
+  action); `dismiss` is a click outside any node or Escape, and closes an open `Select` menu.
 - `onChange(cb)` and `onHostAction(cb)` return an unsubscribe function. The `onHostAction` argument is
   `{ action, args, event? }`; the optional `event` is the source event of the action (`type`, `params`,
   `humanFriendlyMessage`, `formState`, `formName`). Core does not fill it yet (in progress).
