@@ -1,4 +1,5 @@
 import { globSync } from 'node:fs';
+import { basename } from 'node:path';
 import { defineConfig } from 'vite';
 
 // Корень Vite — корень репо (ADR-0003): index.html — оболочка песочницы, её код — playground/ (unwinned).
@@ -7,6 +8,8 @@ const pages = ['index.html', ...globSync('playground/**/*.html')];
 
 export default defineConfig({
   base: './',
+  // Свой кэш на worktree: параллельные dev-серверы не пересобирают общий node_modules/.vite/deps.
+  cacheDir: `node_modules/.vite/${basename(process.cwd())}`,
   server: { watch: { ignored: ['**/.longhaul/**', '**/.claude/**'] } },
   // Без этого Vite сканирует html во всех worktree воркеров (.longhaul/tmp/wt-*).
   optimizeDeps: { entries: pages },
