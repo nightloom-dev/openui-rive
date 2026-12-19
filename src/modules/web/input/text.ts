@@ -21,6 +21,15 @@ export function createTextField(doc: Document, dispatch: (e: HostEvent) => void,
   let pending: string[] = []; // values sent to Core that no scene has shown yet
   let seen = ''; // the bound node's text in the last scene
   let composing = false;
+  let passing = false; // Tab is handing focus to the node's mirror element
+
+  // The node's mirror element took focus while the field is bound (assistive tech, a script). For Core it is the same
+  // node, so no event follows and nothing would bring the field back: typing and Enter would go nowhere. Take focus
+  // back, except on the Tab pass below.
+  const back = (e: Event) => {
+    if (passing || key === null || e.target === el) return;
+    if ((e.target as HTMLElement).dataset?.key === key) el!.focus({ preventScroll: true });
+  };
 
   // `input` and `selectionchange` both land here; one event per real change of value or caret.
   const send = () => {
@@ -56,7 +65,7 @@ export function createTextField(doc: Document, dispatch: (e: HostEvent) => void,
       if (key === null) return;
       // Enter sends the form: Core finds it from the Input's key and does nothing outside a form. Not Shift+Enter, not
       // the Enter that commits an IME composition (keyCode 229: Safari sends it after `compositionend`), and once per
-      // press: a held key would send the form on every auto-repeat.
+      // press: a held key would send the form on every auto-repeat. Ctrl+Enter and Cmd+Enter send it too.
       if (e.key === 'Enter') {
         if (!e.shiftKey && !e.repeat && !e.isComposing && !composing && e.keyCode !== 229) dispatch({ type: 'submit', key });
         return;
@@ -64,7 +73,9 @@ export function createTextField(doc: Document, dispatch: (e: HostEvent) => void,
       // Tab goes on from the Input's place in the DOM mirror: focus moves to the node's element there (same `data-key`,
       // no blur either way) and the browser's Tab moves on from it.
       if (e.key !== 'Tab') return;
+      passing = true;
       [...scope.querySelectorAll<HTMLElement>(`[data-key="${CSS.escape(key)}"]`)].find((x) => x !== i)?.focus();
+      passing = false;
     });
     // Focus left the field for something else (a click outside the canvas, Tab with no mirror). The host's own focus
     // moves change Core first, a window switch keeps activeElement, and the node's mirror element is the same node.
@@ -73,6 +84,7 @@ export function createTextField(doc: Document, dispatch: (e: HostEvent) => void,
       if ((e.relatedTarget as HTMLElement | null)?.dataset?.key !== key) dispatch({ type: 'blur', key });
     });
     doc.addEventListener('selectionchange', send);
+    scope.addEventListener('focusin', back);
     doc.body.append(i);
     return i;
   }
@@ -114,6 +126,7 @@ export function createTextField(doc: Document, dispatch: (e: HostEvent) => void,
     },
     destroy() {
       if (el) doc.removeEventListener('selectionchange', send);
+      if (el) scope.removeEventListener('focusin', back);
       el?.remove();
       el = null;
       key = null;
