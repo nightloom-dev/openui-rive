@@ -67,8 +67,13 @@ Scrim, Fallback. Unknown components render as `Fallback`.
 
 ## Using the package
 
-The package contains Core and the contract types (not the Rive host). It is `private: true` for now; publishing is a
-manual step: remove `private`, run `npm run build:lib`, then `npm publish`. Until then:
+The package contains Core and the contract types (not the Rive host):
+
+```bash
+npm i openui-rive
+```
+
+From the repository:
 
 ```bash
 npm run build:lib   # dist-lib/index.js (ESM) + dist-lib/index.d.ts
@@ -247,7 +252,7 @@ missing key or a failed request prints an error and exits with code 1 without wr
 `npm run build:lib` builds `dist-lib/` (Core and the contracts; the Rive host is not part of the package). The Vite
 project in `examples/vite-q4` imports `createCore` from `openui-rive`, replays the recorded Q4 stream and draws the scene
 on a Canvas 2D; `scripts/pack-check` packs the tarball, checks its contents, installs it there and builds the example.
-Publishing to npm is done by a person.
+Published on npm as [`openui-rive`](https://www.npmjs.com/package/openui-rive); `prepack` runs `build:lib`.
 
 ## License
 
