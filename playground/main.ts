@@ -7,7 +7,7 @@ import { createHost, createMeasure, createMirror, loadKit, type Host, type KitMe
 import { createPlayer, replayDuration, SPEEDS } from './player';
 import { getRive } from './probe/rive.ts';
 import { replays } from './replays';
-import { createCanvasRenderer, themes } from './render2d';
+import { drawScene } from '../src/modules/debug';
 import { createOverlay } from './overlay';
 
 // Themes (SPEC §6.4): kits/<theme>.riv over the Editorial base, fetched on first pick; their canvas background.
@@ -21,7 +21,6 @@ const metricsOf = import.meta.glob<KitMetrics>('../kits/*.metrics.json', { impor
 // CSS px, independent of the canvas backing store (which is scaled by devicePixelRatio).
 const SCENE_WIDTH = 720;
 const stage = document.querySelector<HTMLCanvasElement>('canvas#stage')!; // 2D debug
-const renderer = createCanvasRenderer(stage);
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, testid: string, init?: (e: HTMLElementTagNameMap[K]) => void) => {
   const e = document.createElement(tag);
@@ -110,6 +109,17 @@ const followScroll = () => {
 followScroll();
 
 const overlay = createOverlay();
+// The 2D debug view: drawScene on a canvas sized to the scene, over the theme's background.
+function draw2d(s: Scene) {
+  const dpr = window.devicePixelRatio || 1;
+  stage.width = s.width * dpr;
+  stage.height = s.height * dpr;
+  Object.assign(stage.style, { width: `${s.width}px`, height: `${s.height}px`, background: bg(theme) });
+  const ctx = stage.getContext('2d');
+  if (!ctx) return;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  drawScene(ctx, s);
+}
 const draw = () => {
   if (!core) return;
   scene = core.layout(SCENE_WIDTH);
@@ -119,7 +129,7 @@ const draw = () => {
   mirror.setScene(scene);
   nodeCount.textContent = String(scene.nodes.length);
   if (host) host.setScene(scene);
-  else renderer.render(scene, themes[bg(theme) === BG[BASE] ? 0 : 1]!); // light, dark
+  else draw2d(scene);
 };
 
 // Every call waits for Rive, so calls finish in order and the last one matches the select.
