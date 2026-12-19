@@ -27,9 +27,9 @@ Rive editor, and the four shipped kits, each with all 21 primitives: `editorial`
   checks a kit through its manifest: artboard names, the view model `<Name>VM`, its props and their types, the state
   machine `SM`. Full mode (`editorial.riv` by its name, or `--full`) also requires every primitive and the `Tokens`
   fields; without it a kit may hold any subset, the host takes the rest from the base kit. A step of
-  `scripts/verify` when `kits/*.riv` changes. Exports `parseKitMd`, `lintManifest`, `isFullKit`, `Manifest`,
-  `Contract`, `TOKEN_FIELDS`. Not checked: enum values, and the `.riv` itself (the manifest is trusted; `kitgen`
-  writes it from the same objects it writes to the file).
+  `scripts/verify` (it runs while any `kits/*.riv` exists). Exports `parseKitMd`, `lintManifest`, `isFullKit`,
+  `Manifest`, `Contract`, `TOKEN_FIELDS`. Not checked: enum values, and the `.riv` itself (the manifest is trusted;
+  `kitgen` writes it from the same objects it writes to the file).
 - `npm run kitgen` (`kits/kitgen/build.ts`): regenerates every kit and the probe kit
   (`playground/probe/gen/button.*`). Details, file by file, in `kits/kitgen/README.md`.
 - `node kits/kitgen/check-keys.ts <rive-runtime checkout>`: checks the generator's table of object and property
