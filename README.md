@@ -30,7 +30,7 @@ npm run bench      # Core benches with strict time limits (300-node layout < 4 m
                    # Playwright's chromium-1223 or CHROMIUM=<path>, otherwise this part is skipped)
 npm run kit-lint   # check kits/*.riv against kits/KIT.md
 scripts/judge-check  # what a judge does on a clean machine (AC-23): npm i, build, dev, GET / = 200 in under 120 s; prints the time
-scripts/pack-check   # AC-24: npm pack, check the tarball, install it into examples/vite-q4 (Q4 replay on Canvas 2D), vite build
+scripts/pack-check   # AC-24: npm pack, check the tarball, install it into examples/vite-q4 (Q4 replay drawn by the real Rive through `openui-rive/web`), vite build
 scripts/verify     # the full gate: build, lint, architecture, tests, kit-lint, e2e. On a clean clone it needs
                    # Playwright's browser (npx playwright install --with-deps chromium), python3 >= 3.11 and git
                    # with origin/main
@@ -67,17 +67,34 @@ Scrim, Fallback. Unknown components render as `Fallback`.
 
 ## Using the package
 
-The package contains Core and the contract types (not the Rive host):
+Two entries. `openui-rive/web` is Core plus the Rive host: a canvas and a stream of OpenUI Lang text is all it needs.
 
 ```bash
-npm i openui-rive
+npm i openui-rive @rive-app/webgl2-advanced
 ```
+
+```ts
+import { mount } from 'openui-rive/web';
+
+const ui = await mount(canvas, { kit: 'editorial' });   // Rive runtime + built-in kit + Core + host
+await ui.stream(response.body);                          // or a Response, an AsyncIterable of strings; ends with `end()`
+ui.destroy();                                            // frees the host and the kit
+```
+
+In HTML: `<openui-rive kit="editorial" src="/answer.txt"></openui-rive>` (events `action` and `error`; `el.stream(source)`).
+`rive.wasm` comes from unpkg by default (the version of the installed runtime); `mount(canvas, { wasmUrl })` or the
+`wasm-url` attribute points at your own copy (bundler `?url`, offline, CSP). Other options: `kit` as `{ riv, metrics }`
+for your own kit, `width`, `height`, `ghosts`, `customComponents`, `onAction`, `rive` (a runtime you already started).
+The built-in kit is a lazy chunk, loaded only when you do not pass your own. `@rive-app/webgl2-advanced` is an optional
+peer: only `openui-rive/web` needs it.
+
+The entry `openui-rive` contains Core and the contract types only (no Rive, no DOM):
 
 From the repository:
 
 ```bash
 npm run build:lib   # dist-lib/index.js (ESM) + dist-lib/index.d.ts
-npm pack            # tarball with dist-lib, LICENSE, README.md
+npm pack            # tarball with dist-lib (index.js, web.js, kit chunk), LICENSE, README.md
 ```
 
 Runtime dependencies are `@openuidev/lang-core`, `yoga-layout` and `marked`.
@@ -250,9 +267,10 @@ missing key or a failed request prints an error and exits with code 1 without wr
 
 ## npm package
 
-`npm run build:lib` builds `dist-lib/` (Core and the contracts; the Rive host is not part of the package). The Vite
-project in `examples/vite-q4` imports `createCore` from `openui-rive`, replays the recorded Q4 stream and draws the scene
-on a Canvas 2D; `scripts/pack-check` packs the tarball, checks its contents, installs it there and builds the example.
+`npm run build:lib` builds `dist-lib/`: `index.js` (Core and the contracts) and `web.js` (the Rive host, `mount`,
+`<openui-rive>`; ADR-0015). The Vite project in `examples/vite-q4` imports `mount` from `openui-rive/web`, streams the
+recorded Q4 reply and the real Rive draws it; `scripts/pack-check` packs the tarball, checks its contents, installs it
+there and builds the example (AC-24 in e2e opens it in a browser).
 Published on npm as [`openui-rive`](https://www.npmjs.com/package/openui-rive); `prepack` runs `build:lib`.
 
 ## License

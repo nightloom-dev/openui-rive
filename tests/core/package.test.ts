@@ -65,4 +65,28 @@ describe('npm package (AC-24)', () => {
     for (const f of [pkg.types, pkg.exports['.']!.types!, pkg.exports['.']!.import!]) expect(fs.existsSync(path.join(root, f)), f).toBe(true);
     expect(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).not.toMatch(/"react(-dom)?"/);
   });
+  it('openui-rive/web is a second entry with Rive as an optional peer; "." pulls neither Rive nor the web module (ADR-0015)', () => {
+    const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')) as {
+      exports: Record<string, Record<string, string>>; peerDependencies: Record<string, string>;
+      peerDependenciesMeta: Record<string, { optional: boolean }>; sideEffects: string[];
+    };
+    for (const f of Object.values(pkg.exports['./web']!)) expect(fs.existsSync(path.join(root, f)), f).toBe(true);
+    expect(pkg.peerDependencies['@rive-app/webgl2-advanced']).toBeDefined();
+    expect(pkg.peerDependenciesMeta['@rive-app/webgl2-advanced']!.optional).toBe(true);
+    expect(pkg.sideEffects).toContain('./dist-lib/web.js'); // registers <openui-rive>
+    // "." and every chunk it imports, however deep
+    const seen = new Set<string>();
+    const walk = (file: string) => {
+      if (seen.has(file)) return;
+      seen.add(file);
+      const code = fs.readFileSync(path.join(lib, file), 'utf8');
+      expect(code, file).not.toMatch(/webgl2-advanced|createHost|customElements|kit-default/);
+      for (const m of code.matchAll(/from\s*"\.\/([^"]+)"/g)) walk(m[1]!);
+    };
+    walk('index.js');
+    // web.js loads the runtime and the built-in kit lazily, not at import
+    const web = fs.readFileSync(path.join(lib, 'web.js'), 'utf8');
+    expect(web).not.toMatch(/^import[^\n]*(webgl2-advanced|kit-default)/m);
+    expect(fs.readFileSync(path.join(lib, 'web.d.ts'), 'utf8')).toContain('mount');
+  });
 });
