@@ -77,7 +77,7 @@ test('AC-16: pressing the focused node again keeps Core focus — a button click
     const sent: HostEvent[] = ((window as Sent).sent = []);
     core.dispatch = (e) => { sent.push(e); dispatch(e); };
   }));
-  const sent = () => page.evaluate(() => (window as Sent).sent!.map((e) => `${e.type} ${e.key}`));
+  const sent = () => page.evaluate(() => (window as Sent).sent!.map((e) => `${e.type} ${'key' in e ? e.key : ''}`));
   const focus = () => page.evaluate(() => window.sandbox.then((s) => [s.core()!.focusedKey(), (document.activeElement as HTMLElement).dataset.key]));
 
   const button = await onScreen(page, 'button', 'Reset');

@@ -286,7 +286,8 @@ export const createCore: CreateCore = (opts = {}) => {
     dispatch: (e) => {
       busy++;
       try {
-        if (e.type === 'focus') { if (cache?.scene.nodes.some((n) => n.key === e.key)) { focused = e.key; closeMenus(e.key); } }
+        if (e.type === 'dismiss') closeMenus('');
+        else if (e.type === 'focus') { if (cache?.scene.nodes.some((n) => n.key === e.key)) { focused = e.key; closeMenus(e.key); } }
         else if (e.type === 'blur') focused = focused === e.key ? null : focused;
         else {
           if (e.type !== 'submit') closeMenus(e.key);

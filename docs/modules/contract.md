@@ -18,7 +18,7 @@
 `fixtures/scenes/*.json`.
 
 Сверх SPEC §4.1 — только дополнения ADR-0005 и ADR-0007 (в коде помечены «v0+»): `HostEvent` `submit` (Enter в поле
-формы) и поле `event` в `onHostAction` (исходное событие действия для conformance L2). Долг: `CoreOptions.library` —
+формы), `HostEvent` `dismiss` без ключа (egl.40: клик мимо узлов и Escape закрывают открытое меню Select) и поле `event` в `onHostAction` (исходное событие действия для conformance L2). Долг: `CoreOptions.library` —
 `unknown`, хотя проба AC-0.2 закрыта; реальный тип `LibrarySpec` пока во внутренностях core (openui_rive-vio).
 
 Семантика сцены: ключ уникален, один ключ — один примитив на весь стрим; призрак ссылки `x` — `x/~ghost`;

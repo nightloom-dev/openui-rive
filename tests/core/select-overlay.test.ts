@@ -121,6 +121,16 @@ describe('Select: одно открытое меню', () => {
     t.c.dispatch({ type: 'click', key: t.scene().nodes.find((n) => n.primitive === 'Input')!.key });
     expect(menu(t.scene())).toEqual([]);
   });
+  it('dismiss (клик мимо, Escape) закрывает открытое меню и не меняет значение', () => {
+    const t = run(two, 400);
+    clickSel(t, 1);
+    expect(menu(t.scene())).toHaveLength(3); // хост рисует кадр между событиями: closeMenus смотрит на последнюю раскладку
+    t.c.dispatch({ type: 'dismiss' });
+    expect(sels(t.scene()).map((n) => [n.props.open, n.props.label])).toEqual([[false, 'A'], [false, 'B']]);
+    expect(menu(t.scene())).toEqual([]);
+    t.c.dispatch({ type: 'dismiss' });
+    expect(sels(t.scene()).map((n) => n.props.open)).toEqual([false, false]);
+  });
   it('focus на пункт своего меню (pointerdown хоста) не закрывает его; click выбирает', () => {
     const t = run(two, 400);
     clickSel(t, 0);
