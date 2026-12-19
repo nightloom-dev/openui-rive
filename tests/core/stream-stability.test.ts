@@ -165,7 +165,28 @@ describe('ревью 0et.11: хвосты и призраки', () => {
     ref.reset(ML);
     expect(c.layout(400)).toEqual(ref.layout(400));
   });
-  it.fails('BUG openui_rive-0et.28: многострочное переопределение без скобок роняет узел', () => { expect(violations(ML)).toEqual([]); });
+  it('0et.28: многострочное переопределение без скобок не роняет узел', () => { expect(violations(ML)).toEqual([]); });
+  const R = 'root = Stack([t])\nt = TextContent("first")\n';
+  it.each([
+    ['тернарник на трёх строках', '$c = true\n' + R + 't = $c\n  ? TextContent("yes")\n  : TextContent("no")\n'],
+    ['тернарная цепочка на 8 строк', '$a = 3\n' + R + 't = $a == 1\n  ? TextContent("one")\n  : $a == 2\n  ? TextContent("two")\n  : $a == 3\n  ? TextContent("three")\n  : TextContent("other")\n'],
+    ['перенос после бинарного оператора', '$s = 0\nroot = Stack([TextContent($s)])\n$s = 2 +\n  3\nu = TextContent("u")\n'],
+    ['скобки на нескольких строках', R + 't = TextContent(\n  "a" +\n  "b"\n)\nu = TextContent("u")\n'],
+    ['$state многострочным значением', '$s = 1\nroot = Stack([TextContent($s)])\n$s = true\n  ? 2\n  : 3\n'],
+    ['два переопределения подряд', '$s = 0\nroot = Stack([TextContent($s)])\n$s = true\n  ? 2\n  : 3\n$s = false\n  ? 4\n  : 5\n'],
+    ['пустая строка и комментарий после', '$s = 0\nroot = Stack([TextContent($s)])\n$s = true\n  ? 2\n  : 3\n\n// c\nu = TextContent("u")\n'],
+    ['CRLF', ('$c = true\n' + R + 't = $c\n  ? TextContent("yes")\n  : TextContent("no")\n').replace(/\n/g, '\r\n')],
+    ['CRLF, $state и следующий statement', ('$s = 0\nroot = Stack([TextContent($s)])\n$s = true\n  ? 2\n  : 3\nu = TextContent("u")\n').replace(/\n/g, '\r\n')],
+  ])('0et.28: %s', (_, p) => clean(p));
+  it('0et.28: удержание снимается на end(), первое определение не задерживается', () => {
+    const c = createCore();
+    c.push('root = Stack([t])\nt = TextContent("first")\nt = $c\n  ? TextContent("yes")');
+    expect(texts(c)).toEqual(['first']);
+    c.end();
+    expect(streamText('root = Stack([t])\nt = $c\n  ? 1')).toBe('root = Stack([t])\nt = $c\n  ? 1');
+    expect(streamText('t = 1\nt = 2\n  ? 3')).toBe('t = 1\n');
+    expect(streamText('t = 1\nt = ( 2\n+ 3')).toBe('t = 1\nt = ( 2\n+ 3'.slice(0, 6));
+  });
   it('ссылки внутри видимых графика, Table, ListBlock, OverviewCardBlock сохраняют корневых призраков', () => {
     expect(ghostsAt('root = Stack([BarChart(["a"], [s1])])\ns1 = Series("x", d1)\n')).toContain('d1/~ghost');
     expect(ghostsAt('root = Stack([Table([c1])])\nc1 = Col("Name", names)\n')).toContain('names/~ghost');
