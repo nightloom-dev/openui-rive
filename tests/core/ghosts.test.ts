@@ -297,6 +297,26 @@ describe('нумерация componentId, слоты и размещение', (
     expect(s.nodes.findIndex((n) => n.primitive === 'Ghost')).toBeLessThan(s.nodes.findIndex((n) => n.props.text === 't'));
   });
 
+  const TERN = ['$f = true', 'root = Stack([head, content, a, TextContent("t")])', 'head = CardHeader("H")', 'content = $f ? ca : cb', 'ca = Card([TextContent("CA")])', 'cb = Card([TextContent("CB")])', 'a = TextContent("A")', ''].join('\n');
+  for (const n of [1, 7, 64]) it(`тернарник по ссылке: ca не прыгает за «t», чанки по ${n}`, () => {
+    const r = streamCheck(TERN, cut(TERN, n), { elements: true, afterPush: (c) => {
+      const nodes = c.layout(400).nodes, i = nodes.findIndex((k) => hasPrefix({ nodes: [k] } as Scene, 'ca')), t = nodes.findIndex((k) => k.props.text === 't');
+      if (i >= 0 && t >= 0) expect(i, `ca @${nodes.map((k) => k.key).join()}`).toBeLessThan(t);
+    } });
+    expect(r.viol).toEqual([]);
+  });
+  it('запасной выбор: Nope(...) и литерал в слоте не забирают ребёнка тернарника (кадры: ca ещё нет, ca пришёл, al пришёл)', () => {
+    for (const first of ['Nope("x")', '"lit"']) {
+      const c = createCore(), steps = [`$f = true\nroot = Stack([${first}, TextContent("t"), $f ? ca : cb, al])\ncb = TextContent("CB")\n`, 'ca = TextContent("CA")\n', 'al = TextContent("AL")\n'];
+      for (const step of steps) {
+        c.push(step);
+        const s = c.layout(400), at = (k: string) => s.nodes.findIndex((n) => n.key === k || n.key.startsWith(`${k}/`)), t = s.nodes.findIndex((n) => n.props.text === 't');
+        if (at('ca') >= 0) expect(at('ca'), `${first}: ca после t`).toBeGreaterThan(t);
+        if (at('al') >= 0) expect(at('al'), `${first}: al после t`).toBeGreaterThan(t);
+      }
+    }
+  });
+
   it('открытый слот с литералом-соседом: Stack([a, "s", TextContent("t")])', () => {
     const s = c0('root = Stack([a, "s", TextContent("t")])\n');
     expect(s.nodes.map((n) => n.key)[0]).toBe('a/~ghost');
