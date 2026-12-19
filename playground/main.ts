@@ -68,9 +68,7 @@ const strictLabel = el('label', 'strict-label', (l) => {
 });
 const bar = box('header', 'bar', brand, field('Replay', replaySel), field('Speed', speedSel), field('Theme', themeSel),
   field('Renderer', rendererSel), strictLabel, playBtn, box('div', 'stats', duration, nodeCount));
-const sheet = box('div', 'sheet');
-stage.before(sheet);
-sheet.append(stage, riveStage);
+const sheet = box('div', 'sheet', stage, riveStage);
 const hint = box('p', 'hint', 'Replays feed recorded OpenUI Lang into the real Core, no key needed. Drop a .riv kit, optionally with ' +
   'its .metrics.json, anywhere on the page to swap the theme live. ', box('kbd', '', '`'), ' shows the debug overlay.');
 const liveBar = el('div', 'live-bar', (d) => { d.className = 'live'; d.append(promptInput, keyInput, liveBtn); });

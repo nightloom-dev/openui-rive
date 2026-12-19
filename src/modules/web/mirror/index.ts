@@ -40,7 +40,7 @@ export function createMirror(container: HTMLElement, { dispatch, focusedKey }: M
   const win = doc.defaultView!;
   // The memory goes after a moment: focus that comes later by other means (script, assistive tech) is not a Tab.
   // Until then it stays: Tab from an Input's text field first puts focus on the node's own mirror element (by
-  // script, no scroll) and only then moves on to the next one, and it is that second focus that scrolls the page.
+  // script) and only then moves on to the next one, and it is that second focus that scrolls the page.
   let page: [number, number] | null = null;
   let forget: ReturnType<typeof setTimeout> | undefined;
   const onTab = (e: KeyboardEvent) => {

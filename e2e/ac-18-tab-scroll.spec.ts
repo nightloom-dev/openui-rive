@@ -4,6 +4,9 @@ import { playOnRive } from './sandbox';
 // AC-18: Tab through a scene taller than a small canvas. Chrome would centre a mirror element the canvas clips and
 // scroll the page; the page stays, the host scrolls the scene and the focused node ends up whole inside the canvas.
 
+/** The page has somewhere to scroll to: without that `scrollY` staying 0 proves nothing. */
+const scrollable = () => document.documentElement.scrollHeight > innerHeight;
+
 test('Tab to a node clipped by the canvas bottom: the page does not scroll, the host does, the node is whole in view', async ({ page }) => {
   await page.setViewportSize({ width: 900, height: 420 });
   await playOnRive(page, 'settings', 4);
@@ -14,6 +17,7 @@ test('Tab to a node clipped by the canvas bottom: the page does not scroll, the 
   await mirror.locator('[data-key]').first().focus();
   const pageY = () => page.evaluate(() => window.scrollY);
   const y0 = await pageY();
+  expect(await page.evaluate(scrollable)).toBe(true);
   let hostMoved = false;
   for (let i = 0; i < keys.length; i++) {
     await page.keyboard.press('Tab');
@@ -50,6 +54,7 @@ test('Tab from an Input text field to a node the canvas bottom cuts: the page st
   await expect(page.getByTestId('source')).toHaveAttribute('data-ended', '1', { timeout: 60_000 });
   await page.locator(`div[data-key="${cut.input}"]`).focus();
   await expect(page.locator(`input[data-key="${cut.input}"]`)).toBeFocused(); // the host's text field took it
+  expect(await page.evaluate(scrollable)).toBe(true);
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
   await page.keyboard.press('Tab');
   await expect(page.locator(`[data-key="${cut.next}"]`)).toBeFocused();
