@@ -64,15 +64,18 @@ export const Select: ComponentFn = (el, ctx) => {
     id: '', style: { dir: 'column', gap: 0.5, ...fieldBox() },
     children: [
       { id: 'select', primitive: 'Select', role: 'select', label: label || name, props: { label, open }, style: { h: 5, pad: [0, '21px'] }, ...(probes.length && { children: probes }), on: { click: () => setOpen(!open) } },
-      // ponytail: пункты в общем потоке и сдвигают форму: overlay привязан к корню сцены, а не к rect Select (layout.ts); апгрейд — привязка overlay к якорю openui_rive-egl.29
-      ...(open ? items.map((item, i): VNode => {
-        const text = str(item.props.label);
-        return {
-          id: `i:${keys[i]}`, primitive: 'MenuItem', role: 'button', label: text, props: { label: text, selected: item.props.value === field.value },
-          text: { style: 'MenuItem', text }, style: { pad: [1, 2] },
-          on: { click: () => { field.set(item.props.value); setOpen(false); } },
-        };
-      }) : []),
+      // меню — якорный overlay под контейнером Select: форма не сдвигается; id '' — ключи пунктов прежние
+      ...(open ? [{
+        id: '', overlay: 'anchor', style: { dir: 'column' },
+        children: items.map((item, i): VNode => {
+          const text = str(item.props.label);
+          return {
+            id: `i:${keys[i]}`, primitive: 'MenuItem', role: 'button', label: text, props: { label: text, selected: item.props.value === field.value },
+            text: { style: 'MenuItem', text }, style: { pad: [1, 2] },
+            on: { click: () => { field.set(item.props.value); setOpen(false); } },
+          };
+        }),
+      } as VNode] : []),
     ],
   };
 };

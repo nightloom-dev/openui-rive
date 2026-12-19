@@ -11,6 +11,7 @@ const ALIGN = { start: Align.FlexStart, center: Align.Center, end: Align.FlexEnd
 const JUSTIFY = { start: Justify.FlexStart, center: Justify.Center, end: Justify.FlexEnd, between: Justify.SpaceBetween };
 const r2 = (v: number) => Math.round(v * 100) / 100;
 const OVERLAY_Z = 1000;
+const ANCHOR_Z = OVERLAY_Z / 2; // меню якоря: на странице выше неё, ниже Modal; в Modal (cz >= OVERLAY_Z) выше её содержимого
 const detached = (v: VNode) => !!(v.overlay || v.line || v.at);
 
 function toLen(v: Len, space: number): number | `${number}%` {
@@ -229,7 +230,13 @@ export function layoutScene(root: VNode | null, width: number, kit: Kit): { scen
       }
       let yi = 0;
       v.children?.forEach((c) => {
-        if (c.overlay) {
+        if (c.overlay === 'anchor') {
+          // отдельная раскладка: ширина якоря (не шире сцены), под якорем, левее при выходе за правый край; форма не сдвигается
+          const aw = Math.min(w, width);
+          const yc = calc(() => build(c), (y) => { y.setWidth(aw); y.calculateLayout(aw, undefined); });
+          bottom = Math.max(bottom, yy + h + yc.getComputedHeight());
+          walk(c, yc, Math.max(0, Math.min(x, width - aw)), yy + h, prefix, ANCHOR_Z + cz);
+        } else if (c.overlay) {
           const oc = { ...c, style: { ...c.style, absolute: c.style?.absolute ?? true } };
           const yc = calc(() => {
             const wrap = Yoga.Node.create(config);
