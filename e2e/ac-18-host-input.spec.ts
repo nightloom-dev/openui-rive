@@ -56,6 +56,25 @@ test('Tab from the text field goes to the mirror element of its own host, not an
   expect(hit).toBe(true);
 });
 
+test('Enter in the text field sends submit with its key; Shift+Enter, a held Enter and the Enter of an IME composition do not', async ({ page }) => {
+  await page.goto('/');
+  const sent = await page.evaluate(async (url) => {
+    const { createTextField } = await import(/* @vite-ignore */ url);
+    const events: { type: string; key: string }[] = [];
+    createTextField(document, (e: { type: string; key: string }) => events.push(e), () => 'k')
+      .sync({ key: 'k', primitive: 'Input', role: 'input', rect: { x: 0, y: 0, w: 50, h: 20 }, z: 0, props: { text: '' } }, null);
+    const el = document.querySelector<HTMLElement>('[data-testid="host-text-input"]')!;
+    const enter = (init: KeyboardEventInit = {}) => { el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, ...init })); return events.splice(0); };
+    const plain = enter();
+    const silent = [enter({ shiftKey: true }), enter({ repeat: true }), enter({ isComposing: true }), enter({ keyCode: 229 })];
+    el.dispatchEvent(new CompositionEvent('compositionstart'));
+    silent.push(enter()); // a browser that does not flag the keydown: the field's own composition state holds it
+    el.dispatchEvent(new CompositionEvent('compositionend'));
+    return { plain, silent, after: enter() };
+  }, TEXT);
+  expect(sent).toEqual({ plain: [{ type: 'submit', key: 'k' }], silent: [[], [], [], [], []], after: [{ type: 'submit', key: 'k' }] });
+});
+
 test('page scroll memory: a Tab keeps the page still while the canvas is in view; a later focus does not restore it', async ({ page }) => {
   await tall(page);
   await page.evaluate(() => window.scrollTo({ top: 50, behavior: 'instant' }));

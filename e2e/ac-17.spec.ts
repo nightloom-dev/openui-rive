@@ -125,9 +125,8 @@ test.fixme('AC-17: the Input artboard draws the VM text and caret the DOM has', 
   await expect.poll(() => frameAt(page, rect), slow).not.toBe(typed);
 });
 
-// Decision openui_rive-771: HostEvent has no submit and the scene no form membership, so the host cannot tell which
-// button Enter should press.
-test.fixme('AC-17: Enter in a form field sends the form', async ({ page }) => {
+// Decision openui_rive-771: the host sends `submit` with the Input's key; Core finds the form and runs its action.
+test('AC-17: Enter in a form field sends the form', async ({ page }) => {
   const actions: unknown[] = [];
   page.on('console', async (m) => {
     if (m.text().startsWith('host action')) actions.push(await m.args()[1]!.jsonValue());

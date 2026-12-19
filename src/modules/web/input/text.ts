@@ -1,6 +1,7 @@
 // Hidden DOM <input> for text entry (SPEC §3.2 item 5, §6.2): the browser edits (typing, paste, arrows, IME, mobile
-// keyboard), every change goes to Core as `HostEvent.input` {value, caret}, and Rive draws `text` and `caret` from the
-// VM. One element for the host's lifetime, rebound to whichever Input has focus: redraws never recreate it.
+// keyboard), every change goes to Core as `HostEvent.input` {value, caret}, Enter as `HostEvent.submit`, and Rive draws
+// `text` and `caret` from the VM. One element for the host's lifetime, rebound to whichever Input has focus: redraws
+// never recreate it.
 import type { HostEvent, Rect, SceneNode } from '../../../contracts';
 
 export interface TextField {
@@ -51,10 +52,18 @@ export function createTextField(doc: Document, dispatch: (e: HostEvent) => void,
     i.addEventListener('input', send);
     i.addEventListener('compositionstart', () => { composing = true; });
     i.addEventListener('compositionend', () => { composing = false; });
-    // Tab goes on from the Input's place in the DOM mirror: focus moves to the node's element there (same `data-key`,
-    // no blur either way) and the browser's Tab moves on from it.
     i.addEventListener('keydown', (e) => {
-      if (e.key !== 'Tab' || key === null) return;
+      if (key === null) return;
+      // Enter sends the form: Core finds it from the Input's key and does nothing outside a form. Not Shift+Enter, not
+      // the Enter that commits an IME composition (keyCode 229: Safari sends it after `compositionend`), and once per
+      // press: a held key would send the form on every auto-repeat.
+      if (e.key === 'Enter') {
+        if (!e.shiftKey && !e.repeat && !e.isComposing && !composing && e.keyCode !== 229) dispatch({ type: 'submit', key });
+        return;
+      }
+      // Tab goes on from the Input's place in the DOM mirror: focus moves to the node's element there (same `data-key`,
+      // no blur either way) and the browser's Tab moves on from it.
+      if (e.key !== 'Tab') return;
       [...scope.querySelectorAll<HTMLElement>(`[data-key="${CSS.escape(key)}"]`)].find((x) => x !== i)?.focus();
     });
     // Focus left the field for something else (a click outside the canvas, Tab with no mirror). The host's own focus
