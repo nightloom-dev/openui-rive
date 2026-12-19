@@ -72,7 +72,9 @@ const sheet = box('div', 'sheet', stage, riveStage);
 const hint = box('p', 'hint', 'Replays feed recorded OpenUI Lang into the real Core, no key needed. Drop a .riv kit, optionally with ' +
   'its .metrics.json, anywhere on the page to swap the theme live. ', box('kbd', '', '`'), ' shows the debug overlay.');
 const liveBar = el('div', 'live-bar', (d) => { d.className = 'live'; d.append(promptInput, keyInput, liveBtn); });
-const side = box('aside', 'side', box('h2', '', 'Live request'), liveBar, box('h2', '', 'Source'), source, errors, hint);
+const link = (text: string, href: string) => Object.assign(box('a', '', text), { href }); // relative: the site may sit in a sub-path
+const links = box('nav', 'links', link('Gallery', './playground/gallery/index.html'), link('Conformance report', './playground/report/index.html'));
+const side = box('aside', 'side', box('div', 'head', box('h2', '', 'Live request'), links), liveBar, box('h2', '', 'Source'), source, errors, hint);
 document.body.prepend(bar, box('main', 'work', sheet, side));
 document.body.append(toast);
 
