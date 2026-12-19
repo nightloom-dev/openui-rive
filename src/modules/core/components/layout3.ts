@@ -36,19 +36,28 @@ export const Steps: ComponentFn = (el) => {
 };
 export const StepsItem: ComponentFn = (el) => step(el, '');
 
-// ponytail: без анимации и свайпа, variant игнорируется; слайд опознаётся по ключу первого элемента
+// ponytail: без анимации и свайпа, variant игнорируется; слайд в стриме опознаётся по пересечению componentId его элементов
 export const Carousel: ComponentFn = (el, ctx) => {
   const slides = asArray(el.props.children).map(asArray);
   const keys = keysOf(slides.map((s): El => s.find(isEl) ?? { typeName: '', props: {} }));
   // {key, i}: ключ первого элемента стабилен для слайдов-ссылок, индекс — для литеральных (пустые внутренние массивы остаются на местах)
-  const [stored, set] = ctx.local(el, 'slide', { key: '', i: 0 });
+  const [stored, set] = ctx.local(el, 'slide', { key: '', i: 0, ids: [] as string[] });
   // пока стрим и не листали, держим показанный слайд (ключ и запасной номер): ранний слайд с неразрешённым содержимым выбрасывается и позже не должен перехватывать показ (AC-4); после end() — первый
-  const [first, setFirst] = ctx.local(el, 'first', { key: '', i: 0 });
+  const [first, setFirst] = ctx.local(el, 'first', { key: '', i: 0, ids: [] as string[] });
   const held = stored.key || !ctx.streaming ? stored : first; // ключ показанного не найден (в слайд пришёл новый первый элемент) — его прежний номер
-  const n = slides.length, found = keys.indexOf(held.key);
+  // componentId всех элементов слайда: `keys` дублируются (`hdr`, `hdr~2`) и сдвигаются, когда ранний слайд с тем же первым элементом появляется; слайд узнаём по наибольшему пересечению
+  const ids = slides.map((s) => s.filter(isEl).map((e) => e.componentId ?? ''));
+  const n = slides.length;
+  let found = keys.indexOf(held.key);
+  if (ctx.streaming && held.ids.length) {
+    const own = new Set(held.ids.filter(Boolean));
+    const hit = ids.map((s) => new Set(s.filter((x) => own.has(x))).size); // различные id: повторы не перевешивают
+    const best = hit.reduce((b, h, j) => (h > hit[b]! ? j : b), Math.min(held.i, n - 1));
+    found = n && hit[best] ? best : found;
+  }
   const at = Math.max(0, Math.min(found >= 0 ? found : held.i, n - 1));
-  if (ctx.streaming && !stored.key && n && (first.key !== keys[at] || first.i !== at)) setFirst({ key: keys[at]!, i: at });
-  const go = (to: number) => () => { if (to >= 0 && to < n) set({ key: keys[to]!, i: to }); }; // за границей остаёмся
+  if (ctx.streaming && !stored.key && n && (first.key !== keys[at] || first.i !== at || first.ids.join() !== ids[at]!.join())) setFirst({ key: keys[at]!, i: at, ids: ids[at]! });
+  const go = (to: number) => () => { if (to >= 0 && to < n) set({ key: keys[to]!, i: to, ids: ids[to]! }); }; // за границей остаёмся
   return column('', [
     { id: 'frame', clip: true, style: { dir: 'column' }, children: n ? [column(`s:${keys[at]}`, ctx.children({ ...el, props: { [`slide${at}`]: slides[at] } }, `slide${at}`))] : [] },
     { id: 'bar', style: { dir: 'row', gap: 1, align: 'center', justify: 'center' }, children: [
