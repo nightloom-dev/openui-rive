@@ -47,7 +47,8 @@ export function snap({ x, y, w, h }: Rect, dpr: number): Rect {
 /**
  * Artboard-to-canvas matrix `[xx, xy, yx, yy, tx, ty]` (Rive Mat2D: x' = xx·x + yx·y + tx, y' = xy·x + yy·y + ty)
  * for the device-px rect `d` (`snap`). The artboard is `d.w/dpr` × `d.h/dpr` CSS px (Fit.layout), scaled by `dpr`,
- * turned `rotate` radians clockwise (y down) around the rect center. Unturned, it covers `d` exactly.
+ * turned `rotate` radians clockwise (y down) around the rect center. Unturned, it covers `d` exactly (a text-only
+ * artboard is laid out a little wider, `size` in index.ts: its origin is the same).
  */
 export function nodeMatrix(d: Rect, rotate: number, dpr: number): [number, number, number, number, number, number] {
   const cos = Math.cos(rotate);
