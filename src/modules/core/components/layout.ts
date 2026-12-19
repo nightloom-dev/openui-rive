@@ -21,21 +21,29 @@ function flex(el: El): VStyle {
   return style;
 }
 
-// Ряд с wrap: дети-контейнеры (карточки, графики, вложенные Stack) делят ряд поровну — основа 0 + minW, как колонки Overview в cards.ts.
-// Перенос идёт по minW: основа 0 сама никогда не переносит. Листья (Tag, Button, Text) остаются естественной ширины:
-// CSS flex-wrap без flex-grow их не растягивает.
-// ponytail: minW 24 (192 px при space 8) — один порог для любого контейнера (карточка с графиком читается от ~190 px); upgrade — порог от типа ребёнка
-function grown(style: VStyle, kids: VNode[]): VNode[] {
+// Ряд с wrap: дети делят ряд поровну — основа 24 (192 px при space 8) + grow 1: перенос идёт по основе. Растёт всё, кроме короткого списка NATURAL
+// (новый компонент по умолчанию — блок: узел естественной ширины со своими растущими ячейками схлопывается в w=0). Свою `w` (поля форм: 100%) не трогаем.
+// Тип ребёнка — по typeName его элемента (VNode имени не знает; связь по owner = componentId). maxW 100%: основа не шире родителя (Yoga: minW перебил бы maxW, поэтому основа, не minW).
+// NATURAL — своей ширины: CSS flex-wrap без flex-grow их не растягивает. Stack без wrap в ряду с wrap — тоже (ряд кнопок, подпись+тег).
+const NATURAL = new Set(['TextContent', 'MarkDownRenderer', 'CardHeader', 'Text', 'BoldText', 'Label', 'InlineHeader', 'Tag', 'TagBlock', 'Button', 'Buttons', 'IconButton', 'Icon', 'Select', 'Image', 'Callout', 'TextCallout', 'CodeBlock', 'Separator']);
+// ponytail: основа 24 (192 px при space 8) — один порог для любого блока (карточка с графиком читается от ~190 px); upgrade — порог от типа блока
+function grown(el: El, style: VStyle, kids: VNode[]): VNode[] {
   if (!style.wrap || style.dir !== 'row') return kids;
-  return kids.map((k) => (k.children?.length && k.style?.w === undefined ? { ...k, style: { ...k.style, w: 0, minW: 24, grow: 1 } } : k));
+  const types = new Map<string, El>();
+  for (const c of [el.props.children].flat()) if (c && typeof c === 'object' && typeof (c as El).typeName === 'string') types.set(String((c as El).componentId), c as El);
+  const block = (k: VNode) => {
+    const c = k.owner === undefined ? undefined : types.get(k.owner);
+    return !!c && k.style?.w === undefined && !NATURAL.has(c.typeName) && (c.typeName !== 'Stack' || look(DIR, c.props.direction) !== 'row' || c.props.wrap === true);
+  };
+  return kids.map((k) => (block(k) ? { ...k, style: { ...k.style, w: 24, maxW: '100%', grow: 1 } } : k));
 }
 
-export const Stack: ComponentFn = (el, ctx) => { const style = flex(el); return { id: '', style, children: grown(style, ctx.children(el, 'children')) }; };
+export const Stack: ComponentFn = (el, ctx) => { const style = flex(el); return { id: '', style, children: grown(el, style, ctx.children(el, 'children')) }; };
 
 // Surface всегда, в том числе у clear: иначе ключ owner исчезает, когда variant приходит в конце стрима
 export const Card: ComponentFn = (el, ctx) => {
   const style = flex(el);
-  return { id: '', primitive: 'Surface', props: { variant: look(VARIANT, el.props.variant) ?? 'card', tone: 'neutral' }, style: { ...style, pad: 2 }, children: grown(style, ctx.children(el, 'children')) };
+  return { id: '', primitive: 'Surface', props: { variant: look(VARIANT, el.props.variant) ?? 'card', tone: 'neutral' }, style: { ...style, pad: 2 }, children: grown(el, style, ctx.children(el, 'children')) };
 };
 
 export const CardHeader: ComponentFn = (el) => {
