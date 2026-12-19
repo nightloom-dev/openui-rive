@@ -60,18 +60,33 @@ const MEASURE_EPS = 0.01; // ponytail: запас 0.005…0.015 px после о
 // предел — менее половины. Порог 414–418 измерен без absolute на каждом уровне; с absolute на каждом уровне Yoga падает на 348–350 —
 // сейчас недостижимо (absolute только у листа Arc и overlay Modal, overlay — отдельное дерево). Глубже — один Fallback на месте узла: тот же id/owner, ключ не меняется (AC-4).
 const MAX_DEPTH = 200;
-const tooDeep = (v: VNode, d = 1): boolean => d > MAX_DEPTH || !!v.children?.some((c) => tooDeep(c, d + 1));
-const clamp = (v: VNode, d = 1): VNode => d > MAX_DEPTH
-  ? { id: v.id, owner: v.owner, primitive: 'Fallback', props: { text: 'nesting too deep' }, text: { style: 'Fallback', text: 'nesting too deep' } }
-  : v.children ? { ...v, children: v.children.map((c) => clamp(c, d + 1)) } : v;
+// AC-6: Yoga экспоненциален по высоте поддерева под контейнером с неопределённой (shrink-to-fit) шириной: ребёнок ряда, ребёнок колонки
+// с align/self не stretch. Такой контейнер без своей w при высоте поддерева > MAX_H получает определённую ширину: в ряду `w 0 + grow` (делит ряд,
+// не выталкивает соседей), в колонке `w 100%`. Меняется только rect; id/owner/primitive/ключи и число узлов прежние.
+// ponytail: MAX_H=12 против 5 в реальных программах (gallery, t1, replays, фикстуры: ×2,4; на 16 Card center глубины 25 — 0,8–2 с); при срабатывании авто-ширина глубоких контейнеров не соблюдается; апгрейд — min-content вместо растяжки
+// ponytail: остаётся полином: хребет обычных колонок, у каждой поддерево высотой ≤ MAX_H (без растяжки) — глубина 150 ~3,4 с;
+// путь — на дереве высотой > 40 брать MAX_H 4 (задача openui_rive-0et.69).
+const MAX_H = 12;
+const overDepth = (v: VNode, d = 1): boolean => d > MAX_DEPTH || !!v.children?.some((c) => overDepth(c, d + 1));
+const hug = (v: VNode, p?: VNode) => !!v.children && v.style?.w === undefined && (p?.style?.dir === 'row' || (v.style?.self ?? p?.style?.align ?? 'stretch') !== 'stretch');
+/** Обрезка по MAX_DEPTH и растяжка глубоких shrink-to-fit контейнеров за один проход снизу вверх: [узел, высота поддерева]. */
+const fit = (v: VNode, st: { hugged: boolean }, d = 1, p?: VNode): [VNode, number] => {
+  if (d > MAX_DEPTH) return [{ id: v.id, owner: v.owner, primitive: 'Fallback', props: { text: 'nesting too deep' }, text: { style: 'Fallback', text: 'nesting too deep' } }, 1];
+  const k = v.children?.map((c) => fit(c, st, d + 1, v)), h = 1 + Math.max(0, ...(k ?? []).map((x) => x[1]));
+  let o = k ? { ...v, children: k.map((x) => x[0]) } : v;
+  if (h > MAX_H && hug(v, p)) { st.hugged = true; o = { ...o, style: p?.style?.dir === 'row' ? { ...v.style, w: 0, grow: v.style?.grow ?? 1 } : { ...v.style, w: '100%' } }; }
+  return [o, h];
+};
 
-/** VNode → Yoga → плоская Scene + обработчики по ключу (SPEC §5.4). `deep` — дерево глубже предела, поддеревья заменены на Fallback. */
-export function layoutScene(root: VNode | null, width: number, kit: Kit): { scene: Scene; handlers: Map<string, Handlers>; deep: boolean } {
+/** VNode → Yoga → плоская Scene + обработчики по ключу (SPEC §5.4). `deep` — сообщение, если дерево изменено: глубже предела (поддеревья заменены на Fallback) или растянуты глубокие контейнеры. */
+export function layoutScene(root: VNode | null, width: number, kit: Kit): { scene: Scene; handlers: Map<string, Handlers>; deep?: string } {
   const nodes: SceneNode[] = [];
   const handlers = new Map<string, Handlers>();
-  if (!root) return { scene: { width, height: 0, nodes }, handlers, deep: false };
-  const deep = tooDeep(root);
-  if (deep) root = clamp(root);
+  if (!root) return { scene: { width, height: 0, nodes }, handlers };
+  const st = { hugged: false }, over = overDepth(root);
+  const fitted = fit(root, st)[0];
+  if (over || st.hugged) root = fitted;
+  const deep = over ? 'nesting too deep: subtree replaced with Fallback' : st.hugged ? 'nesting too deep: deep auto-width containers stretched' : undefined;
 
   const cache = new Map<string, { width: number; height: number }>();
   const created: YNode[] = [];

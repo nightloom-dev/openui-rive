@@ -154,7 +154,7 @@ export const createCore: CreateCore = (opts = {}) => {
       sticky = plan?.seen ?? new Set();
       const vnode = top && extra.length ? { ...top, children: [...(top.children ?? []), ...extra] } : top;
       const { deep, ...laid } = layoutScene(vnode, w, kit);
-      if (deep && !frameErrors.some((x) => x.code === 'max-depth')) frameErrors.push({ code: 'max-depth', message: 'nesting too deep: subtree replaced with Fallback' });
+      if (deep && !frameErrors.some((x) => x.code === 'max-depth')) frameErrors.push({ code: 'max-depth', message: deep });
       cache = { ...laid, width: w, kit };
       dirty = false;
       if (focused !== null && !cache.scene.nodes.some((n) => n.key === focused)) focused = null; // узел пропал (патч, вкладка)
