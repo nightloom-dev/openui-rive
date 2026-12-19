@@ -7,8 +7,9 @@ export interface LlmProvider {
   stream(opts: { model: string; system?: string; prompt: string; maxTokens?: number }): AsyncIterable<string>;
 }
 
-export function anthropicProvider(apiKey: string): LlmProvider {
-  const client = new Anthropic({ apiKey });
+/** `browser`: BYOK from a page (ADR-0010), the user's own key sent straight to the provider; never a project key. */
+export function anthropicProvider(apiKey: string, opts: { browser?: boolean } = {}): LlmProvider {
+  const client = new Anthropic({ apiKey, dangerouslyAllowBrowser: opts.browser === true });
   return {
     async *stream({ model, system, prompt, maxTokens = 4096 }) {
       const s = client.messages.stream({ model, max_tokens: maxTokens, ...(system ? { system } : {}), messages: [{ role: 'user', content: prompt }] });

@@ -2,19 +2,17 @@
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { generateSystemPrompt, type LibrarySpec } from '@openuidev/lang-core';
+import type { LibrarySpec } from '@openuidev/lang-core';
+import { buildSystemPrompt } from './prompt.ts';
 import { SCENARIOS, type Scenario } from './scenario-list.ts';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 
 export { SCENARIOS, type Scenario };
 
-const PREAMBLE = 'You build compact, readable interfaces. Reply with OpenUI Lang only: no prose, no code fences.';
-
 /** Static system prompt built from the committed library spec; same for every scenario. */
 export function systemPrompt(): string {
-  const library = JSON.parse(readFileSync(resolve(ROOT, 'spec/openui-library.json'), 'utf8')) as LibrarySpec;
-  return generateSystemPrompt({ library, promptOptions: { preamble: PREAMBLE, bindings: true, editMode: true } });
+  return buildSystemPrompt(JSON.parse(readFileSync(resolve(ROOT, 'spec/openui-library.json'), 'utf8')) as LibrarySpec);
 }
 
 /** User message for a scenario; `base` is the program a patch scenario edits. */
