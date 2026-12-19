@@ -6,12 +6,13 @@ import { sceneProblems, type Scene } from '../../src/contracts/index';
 import { createCore } from '../../src/index';
 import { stubKit } from '../../src/modules/core/layout/index';
 import { createMeasure } from '../../src/modules/web/kit';
-import { replays } from '../../playground/replays';
 import { cut, streamCheck } from './ac4';
 
 const metrics = JSON.parse(fs.readFileSync(path.resolve(import.meta.dirname, '../../kits/editorial.metrics.json'), 'utf8'));
 const KITS = { stub: undefined, editorial: { tokens: stubKit().tokens, measure: createMeasure(metrics) } } as const;
-const heavy = replays.find((r) => r.name === 'charts-heavy')!.chunks.map((c) => c.text).join('');
+// Программы прежних записей (Sonnet) заморожены в fixtures/: реплеи перезаписаны Опусом (0et.87), а раскладку ряда с wrap сторожат эти программы.
+const fixture = (n: string) => fs.readFileSync(path.resolve(import.meta.dirname, `fixtures/${n}-sonnet.oui`), 'utf8');
+const heavy = fixture('charts-heavy');
 
 function outside(s: Scene, w: number): string[] {
   return [...sceneProblems(s), ...s.nodes.flatMap((n) => {
@@ -118,18 +119,18 @@ describe('текстовые атомы, Tag, Button, TagBlock в ряду с wr
     }
   });
   it('q4-revenue: KPI-карточки делят ряд на 720, на 320/375 — по одной (3 × 192 px не помещаются)', () => {
-    const q4 = replays.find((r) => r.name === 'q4-revenue')!.chunks.map((c) => c.text).join('');
+    const q4 = fixture('q4-revenue');
     const ys = (w: number) => ['kpi1', 'kpi2', 'kpi3'].map((k) => rect(open(q4, w), k).y);
     expect(new Set(ys(720)).size).toBe(1);
     expect(new Set(ys(375)).size).toBe(3);
   });
   it('q4-revenue стрим посимвольно @720', () => {
-    const q4 = replays.find((r) => r.name === 'q4-revenue')!.chunks.map((c) => c.text).join('');
+    const q4 = fixture('q4-revenue');
     expect(streamCheck(q4, cut(q4, 1), { width: 720 }).viol).toEqual([]);
   }, 60_000);
 
   it('q4-revenue @720: колонки калькулятора делят ряд, поля не сжаты', () => {
-    const q4 = replays.find((r) => r.name === 'q4-revenue')!.chunks.map((c) => c.text).join('');
+    const q4 = fixture('q4-revenue');
     const s = open(q4, 720);
     for (const k of ['priceCol.1', 'growthCol.1', 'scenarioCol.1/select']) expect(rect(s, k).w, k).toBeGreaterThanOrEqual(0.3 * 688);
   });

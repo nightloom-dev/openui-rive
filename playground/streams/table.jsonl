@@ -1,145 +1,151 @@
-{"t":4426,"chunk":"root"}
-{"t":4460,"chunk":" = Stack([card"}
-{"t":4496,"chunk":"])\ncard = Card([header"}
-{"t":4531,"chunk":", summary, table])\nheader"}
-{"t":4568,"chunk":" = CardHeader(\""}
-{"t":4605,"chunk":"Employee"}
-{"t":4639,"chunk":" Directory\", \"Current"}
-{"t":4676,"chunk":" sta"}
-{"t":4710,"chunk":"ff overview\")\nsummary ="}
-{"t":4747,"chunk":" TextContent(\""}
-{"t":4779,"chunk":"Showing \""}
-{"t":4818,"chunk":" + @Count(names) +"}
-{"t":4851,"chunk":" \" employees across 5 depart"}
-{"t":4888,"chunk":"ments. Average salary: $"}
-{"t":4921,"chunk":"\" + @Round(@"}
-{"t":4959,"chunk":"Avg(salaries)"}
-{"t":4993,"chunk":"),"}
-{"t":5031,"chunk":" \""}
-{"t":5065,"chunk":"small\")\ntable = Table(["}
-{"t":5106,"chunk":"colName, colDept, col"}
-{"t":5138,"chunk":"Role, colSalary,"}
-{"t":5171,"chunk":" colStart])\ncolName ="}
-{"t":5206,"chunk":" Col(\"Name\", names)"}
-{"t":5241,"chunk":"\ncolDept = Col(\""}
-{"t":5278,"chunk":"Department\", @Each(dep"}
-{"t":5315,"chunk":"ts, \"d\", Tag"}
-{"t":5348,"chunk":"(d, null, \"sm"}
-{"t":5387,"chunk":"\", d == \"Engineering"}
-{"t":5419,"chunk":"\" ? \"info\" : d"}
-{"t":5455,"chunk":" == \"Design\" ? \""}
-{"t":5493,"chunk":"success\" : d == \"Mar"}
-{"t":5526,"chunk":"keting\" ? \"warning"}
-{"t":5563,"chunk":"\" : d == \"H"}
-{"t":5596,"chunk":"R\" ? \"danger\""}
-{"t":5634,"chunk":" : \"neutral\")))"}
-{"t":5667,"chunk":"\ncolRole = Col(\""}
-{"t":5702,"chunk":"Role\", roles)\ncolS"}
-{"t":5738,"chunk":"alary = Col(\"Sal"}
-{"t":5774,"chunk":"ary "}
-{"t":5809,"chunk":"($)\", salaries, \""}
-{"t":5845,"chunk":"number\")\ncolStart ="}
-{"t":5881,"chunk":" Col(\"Start Date\", star"}
-{"t":5916,"chunk":"ts)\nnames = [\""}
-{"t":5954,"chunk":"Al"}
-{"t":5991,"chunk":"ice Johnson\", \""}
-{"t":6027,"chunk":"Br"}
-{"t":6060,"chunk":"ian Sm"}
-{"t":6093,"chunk":"ith\", \"Carla G"}
-{"t":6129,"chunk":"omez\", \"David"}
-{"t":6169,"chunk":" L"}
-{"t":6199,"chunk":"ee\", \"Emma"}
-{"t":6236,"chunk":" Br"}
-{"t":6270,"chunk":"own\", \"Fr"}
-{"t":6306,"chunk":"ank Mi"}
-{"t":6344,"chunk":"ller\", \"Grace K"}
-{"t":6379,"chunk":"im\", \"Henry Dav"}
-{"t":6414,"chunk":"is\", \"Is"}
-{"t":6449,"chunk":"abel"}
-{"t":6483,"chunk":" C"}
-{"t":6521,"chunk":"ruz\", \"Jack"}
-{"t":6553,"chunk":" Wilson\", \"Kar"}
-{"t":6591,"chunk":"en Pat"}
-{"t":6625,"chunk":"el\", \"Liam O"}
-{"t":6660,"chunk":"'Brien\", \"Ma"}
-{"t":6696,"chunk":"ya Ch"}
-{"t":6731,"chunk":"en\", \"No"}
-{"t":6767,"chunk":"ah Taylor\", \""}
-{"t":6802,"chunk":"Olivia Martin"}
-{"t":6839,"chunk":"\"]\ndepts = [\""}
-{"t":6873,"chunk":"Engineering\", \"Eng"}
-{"t":6909,"chunk":"ineering\", \"Design\", \""}
-{"t":6948,"chunk":"Marketing\", \"S"}
-{"t":6979,"chunk":"ales\", \"Engineering\","}
-{"t":7016,"chunk":" \"Design\", \"S"}
-{"t":7050,"chunk":"ales\", \"HR\", \""}
-{"t":7087,"chunk":"Marketing\", \"Eng"}
-{"t":7123,"chunk":"ineering\", \"Sales\","}
-{"t":7159,"chunk":" \""}
-{"t":7192,"chunk":"Design\", \"HR\", \""}
-{"t":7228,"chunk":"Marketing\"]\nroles"}
-{"t":7263,"chunk":" = [\"Sta"}
-{"t":7300,"chunk":"ff Engineer\", \""}
-{"t":7335,"chunk":"Backend Developer\", \""}
-{"t":7371,"chunk":"Product Designer\", \"Content"}
-{"t":7406,"chunk":" Str"}
-{"t":7441,"chunk":"ategist\", \"Account Execut"}
-{"t":7481,"chunk":"ive\", \"Frontend"}
-{"t":7515,"chunk":" Developer\", \"UX"}
-{"t":7559,"chunk":" Resear"}
-{"t":7584,"chunk":"cher\", \"S"}
-{"t":7619,"chunk":"ales Manager\", \"HR"}
-{"t":7655,"chunk":" Gener"}
-{"t":7691,"chunk":"alist\", \"SEO"}
-{"t":7726,"chunk":" Specialist\", \"Engine"}
-{"t":7762,"chunk":"ering Manager\", \"S"}
-{"t":7796,"chunk":"ales Associate\", \"Design"}
-{"t":7832,"chunk":" L"}
-{"t":7867,"chunk":"ead\", \"Recruiter"}
-{"t":7903,"chunk":"\", \"Mar"}
-{"t":7938,"chunk":"keting Director\"]\nsal"}
-{"t":7974,"chunk":"aries = [145000, "}
-{"t":8010,"chunk":"118"}
-{"t":8044,"chunk":"000, 105"}
-{"t":8080,"chunk":"000, 82"}
-{"t":8124,"chunk":"000, 92000, 112"}
-{"t":8155,"chunk":"000, 98"}
-{"t":8186,"chunk":"000, 108"}
-{"t":8228,"chunk":"000, 76000, 79"}
-{"t":8264,"chunk":"000, 160000, 68"}
-{"t":8303,"chunk":"000, 128000, 71"}
-{"t":8327,"chunk":"000, 135"}
-{"t":8363,"chunk":"000]\nstarts = [\""}
-{"t":8399,"chunk":"2018-03-12"}
-{"t":8437,"chunk":"\", \"2020"}
-{"t":8472,"chunk":"-07-01"}
-{"t":8507,"chunk":"\", \"2019"}
-{"t":8543,"chunk":"-11-18"}
-{"t":8576,"chunk":"\", \"2021-02-22"}
-{"t":8612,"chunk":"\", \"2020"}
-{"t":8649,"chunk":"-09"}
-{"t":8683,"chunk":"-14"}
-{"t":8717,"chunk":"\", \"2022-01-10"}
-{"t":8755,"chunk":"\", \"2021-06"}
-{"t":8788,"chunk":"-07"}
-{"t":8825,"chunk":"\", \"2017-05-30"}
-{"t":8859,"chunk":"\", \"2022"}
-{"t":8896,"chunk":"-08"}
-{"t":8930,"chunk":"-15"}
-{"t":8966,"chunk":"\", \"2023"}
-{"t":9002,"chunk":"-03"}
-{"t":9039,"chunk":"-06"}
-{"t":9075,"chunk":"\", \"2016"}
-{"t":9107,"chunk":"-10-24"}
-{"t":9144,"chunk":"\", \"2023"}
-{"t":9180,"chunk":"-09"}
-{"t":9215,"chunk":"-18"}
-{"t":9249,"chunk":"\", \"2018"}
-{"t":9285,"chunk":"-12"}
-{"t":9319,"chunk":"-03"}
-{"t":9355,"chunk":"\", \"2021"}
-{"t":9391,"chunk":"-11"}
-{"t":9427,"chunk":"-29"}
-{"t":9463,"chunk":"\", \"2015"}
-{"t":9501,"chunk":"-04-13"}
-{"t":9538,"chunk":"\"]"}
+{"t":500,"chunk":"root = Stack([header,"}
+{"t":739,"chunk":" summary, table])\nheader"}
+{"t":739,"chunk":" = CardHeader(\""}
+{"t":739,"chunk":"Employee Directory\", \""}
+{"t":739,"chunk":"Company sta"}
+{"t":740,"chunk":"ff overview\")\nsummary ="}
+{"t":792,"chunk":" TextContent(\""}
+{"t":842,"chunk":"Showing \" + @Count("}
+{"t":884,"chunk":"r"}
+{"t":935,"chunk":"ows) + \" employees across \""}
+{"t":982,"chunk":" + "}
+{"t":1033,"chunk":"5 + \" departments ·"}
+{"t":1084,"chunk":" Total payroll $\" + @"}
+{"t":1134,"chunk":"Sum(rows.sal"}
+{"t":1188,"chunk":"ary) + \" · Avg"}
+{"t":1239,"chunk":" salary $\" + @Round"}
+{"t":1289,"chunk":"(@Avg(rows"}
+{"t":1338,"chunk":".salary)), \"small\")"}
+{"t":1391,"chunk":"\ntable = Table(["}
+{"t":1442,"chunk":"Col(\"Name\", rows."}
+{"t":1492,"chunk":"name), Col(\"Department\","}
+{"t":1541,"chunk":" @Each(rows, \""}
+{"t":1596,"chunk":"r\", Tag(r."}
+{"t":1641,"chunk":"dept, null, \"sm"}
+{"t":1691,"chunk":"\", r.dept == \""}
+{"t":1744,"chunk":"Engineering\" ? \"info"}
+{"t":1794,"chunk":"\" : r.dept == \""}
+{"t":1843,"chunk":"Sales\" ? \"success"}
+{"t":1896,"chunk":"\" : r.dept == \""}
+{"t":1946,"chunk":"Marketing\" ? \""}
+{"t":1997,"chunk":"warning\" : r.dept"}
+{"t":2047,"chunk":" == \"Finance\" ?"}
+{"t":2094,"chunk":" \"danger\" : \"neut"}
+{"t":2144,"chunk":"ral\"))), Col(\""}
+{"t":2194,"chunk":"Role\", rows.role),"}
+{"t":2243,"chunk":" Col(\"Salary\", rows"}
+{"t":2294,"chunk":".salary, \"number\"),"}
+{"t":2344,"chunk":" Col(\"Start Date\","}
+{"t":2399,"chunk":" rows.start)])\nr"}
+{"t":2445,"chunk":"ows = [{name: \""}
+{"t":2496,"chunk":"Alice Johnson\", d"}
+{"t":2550,"chunk":"ept: \"Engineering\","}
+{"t":2595,"chunk":" role: \"Senior Eng"}
+{"t":2644,"chunk":"ineer\", salary: 135"}
+{"t":2694,"chunk":"000, start: \"2019-"}
+{"t":2746,"chunk":"03-11\"},"}
+{"t":2794,"chunk":" {name: \"Br"}
+{"t":2848,"chunk":"ian Lee\", d"}
+{"t":2890,"chunk":"ept: \"Engine"}
+{"t":2943,"chunk":"ering\", role: \""}
+{"t":2991,"chunk":"Frontend Developer"}
+{"t":3038,"chunk":"\", salary: 112"}
+{"t":3088,"chunk":"000, start: \"2"}
+{"t":3137,"chunk":"021-06-01\""}
+{"t":3187,"chunk":"}, {name: \""}
+{"t":3236,"chunk":"Carla Gom"}
+{"t":3291,"chunk":"ez\", dept: \""}
+{"t":3337,"chunk":"Sales\", role: \""}
+{"t":3384,"chunk":"Account Executive\","}
+{"t":3431,"chunk":" salary: 88000"}
+{"t":3477,"chunk":", start: \"2020"}
+{"t":3524,"chunk":"-09-14\"}"}
+{"t":3570,"chunk":", {name: \"David"}
+{"t":3624,"chunk":" Kim\", dept:"}
+{"t":3678,"chunk":" \"Marketing\", role"}
+{"t":3732,"chunk":": \"Marketing"}
+{"t":3784,"chunk":" Manager\", salary: "}
+{"t":3842,"chunk":"98000, start: \"2"}
+{"t":3898,"chunk":"018-01-22\"}"}
+{"t":3942,"chunk":", {name: \""}
+{"t":3994,"chunk":"Emma Davis\","}
+{"t":4040,"chunk":" dept: \"Fin"}
+{"t":4090,"chunk":"ance\", role: \""}
+{"t":4140,"chunk":"Financial Analyst"}
+{"t":4190,"chunk":"\", salary: 92"}
+{"t":4241,"chunk":"000, start: \"2"}
+{"t":4291,"chunk":"022-02-07\""}
+{"t":4341,"chunk":"}, {name: \""}
+{"t":4391,"chunk":"Frank Miller"}
+{"t":4439,"chunk":"\", dept: \"H"}
+{"t":4491,"chunk":"R\", role: \"H"}
+{"t":4537,"chunk":"R Specialist\","}
+{"t":4582,"chunk":" salary: 74000"}
+{"t":4627,"chunk":", start: \"2017"}
+{"t":4673,"chunk":"-11-30\"}"}
+{"t":4719,"chunk":", {name: \""}
+{"t":4777,"chunk":"Grace Chen\", d"}
+{"t":4826,"chunk":"ept: \"Engineering"}
+{"t":4878,"chunk":"\", role: \"DevO"}
+{"t":4931,"chunk":"ps Engineer\", sal"}
+{"t":4990,"chunk":"ary: 125000, start"}
+{"t":5039,"chunk":": \"2020-04-"}
+{"t":5100,"chunk":"19\"}, {name:"}
+{"t":5135,"chunk":" \"Henry W"}
+{"t":5185,"chunk":"ilson\", dept:"}
+{"t":5225,"chunk":" \"Sales\", role"}
+{"t":5282,"chunk":": \"Sales Man"}
+{"t":5329,"chunk":"ager\", salary: 105"}
+{"t":5384,"chunk":"000, start: \"2016"}
+{"t":5432,"chunk":"-07-05\"},"}
+{"t":5486,"chunk":" {name: \"Isla"}
+{"t":5536,"chunk":" Brown\", dept:"}
+{"t":5589,"chunk":" \"Marketing\", role"}
+{"t":5637,"chunk":": \"Content Strateg"}
+{"t":5692,"chunk":"ist\", salary: 79"}
+{"t":5737,"chunk":"000, start: \"2"}
+{"t":5787,"chunk":"023-01-16\""}
+{"t":5834,"chunk":"}, {name: \""}
+{"t":5880,"chunk":"Jack Tayl"}
+{"t":5927,"chunk":"or\", dept: \""}
+{"t":5979,"chunk":"Finance\", role:"}
+{"t":6025,"chunk":" \"Controller\", sal"}
+{"t":6070,"chunk":"ary: 118000,"}
+{"t":6124,"chunk":" start: \"2015-10"}
+{"t":6178,"chunk":"-12\"}, {name"}
+{"t":6233,"chunk":": \"Kara Pat"}
+{"t":6288,"chunk":"el\", dept: \""}
+{"t":6345,"chunk":"Engineering\", role: \""}
+{"t":6384,"chunk":"Data Scientist\","}
+{"t":6431,"chunk":" salary: 130000,"}
+{"t":6479,"chunk":" start: \"2021-08"}
+{"t":6530,"chunk":"-23\"}, {name"}
+{"t":6577,"chunk":": \"Liam Mo"}
+{"t":6622,"chunk":"ore\", dept: \"H"}
+{"t":6670,"chunk":"R\", role: \"Rec"}
+{"t":6726,"chunk":"ruiter\", salary: "}
+{"t":6779,"chunk":"68000, start: \"2022"}
+{"t":6834,"chunk":"-05-09\"}, {"}
+{"t":6889,"chunk":"name: \"Mia Cl"}
+{"t":6935,"chunk":"ark\", dept: \""}
+{"t":7017,"chunk":"Sales\", role:"}
+{"t":7029,"chunk":" \"Sales R"}
+{"t":7105,"chunk":"ep\", salary: "}
+{"t":7125,"chunk":"72000, start: \"2"}
+{"t":7194,"chunk":"023-03-27\"}"}
+{"t":7294,"chunk":", {name: \"No"}
+{"t":7294,"chunk":"ah Adams\", dept"}
+{"t":7372,"chunk":": \"Marketing\","}
+{"t":7384,"chunk":" role: \"SEO"}
+{"t":7438,"chunk":" Specialist\", salary:"}
+{"t":7492,"chunk":" 76000, start: \""}
+{"t":7655,"chunk":"2021-12-01"}
+{"t":7655,"chunk":"\"}, {name:"}
+{"t":7655,"chunk":" \"Olivia"}
+{"t":7681,"chunk":" Scott\", dept:"}
+{"t":7726,"chunk":" \"Engineering\","}
+{"t":7860,"chunk":" role: \"Engine"}
+{"t":7860,"chunk":"ering Manager\", salary"}
+{"t":7884,"chunk":": 150000, start:"}
+{"t":7938,"chunk":" \"2014-06-18"}
+{"t":8066,"chunk":"\"}]"}

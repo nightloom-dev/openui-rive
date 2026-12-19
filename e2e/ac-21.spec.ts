@@ -13,7 +13,7 @@ const chunks = readFileSync('playground/streams/probe.jsonl', 'utf8').trim().spl
 // The provider's server-sent events for one text answer, a delta per recorded chunk.
 const sse = (events: { type: string }[]) => events.map((e) => `event: ${e.type}\ndata: ${JSON.stringify(e)}\n\n`).join('');
 const body = sse([
-  { type: 'message_start', message: { id: 'msg_ac21', type: 'message', role: 'assistant', model: 'claude-sonnet-5-5', content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: 1, output_tokens: 1 } } },
+  { type: 'message_start', message: { id: 'msg_ac21', type: 'message', role: 'assistant', model: 'claude-opus-5-5', content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: 1, output_tokens: 1 } } },
   { type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } },
   ...chunks.map((text) => ({ type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text } })),
   { type: 'content_block_stop', index: 0 },
@@ -63,7 +63,7 @@ test('AC-21: live BYOK — the provider stream renders chunk by chunk; the key s
   expect(calls).toHaveLength(1);
   expect(calls[0]!.path).toBe('/v1/messages');
   expect(calls[0]!.key).toBe(KEY);
-  expect(calls[0]!.post).toMatchObject({ model: 'claude-sonnet-5-5', stream: true, messages: [{ role: 'user', content: PROMPT }] });
+  expect(calls[0]!.post).toMatchObject({ model: 'claude-opus-5-5', stream: true, messages: [{ role: 'user', content: PROMPT }] });
   expect(String(calls[0]!.post.system)).toContain('OpenUI Lang');
   // Requests go to the page's own origin and to the provider only; the key is in no URL and in nothing sent elsewhere.
   const seen = await Promise.all(requests.filter((r) => r.url().startsWith('http')).map(async (r) => ({
