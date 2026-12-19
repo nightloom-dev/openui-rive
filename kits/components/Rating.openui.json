@@ -1,0 +1,23 @@
+{
+  "name": "Rating",
+  "artboard": "Rating",
+  "description": "One-line caption and five stars that turn gold up to a score from 0 to 5; pressing star N sets the score to N.",
+  "aspectRatio": 6,
+  "defaultHeight": 48,
+  "props": [
+    {
+      "name": "rating",
+      "type": "number",
+      "bindable": true,
+      "defaultValue": 0,
+      "description": "Score from 0 to 5; pressing a star writes it back."
+    },
+    {
+      "name": "label",
+      "type": "string",
+      "defaultValue": "Rating",
+      "description": "Caption on one line to the left of the stars."
+    }
+  ],
+  "events": []
+}

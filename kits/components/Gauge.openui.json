@@ -1,0 +1,29 @@
+{
+  "name": "Gauge",
+  "artboard": "Gauge",
+  "description": "Horizontal gauge with a caption and the value with its unit (40%); five tiles 0, 25, 50, 75, 100 under the bar light the one nearest the value, pressing one sets it.",
+  "aspectRatio": 1.6666666666666667,
+  "defaultHeight": 120,
+  "props": [
+    {
+      "name": "value",
+      "type": "number",
+      "bindable": true,
+      "defaultValue": 0,
+      "description": "Reading from 0 to 100; pressing a zone writes it back."
+    },
+    {
+      "name": "label",
+      "type": "string",
+      "defaultValue": "Gauge",
+      "description": "Caption above the bar."
+    },
+    {
+      "name": "unit",
+      "type": "string",
+      "defaultValue": "%",
+      "description": "Unit printed after the value, for example %."
+    }
+  ],
+  "events": []
+}
