@@ -8,7 +8,7 @@ import { createRuntime, makeLibrary, type LibrarySpec, type Runtime } from '../.
 const FIX = path.resolve(import.meta.dirname, '../conformance/fixtures/1.0');
 const program = (c: string) => fs.readFileSync(path.join(FIX, c, 'input.oui'), 'utf8');
 const fixtureSpec = JSON.parse(fs.readFileSync(path.join(FIX, 'library.json'), 'utf8')) as LibrarySpec;
-const spec = openuiSpec as unknown as LibrarySpec;
+const spec = openuiSpec;
 
 type Tools = NonNullable<Parameters<typeof createRuntime>[0]['tools']>;
 const kids = (root: unknown) => (root as ElementNode).props.children as ElementNode[];
@@ -257,5 +257,13 @@ describe('runtime на spec/openui-library.json', () => {
     const rt = createRuntime({ spec, onAction() {} });
     rt.draw('root = Stack([x])\nx = Nope("a")\n', false);
     expect(rt.errors()).toEqual([{ code: 'unknown-component', statementId: 'x', message: expect.any(String) }]);
+  });
+});
+
+describe('LibrarySpec: типы', () => {
+  it('функция без params — ошибка tsc', () => {
+    // @ts-expect-error params обязателен: lang-core читает functions[N].params.properties
+    const bad: LibrarySpec = { root: 'Stack', schema: { functions: { F: { description: 'x' } } }, components: {} };
+    expect(bad.root).toBe('Stack');
   });
 });

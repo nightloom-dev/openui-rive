@@ -23,8 +23,7 @@
     и типы из `src/contracts`.
   - Оправданные расхождения сняты правкой документов: ARCHITECTURE (ADR-0004/0010/0012, kitgen; что ещё не готово —
     призраки, построчные патчи, L2), `docs/modules/{root,conformance,debug,core}.md`.
-  - Не оправдано, заведено: `CoreOptions.library: unknown` → `LibrarySpec` в контракте (openui_rive-vio, нужен
-    approve соседа); нет `contracts/rive.md`, ADR-0004 всё ещё provisional (openui_rive-dag, unwinned).
+  - Не оправдано, заведено: `CoreOptions.library: unknown` → `LibrarySpec` в контракте (openui_rive-vio; закрыто: тип в src/contracts); нет `contracts/rive.md`, ADR-0004 всё ещё provisional (openui_rive-dag, unwinned).
   - Новые инварианты с машинной проверкой: INV-10 (Core и контракты без DOM, `node:`, zod, Rive), INV-11 (группы
     реестра не пересекаются, имена есть в спеке) — `tests/core/arch.test.ts`.
   - Людям: в OWNERS нет `tests/kits/` и `tests/playground/` — INV-1 их не защищает.

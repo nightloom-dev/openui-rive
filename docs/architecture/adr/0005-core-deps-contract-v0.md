@@ -25,7 +25,7 @@ SPEC §4.1 задаёт типы контракта, но в нём нет сп�
 - `Core.errors(): CoreError[]` (`{code, statementId?, message}`), до `end()` — пусто. `Core.state()` — снимок
   `$state`.
 - `CoreOptions { library?, ghosts?, tools?, functions? }` и `CreateCore`; сама `createCore` — в модуле core,
-  наружу через `src/index.ts`. Тип `library` уточняется после пробы AC-0.2.
+  наружу через `src/index.ts`. Тип `library` уточняется после пробы AC-0.2 — уточнён: `LibrarySpec` в src/contracts (openui_rive-vio).
 - `sceneProblems(scene): string[]` — рантайм-проверка сцены; пустой список = годна.
 - JSON-сцены `src/contracts/fixtures/scenes/*.json` и `fixtures/index.ts`: `scenes.{form,chart,nodes300}`,
   `streamFrames` (4 кадра одного стрима с призраками).

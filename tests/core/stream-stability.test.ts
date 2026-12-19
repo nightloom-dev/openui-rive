@@ -1,20 +1,21 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import type { LibrarySpec } from '../../src/contracts/index';
 import { createCore } from '../../src/index';
 import { streamText } from '../../src/modules/core/runtime/runtime';
 import { cut, streamCheck } from './ac4';
 
 const FIX = path.resolve(import.meta.dirname, '../conformance/fixtures/1.0');
-const FIX_LIB = JSON.parse(fs.readFileSync(path.join(FIX, 'library.json'), 'utf8')) as unknown;
+const FIX_LIB = JSON.parse(fs.readFileSync(path.join(FIX, 'library.json'), 'utf8')) as LibrarySpec;
 
 /** Стрим кусками по n (первая граница сдвинута на k) через общий чекер AC-4; нарушения и расхождение финала с reset. */
-function violations(program: string, n = 1, k = 0, library?: unknown): string[] {
+function violations(program: string, n = 1, k = 0, library?: LibrarySpec): string[] {
   const r = streamCheck(program, [program.slice(0, k), ...cut(program.slice(k), n)].filter(Boolean), { library });
   return [...r.viol, ...(JSON.stringify(r.final) === JSON.stringify(r.ref) ? [] : ['финал != reset'])];
 }
 const MODES: [number, number][] = [[1, 0], [2, 0], [2, 1], [3, 0], [3, 2], [7, 0], [7, 3], [23, 0], [23, 5]];
-const clean = (program: string, library?: unknown) => { for (const [n, k] of MODES) expect(violations(program, n, k, library), `чанки ${n}/${k}`).toEqual([]); };
+const clean = (program: string, library?: LibrarySpec) => { for (const [n, k] of MODES) expect(violations(program, n, k, library), `чанки ${n}/${k}`).toEqual([]); };
 
 const fixture = (dir: string, pre: string) => fs.readFileSync(path.join(FIX, dir, fs.readdirSync(path.join(FIX, dir)).find((x) => x.startsWith(pre))!, 'input.oui'), 'utf8');
 const texts = (c: ReturnType<typeof createCore>) => c.layout(400).nodes.map((n) => n.props.text).filter((t) => typeof t === 'string');

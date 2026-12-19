@@ -1,9 +1,9 @@
 // Тонкий host-цикл над renderer runtime lang-core: render -> mount/commit -> render.
 import type { ActionEvent, ParseResult } from '@openuidev/lang-core';
 import { createRendererRuntime, type RendererView } from '@openuidev/lang-core/runtime';
-import type { CoreError, CoreOptions } from '../../../contracts/index';
+import type { CoreError, CoreOptions, LibrarySpec } from '../../../contracts/index.js';
 import type { El } from '../types';
-import { makeLibrary, type LibrarySpec } from './library';
+import { makeLibrary } from './library';
 
 export interface RuntimeOptions {
   spec: LibrarySpec;

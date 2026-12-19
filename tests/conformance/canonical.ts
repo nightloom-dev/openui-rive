@@ -8,7 +8,8 @@
 // statements — из mergeStatements; вычисление AST действия Set — evaluate над view.evaluationContext Runtime.
 import { isDeepStrictEqual } from 'node:util';
 import { evaluate, jsonToOpenUI, mergeStatements, type ElementNode, type Library } from '@openuidev/lang-core';
-import { createRuntime, makeLibrary, type LibrarySpec } from '../../src/modules/core/runtime';
+import type { LibrarySpec } from '../../src/contracts';
+import { createRuntime, makeLibrary } from '../../src/modules/core/runtime';
 
 type Dict = Record<string, unknown>;
 type Call = { params: { properties?: Dict } };

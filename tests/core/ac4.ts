@@ -1,5 +1,5 @@
 // Общий чекер AC-4 для посимвольных/чанковых стримов (ghosts.test.ts, gallery.test.ts). Не тест.
-import { sceneProblems, type Core, type Scene } from '../../src/contracts/index';
+import { sceneProblems, type Core, type LibrarySpec, type Scene } from '../../src/contracts/index';
 import { createCore } from '../../src/index';
 
 export const cut = (s: string, n: number) => Array.from({ length: Math.ceil(s.length / n) }, (_, i) => s.slice(i * n, (i + 1) * n));
@@ -19,7 +19,7 @@ export function allowed(scene: Scene, x: string, program: string) {
 }
 
 export interface StreamOpts {
-  library?: unknown;
+  library?: LibrarySpec;
   ghosts?: boolean;
   /** Проверять «призрак рядом с узлом x» (только программы из элементов, не из значений). */
   elements?: boolean;

@@ -1,5 +1,6 @@
 // Призраки неразрешённых ссылок (R-6 вариант б): lang-core выбрасывает ссылку из массива, позицию выводим переразбором.
-import { autoClose, isElementNode, parseExpression, split, tokenize, walkAST, type ASTNode, type LibraryJSONSchema } from '@openuidev/lang-core';
+import { autoClose, isElementNode, parseExpression, split, tokenize, walkAST, type ASTNode } from '@openuidev/lang-core';
+import type { LibrarySpec } from '../../../contracts/index.js';
 import type { El, VNode } from '../types';
 import { streamText } from '../runtime/runtime';
 
@@ -30,7 +31,7 @@ const isCall = (n: ASTNode): n is Call => n.k === 'Comp' && !n.fn && isComponent
 const TEXTY = /title|head|text|label|note|caption|status|desc|sub/i, NEIGH = /^(TextContent|CardHeader|InlineHeader|Text|BoldText|Tag|Button|IconButton)$/;
 
 /** Слоты-дети с неразрешёнными (и «липкими») ссылками: переразбор только statements, где эти имена встречаются. */
-export function unresolvedSlots(text: string, unresolved: string[], schema: LibraryJSONSchema, streaming = false, sticky: string[] = [], refs = new Set<string>(), holders = new Map<string, string>()): Map<string, Entry[]> {
+export function unresolvedSlots(text: string, unresolved: string[], schema: LibrarySpec['schema'], streaming = false, sticky: string[] = [], refs = new Set<string>(), holders = new Map<string, string>()): Map<string, Entry[]> {
   const open = new Set(unresolved), names = new Set([...unresolved, ...sticky]), tail = streaming ? tailIdent(text) : undefined;
   const slots = new Map<string, Entry[]>();
   const stmts = split(tokenize(autoClose(text).text)), byId = new Map(stmts.map((s) => [s.id, s]));
@@ -119,7 +120,7 @@ export function childrenOf(plan: GhostPlan | undefined, el: El, prop: string, re
 }
 
 /** План призраков для кадра; пусто unresolved и липких — переразбор не вызывается. Сбой — вариант «в» R-6. */
-export function ghostPlan(text: string, unresolved: string[], sticky: Set<string>, schema: LibraryJSONSchema): GhostPlan {
+export function ghostPlan(text: string, unresolved: string[], sticky: Set<string>, schema: LibrarySpec['schema']): GhostPlan {
   const plan: GhostPlan = { slots: new Map(), lost: [], seen: new Set(), live: new Set(), holders: new Map(), drawn: new Set(), rendered: new Set() };
   if (!unresolved.length && !sticky.size) return plan;
   text = streamText(text);

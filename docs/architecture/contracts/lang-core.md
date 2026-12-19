@@ -42,6 +42,7 @@
 аргументов; `functions[N].params.properties` — аргументы. `components[Имя] = { signature, description }`.
 Маркера reactive в JSON Schema нет: bindable-props берутся из `signature` регуляркой
 `/(\w+)\??: \$binding</g` (`Input.value`, `Select.value`).
+Тип в контракте: `LibrarySpec { root, schema, components }` (`src/contracts`), `CoreOptions.library?: LibrarySpec`; кроме `root/schema/components` объявлены `id?`, `version?`, прочие поля в литерале не допускаются.
 
 ## Сигнатуры основного входа
 - `createStore(): Store` (`get/set/subscribe/getSnapshot/initialize/dispose`)

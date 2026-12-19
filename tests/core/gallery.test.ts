@@ -2,9 +2,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
-import { sceneProblems, type Core, type Scene } from '../../src/contracts/index';
+import { sceneProblems, type Core, type LibrarySpec, type Scene } from '../../src/contracts/index';
 import { createCore } from '../../src/index';
-import { createRuntime, type LibrarySpec } from '../../src/modules/core/runtime/index';
+import { createRuntime } from '../../src/modules/core/runtime/index';
 import type { ComponentFn, Ctx, El, VNode } from '../../src/modules/core/types';
 import spec from '../../spec/openui-library.json';
 import { cut, streamCheck } from './ac4';
@@ -33,7 +33,7 @@ const FIXTURES = path.resolve(import.meta.dirname, '../conformance/fixtures/1.0'
 const TABS = ['overview', 'text', 'charts', 'forms', 'layout', 'cards'];
 const OPTS = [{}, { ghosts: false }];
 
-const FIX_LIB = JSON.parse(read('../conformance/fixtures/1.0/library.json')) as unknown;
+const FIX_LIB = JSON.parse(read('../conformance/fixtures/1.0/library.json')) as LibrarySpec;
 
 /** Всё, что должно быть верно для любой сцены: контракт, нет Fallback, размеры и числа в порядке. */
 function bad(s: Scene, allowFallback = false): string[] {

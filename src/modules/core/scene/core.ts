@@ -5,7 +5,7 @@ import spec from '../../../../spec/openui-library.json';
 import type { Core, CoreError, CreateCore, Kit, Scene } from '../../../contracts/index.js';
 import { registryFor, renderElement } from '../components/index';
 import { layoutScene, stubKit } from '../layout/index';
-import { createRuntime, type LibrarySpec, type Runtime } from '../runtime/index';
+import { createRuntime, type Runtime } from '../runtime/index';
 import type { Ctx, El, Handlers } from '../types';
 import { childrenOf, finishPlan, ghostPlan, type GhostPlan } from './ghosts';
 
@@ -25,7 +25,7 @@ const toHost = (e: ActionEvent): { action: string; args: unknown[]; event: Actio
 
 export const createCore: CreateCore = (opts = {}) => {
   const ghosts = opts.ghosts !== false; // CoreOptions.ghosts: по умолчанию true
-  const library = (opts.library ?? spec) as LibrarySpec;
+  const library = opts.library ?? spec;
   const components = registryFor(library);
   const changeCbs = new Set<() => void>();
   const hostCbs = new Set<(a: { action: string; args: unknown[]; event: ActionEvent }) => void>();

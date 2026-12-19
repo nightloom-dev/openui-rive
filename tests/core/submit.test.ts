@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
-import type { HostEvent, Scene } from '../../src/contracts/index';
+import type { HostEvent, LibrarySpec, Scene } from '../../src/contracts/index';
 import { createCore } from '../../src/index';
 import { fixtureRegistry } from '../../src/modules/core/components/fixtures';
 import { registry } from '../../src/modules/core/components/index';
@@ -24,7 +24,7 @@ vi.mock('../../src/modules/core/components/index', async (orig) => {
   };
 });
 
-const LIB = JSON.parse(fs.readFileSync(path.resolve(import.meta.dirname, '../conformance/fixtures/1.0/library.json'), 'utf8')) as unknown;
+const LIB = JSON.parse(fs.readFileSync(path.resolve(import.meta.dirname, '../conformance/fixtures/1.0/library.json'), 'utf8')) as LibrarySpec;
 const flush = async () => { for (let i = 0; i < 30; i++) await Promise.resolve(); };
 const keyOf = (s: Scene, label: string) => s.nodes.find((n) => n.label === label)!.key;
 const SEND = 'Buttons([Button("Send", @ToAssistant("go"))])';
