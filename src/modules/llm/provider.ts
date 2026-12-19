@@ -18,7 +18,7 @@ export function anthropicProvider(apiKey: string, opts: { browser?: boolean } = 
       let ended = false;
       for await (const ev of s) {
         if (ev.type === 'content_block_delta' && ev.delta.type === 'text_delta') yield ev.delta.text;
-        else if (ev.type === 'message_delta') stop = ev.delta.stop_reason;
+        else if (ev.type === 'message_delta') stop = ev.delta.stop_reason ?? stop;
         else if (ev.type === 'message_stop') ended = true;
       }
       if (!ended) throw new Error('the connection closed before the answer ended');

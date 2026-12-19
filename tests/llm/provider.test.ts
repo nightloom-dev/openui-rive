@@ -36,6 +36,8 @@ describe('anthropicProvider.stream', () => {
   it('yields the text deltas of a whole answer and ends', async () => {
     expect(await run(answer('end_turn', stop))).toEqual({ chunks: ['root = ', 'Stack([])'], error: undefined, calls: 1 });
     expect((await run(answer('stop_sequence', stop))).error).toBeUndefined();
+    // A later message_delta without a stop reason does not erase the one already given.
+    expect((await run(answer('end_turn', { type: 'message_delta', delta: { stop_reason: null, stop_sequence: null }, usage: { output_tokens: 2 } }, stop))).error).toBeUndefined();
   });
 
   it('an answer cut at max_tokens: every chunk first, then an error that names the limit', async () => {

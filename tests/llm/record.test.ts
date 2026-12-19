@@ -71,6 +71,18 @@ describe('record', () => {
     expect(String(err.mock.calls[1]?.[0])).toContain('request failed');
   });
 
+  it('an answer that is not whole (chunks, then an error) is not written: a cut stream must not become a fixture', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'record-'));
+    const out = join(dir, 'x.jsonl');
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const cut: LlmProvider = { async *stream() { yield 'root = '; throw new Error('the answer was cut at the limit of 16000 tokens'); } };
+    try {
+      expect(await main(['--probe', '--out', out], {}, cut)).toBe(1);
+      expect(String(err.mock.calls[0]?.[0])).toContain('request failed: Error: the answer was cut');
+      expect(existsSync(out)).toBe(false);
+    } finally { rmSync(dir, { recursive: true }); }
+  });
+
   it('readApiKey: env wins, .env fallback, quotes stripped, empty is missing', () => {
     expect(readApiKey({ ANTHROPIC_API_KEY: 'a' }, 'ANTHROPIC_API_KEY=b')).toBe('a');
     expect(readApiKey({}, 'X=1\nANTHROPIC_API_KEY="b"\n')).toBe('b');
