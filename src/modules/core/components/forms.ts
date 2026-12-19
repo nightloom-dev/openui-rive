@@ -1,6 +1,9 @@
-import type { ComponentFn, VNode } from '../types';
+import type { ComponentFn, Len, VNode, VStyle } from '../types';
 import { elsOf, firstClick, keysOf, str, textLeaf } from './render';
 
+// Поле в ряду: основа 100% и shrink делят остаток поровну (у кнопок и прочих полей без shrink нет, у Separator и Image shrink 1), minW — предел сжатия; в колонке 100% = stretch.
+// ponytail: в ряду с wrap поле занимает строку целиком (основа 100%), кнопка уходит ниже; апгрейд — grow + minW, но grow растягивает поле по высоте в растянутой колонке
+export const fieldBox = (h?: Len): VStyle => ({ ...(h !== undefined && { h }), w: '100%', minW: 8, shrink: 1 });
 const wrap = (id: string, style: VNode['style'], children: VNode[]): VNode[] => (children.length ? [{ id, style, children }] : []);
 
 // Пути 'fields' / 'buttons' и 'label' / 'input' / 'hint' фиксированы: аргументы стрима приходят в любом порядке (AC-4).
@@ -34,7 +37,7 @@ export const Input: ComponentFn = (el, ctx) => {
   const label = placeholder || name;
   // ponytail: валидация rules вне задачи — invalid всегда false; апгрейд: createFieldValidator из lang-core
   return {
-    id: '', primitive: 'Input', role: 'input', label, style: { h: 5 },
+    id: '', primitive: 'Input', role: 'input', label, style: fieldBox(5),
     props: {
       text: el.props.type === 'password' ? '•'.repeat(value.length) : value, placeholder,
       caret: Number.isFinite(caret) ? Math.min(Math.max(caret, 0), value.length) : value.length, invalid: false, multiline: false,
@@ -53,7 +56,7 @@ export const Select: ComponentFn = (el, ctx) => {
   // ponytail: Select.size не читается — кит рисует один размер; апгрейд: size в KIT
   const label = str(items.find((i) => i.props.value === field.value)?.props.label) || str(el.props.placeholder);
   return {
-    id: '', style: { dir: 'column', gap: 0.5 },
+    id: '', style: { dir: 'column', gap: 0.5, ...fieldBox() },
     children: [
       { id: 'select', primitive: 'Select', role: 'select', label: label || name, props: { label, open }, style: { h: 5 }, on: { click: () => setOpen(!open) } },
       // ponytail: пункты в общем потоке и сдвигают форму: overlay привязан к корню сцены, а не к rect Select (layout.ts); апгрейд — привязка overlay к якорю openui_rive-egl.29

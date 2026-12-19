@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { sceneProblems, type SceneNode } from '../../src/contracts/index';
+import { fieldBox } from '../../src/modules/core/components/forms';
 import { renderElement } from '../../src/modules/core/components/index';
 import { createRuntime, type LibrarySpec } from '../../src/modules/core/runtime/index';
 import type { VNode } from '../../src/modules/core/types';
@@ -35,8 +36,8 @@ describe('Label, TextArea, DatePicker', () => {
     n.on!.input!('abc', 1);
     expect(fields.get('/t')).toBe('abc');
     expect(renderElement(e, ctx).props).toMatchObject({ text: 'abc', caret: 1, multiline: true });
-    for (const rows of [undefined, 1, NaN, 'x']) expect(renderElement(el('TextArea', { name: 't', rows }), ctx).style).toEqual({ h: 9 });
-    expect(renderElement(el('TextArea', { name: 't', rows: 4 }), ctx).style).toEqual({ h: 12 });
+    for (const rows of [undefined, 1, NaN, 'x']) expect(renderElement(el('TextArea', { name: 't', rows }), ctx).style).toEqual(fieldBox(9));
+    expect(renderElement(el('TextArea', { name: 't', rows: 4 }), ctx).style).toEqual(fieldBox(12));
   });
   it('без name обработчиков нет', () => {
     const { ctx } = fakeCtx();

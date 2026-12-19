@@ -2,8 +2,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { sceneProblems, type Scene } from '../../src/contracts/index';
+import { sceneProblems, type Kit, type Scene } from '../../src/contracts/index';
 import { createCore } from '../../src/index';
+import { stubKit } from '../../src/modules/core/layout/index';
+import { createMeasure } from '../../src/modules/web/kit';
 import { cut, streamCheck } from './ac4';
 
 const read = (f: string) => fs.readFileSync(path.resolve(import.meta.dirname, f), 'utf8');
@@ -111,10 +113,82 @@ describe('Tabs: перенос ярлыков', () => {
   });
 });
 
-it('outside() ловит нулевой rect (Input в ряду Stack без wrap получает w=0)', () => {
-  const c = createCore();
-  c.reset('root = Stack([Input("i", "placeholder long text"), Select("s", [SelectItem("a", "A long option label")], "choose a long thing"), Button("Go", @ToAssistant("g"))], "row", "s")');
-  expect(outside(c.layout(240), 240).some((p) => p.includes('Input'))).toBe(true);
+it('outside() ловит нулевой rect (сцена с узлом w=0 собрана вручную)', () => {
+  const node = { key: 'k', primitive: 'Input', rect: { x: 0, y: 0, w: 0, h: 40 }, z: 0, props: {} };
+  expect(outside({ width: 240, height: 40, nodes: [node] } as Scene, 240).some((p) => p.includes('Input'))).toBe(true);
+});
+
+const ED = JSON.parse(read('../../kits/editorial.metrics.json'));
+const KITS: [string, Kit | undefined][] = [['stub', undefined], ['editorial', { tokens: stubKit().tokens, measure: createMeasure(ED) }]];
+const run = (p: string, w: number, kit?: Kit) => { const c = createCore(); if (kit) c.setKit(kit); c.reset(`root = ${p}`); return c.layout(w); };
+const prim = (s: Scene, p: string) => s.nodes.filter((n) => n.primitive === p);
+const BTN = 'Button("Search", @ToAssistant("s"))';
+const SEL = 'Select("s", [SelectItem("a", "Alpha")], "Choose")';
+const FIELD_MIN = 8 * 8; // fieldBox: minW 8 единиц, space кита 8
+
+describe('поля в ряду Stack: остаток ряда, минимум, соседи естественной ширины', () => {
+  const rows: Record<string, [string, number, number]> = { // программа, полей, кнопок
+    search: [`Stack([Input("q", "Search"), ${BTN}], "row")`, 1, 1],
+    selbtn: [`Stack([${SEL}, ${BTN}], "row")`, 1, 1],
+    two: ['Stack([Input("a", "A"), Input("b", "B")], "row")', 2, 0],
+    three: [`Stack([Input("a", "A"), ${SEL}, ${BTN}], "row")`, 2, 1],
+  };
+  for (const [kn, kit] of KITS) for (const w of [240, 320, 600, 1280]) for (const [name, [p, nf, nb]] of Object.entries(rows)) {
+    it(`${name} @${w} ${kn}`, () => {
+      const s = run(p, w, kit);
+      const fields = [...prim(s, 'Input'), ...prim(s, 'Select')], btns = prim(s, 'Button');
+      expect(fields).toHaveLength(nf);
+      expect(btns).toHaveLength(nb);
+      const natural = btns.length ? prim(run(`Stack([${BTN}], "row")`, w, kit), 'Button')[0]!.rect.w : 0;
+      for (const f of fields) expect(f.rect.w).toBeGreaterThanOrEqual(FIELD_MIN - 0.5);
+      for (const b of btns) expect(b.rect.w).toBeCloseTo(natural, 1);
+      if (nf === 2 && nb === 0) expect(fields[0]!.rect.w).toBeCloseTo(fields[1]!.rect.w, 1); // остаток делится поровну
+      expect(outside(s, w)).toEqual([]); // три элемента помещаются и на 240 (64 + 64 + кнопка + 2 gap); длинная кнопка или три Card на 240 — честное переполнение ряда без wrap
+      const total = [...fields, ...btns].reduce((a, n) => a + n.rect.w, 0) + 16 * (fields.length + btns.length - 1);
+      expect(total).toBeLessThanOrEqual(w + 0.5);
+      if (name !== 'two') expect(total).toBeGreaterThanOrEqual(w - 0.5); // поле занимает остаток
+    });
+  }
+
+  it('длинная кнопка на 240: поле сжимается до минимума, не до нуля (дальше решает wrap ряда)', () => {
+    for (const [, kit] of KITS) expect(prim(run('Stack([Input("q", "S"), Button("A very long button label that fills the row", @ToAssistant("s"))], "row")', 240, kit), 'Input')[0]!.rect.w).toBeGreaterThanOrEqual(FIELD_MIN - 0.5);
+  });
+
+  it('TextArea, DatePicker и Slider в ряду тоже шире нуля и в пределах сцены', () => {
+    for (const f of ['TextArea("t", "T", 3)', 'DatePicker("d", "single")', 'Slider("s", "continuous", 0, 100, 1, [20], "Amt")']) {
+      const s = run(`Stack([${f}, ${BTN}], "row")`, 240);
+      expect(outside(s, 240), f).toEqual([]);
+      expect(s.nodes.find((n) => ['Input', 'Slider'].includes(n.primitive!))!.rect.w).toBeGreaterThanOrEqual(FIELD_MIN - 0.5);
+    }
+  });
+
+  it('поле в ряду внутри Form и Card: шире нуля, в пределах сцены', () => {
+    for (const p of [`Form("f", Buttons([${BTN}]), [FormControl("L", Stack([Input("q", "Search"), ${BTN}], "row"))])`, `Card([Stack([Input("q", "Search"), ${BTN}], "row")])`]) {
+      const s = run(p, 240);
+      expect(outside(s, 240)).toEqual([]);
+      expect(prim(s, 'Input')[0]!.rect.w).toBeGreaterThanOrEqual(FIELD_MIN - 0.5);
+    }
+  });
+
+  it('поле в колонке, Form и Card: ширина контейнера, высоты прежние (5 / 4 / 9 единиц)', () => {
+    for (const [kn, kit] of KITS) for (const w of [240, 600]) {
+      const col = run(`Stack([Input("q", "S"), ${SEL}, TextArea("t", "T", 3), Slider("s", "continuous", 0, 100, 1, [20], "A")])`, w, kit);
+      const hs = [...prim(col, 'Input'), ...prim(col, 'Select'), ...prim(col, 'Slider')].map((n) => [n.primitive, n.rect.w, n.rect.h]);
+      expect(hs, kn).toEqual([['Input', w, 40], ['Input', w, 72], ['Select', w, 40], ['Slider', w, 32]]);
+      const form = run(`Form("f", Buttons([${BTN}]), [FormControl("L", Input("q", "S")), FormControl("S", ${SEL})])`, w, kit);
+      expect([...prim(form, 'Input'), ...prim(form, 'Select')].map((n) => [n.rect.w, n.rect.h])).toEqual([[w, 40], [w, 40]]);
+      const inCard = run('Card([Input("q", "S")])', w, kit);
+      expect(prim(inCard, 'Input')[0]!.rect).toMatchObject({ w: w - 32, h: 40 });
+      expect(prim(inCard, 'Surface')[0]!.rect.h).toBe(72);
+      const tall = run('Stack([Card([Input("q", "S")]), Card([TextContent("a\\n\\nb\\n\\nc\\n\\nd\\n\\ne")])], "row")', w, kit); // колонка растянута по высоте соседом: поле не растёт
+      expect(prim(tall, 'Input')[0]!.rect.h).toBe(40);
+    }
+  });
+
+  it('стрим строки поиска посимвольно @240: ключи и примитивы не меняются', () => {
+    const p = `root = Stack([Input("q", "Search"), ${BTN}], "row")`;
+    expect(streamCheck(p, cut(p, 1), { width: 240 }).viol).toEqual([]);
+  });
 });
 
 describe('ряды: Buttons переносятся, Tag и Image не ломаются', () => {
