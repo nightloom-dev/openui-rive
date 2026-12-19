@@ -29,7 +29,7 @@ export function createTextField(doc: Document, dispatch: (e: HostEvent) => void,
   // another host's with the same key, and two fields taking focus from each other would never stop.
   const back = (e: Event) => {
     const t = e.target as HTMLElement;
-    if (passing || key === null || t.tagName === 'INPUT') return;
+    if (passing || key === null || t.localName === 'input') return;
     if (t.dataset?.key === key) el!.focus({ preventScroll: true });
   };
 
@@ -59,7 +59,12 @@ export function createTextField(doc: Document, dispatch: (e: HostEvent) => void,
     i.type = 'text';
     i.dataset.testid = 'host-text-input';
     // Invisible but laid out at the field: the IME window and the mobile keyboard follow it. The canvas keeps the pointer.
-    i.setAttribute('style', 'position:fixed;margin:0;padding:0;border:0;opacity:0;pointer-events:none;font-size:16px') // 16px: iOS does not zoom into it;
+    // 16px: iOS does not zoom into it.
+    i.setAttribute('style', 'position:fixed;margin:0;padding:0;border:0;opacity:0;pointer-events:none;font-size:16px');
+    // Nothing of the browser's own may show over the canvas or keep what is typed: no autofill list, no form history
+    // (a password Input is a text field here too), no spell check (its marks are invisible, and it can send the text out).
+    i.autocomplete = 'off';
+    i.spellcheck = false;
     i.addEventListener('input', send);
     i.addEventListener('compositionstart', () => { composing = true; });
     i.addEventListener('compositionend', () => { composing = false; });

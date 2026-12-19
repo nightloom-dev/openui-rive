@@ -32,6 +32,9 @@ test('the hidden text field is at least 16px, so iOS does not zoom into it', asy
     return parseFloat(getComputedStyle(document.querySelector('[data-testid="host-text-input"]')!).fontSize);
   }, TEXT);
   expect(size).toBeGreaterThanOrEqual(16);
+  // Nothing of the browser's own over the canvas: no autofill list, no form history, no spell check.
+  await expect(page.getByTestId('host-text-input')).toHaveAttribute('autocomplete', 'off');
+  await expect(page.getByTestId('host-text-input')).toHaveAttribute('spellcheck', 'false');
 });
 
 test('Tab from the text field goes to the mirror element of its own host, not another host with the same key', async ({ page }) => {
