@@ -32,6 +32,15 @@ Checked from a page on `http://localhost:5555`: `POST https://api.anthropic.com/
 Preflight answers `access-control-allow-origin: *` and allows `content-type`, `x-api-key`, `anthropic-version`,
 `anthropic-dangerous-direct-browser-access`.
 
+From the browser the SDK (1.21.0) sends the key as `Authorization: Bearer <key>` plus `anthropic-version` and
+`x-stainless-*` headers; a key-less preflight with exactly those header names is allowed (checked 2026-12-19).
+
+Live mode in the sandbox (AC-21): `playground/live.ts` calls `anthropicProvider(key, { browser: true })` with
+`buildSystemPrompt(spec)` from `prompt.ts` (the same prompt the recorder sends) and the user's request, `maxTokens: 16000`;
+the text deltas go to Core as replay chunks do. The module and the SDK load on the first live request. The key is read
+from the page's key field when Send is pressed and is held nowhere else. `e2e/ac-21.spec.ts` replaces the provider with
+`page.route` and the `probe.jsonl` stream; a real request with a real key is a manual check.
+
 Warning: a key in the browser is acceptable only as BYOK, the user's own key typed by the user, kept in memory only
 (not in localStorage, sessionStorage, cookies or URL; AC-21). Never ship a project key in client code.
 
