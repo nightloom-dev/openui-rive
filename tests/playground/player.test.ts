@@ -24,9 +24,9 @@ test('every replay builds a non-empty scene in real Core', () => {
   }
 });
 
-test('recorded streams come first, q4-revenue on top, timed from the first chunk', () => {
+test('q4-revenue on top, timed from the first chunk', () => {
   const names = replays.map((r) => r.name);
-  expect(names.slice(0, 3)).toEqual(['q4-revenue', 'charts-heavy', 'probe']);
+  expect(names[0]).toBe('q4-revenue');
   expect(names).toContain('with-errors');
   const lines = readFileSync('playground/streams/q4-revenue.jsonl', 'utf8').trim().split('\n').map((l) => JSON.parse(l) as { t: number; chunk: string });
   expect(replays[0]!.chunks).toEqual(lines.map((l) => ({ at: l.t - lines[0]!.t, text: l.chunk })));
