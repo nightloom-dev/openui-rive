@@ -179,6 +179,7 @@ test('host: scroll moves the chart by scrollY * dpr on the layer', async () => {
   host.frame(0);
   // chart top: (120 - 80) css px = 40 css = 80 device px; bars are in css px under a dpr transform: y = 40 + (50 - bar h)
   const tops = bars(r.calls).map((c) => c.args[1]! + c.args[3]!);
+  expect(tops).toHaveLength(2); // drawn at all: without the scroll shift the chart stays below the view
   for (const b of tops) expect(b).toBeCloseTo(40 + 50);
 });
 
@@ -209,12 +210,18 @@ test('host: the chart and its cut-outs follow the drawn (springing) rect of the 
   const menu = (y: number) => node('menu', 'Scrim', { x: 50, y, w: 20, h: 10 });
   host.setScene(sceneWith([plot, menu(30)]));
   for (let k = 0; k < 30; k++) host.frame(0.05); // settle: the stagger is over
-  host.setScene(sceneWith([plot, menu(60)]));
+  host.setScene(sceneWith([{ ...plot, rect: { ...plot.rect, y: 40 } }, menu(60)]));
   r.calls.length = 0;
   host.frame(0.016);
   const cut = r.calls.filter((c) => c.op === 'fillRect')[0]!.args;
   expect(cut[1]).toBeGreaterThan(30);
   expect(cut[1]).toBeLessThan(60); // mid-flight, not at the target
+  const base = bars(r.calls).map((c) => c.args[1]! + c.args[3]!);
+  expect(base).toHaveLength(2);
+  for (const b of base) {
+    expect(b).toBeGreaterThan(10 + 50); // the chart itself springs from y 10 ...
+    expect(b).toBeLessThan(40 + 50); // ... toward 40: mid-flight, not at the target
+  }
 });
 
 test('host: an instance clipped by its own clip cuts out only the visible part', async () => {

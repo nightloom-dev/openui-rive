@@ -319,7 +319,8 @@ export function createHost(
   // ponytail: cut-outs are erased with destination-out per chart (not one evenodd clip: overlapping cut-outs would
   // toggle back); rounded corners are not followed, the whole rect goes.
   let charts: { node: SceneNode; rect: Rect; v: Rect; at: number }[] = [];
-  let sceneAt = new Map<string, number>(); // key -> index in the scene (draw order within one z); exiting keys are absent // z order, built in setScene
+  let sceneAt = new Map<string, number>(); // key -> index in the scene (draw order within one z); exiting keys are absent:
+  // an exiting instance is drawn after every node of its z (reorder), so it counts as after the Chart
   let layerDirty = false; // something is drawn on the layer: it is cleared once when the last Chart goes (ADR-0019 §1)
   function paintCharts(w: number, h: number, sy: number, dt: number) {
     if (!charts.length && !layerDirty) return;
@@ -358,7 +359,7 @@ export function createHost(
       ctx.save();
       ctx.globalCompositeOperation = 'destination-out';
       for (const i of order) {
-        if (i.enterAt !== null || i.node.z < c.node.z || (i.node.z === c.node.z && (sceneAt.get(i.node.key) ?? -1) < c.at)) continue;
+        if (i.enterAt !== null || i.node.z < c.node.z || (i.node.z === c.node.z && (sceneAt.get(i.node.key) ?? Infinity) < c.at)) continue;
         const o = placed(i, sy);
         if (!overlaps(o.d, d)) continue;
         // the cut-out is the instance's rect inside its own clip
