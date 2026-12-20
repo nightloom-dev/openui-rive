@@ -1,4 +1,4 @@
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import type { HostEvent, SceneNode } from '../../src/contracts';
 import { createMirror } from '../../src/modules/web/mirror';
 import { createTextField } from '../../src/modules/web/input/text';
@@ -50,4 +50,45 @@ test('Escape in a DOM mirror element sends dismiss, other keys do not', () => {
   events.splice(0);
   el.onkeydown(key('Escape'));
   expect(events).toEqual([{ type: 'dismiss' }]);
+});
+
+test('text field blur: another host\'s field with the same key is a blur; the Tab pass and the own mirror element are not', () => {
+  const doc = fakeDoc();
+  const events: HostEvent[] = [];
+  const field = createTextField(doc as unknown as Document, (e) => events.push(e), () => 'in', doc as unknown as ParentNode);
+  field.sync(input, { x: 0, y: 0, w: 10, h: 10 });
+  const el = doc.body.children[0];
+  const to = (localName: string, k?: string) => ({ relatedTarget: { localName, dataset: { key: k } } });
+  el.fire('blur', to('input', 'in'));
+  expect(events).toEqual([{ type: 'blur', key: 'in' }]);
+  events.splice(0);
+  el.fire('blur', to('div', 'in'));
+  el.fire('blur', to('div', 'other'));
+  expect(events).toEqual([{ type: 'blur', key: 'in' }]); // only the one to another key
+});
+
+test('Tab pass: the blur it causes is not sent; a Tab the page prevents gives the field its focus back', () => {
+  vi.useFakeTimers();
+  vi.stubGlobal('CSS', { escape: (s: string) => s });
+  const doc = fakeDoc();
+  const events: HostEvent[] = [];
+  const mirror = fakeEl(doc, 'div');
+  const scope = { querySelectorAll: () => [mirror], addEventListener() {}, removeEventListener() {} };
+  const field = createTextField(doc as unknown as Document, (e) => events.push(e), () => 'in', scope as unknown as ParentNode);
+  field.sync(input, { x: 0, y: 0, w: 10, h: 10 });
+  const el = doc.body.children[0];
+  let refocused = 0;
+  el.focus = () => { refocused++; doc.activeElement = el; };
+  mirror.focus = () => { doc.activeElement = mirror; el.fire('blur', { relatedTarget: { localName: 'x-host', dataset: {} } }); };
+  const tab = (defaultPrevented: boolean) => el.fire('keydown', { key: 'Tab', defaultPrevented });
+  refocused = 0;
+  tab(false);
+  vi.runAllTimers();
+  expect(events).toEqual([]); // shadow-root retargeting: no spurious blur
+  expect(refocused).toBe(0);
+  tab(true);
+  vi.runAllTimers();
+  expect(refocused).toBe(1);
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
 });

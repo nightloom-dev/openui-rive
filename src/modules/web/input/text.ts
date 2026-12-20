@@ -82,14 +82,21 @@ export function createTextField(doc: Document, dispatch: (e: HostEvent) => void,
       // no blur either way) and the browser's Tab moves on from it.
       if (e.key !== 'Tab') return;
       passing = true;
-      [...scope.querySelectorAll<HTMLElement>(`[data-key="${CSS.escape(key)}"]`)].find((x) => x !== i)?.focus();
+      const mirror = [...scope.querySelectorAll<HTMLElement>(`[data-key="${CSS.escape(key)}"]`)].find((x) => x !== i);
+      mirror?.focus();
       passing = false;
+      // The page may prevent the Tab (a focus trap, a key handler): the browser then stays on the mirror element and
+      // the field is dead. The page's listeners run after this one, so look once they are done.
+      if (mirror) setTimeout(() => { if (e.defaultPrevented && key !== null && doc.activeElement === mirror) i.focus({ preventScroll: true }); });
     });
     // Focus left the field for something else (a click outside the canvas, Tab with no mirror). The host's own focus
     // moves change Core first, a window switch keeps activeElement, and the node's mirror element is the same node.
     i.addEventListener('blur', (e) => {
-      if (key === null || doc.activeElement === i || focusedKey() !== key) return;
-      if ((e.relatedTarget as HTMLElement | null)?.dataset?.key !== key) dispatch({ type: 'blur', key });
+      if (passing || key === null || doc.activeElement === i || focusedKey() !== key) return;
+      // The node's own mirror element is the same node. Another host's field with the same key is not: Core never
+      // hears that host's focus. (In a shadow root relatedTarget is the shadow host: the Tab pass is skipped above.)
+      const to = e.relatedTarget as HTMLElement | null;
+      if (to?.dataset?.key !== key || to.localName === 'input') dispatch({ type: 'blur', key });
     });
     doc.addEventListener('selectionchange', send);
     scope.addEventListener('focusin', back);
