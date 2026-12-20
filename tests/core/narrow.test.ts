@@ -67,6 +67,18 @@ describe('узкая ширина: ничто не выходит за сцен�
   }
 });
 
+// b49.18 (найдено фаззером): колонка с Tabs и графиком в ряду без wrap рядом с CardHeader не сжималась и уходила за край
+describe('ряд Stack: колонка с Tabs и графиком сжимается', () => {
+  const p = `root = Card([Stack([CardHeader("a, b (c) [d]", "Привет, мир"), Stack([Tabs([TabItem("v12", "Party 🎉🚀", [BarChart(["Mon", "Tue", "Wed"], [Series("plain", [6, 0, 11])])]), TabItem("v24", "Party 🎉🚀", [TextContent("x")]), TabItem("v35", "back", [TextContent("y")])])], "column", "s")], "row", "s")])`;
+  for (const w of [400, 320]) it(`@${w}: ничто не за краем, ярлыки переносятся`, () => {
+    const c = createCore();
+    c.reset(p);
+    const s = c.layout(w);
+    expect(outside(s, w)).toEqual([]);
+    expect(new Set(s.nodes.filter((n) => n.role === 'tab').map((n) => n.rect.y)).size).toBeGreaterThan(1);
+  });
+});
+
 const LABELS = ['Overview page', 'Revenue split', 'Customers', 'Operating cost', 'Forecasts', 'Risk register', 'Team roster', 'Appendix'];
 const tabsProgram = (labels = LABELS) => `root = Tabs([${labels.map((l, i) => `TabItem("v${i}", "${l}", [TextContent("body ${i}")])`).join(', ')}])`;
 
