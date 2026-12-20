@@ -17,12 +17,16 @@ export const Form: ComponentFn = (el, ctx) => {
 
 export const FormControl: ComponentFn = (el, ctx) => {
   const { label, hint } = el.props;
+  const inputs = ctx.children(el, 'input');
+  const found = (ns: VNode[]): string | undefined => { for (const n of ns) { const e = n.error ?? (n.children && found(n.children)); if (e) return e; } };
+  const error = found(inputs);
   return {
     id: '', style: { dir: 'column', gap: 1 },
     children: [
       ...(typeof label === 'string' ? [textLeaf('label', 'label', label)] : []),
-      ...wrap('input', undefined, ctx.children(el, 'input')),
+      ...wrap('input', undefined, inputs),
       ...(typeof hint === 'string' ? [textLeaf('hint', 'caption', hint)] : []),
+      ...(error ? [((n) => ({ ...n, props: { ...n.props, tone: 'negative' } }))(textLeaf('error', 'caption', error))] : []),
     ],
   };
 };
@@ -35,15 +39,15 @@ export const Input: ComponentFn = (el, ctx) => {
   const [caret, setCaret] = ctx.local(el, 'caret', value.length);
   const placeholder = str(el.props.placeholder);
   const label = placeholder || name;
-  // ponytail: валидация rules вне задачи — invalid всегда false; апгрейд: createFieldValidator из lang-core
+  const check = ctx.check?.(el, raw);
   return {
-    id: '', primitive: 'Input', role: 'input', label, style: fieldBox(5),
+    id: '', primitive: 'Input', role: 'input', label, style: fieldBox(5), error: check?.error,
     props: {
       text: el.props.type === 'password' ? '•'.repeat(value.length) : value, placeholder,
-      caret: Number.isFinite(caret) ? Math.min(Math.max(caret, 0), value.length) : value.length, invalid: false, multiline: false,
+      caret: Number.isFinite(caret) ? Math.min(Math.max(caret, 0), value.length) : value.length, invalid: !!check?.error, multiline: false,
     },
     // TextArea (asInput в forms2) — многострочный: Enter там перевод строки, submit не нужен
-    on: { input: (v, c) => { field.set(v); setCaret(c); }, ...(ctx.submit && el.typeName !== 'TextArea' && { submit: ctx.submit }) },
+    on: { input: (v, c) => { field.set(v); setCaret(c); }, blur: check?.touch, ...(ctx.submit && el.typeName !== 'TextArea' && { submit: ctx.submit }) },
   };
 };
 
@@ -51,6 +55,7 @@ export const Select: ComponentFn = (el, ctx) => {
   const name = str(el.props.name);
   const field = ctx.field(el, name);
   const [open, setOpen] = ctx.local(el, 'open', false);
+  const check = ctx.check?.(el, field.value);
   const items = elsOf(el.props.items, 'SelectItem');
   const keys = keysOf(items);
   // ponytail: Select.size не читается — кит рисует один размер; апгрейд: size в KIT
@@ -63,7 +68,7 @@ export const Select: ComponentFn = (el, ctx) => {
   return {
     id: '', style: { dir: 'column', gap: 0.5, ...fieldBox() },
     children: [
-      { id: 'select', primitive: 'Select', role: 'select', label: label || name, props: { label, open }, style: { h: 5, pad: [0, '21px'] }, ...(probes.length && { children: probes }), on: { click: () => setOpen(!open) } },
+      { id: 'select', primitive: 'Select', error: check?.error, role: 'select', label: label || name, props: { label, open }, style: { h: 5, pad: [0, '21px'] }, ...(probes.length && { children: probes }), on: { click: () => setOpen(!open) } },
       // меню — якорный overlay под контейнером Select: форма не сдвигается; id '' — ключи пунктов прежние
       ...(open ? [{
         id: '', overlay: 'anchor', style: { dir: 'column' },
@@ -72,7 +77,7 @@ export const Select: ComponentFn = (el, ctx) => {
           return {
             id: `i:${keys[i]}`, primitive: 'MenuItem', role: 'button', label: text, props: { label: text, selected: item.props.value === field.value },
             text: { style: 'MenuItem', text }, style: { pad: [1, 2] },
-            on: { click: () => { field.set(item.props.value); setOpen(false); } },
+            on: { click: () => { field.set(item.props.value); check?.touch(); setOpen(false); } },
           };
         }),
       } as VNode] : []),
