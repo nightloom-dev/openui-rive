@@ -47,7 +47,7 @@ test('AC-11 sandbox: q4-revenue plays on Rive, instances only for new keys, canv
     };
     document.querySelector<HTMLButtonElement>('[data-testid="play-button"]')!.click();
   });
-  await expect(page.getByTestId('source')).toHaveAttribute('data-ended', '1', { timeout: 30_000 });
+  await expect(page.getByTestId('source')).toHaveAttribute('data-ended', '1', { timeout: 45_000 });
   // The scene after end() is drawn on the next frame; exits of the previous run end within exitMs.
   const settled = () => page.evaluate(() => window.sandbox.then((s) =>
     (window as Win).steps!.at(-1)!.nodes === s.core()!.layout(720).nodes.length && s.host()!.stats().exiting === 0));

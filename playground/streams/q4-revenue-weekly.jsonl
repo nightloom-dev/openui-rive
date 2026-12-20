@@ -1,49 +1,51 @@
-{"t":7504,"chunk":"ch"}
-{"t":7539,"chunk":"artCard = Card([C"}
-{"t":7577,"chunk":"ardHeader(\"Week"}
-{"t":7611,"chunk":"ly revenue\", \"Act"}
-{"t":7646,"chunk":"ual vs forecast ($"}
-{"t":7682,"chunk":"M)\"), revChart])"}
-{"t":7717,"chunk":"\nrevChart = LineCh"}
-{"t":7753,"chunk":"art([\"W40\", \"W"}
-{"t":7795,"chunk":"41\", \"W42\", \"W"}
-{"t":7823,"chunk":"43\", \"W44\", \"W"}
-{"t":7859,"chunk":"45\", \"W46\", \"W"}
-{"t":7896,"chunk":"47\", \"W48\", \"W"}
-{"t":7936,"chunk":"49\", \"W50\", \"W"}
-{"t":7966,"chunk":"51\", \"W52\", \"W"}
-{"t":8003,"chunk":"1\", \"W2\", \"W"}
-{"t":8039,"chunk":"3\", \"W4\", \"W"}
-{"t":8080,"chunk":"5\", \"W6\", \"W"}
-{"t":8111,"chunk":"7\", \"W8\", \"W"}
-{"t":8148,"chunk":"9\", \"W10\", \"W"}
-{"t":8182,"chunk":"11\", \"W12\", \"W"}
-{"t":8215,"chunk":"13\"], [Series(\""}
-{"t":8251,"chunk":"Actual\", [0.98,"}
-{"t":8287,"chunk":" 1.02, 1."}
-{"t":8322,"chunk":"05, 1.07, "}
-{"t":8356,"chunk":"1.06, 1.08"}
-{"t":8392,"chunk":", 1.10, 1"}
-{"t":8428,"chunk":".12, 1.14,"}
-{"t":8463,"chunk":" 1.11, 1."}
-{"t":8502,"chunk":"15, 1.18, "}
-{"t":8534,"chunk":"1.14, null, null,"}
-{"t":8569,"chunk":" null, null, null, null,"}
-{"t":8605,"chunk":" null, null, null, null,"}
-{"t":8641,"chunk":" null, null, null]),"}
-{"t":8677,"chunk":" Series(\"Forecast\", ["}
-{"t":8711,"chunk":"null, null, null, null,"}
-{"t":8747,"chunk":" null, null, null, null,"}
-{"t":8783,"chunk":" null, null, null, null,"}
-{"t":8818,"chunk":" 1.14, 1."}
-{"t":8854,"chunk":"30, 1.32, "}
-{"t":8890,"chunk":"1.33, 1.35"}
-{"t":8926,"chunk":", 1.34, 1"}
-{"t":8960,"chunk":".36, 1.38,"}
-{"t":8998,"chunk":" 1.37, 1."}
-{"t":9031,"chunk":"39, 1.40, "}
-{"t":9070,"chunk":"1.41, 1.42"}
-{"t":9103,"chunk":", 1.43])], \""}
-{"t":9140,"chunk":"natural\", \"Week\", \""}
-{"t":9177,"chunk":"Revenue ($M)"}
-{"t":9209,"chunk":"\")"}
+{"t":13720,"chunk":"ch"}
+{"t":13794,"chunk":"artCard = Card(["}
+{"t":13814,"chunk":"InlineHeader(\""}
+{"t":13917,"chunk":"Weekly Reven"}
+{"t":13917,"chunk":"ue\", \"Weekly"}
+{"t":13976,"chunk":" actuals through December, for"}
+{"t":14038,"chunk":"ecast for Q1\""}
+{"t":14105,"chunk":"), revenueChart])"}
+{"t":14118,"chunk":"\nrevenueChart = Line"}
+{"t":14168,"chunk":"Chart([\"W40\", \""}
+{"t":14222,"chunk":"W41\", \"W42\", \""}
+{"t":14286,"chunk":"W43\", \"W44\", \""}
+{"t":14344,"chunk":"W45\", \"W46\", \""}
+{"t":14407,"chunk":"W47\", \"W48\", \""}
+{"t":14419,"chunk":"W49\", \"W50\", \""}
+{"t":14479,"chunk":"W51\", \"W52\", \""}
+{"t":14530,"chunk":"W1\", \"W2\", \""}
+{"t":14590,"chunk":"W3\", \"W4\", \""}
+{"t":14652,"chunk":"W5\", \"W6\", \""}
+{"t":14671,"chunk":"W7\", \"W8\", \""}
+{"t":14720,"chunk":"W9\", \"W10\", \""}
+{"t":14776,"chunk":"W11\", \"W12\", \""}
+{"t":14843,"chunk":"W13\"], [Series(\""}
+{"t":14897,"chunk":"Actual\", [1.0"}
+{"t":14962,"chunk":", 1.03, 1"}
+{"t":14972,"chunk":".07, 1.1,"}
+{"t":15020,"chunk":" 1.12, 1."}
+{"t":15081,"chunk":"14, 1.16, "}
+{"t":15143,"chunk":"1.18, 1.04"}
+{"t":15207,"chunk":", 1.06, 1"}
+{"t":15225,"chunk":".08, 1.1,"}
+{"t":15271,"chunk":" 1.12, null, null"}
+{"t":15330,"chunk":", null, null, null, null"}
+{"t":15452,"chunk":", null, null, null, null"}
+{"t":15452,"chunk":", null, null, null]),"}
+{"t":15511,"chunk":" Series(\"Forecast\","}
+{"t":15521,"chunk":" [null, null, null, null"}
+{"t":15573,"chunk":", null, null, null, null"}
+{"t":15635,"chunk":", null, null, null, null"}
+{"t":15696,"chunk":", 1.12, 1"}
+{"t":15740,"chunk":".24, 1.26,"}
+{"t":15773,"chunk":" 1.29, 1."}
+{"t":15829,"chunk":"31, 1.31, "}
+{"t":15870,"chunk":"1.32, 1.33"}
+{"t":15921,"chunk":", 1.34, 1"}
+{"t":15980,"chunk":".1, 1.12,"}
+{"t":16023,"chunk":" 1.14, 1."}
+{"t":16093,"chunk":"16, 1.18])],"}
+{"t":16160,"chunk":" \"linear\", \"Week\","}
+{"t":16174,"chunk":" \"Revenue ($M"}
+{"t":16230,"chunk":")\")"}

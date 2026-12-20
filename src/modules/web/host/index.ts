@@ -213,6 +213,11 @@ export function createHost(
     if (ab.height !== d.h / dpr) ab.height = d.h / dpr;
   };
 
+  const fit = () => {
+    viewH = Math.min(scene!.height, (typeof height === 'function' ? height() : height) ?? Infinity);
+    maxScroll = Math.max(0, scene!.height - viewH);
+  };
+
   function frame(dt: number) {
     clock += dt;
     entering = 0;
@@ -224,8 +229,7 @@ export function createHost(
     }
     if (!scene) return;
     dpr = fixedDpr ?? window.devicePixelRatio;
-    viewH = Math.min(scene.height, (typeof height === 'function' ? height() : height) ?? Infinity);
-    maxScroll = Math.max(0, scene.height - viewH);
+    fit();
     scrollBy(0); // the scene may have shrunk
     const w = Math.round(scene.width * dpr);
     const h = Math.round(viewH * dpr);
@@ -263,6 +267,7 @@ export function createHost(
       drawn++;
     }
     renderer.flush();
+    if (revealFor > 0) revealFor--;
   }
 
   const scrollBy = (dy: number) => {
@@ -345,6 +350,19 @@ export function createHost(
     core!.dispatch({ type: 'change', key: i.node.key, value });
   };
 
+  // Focus moved (Tab in the mirror) to a node not fully in the viewport: a hidden one scrolls to the middle, a
+  // clipped one that fits scrolls just enough to show it whole. A press is on a drawn node.
+  const reveal = (n: SceneNode) => {
+    const top = n.rect.y, bot = top + n.rect.h;
+    const hidden = bot <= scrollY || top >= scrollY + viewH;
+    if (hidden || n.rect.h > viewH) scrollBy(top + (n.rect.h - viewH) / 2 - scrollY);
+    else if (top < scrollY) scrollBy(top - scrollY);
+    else if (bot > scrollY + viewH) scrollBy(bot - viewH - scrollY);
+  };
+  // The scene a focus change causes (an error line under the blurred field) reaches the host a frame or two later:
+  // the reveal runs again on it, against its new height.
+  let revealFor = 0;
+
   // VM `focused` and the hidden <input> follow Core's focus (KIT.md). Called every frame and after pointer events.
   function syncFocus() {
     if (!core) return;
@@ -354,15 +372,8 @@ export function createHost(
       flag(byKey(focus), 'focused', false);
       flag(byKey(fk), 'focused', true);
       focus = fk;
-      // Focus moved (Tab in the mirror) to a node not fully in the viewport: a hidden one scrolls to the middle, a
-      // clipped one that fits scrolls just enough to show it whole. A press is on a drawn node.
-      if (n) {
-        const top = n.rect.y, bot = top + n.rect.h;
-        const hidden = bot <= scrollY || top >= scrollY + viewH;
-        if (hidden || n.rect.h > viewH) scrollBy(top + (n.rect.h - viewH) / 2 - scrollY);
-        else if (top < scrollY) scrollBy(top - scrollY);
-        else if (bot > scrollY + viewH) scrollBy(bot - viewH - scrollY);
-      }
+      revealFor = 3;
+      if (n) reveal(n);
     }
     if (n?.role !== 'input' || n.props.disabled === true) text!.sync(null, null);
     else {
@@ -491,6 +502,7 @@ export function createHost(
       for (const node of d.enter) spawn(node);
       nodes = new Map(next.nodes.map((n) => [n.key, n]));
       scene = next;
+      if (revealFor > 0 && focus !== null && nodes.has(focus)) { fit(); reveal(nodes.get(focus)!); }
       reorder();
     },
     frame,
