@@ -20,7 +20,8 @@ here is part of the npm package.
   to the first ghost (`overlay.ts`). `window.sandbox`: a promise of `{ host(), core(), kit, swapped() }`, what the e2e
   specs and `bench --swap` drive.
   - `replays.ts`: the recorded streams of `playground/streams/*.jsonl` (the 8 scenarios, `q4-revenue` first, and
-    `probe`) and hand-made fixtures (among them `nodes-300`); `player.ts` pushes chunks on a timer scaled by the
+    `probe`) and hand-made fixtures (among them `nodes-300` and `showcase`, the six objects of a kit's reference page,
+    `showcase.ts`); `player.ts` pushes chunks on a timer scaled by the
     speed. The sandbox's player has the host's pacing on (`createPacer`, ceiling 200 ms): chunks leave evenly, and
     the end of the run flushes what is queued before `end`.
   - `live.ts` (AC-21): the user's own key, sent from the page straight to the provider; loaded on the first request.
@@ -37,6 +38,9 @@ here is part of the npm package.
 - Runtime probes, `/playground/probe/index.html`: the M0 probes of the Rive runtime, `window.__probe`
   (`playground/probe/README.md`, e2e `ac-0.4` to `ac-0.6`). Its stage (`probe/stage.ts`) is frozen; new code builds
   on `createHost`.
+- Kit compare, `npm run kit-compare -- <kit> [--object Slider]` (`kit-compare.ts`, ADR-0021): the reference page
+  `kits/kitgen/design/<kit>/showcase/` beside the sandbox (`?kit=<kit>#scenario=showcase`) in headless Chromium, no
+  network; `.longhaul/tmp/kit-compare/<kit>/<Object>.png` (reference left, ours right) and `all.png`.
 - Bench, `/playground/bench/index.html` and `npm run bench`: first Core's bench tests (`vitest run bench`), then
   `bench/run.ts`: N nodes scrolling on the host in headed Chromium 1223, a JSON report; `--swap` times the kit swaps
   in the sandbox (AC-12, AC-13). Without that Chromium (or `CHROMIUM=<path>`) the page part is skipped with exit 0.

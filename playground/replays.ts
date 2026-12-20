@@ -1,6 +1,7 @@
 // Replays for the sandbox: OpenUI Lang source chunks with timings, pushed into the real Core.
 // Recorded LLM streams (playground/streams/*.jsonl) first, q4-revenue at the top; then hand-made fixtures.
 import { SCENARIOS } from '../src/modules/llm/scenario-list';
+import { SHOWCASE } from './showcase';
 
 export interface Replay {
   name: string;
@@ -67,6 +68,7 @@ const all: Replay[] = [
     'x = Unknown()\n',
     'y = TextContent("done")\n',
   ], 1000),
+  timed('showcase', SHOWCASE, 150),
 ];
 
 export const replays: Replay[] = all.sort((a, b) => rank(a) - rank(b)); // stable: ties keep the order above
