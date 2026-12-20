@@ -92,3 +92,25 @@ test('Tab pass: the blur it causes is not sent; a Tab the page prevents gives th
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });
+
+test('open Modal (Scrim with a role): Tab stays on nodes above the Scrim and wraps; page nodes lose their Tab stop', () => {
+  const doc = fakeDoc();
+  const container = fakeEl(doc, 'div');
+  container.getBoundingClientRect = () => ({});
+  const mirror = createMirror(container as unknown as HTMLElement, { dispatch() {}, focusedKey: () => null });
+  const n = (k: string, z: number, primitive: SceneNode['primitive'] = 'Button'): SceneNode => ({ ...input, key: k, primitive, role: 'button', z, props: { label: k } });
+  const scene = (nodes: SceneNode[]) => mirror.setScene({ width: 10, height: 10, nodes });
+  scene([n('page', 0), n('scrim', 5, 'Scrim'), n('a', 6), n('b', 6)]);
+  const els = Object.fromEntries(container.children[0].children.map((e: El) => [e.dataset.key, e]));
+  const focused: string[] = [];
+  for (const e of Object.values(els)) e.focus = () => focused.push(e.dataset.key);
+  expect([els.page.tabIndex, els.scrim.tabIndex, els.a.tabIndex]).toEqual([-1, -1, 0]);
+  const tab = (k: string, shiftKey = false) => { let stopped = false; els[k].onkeydown({ ...key('Tab'), shiftKey, preventDefault: () => { stopped = true; } }); return stopped; };
+  expect(tab('b')).toBe(true); // last: wraps to the first
+  expect(tab('a', true)).toBe(true); // first, Shift: wraps to the last
+  expect(tab('a')).toBe(false); // in between: the browser moves on
+  expect(focused).toEqual(['a', 'b']);
+  scene([n('page', 0), n('a', 6)]); // Modal closed
+  expect(els.page.tabIndex).toBe(0);
+  expect(tab('page')).toBe(false);
+});

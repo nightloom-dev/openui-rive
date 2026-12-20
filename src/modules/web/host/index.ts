@@ -407,7 +407,11 @@ export function createHost(
     const [x, y] = point(e);
     const h = hitAt(x, y);
     const fk = core!.focusedKey();
-    if (h?.swallow) { core!.dispatch({ type: 'dismiss' }); return; } // closes Select menus; the Modal stays
+    if (h?.swallow) { // closes Select menus; the Modal stays; Core focus goes like on a press off every node
+      core!.dispatch({ type: 'dismiss' });
+      if (fk !== null) core!.dispatch({ type: 'blur', key: fk });
+      return;
+    }
     if (!h) {
       core!.dispatch({ type: 'dismiss' });
       if (fk !== null) core!.dispatch({ type: 'blur', key: fk });

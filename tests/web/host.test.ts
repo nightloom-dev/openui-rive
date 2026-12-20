@@ -823,3 +823,15 @@ test('Input caret in the VM counts characters of the drawn string: a longer repl
   host.frame(0);
   expect(f.draws.at(-1)!.numbers).toEqual({ caret: 4 }); // "a ->" is 4 characters
 });
+
+test('a press swallowed by a Scrim blurs the Core focus', async () => {
+  const { events, core } = fakeCore();
+  const { host, canvas } = await setup({ core }, scrimKit);
+  host.setScene(scrimScene({}));
+  host.frame(0);
+  canvas.dispatchEvent(ptr('pointerdown', 10, 60));
+  canvas.dispatchEvent(ptr('pointerup', 10, 60)); // focus on 'ok'
+  events.splice(0);
+  canvas.dispatchEvent(ptr('pointerdown', 10, 10)); // the role-less Scrim
+  expect(events).toEqual([{ type: 'dismiss' }, { type: 'blur', key: 'ok' }]);
+});

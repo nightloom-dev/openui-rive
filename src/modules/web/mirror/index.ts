@@ -57,7 +57,10 @@ export function createMirror(container: HTMLElement, { dispatch, focusedKey }: M
   const style = () => root.setAttribute('style', `${HIDDEN};${size};transform:translateY(${-scrollY}px)`);
 
   const nodeOf = (k: string) => prev.get(k);
-  const focusable = () => nodes.filter((n) => els.has(n.key) && nodeOf(n.key)?.props.disabled !== true).map((n) => n.key);
+  // An open Modal is a Scrim with a role: focus stays on the nodes drawn above it (its sheet, menus), Tab wraps there.
+  let trapZ: number | null = null;
+  const trapped = (n: SceneNode) => trapZ === null || n.z > trapZ;
+  const focusable = () => nodes.filter((n) => els.has(n.key) && nodeOf(n.key)?.props.disabled !== true && trapped(n)).map((n) => n.key);
 
   function create(n: SceneNode): HTMLElement {
     const el = root.ownerDocument.createElement(ariaOf(n)!.tag);
@@ -81,6 +84,12 @@ export function createMirror(container: HTMLElement, { dispatch, focusedKey }: M
     el.onkeydown = (e) => {
       const k = el.dataset.key!;
       if (e.key === 'Escape') { dispatch({ type: 'dismiss' }); return; }
+      if (e.key === 'Tab' && trapZ !== null) {
+        const ks = focusable();
+        const to = ks[e.shiftKey ? (ks.indexOf(k) <= 0 ? ks.length - 1 : -1) : ks.indexOf(k) < ks.length - 1 && ks.includes(k) ? -1 : 0];
+        if (to !== undefined) { e.preventDefault(); els.get(to)?.focus(); }
+        return;
+      }
       const n = nodeOf(k);
       if (!n || e.ctrlKey || e.metaKey) return;
       // WAI-ARIA combobox: Down/Up (also Alt+Down) opens the list, as Enter does; focus stays on the combobox.
@@ -144,6 +153,8 @@ export function createMirror(container: HTMLElement, { dispatch, focusedKey }: M
         if (el === at) at = el.nextSibling;
         else root.insertBefore(el, at);
       }
+      trapZ = scene.nodes.filter((n) => n.primitive === 'Scrim' && n.role).reduce<number | null>((m, n) => Math.max(m ?? n.z, n.z), null);
+      for (const n of scene.nodes) { const el = els.get(n.key); if (el) el.tabIndex = trapped(n) ? 0 : -1; }
       size = `width:${scene.width}px;height:${scene.height}px`;
       style();
       syncFocus();

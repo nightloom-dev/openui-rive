@@ -1,6 +1,6 @@
 # Module web
 
-- Owner: unwinned (see OWNERS)
+- Owner: see OWNERS
 - Paths: `src/modules/web/` `tests/web/`
 - Contracts: `src/contracts` (`Scene`, `SceneNode`, `KitTokens`), `kits/KIT.md` (artboards, view models, `Tokens`)
 - Related ADR: ADR-0004 (`@rive-app/webgl2-advanced`)
@@ -51,7 +51,7 @@ Draws Core scenes with Rive on one WebGL2 canvas (SPEC §6). Parts: `host/` (wit
 - Input (SPEC §6.2, `core` given): hit test on the scene as drawn (last frame's dpr and springing rect, rotation, clip,
   scroll), topmost first, only nodes with a `role` and without `props.disabled`; Scrim swallows: web-details.md. The hit node's SM gets
   `pointerMove/Down/Up/Exit` in artboard px; a pressed node keeps the pointer until up. Its SM without listeners
-  (`rive.hasListeners`): the host writes the VM `hover` and `pressed`. HostEvents: `focus` on press, `blur` on a press
+  (`hasListeners`): the host writes the VM `hover` and `pressed`. HostEvents: `focus` on press, `blur` on a press
   off every node, `click` on press and release over the same node (not Slider, Input), `change` while a Slider is
   dragged (pointer x / artboard width, 0..1, once per new value). VM `focused` follows `core.focusedKey()`. While a
   Slider is pressed `touchmove` is prevented (no scroll, no page pan to cancel the drag). A press on the canvas keeps
@@ -86,6 +86,7 @@ Draws Core scenes with Rive on one WebGL2 canvas (SPEC §6). Parts: `host/` (wit
 - Text entry with the mirror: Tab onto an Input's element -> `focus` -> the host binds its field (which takes that
   `data-key`) and focuses it; Tab or Shift+Tab in the field focuses the mirror element of its key first, and the browser
   moves on from there. Each move is one `blur` and one `focus` (e2e AC-18).
+- Modal trap (Scrim with a `role` in the scene): only nodes above it keep a Tab stop; Tab wraps among them. A press a Scrim swallows sends `blur`.
 - Scroll: `mirror.setScroll(host.stats().scrollY)` (called every frame, container clipped to the canvas) moves the
   layer by `translateY(-y)`.
 - Not done: element rotation, exit animations.
