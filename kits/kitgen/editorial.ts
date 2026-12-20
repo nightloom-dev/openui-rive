@@ -5,11 +5,14 @@ import { readFileSync } from 'node:fs';
 import { parseKitMd, TOKEN_FIELDS } from '../kit-lint.ts';
 import type { KitOutput } from './button.ts';
 import { iconTable, ICON_FONT } from './icons.ts';
-import { fontMetrics, type TextStyle } from './metrics.ts';
+import { checkCoverage, fontMetrics, type TextStyle } from './metrics.ts';
 import { defs, manifest, path, RivFile } from './riv.ts';
 
 /** The look and motion of a kit. Colors are 0xAARRGGBB; frames are 1/60 s. */
 export type Theme = {
+  /** The kit's own text font (ADR-0016): `file` under `kits/kitgen/fonts/`, `name` like `JetBrainsMono-Regular`. Absent:
+   *  the shared Noto Sans. `build.ts` reads the file and passes its bytes to `themeKit`. */
+  font?: { file: string; name: string };
   /** Text.style sizes; the Tag and Fallback runs use `caption`, Number `h1`, the controls `label`. */
   type: Record<string, TextStyle>;
   /** Default values of the global `Tokens` view model. */
@@ -173,11 +176,13 @@ export function themeKit(th: Theme, font: Uint8Array): KitOutput {
   const kit = { ...parseKitMd(kitMd), ...parseKitMd(kitMd, 'Optional artboards') };
   const f = new RivFile();
   f.add('Backboard');
-  const fontId = f.add('FontAsset', { name: 'NotoSans', assetId: 0 });
+  const fontName = th.font?.name ?? 'NotoSans-Regular';
+  const fontId = f.add('FontAsset', { name: fontName.split('-')[0], assetId: 0 });
   f.add('FileAssetContents', { bytes: font });
   const iconFontId = f.add('FontAsset', { name: 'Lucide', assetId: 1 });
   f.add('FileAssetContents', { bytes: readFileSync(ICON_FONT) });
-  const metrics = fontMetrics(font, 'NotoSans-Regular', { ...th.type, ...RUN_STYLES });
+  const metrics = fontMetrics(font, fontName, { ...th.type, ...RUN_STYLES });
+  if (th.font) checkCoverage(metrics);
   const percent = f.add('DataConverterOperationValue', { operationType: 2, operationValue: 100 });
   const unit = (minOutput: number, maxOutput: number) => f.add('DataConverterRangeMapper', { flags: 1 | 2,
     minInput: 0, maxInput: 1, minOutput, maxOutput });

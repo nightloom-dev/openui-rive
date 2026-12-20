@@ -13,7 +13,8 @@ Each kit writes four files next to each other:
 - `<kit>.manifest.json`: the artboards, view models, state machines and `Tokens` read back from the written
   objects, for `kits/kit-lint.ts`.
 - `<kit>.icons.json`: icon name → glyph for the optional artboard `Icon` (`icons.ts`, the font in `fonts/lucide/`).
-- `<kit>.metrics.json`: font advances (Latin, Cyrillic, punctuation, and the arrows, math operators, shapes and
+- `<kit>.metrics.json` (from the kit's own font when its theme sets `Theme.font`, else Noto Sans; an own font must have
+  `REQUIRED` of `metrics.ts`: Latin, Latin-1, Russian Cyrillic, running-text punctuation, else kitgen fails with the font name and range; families live in `fonts/<family>/` with their OFL.txt, ADR-0016): font advances (Latin, Cyrillic, punctuation, and the arrows, math operators, shapes and
   dingbats the font has: a host replaces a fixed set of the ones it lacks, `src/modules/web/kit/glyphs.ts`; `fallback` = the widest), ascender/descender,
   and per text style (`h1`…`code`) and primitive text run: `size`, `lineHeight` and `firstLine`, all in px. Text of
   n lines is `firstLine + (n - 1) * lineHeight` high, as the runtime lays it out (formula and source in
