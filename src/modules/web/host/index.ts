@@ -497,10 +497,11 @@ export function createHost(
       if (fk !== null) core!.dispatch({ type: 'blur', key: fk });
       return;
     }
-    if (!h) {
+    if (!h || !h.i.node.role) { // off every node or on a role-less Custom: like a press on empty canvas for Core
       core!.dispatch({ type: 'dismiss' });
       if (fk !== null) core!.dispatch({ type: 'blur', key: fk });
-    } else {
+    }
+    if (h) {
       const { key, role } = h.i.node;
       hover(h.i, x, y, e.pointerId);
       canvas.setPointerCapture(e.pointerId);
