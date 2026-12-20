@@ -887,11 +887,18 @@ test('double click on the focused Input selects the word under the pointer: Host
   core.dispatch({ type: 'focus', key: 'in' });
   host.frame(0);
   events.length = 0;
-  f.canvas.dispatchEvent(Object.assign(new Event('dblclick'), { clientX: 100 + 10 + 37, clientY: 50 + 10, pointerId: 1, button: 0 })); // 37 px: char 7, "big"
+  f.canvas.dispatchEvent(Object.assign(new Event('dblclick'), { clientX: 100 + 10 + 8 + 37, clientY: 50 + 10, pointerId: 1, button: 0 })); // 8 px padding (default space) + 37 px: char 7, "big"
   expect(events).toEqual([{ type: 'input', key: 'in', value: 'hello big world', caret: 6, selectionEnd: 9 }]);
   host.setScene({ width: 300, height: 40, nodes: [input({ text: 'hello big world', caret: 6, selectionEnd: 9 })] });
   host.frame(0);
   expect(f.draws.at(-1)!.numbers).toEqual({ caretX: 0, selX: 30, selW: 15 });
+  // a long one-line text: the kit scrolls it so the caret stands at the right edge
+  events.length = 0;
+  host.setScene({ width: 300, height: 40, nodes: [{ ...input({ text: 'hello big world', caret: 15 }), rect: { x: 10, y: 0, w: 50, h: 40 } }] });
+  host.frame(0);
+  // inner 34 px, caret at 75 px: scrolled by 41; pointer at inner x 20 → text x 61 → char 12 "world"
+  f.canvas.dispatchEvent(Object.assign(new Event('dblclick'), { clientX: 100 + 10 + 8 + 20, clientY: 50 + 10, pointerId: 1, button: 0 }));
+  expect(events).toEqual([{ type: 'input', key: 'in', value: 'hello big world', caret: 10, selectionEnd: 15 }]);
 });
 
 test('Input.selW is never negative: a selection across a newline measures 0', async () => {
