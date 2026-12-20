@@ -56,3 +56,34 @@ describe('kit font', () => {
     expect(() => checkCoverage(fontMetrics(noto, 'Noto', {}))).not.toThrow();
   });
 });
+
+describe('kit mono font (code style)', () => {
+  const monoBytes = readFileSync(themeFont(FONT.file));
+  const theme: Theme = { ...BLUEPRINT, mono: FONT };
+
+  it('metrics.code and styles.code come from the monospace font, other styles from the text font', () => {
+    const k = themeKit(theme, noto, monoBytes);
+    const plain = themeKit(BLUEPRINT, noto);
+    expect(k.metrics.font).toBe('NotoSans-Regular');
+    expect(k.metrics.code?.font).toBe('JetBrainsMono-Regular');
+    expect(k.metrics.code?.advances.W).toBe(600);
+    expect(k.metrics.styles.body).toEqual(plain.metrics.styles.body);
+    const jb = fontMetrics(monoBytes, FONT.name, { code: BLUEPRINT.type.code! });
+    expect(k.metrics.styles.code).toEqual(jb.styles.code);
+    expect(k.metrics.styles.code).not.toEqual(plain.metrics.styles.code);
+    expect(k.riv.length).toBeGreaterThan(plain.riv.length + monoBytes.length - 1000);
+  });
+
+  it('Kit.measure uses the monospace advances for code only', () => {
+    const { metrics } = themeKit(theme, noto, monoBytes);
+    const measure = createMeasure(metrics);
+    const text = 'iiiiiiiiii';
+    const s = BLUEPRINT.type.code!.size;
+    expect(measure('code', text, 1000).w).toBeCloseTo((10 * 1229 * s) / 2048, 0); // 600/1000 em → 1228.8 → 1229 of 2048
+    expect(measure('body', text, 1000).w).toBeLessThan(measure('body', 'WWWWWWWWWW', 1000).w);
+  });
+
+  it('a mono theme without the font bytes fails', () => {
+    expect(() => themeKit(theme, noto)).toThrow(/mono font/);
+  });
+});

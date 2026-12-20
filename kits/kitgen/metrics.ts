@@ -27,6 +27,8 @@ export type Metrics = {
   notdef: number;
   /** Text.style values (h1…code) and primitives with text runs (Button, …). */
   styles: Record<string, StyleMetrics>;
+  /** Present when the kit has a monospace font for style `code`: that font's own advances; `styles.code` is from it. */
+  code?: { font: string; unitsPerEm: number; advances: Record<string, number>; fallback: number; notdef: number };
 };
 
 // The last five: the symbols a host replaces when a font lacks them (src/modules/web/kit/glyphs.ts) and the arrowheads
@@ -41,8 +43,8 @@ export const REQUIRED = [[0x20, 0x7e], [0xa0, 0xac], [0xae, 0xff], [0x401, 0x401
   [0x2c2, 0x2c5], [0x2013, 0x2014], [0x2018, 0x2019], [0x201c, 0x201d], [0x2026, 0x2026], [0x2023, 0x2023]] as const;
 
 /** Throws with the font name and the first missing range when `m` lacks a REQUIRED character. */
-export function checkCoverage(m: Metrics): void {
-  for (const [from, to] of REQUIRED) {
+export function checkCoverage(m: Metrics, required: readonly (readonly [number, number])[] = REQUIRED): void {
+  for (const [from, to] of required) {
     for (let cp = from; cp <= to; cp++) {
       if (!(String.fromCodePoint(cp) in m.advances)) {
         throw new Error(`font ${m.font} has no glyph U+${cp.toString(16).toUpperCase().padStart(4, '0')} in required range `
@@ -50,6 +52,15 @@ export function checkCoverage(m: Metrics): void {
       }
     }
   }
+}
+
+/** `base` with style `code` taken from the monospace font `mono` (ADR-0016). */
+export function withMono(base: Metrics, mono: Uint8Array, name: string, code: TextStyle): Metrics {
+  const m = fontMetrics(mono, name, { code });
+  // Code is text: neither the chevron (U+02C2..02C5, Select) nor ‣ (U+2023, a host substitution) is needed from the monospace face.
+  checkCoverage(m, REQUIRED.filter(([from]) => from !== 0x2c2 && from !== 0x2023));
+  const { font, unitsPerEm, advances, fallback, notdef } = m;
+  return { ...base, styles: { ...base.styles, code: m.styles.code! }, code: { font, unitsPerEm, advances, fallback, notdef } };
 }
 
 export function fontMetrics(font: Uint8Array, name: string, styles: Record<string, TextStyle>): Metrics {
