@@ -9,6 +9,12 @@ export const hasPrefix = (s: Scene, x: string) => s.nodes.some((n) => n.key.repl
  * Узкое правило AC-4: `x/~ghost` исчезает, только если в том же кадре (а) есть узлы x (`x`, `x/`, `x.`), (б) появились узлы или призраки
  * детей x (ссылки из statement x) либо (в) значение x — не вызов компонента. Значение берём из полной программы.
  */
+/** ADR-0018: продолжение переноса inline-flow — ключ `<ключ отрезка>.<n>` (n ≥ 1) при узле Text на `<ключ отрезка>`; это раскладка, не узел AC-4. */
+export const isFlowPart = (scene: Scene, k: string) => {
+  const part = /^(.+)\.[1-9]\d*$/.exec(k)?.[1];
+  return !!part && scene.nodes.some((x) => x.key === part && x.primitive === 'Text');
+};
+
 export function allowed(scene: Scene, x: string, program: string) {
   if (hasPrefix(scene, x)) return true;
   const m = new RegExp(`(?:^|\\n)${x} = (.*)`).exec(program);
@@ -67,8 +73,7 @@ export function streamCheck(program: string, chunks: string[], opts: StreamOpts 
         seen.delete(k); // исчезновение проверяется один раз, в кадре, где оно случилось
         // Image без src рисует Ghost на `P/ghost`, src приходит на `P/image`: замена Ghost -> Image на одном пути (components-content.test.ts)
         if (p === 'Ghost' && /\/ghost$/.test(k) && scene.nodes.some((x) => x.key === k.replace(/ghost$/, 'image') && x.primitive === 'Image')) continue;
-        const part = /^(.+)\.[1-9]\d*$/.exec(k)?.[1];
-        if (part && scene.nodes.some((x) => x.key === part && x.primitive === 'Text')) continue; // ADR-0018: продолжение переноса (<ключ>.<n>) — раскладка; первая часть держит AC-4
+        if (isFlowPart(scene, k)) continue; // ADR-0018: продолжение переноса — раскладка; первая часть держит AC-4
         const g = /^(.+)\/~ghost(#\d+)?$/.exec(k);
         if (!g) viol.push(`${k} пропал @${at}`);
         else if (!allowed(scene, g[1]!, program)) viol.push(`призрак ${k} исчез без содержимого @${at}`);

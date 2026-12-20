@@ -6,6 +6,7 @@ import type { File, RiveCanvas } from '@rive-app/webgl2-advanced';
 import { sceneProblems, type Core, type KitTokens, type Scene, type SceneNode } from '../../src/contracts';
 import { createCore } from '../../src/index';
 import { createHost, loadKit, type Host, type KitMetrics, type LoadedKit } from '../../src/modules/web';
+import { isFlowPart } from '../core/ac4';
 
 // ---------- PRNG (mulberry32) ----------
 type Rnd = () => number;
@@ -223,9 +224,11 @@ export const totals = (): Totals => ({ checks: 0, runs: 0, swaps: 0, midSwaps: 0
 
 const nodeJson = (n: SceneNode) => JSON.stringify({ ...n, rect: n.rect });
 const fieldsOf = (s: Scene) => s.nodes.filter((n) => n.role === 'input').map((n) => `${n.key}|${JSON.stringify(n.props.text)}|${n.props.caret}|${n.props.selectionEnd}`);
+// части переноса inline-flow (ADR-0018) зависят от метрик кита — при смене кита их число законно меняется
+const nodesOf = (s: Scene) => s.nodes.filter((n) => !isFlowPart(s, n.key));
 const snap = (e: Env) => ({
   state: JSON.stringify(e.core.state()), focus: e.core.focusedKey(), fields: fieldsOf(e.scene),
-  prims: e.scene.nodes.map((n) => `${n.key}=${n.primitive}`).sort(), keys: e.scene.nodes.map((n) => n.key).sort(),
+  prims: nodesOf(e.scene).map((n) => `${n.key}=${n.primitive}`).sort(), keys: nodesOf(e.scene).map((n) => n.key).sort(),
 });
 
 /** Одно нарушение ловится как строка `<имя>: <деталь>`; сид и шаг добавляет вызывающий. */
@@ -262,7 +265,7 @@ export async function runOnce(seed: number, t: Totals, programs: { name: string;
     const ops = planOps(r, main.scene);
     for (const op of ops) if (apply(main, op)) { t.inputs++; apply(twin, op); }
     settle(main);
-    const before = snap(main), liveBefore = main.scene.nodes.length;
+    const before = snap(main), liveBefore = nodesOf(main.scene).length;
     check('сцена без ошибок после ввода', sceneProblems(main.scene).length === 0, () => sceneProblems(main.scene).join('; '));
 
     for (const [i, k] of seq.entries()) {
@@ -340,7 +343,7 @@ function sameChecks(e: Env, before: ReturnType<typeof snap>, check: Check, liveB
   check('значение и каретка полей те же', after.fields.join('\n') === before.fields.join('\n'), () => `${before.fields.join(',')} != ${after.fields.join(',')}`);
   check('ключи сцены те же', after.keys.join('\n') === before.keys.join('\n'), () => `${before.keys.length} != ${after.keys.length}`);
   check('примитивы ключей те же', after.prims.join('\n') === before.prims.join('\n'), () => 'примитив ключа сменился');
-  check('узлов столько же', e.scene.nodes.length === liveBefore, () => `${liveBefore} != ${e.scene.nodes.length}`);
+  check('узлов столько же', nodesOf(e.scene).length === liveBefore, () => `${liveBefore} != ${nodesOf(e.scene).length}`);
   const fk = e.core.focusedKey();
   const ab = fk === null ? undefined : e.byKey.get(fk);
   if (ab && e.def.props.includes('focused')) check('у инстанса фокусного узла focused', ab.vm.focused === true, () => `${fk}: ${ab.vm.focused}`);
