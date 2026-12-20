@@ -11,7 +11,7 @@ import { riveNode } from '../kits/rive-node';
 const bytes = (p: string) => new Uint8Array(readFileSync(new URL(p, import.meta.url)));
 const metrics = JSON.parse(readFileSync(new URL('../../kits/editorial.metrics.json', import.meta.url), 'utf8'));
 
-async function setup(riv = 'Rating.riv', name = 'Rating') {
+async function setup(riv = 'Rating.riv', name = 'Rating', focused: string | null = null) {
   const real = await riveNode();
   const events: HostEvent[] = [];
   const vmis: ViewModelInstance[] = [];
@@ -50,7 +50,7 @@ async function setup(riv = 'Rating.riv', name = 'Rating') {
   registry.add(file, { name });
   const kit = await loadKit(rive, { riv: bytes('../../kits/editorial.riv'), metrics });
   const canvas = Object.assign(new EventTarget(), { width: 0, height: 0, style: {}, getBoundingClientRect: () => ({ left: 0, top: 0 }), setPointerCapture() {} });
-  const host = createHost(canvas as unknown as HTMLCanvasElement, { rive, kit, dpr: 1, custom: registry, core: { dispatch: (e) => events.push(e), focusedKey: () => null } });
+  const host = createHost(canvas as unknown as HTMLCanvasElement, { rive, kit, dpr: 1, custom: registry, core: { dispatch: (e) => events.push(e), focusedKey: () => focused } });
   const pointer = (type: string, x: number, y: number) => canvas.dispatchEvent(Object.assign(new Event(type), { clientX: x, clientY: y, pointerId: 1, button: 0 }));
   return { host, events, vmis, reported, pointer, draws: () => draws };
 }
@@ -70,6 +70,15 @@ test('a press on a Rating dot, scaled by Fit.contain into a larger rect, becomes
   expect(events).toEqual([{ type: 'vmChange', key: 'r', prop: 'rating', value: 3 }]);
   host.frame(0.016);
   expect(events).toHaveLength(1); // once per change, no focus / click events for a node without a role
+});
+
+test('a press on a Custom node blurs the focused Input', async () => {
+  const { host, events, pointer } = await setup('Rating.riv', 'Rating', 'in');
+  host.setScene(custom());
+  host.frame(0.016);
+  const [x, y] = RATING.centers[2]!;
+  pointer('pointerdown', x * 2, y * 2);
+  expect(events).toEqual([{ type: 'blur', key: 'in' }]);
 });
 
 test('Fit.contain: a wide rect centres the artboard, a press in the empty side misses', async () => {

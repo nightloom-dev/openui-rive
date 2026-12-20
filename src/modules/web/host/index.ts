@@ -508,6 +508,7 @@ export function createHost(
       h.i.sm?.pointerDown(h.x, h.y, e.pointerId);
       if (!h.i.listens) flag(h.i, 'pressed', true);
       if (role && fk !== key) core!.dispatch({ type: 'focus', key });
+      else if (!role && fk !== null) core!.dispatch({ type: 'blur', key: fk }); // a Custom node takes no focus: the focused field loses it
       if (role === 'slider') slide(h.i, h);
     }
     syncFocus(); // inside the gesture: a mobile keyboard opens only for a focus() made in one
