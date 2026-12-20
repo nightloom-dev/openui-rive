@@ -41,6 +41,8 @@ Draws Core scenes with Rive on one WebGL2 canvas (SPEC §6). Parts: `host/` (wit
   `KitTokens.chart` (`chart1…chart6` of `Tokens`, all six or none), else `CHART_COLORS`. No layer: no chart, no error.
 - Word reveal (`host/reveal.ts`): a new `Text` node (and text grown on one) while the stream is `streaming`/`stalled` shows
   its first whole words, 40 words/s, rest hidden; grown text keeps what is shown. Off for `reducedMotion`, `settled`/`idle`, kit swap.
+- `Host.refreshCustom()`: call after `CustomRegistry.add`; a `Custom` node whose registry entry differs from its
+  instance's (added late, or file replaced) gets a new instance, rect and spring carry over.
 - `Host.frame(dt)`: advance by `dt` seconds and draw (the rAF loop, tests).
 - `Host.stats()`: `instances`, `exiting`, `created`, `drawn` (last frame), `scrollY`.
 - `Host.destroy()`.

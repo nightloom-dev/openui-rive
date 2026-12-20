@@ -11,7 +11,7 @@ import { riveNode } from '../kits/rive-node';
 const bytes = (p: string) => new Uint8Array(readFileSync(new URL(p, import.meta.url)));
 const metrics = JSON.parse(readFileSync(new URL('../../kits/editorial.metrics.json', import.meta.url), 'utf8'));
 
-async function setup(opts: { focused?: string; reducedMotion?: boolean } = {}, riv = 'Rating.riv', name = 'Rating', onEvent?: (host: ReturnType<typeof createHost>) => void) {
+async function setup(opts: { focused?: string; reducedMotion?: boolean } = {}, riv = 'Rating.riv', name = 'Rating', onEvent?: (host: ReturnType<typeof createHost>) => void, preload = true) {
   const real = await riveNode();
   const events: HostEvent[] = [];
   const vmis: ViewModelInstance[] = [];
@@ -50,7 +50,7 @@ async function setup(opts: { focused?: string; reducedMotion?: boolean } = {}, r
     },
   }) as File;
   const registry = new CustomRegistry();
-  registry.add(file, { name });
+  if (preload) registry.add(file, { name });
   const kit = await loadKit(rive, { riv: bytes('../../kits/editorial.riv'), metrics });
   const canvas = Object.assign(new EventTarget(), { width: 0, height: 0, style: {}, getBoundingClientRect: () => ({ left: 0, top: 0 }), setPointerCapture() {} });
   const host: ReturnType<typeof createHost> = createHost(canvas as unknown as HTMLCanvasElement, { rive, kit, dpr: 1, custom: registry, reducedMotion: opts.reducedMotion, core: { dispatch: (e) => { events.push(e); onEvent?.(host); }, focusedKey: () => opts.focused ?? null } });
@@ -178,4 +178,21 @@ test('a file re-added under the same name: the node gets a new instance and the 
   expect(host.stats().created).toBe(created + 1);
   expect(host.stats().instances).toBe(1);
   expect(vmis.length).toBe(before + 1);
+});
+
+test('refreshCustom: a node that appeared before its component was added gets an instance; a replaced file is re-instanced', async () => {
+  const { host, registry, file, draws } = await setup({}, 'Rating.riv', 'Rating', undefined, false);
+  host.setScene(custom());
+  host.refreshCustom();
+  expect(host.stats().instances).toBe(0); // still unknown
+  registry.add(file, { name: 'Rating' });
+  host.refreshCustom();
+  expect(host.stats()).toMatchObject({ instances: 1, created: 1 });
+  host.frame(0.016);
+  expect(draws()).toBeGreaterThan(0);
+  host.refreshCustom();
+  expect(host.stats().created).toBe(1); // nothing changed: no new instance
+  registry.add(file, { name: 'Rating' }); // replaced entry
+  host.refreshCustom();
+  expect(host.stats()).toMatchObject({ instances: 1, created: 2 });
 });

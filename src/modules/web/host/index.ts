@@ -66,6 +66,12 @@ export interface Host {
    * old kit: the caller may dispose it.
    */
   setKit(kit: LoadedKit): void;
+  /**
+   * Call after `CustomRegistry.add`: every `Custom` node whose component now resolves to another file than its instance
+   * (a file added for a node that had none, or replaced under the same name) gets a new instance; the drawn rect and
+   * spring velocity carry over. Other nodes are untouched.
+   */
+  refreshCustom(): void;
   /** Advance all instances by `dt` seconds and draw. The host's own rAF loop calls it every frame. */
   frame(dt: number): void;
   /** True once the node of `key` has an instance that has played `enter`; until then it is neither drawn nor hit. */
@@ -93,7 +99,7 @@ interface Inst {
   /** Word reveal of a streaming `Text`: words shown so far; undefined: all of it. */
   shown?: number;
   /** A `Custom` node: the artboard's own size, the bindable properties to poll with the last value seen. */
-  entry?: object;
+  entry?: object; // the registry entry this instance was made from (`refreshCustom` compares it)
   custom?: { w: number; h: number; watch: Map<string, string>; triggers: string[]; last: Map<string, string | number | boolean> };
 }
 
@@ -315,6 +321,17 @@ export function createHost(
     i.sm?.delete();
     i.vmi?.unref();
     i.ab.delete();
+  }
+
+  // A Custom node whose registry entry changed: new instance, drawn rect and spring velocity carry over.
+  function respawnCustom(node: SceneNode, was: Inst) {
+    pool.delete(node.key);
+    if (over === was) over = null;
+    if (press?.i === was) press = null;
+    destroyInst(was);
+    spawn(node);
+    const now = pool.get(node.key);
+    if (now) Object.assign(now, { rect: was.rect, v: was.v });
   }
 
   function retire(key: string) {
@@ -773,19 +790,22 @@ export function createHost(
       }
       reorder();
     },
+    refreshCustom() {
+      for (const node of scene?.nodes ?? []) {
+        if (node.primitive !== 'Custom') continue;
+        const was = pool.get(node.key);
+        if (was?.entry === registry?.get(node.custom?.component ?? '')) continue;
+        if (was) respawnCustom(node, was);
+        else spawn(node);
+      }
+      reorder();
+    },
     setScene(next) {
       const d = diffScene(nodes, next);
       for (const key of d.exit) retire(key);
       for (const node of next.nodes) { // a Custom file re-added to the registry: new types, new instance (rect and velocity stay)
         const inst = pool.get(node.key);
-        if (!inst?.entry || inst.entry === registry?.get(node.custom?.component ?? '')) continue;
-        pool.delete(node.key);
-        if (over === inst) over = null;
-        if (press?.i === inst) press = null;
-        destroyInst(inst);
-        spawn(node);
-        const now = pool.get(node.key);
-        if (now) Object.assign(now, { rect: inst.rect, v: inst.v });
+        if (inst?.entry && inst.entry !== registry?.get(node.custom?.component ?? '')) respawnCustom(node, inst);
       }
       if (next.stream) {
         const grew = next.stream.phase === 'streaming' && next !== scene;
