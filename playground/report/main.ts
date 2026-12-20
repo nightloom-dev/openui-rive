@@ -1,5 +1,6 @@
 // Report page (AC-22): tests/conformance/report.json imported statically, so the page cannot differ from the file.
 import report from '../../tests/conformance/report.json';
+import fuzz from '../../tests/core/fuzz-report.json';
 import { summarize, tally, type Report } from './summary';
 
 const sum = summarize(report as Report);
@@ -20,4 +21,5 @@ for (const [id, rows] of [['groups', sum.groups], ['l2-groups', sum.l2Groups]] a
 }
 q('notes').textContent = sum.notes.length ? `${sum.notes.length} skipped: ${sum.notes.join('; ')}` : '';
 q('failed').replaceChildren(...(sum.failed.length ? sum.failed : ['none']).map((id) => Object.assign(document.createElement('li'), { textContent: id })));
+q('fuzz').textContent = `Fuzz: ${fuzz.checks.toLocaleString('en-US')} checks over ${fuzz.programs} programs, ${fuzz.violations.length} known violations (npm run fuzz, ${fuzz.date.slice(0, 10)})`;
 document.body.dataset.ready = '1';

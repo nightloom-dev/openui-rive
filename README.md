@@ -1,6 +1,13 @@
 # openui-rive
 
-Live sandbox (no key needed): https://nightloom-dev.github.io/openui-rive/ , [gallery](https://nightloom-dev.github.io/openui-rive/playground/gallery/), [conformance report](https://nightloom-dev.github.io/openui-rive/playground/report/), [landing](https://nightloom-dev.github.io/openui-rive/landing/) (placeholder).
+| Fact | Reproduce |
+| --- | --- |
+| 71/71 conformance (59/59 L1 + 12/12 L2) | `npm run conformance` |
+| 82/82 OpenUI components registered; the ones with simplifications are listed in "Honest deviations and limits" | `npm test` (`tests/core/components-*.test.ts`) |
+| 100 000+ scene and hot-swap fuzz checks; the last full run (`tests/core/fuzz-report.json`) lists its known violations, also shown on the [report page](https://nightloom-dev.github.io/openui-rive/playground/report/) | `npm run fuzz` |
+| 60 FPS at 300 nodes and 53-88 ms hot-swap, measured on Intel UHD 620 (conditions: `docs/architecture/contracts/rive.md`) | `npm run bench` |
+
+Live sandbox (no key needed): https://nightloom-dev.github.io/openui-rive/ , [gallery](https://nightloom-dev.github.io/openui-rive/playground/gallery/), [conformance report](https://nightloom-dev.github.io/openui-rive/playground/report/), [landing](https://nightloom-dev.github.io/openui-rive/landing/).
 
 A renderer for [OpenUI Lang](https://www.openui.com) 1.0 that draws the UI on a single WebGL2 canvas through
 [Rive](https://rive.app). Every primitive is a Rive artboard with a state machine; there is no React and components are not
@@ -128,7 +135,7 @@ API (`src/contracts/index.ts`):
   action); `dismiss` is a click outside any node or Escape, and closes an open `Select` menu.
 - `onChange(cb)` and `onHostAction(cb)` return an unsubscribe function. The `onHostAction` argument is
   `{ action, args, event? }`; the optional `event` is the source event of the action (`type`, `params`,
-  `humanFriendlyMessage`, `formState`, `formName`). Core does not fill it yet (in progress).
+  `humanFriendlyMessage`, `formState`, `formName`).
 - `sceneProblems(scene)` returns a list of contract violations (empty list: the scene is valid).
 
 Without `setKit`, Core measures text with a rough stub; the Rive host supplies exact metrics from the kit.
@@ -149,7 +156,7 @@ npm run conformance
 L1: 59 of 59 cases of the official OpenUI Lang 1.0 fixtures (`tests/conformance/fixtures`; source and commit in
 `SOURCE.md`, license in `LICENSE` next to it). The report is
 [`tests/conformance/report.json`](tests/conformance/report.json) (per-area counts, failed
-and skipped lists). L2 (interactions) is in progress and has no numbers yet. The L1 runner goes through the
+and skipped lists). L2 (interactions): 12 of 12 cases, same report. The L1 runner goes through the
 runtime below the scene (`tests/conformance/canonical.ts`), so ghosts are not involved by construction.
 
 ## Making your own kit
@@ -159,7 +166,7 @@ A kit is one `.riv` file: one artboard per primitive (name = primitive), a view 
 base Editorial kit, so one redrawn `Button` is already a valid kit.
 
 - Contract (artboards, view model properties, tokens): [kits/KIT.md](kits/KIT.md).
-- Kits are written by code, no Rive editor needed: [kits/kitgen](kits/kitgen/README.md), `npm run kitgen`.
+- Kits are written by code: [kits/kitgen](kits/kitgen/README.md), `npm run kitgen`.
 - Check a file against the contract: `npm run kit-lint`.
 
 ## Honest deviations and limits
