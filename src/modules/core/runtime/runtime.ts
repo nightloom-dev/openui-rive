@@ -20,6 +20,8 @@ export interface Runtime {
   errors(): CoreError[];
   state(): Record<string, unknown>;
   snapshot(): Record<string, unknown>;
+  /** Ставит значения в store как ввод пользователя; до первой отрисовки — откладывает до неё. */
+  setState(values: Record<string, unknown>): void;
   subscribe(cb: () => void): () => void;
   dispose(): void;
 }
@@ -102,7 +104,7 @@ export function streamText(text: string): string {
   return h < 0 ? text : text.slice(0, h);
 }
 
-export function createRuntime({ spec, tools, functions, onAction, restore }: RuntimeOptions): Runtime {
+export function createRuntime({ spec, tools, functions, onAction, restore: restore0 }: RuntimeOptions): Runtime {
   let errors: CoreError[] = [];
   const rt = createRendererRuntime({
     library: makeLibrary(spec, functions),
@@ -116,6 +118,7 @@ export function createRuntime({ spec, tools, functions, onAction, restore }: Run
     }),
   });
   let mounted = false;
+  let restore = restore0;
   let last: ReturnType<typeof rt.render> | null = null;
   return {
     draw(text, streaming) {
@@ -136,6 +139,10 @@ export function createRuntime({ spec, tools, functions, onAction, restore }: Run
     // Последний список из callbacks.onError (разбор, runtime-error, ошибки запросов); `[]`, когда ушли.
     // Ошибка запроса появляется после перерисовки по subscribe: без draw список не обновится.
     errors: () => errors,
+    setState(values) {
+      if (!last) { restore = { ...restore, ...values }; return; }
+      for (const [k, v] of Object.entries(values)) last.view.store.set(k, v);
+    },
     snapshot: () => ({ ...last?.view.store.getSnapshot() }),
     // ponytail: снимок store целиком, фильтр по `$`; ключи форм (без `$`) не отдаём.
     state: () => Object.fromEntries(Object.entries(last?.view.store.getSnapshot() ?? {}).filter(([k]) => k.startsWith('$'))),

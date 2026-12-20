@@ -33,9 +33,11 @@
   external.
 - wasm рантайма: по умолчанию с CDN той же версии, что peer-зависимость; опция `wasmUrl` задаёт свой адрес (сборщик,
   офлайн, CSP).
-- Кит по умолчанию кладётся в пакет: `dist-lib/kits/<имя>.riv` и `<имя>.metrics.json`, `files` их включает. Опция
-  `kit` — имя встроенного кита либо `{ riv, metrics }` (байты или URL). Встроенный кит грузится через
-  `new URL('./kits/…', import.meta.url)`: работает в Vite, webpack 5 и из ESM-CDN.
+- Кит по умолчанию — байты `editorial.riv` и его metrics внутри отдельного чанка `dist-lib/kit-default-*.js`
+  (изменено 2026-12-20, decision openui_rive-byd; было: файлы `dist-lib/kits/` и `new URL(…, import.meta.url)`, который
+  ломается в pre-bundling зависимостей и в сборщиках, не следующих за ним). Чанк грузится, только если `kit` не передан;
+  без `fetch`, так что CSP без `connect-src data:` не мешает. Опция `kit` — имя встроенного кита либо `{ riv, metrics }`
+  (байты или URL). Отдельных `.riv` в tarball нет.
 - `scripts/pack-check` и `examples/vite-q4` ставят tarball и рисуют реплей через `openui-rive/web` настоящим Rive;
   e2e AC-24 проверяет это в браузере.
 

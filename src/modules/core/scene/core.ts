@@ -340,6 +340,7 @@ export const createCore: CreateCore = (opts = {}) => {
       return [...rt.errors(), ...actionErrors, ...frameErrors, ...patchErrors, ...(scan.bad ? [{ code: 'parse-exception' as const, message: 'Parser crashed: text nested deeper than 1000 brackets' }] : [])];
     },
     state: () => rt.state(),
+    restoreState: (values) => { busy++; try { layout(width); rt.setState(values); } finally { busy--; } changed(); },
     // добавляет к набору (опции и прежние вызовы), одноимённая спека заменяется; runtime пересоздаётся со снимком store (текст, $state, ввод остаются), запросы Query запустятся заново
     registerCustomComponents: (specs) => {
       const all = [...customs.filter((c) => !specs.some((s) => s?.name === c.name)), ...specs];
