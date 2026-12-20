@@ -167,6 +167,7 @@ const kitButton = (name: string) => el('button', `kit-${kitName(name)}`, (b) => 
   b.role = 'radio';
   b.dataset.kit = name;
   b.append(sq, kitName(name));
+  b.onmousedown = (e) => e.preventDefault(); // a swap keeps the focus (AC-13)
   b.onclick = () => void swapTo(name);
 });
 const markKit = () => { for (const b of kitSeg.children) b.ariaChecked = String((b as HTMLElement).dataset.kit === theme); };
