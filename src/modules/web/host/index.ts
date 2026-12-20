@@ -2,11 +2,11 @@
 // (§6.3); rects spring and snap to device px, clip, viewport scroll with culling. Input: pointer hit test on the drawn
 // scene into the instance state machine and Core, slider drag, focus ring, hidden <input> for text.
 import type { Artboard, Renderer, RiveCanvas, StateMachineInstance, ViewModelInstance } from '@rive-app/webgl2-advanced';
-import type { Core, HostEvent, Rect, Scene, SceneNode } from '../../../contracts';
+import type { ChartPayload, Core, HostEvent, Rect, Scene, SceneNode } from '../../../contracts';
 import { createTextField } from '../input/text';
 import type { CustomRegistry } from '../kit/inspect';
 import type { LoadedKit } from '../kit/index';
-import { drawChart, CHART_COLORS } from './chart';
+import { drawChart, drawChartMorph, canMorph, CHART_COLORS } from './chart';
 import { diffScene, nodeMatrix, overlaps, snap, toLocal, turnedBounds } from './diff';
 import { stepSpring } from './spring';
 
@@ -96,6 +96,8 @@ interface Inst {
 
 /** Nodes entering in one frame wait `min(index, STAGGER_STEPS) × Tokens.enterStagger` ms: the cascade stays short. */
 const STAGGER_STEPS = 12;
+const MORPH_S = 0.45; // chart morph (ADR-0019 §5): the spring is cut off here
+const MORPH_TO: Rect = { x: 1, y: 0, w: 0, h: 0 };
 
 /** WebGL2Renderer methods of the 2.60.0 runtime that its .d.ts lacks: save, then clip to a rect in canvas px; restore. */
 interface ClipRect {
@@ -356,8 +358,11 @@ export function createHost(
   // it is cut out of the layer afterwards, within that instance's own clip.
   // ponytail: cut-outs are erased with destination-out per chart (not one evenodd clip: overlapping cut-outs would
   // toggle back); rounded corners are not followed, the whole rect goes.
-  let charts: { node: SceneNode; rect: Rect; v: Rect; at: number; enterAt: number | null }[] = [];
   const chartAt = new Map<string, number>(); // key -> enterAt of a Chart that entered with this setScene
+  // `morph`: a changed `chart` of a kept key springs from the previous payload to the new one (ADR-0019 §5), at most MORPH_S.
+  // ponytail: a patch during a morph restarts it from the previous payload (a jump), not from the frame on screen.
+  type Morph = { from: ChartPayload; p: Rect; v: Rect; age: number };
+  let charts: { node: SceneNode; rect: Rect; v: Rect; at: number; enterAt: number | null; morph?: Morph }[] = [];
   let sceneAt = new Map<string, number>(); // key -> index in the scene (draw order within one z); exiting keys are absent:
   // an exiting instance is drawn after every node of its z (reorder), so it counts as after the Chart
   let layerDirty = false; // something is drawn on the layer: it is cleared once when the last Chart goes (ADR-0019 §1)
@@ -396,7 +401,15 @@ export function createHost(
         ctx.clip();
       }
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      drawChart(ctx, c.node.chart!, { x: d.x / dpr, y: d.y / dpr, w: d.w / dpr, h: d.h / dpr }, tokens.chart ?? CHART_COLORS);
+      const m = c.morph;
+      if (m) {
+        m.age += dt;
+        stepSpring(m.p, m.v, MORPH_TO, dt, tokens);
+        if (m.age >= MORPH_S || m.p.x === 1) c.morph = undefined;
+      }
+      const into = { x: d.x / dpr, y: d.y / dpr, w: d.w / dpr, h: d.h / dpr }, colors = tokens.chart ?? CHART_COLORS;
+      if (c.morph) drawChartMorph(ctx, c.morph.from, c.node.chart!, c.morph.p.x, into, colors);
+      else drawChart(ctx, c.node.chart!, into, colors);
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.restore();
       ctx.save();
@@ -783,7 +796,14 @@ export function createHost(
       sceneAt = new Map(next.nodes.map((n, k) => [n.key, k]));
       const had = new Map(charts.map((c) => [c.node.key, c]));
       charts = next.nodes
-        .flatMap((n, at) => (n.primitive === 'Chart' && n.chart ? [{ node: n, rect: had.get(n.key)?.rect ?? { ...n.rect }, v: had.get(n.key)?.v ?? { x: 0, y: 0, w: 0, h: 0 }, at, enterAt: had.get(n.key)?.enterAt ?? chartAt.get(n.key) ?? null }] : []))
+        .flatMap((n, at) => {
+          if (n.primitive !== 'Chart' || !n.chart) return [];
+          const old = had.get(n.key);
+          const prev = old?.node.chart;
+          const changed = !reduced && prev && JSON.stringify(prev) !== JSON.stringify(n.chart) && canMorph(prev, n.chart);
+          const morph = changed ? { from: prev, p: { x: 0, y: 0, w: 0, h: 0 }, v: { x: 0, y: 0, w: 0, h: 0 }, age: 0 } : old?.morph;
+          return [{ node: n, rect: old?.rect ?? { ...n.rect }, v: old?.v ?? { x: 0, y: 0, w: 0, h: 0 }, at, enterAt: old?.enterAt ?? chartAt.get(n.key) ?? null, morph }];
+        })
         .sort((a, b) => a.node.z - b.node.z);
       chartAt.clear();
       reorder();
