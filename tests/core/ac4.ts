@@ -14,8 +14,16 @@ export function allowed(scene: Scene, x: string, program: string) {
   const m = new RegExp(`(?:^|\\n)${x} = (.*)`).exec(program);
   if (!m) return false;
   if (!/^[A-Z]\w*\(/.test(m[1]!)) return true;
-  const kids = [...m[1]!.matchAll(/\b([a-z]\w*)\b/g)].map((k) => k[1]!).filter((k) => new RegExp(`(?:^|\\n)${k} = `).test(program));
-  return kids.some((k) => hasPrefix(scene, k) || scene.nodes.some((n) => n.key.startsWith(`${k}/~ghost`)));
+  // потомки x через statements (x = Stack([y]), y = Stack([z, w])): узлы и призраки внуков, в том числе ещё не определённых, тоже содержимое x
+  const kids = new Set<string>(), todo = [m[1]!];
+  while (todo.length) for (const r of todo.pop()!.replace(/"(?:[^"\\]|\\.)*"/g, '').matchAll(/\b([a-z]\w*)\b/g)) {
+    const k = r[1]!;
+    if (k === x || kids.has(k)) continue;
+    kids.add(k);
+    const d = new RegExp(`(?:^|\\n)${k} = (.*)`).exec(program);
+    if (d) todo.push(d[1]!);
+  }
+  return [...kids].some((k) => hasPrefix(scene, k) || scene.nodes.some((n) => n.key.startsWith(`${k}/~ghost`)));
 }
 
 export interface StreamOpts {
