@@ -46,10 +46,10 @@ const PICTURE = { w: 64, h: 32, left: '#ff0000', right: '#0000ff' };
 /** Ghost pulses for ever: its frames are compared by painted area and box, not by hash. */
 const PULSING = ['Ghost'];
 const STATES = ['hover', 'pressed', 'focused', 'disabled'];
-// [artboard, rect w, h, changes]: every KIT.md prop but Input.caretX (own tests) and Input.caret (the index: the host turns it into caretX) and every enum value, then the states.
+// [artboard, rect w, h, changes]: every KIT.md prop but Input.caretX (own tests) and Input.selX (moves a bar of selW, test below) and Input.caret (the index: the host turns it into caretX) and every enum value, then the states.
 const INTERACTIVE: [string, number, number, [string, string | number | boolean][]][] = [
   ['Button', 120, 40, [['label', 'Send'], ['variant', 'secondary'], ['variant', 'tertiary'], ['variant', 'danger']]],
-  ['Input', 240, 64, [['text', 'Hello'], ['placeholder', 'Search'], ['invalid', true], ['multiline', true]]],
+  ['Input', 240, 64, [['text', 'Hello'], ['placeholder', 'Search'], ['invalid', true], ['multiline', true], ['selW', 60]]],
   ['Toggle', 160, 28, [['label', 'Notify'], ['checked', true], ['kind', 'radio'], ['kind', 'switch']]],
   ['Slider', 240, 48, [['label', 'Volume'], ['value', 0.9]]],
   ['Select', 200, 40, [['label', 'Country'], ['open', true]]],
@@ -183,7 +183,7 @@ test('AC-15 kitgen: Text hugs its height, Surface clear and Tokens.radius, Bar a
 // One test per artboard: all seven in one ran close to the timeout on a loaded machine.
 for (const [name, w, h, changes] of INTERACTIVE) {
   test(`AC-15 kitgen: every VM prop and state of ${name} changes its frame`, async ({ page }) => {
-    const covered = new Set([...changes.map(([prop]) => prop), ...(name === 'Input' ? ['caret', 'caretX'] : [])]);
+    const covered = new Set([...changes.map(([prop]) => prop), ...(name === 'Input' ? ['caret', 'caretX', 'selX'] : [])]);
     expect([...covered].sort(), name).toEqual(Object.keys(kit[name]!.props).sort());
     const errors = await load(page);
     const r = await page.evaluate(async ([name, w, h, changes, states]) => {
@@ -331,6 +331,26 @@ test('AC-15 kitgen: a long single line Input scrolls to the caret while focused 
   expect(r.multi[1]).toBeLessThanOrEqual(r.multi[0]!);
   // The line clips scrolled text: ring, border and padding look the same with the caret at the start and the end.
   expect(r.edges).toEqual([true, true, true, true]);
+});
+
+test('AC-15 kitgen: Input selX moves the selection bar, selW 0 draws none', async ({ page }) => {
+  const errors = await load(page);
+  const r = await page.evaluate(async () => {
+    const k = await window.kit;
+    const i = k.open('Input', 240, 40);
+    i.set('text', 'Hello, world', 0);
+    const none = i.settle().hash;
+    const noneX = i.set('selX', 40).hash;
+    const bar = i.set('selW', 60).hash;
+    const moved = i.set('selX', 0).hash;
+    const gone = i.set('selW', 0).hash;
+    return { none, noneX, bar, moved, gone };
+  });
+  expect(errors).toEqual([]);
+  expect(r.noneX).toBe(r.none);
+  expect(r.bar).not.toBe(r.none);
+  expect(r.moved).not.toBe(r.bar);
+  expect(r.gone).toBe(r.none);
 });
 
 test('AC-15 kitgen: the Input caret stands caretX px from the start of the text: right after the last glyph, narrow or wide', async ({ page }) => {
