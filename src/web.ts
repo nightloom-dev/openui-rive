@@ -9,7 +9,7 @@ export const RIVE_VERSION = '2.60.0';
 export const DEFAULT_WASM_URL = `https://unpkg.com/@rive-app/webgl2-advanced@${RIVE_VERSION}/rive.wasm`;
 
 type Bytes = Uint8Array | ArrayBuffer | string | URL;
-/** A name of a built-in kit (`'editorial'`), or your own: `.riv` bytes or URL, and its metrics (default: Editorial's). */
+/** A name of a built-in kit (`'atelier'`), or your own: `.riv` bytes or URL, and its metrics (default: Atelier's). */
 export type KitOption = string | { riv: Bytes; metrics?: KitMetrics | string | URL };
 export type HostAction = Parameters<Parameters<Core['onHostAction']>[0]>[0];
 export type StreamSource = ReadableStream<Uint8Array | string> | AsyncIterable<string | Uint8Array> | Response;
@@ -54,7 +54,7 @@ const bytes = async (b: Bytes) =>
 
 async function source(kit: KitOption): Promise<KitSource> {
   if (typeof kit === 'string') {
-    if (kit !== 'editorial') throw new Error(`unknown built-in kit "${kit}": only "editorial" is shipped; pass { riv, metrics }`);
+    if (kit !== 'atelier') throw new Error(`unknown built-in kit "${kit}": only "atelier" is shipped; pass { riv, metrics }`);
     return (await import('./kit-default')).defaultKit();
   }
   const m = kit.metrics;
@@ -103,7 +103,7 @@ async function* texts(src: StreamSource, signal: AbortSignal): AsyncGenerator<st
 export async function mount(canvas: HTMLCanvasElement, options: MountOptions = {}): Promise<Mounted> {
   const { signal } = options;
   const rive = await (options.rive ?? (await import('@rive-app/webgl2-advanced')).default({ locateFile: () => options.wasmUrl ?? DEFAULT_WASM_URL }));
-  let kit = await loadKit(rive, await source(options.kit ?? 'editorial'));
+  let kit = await loadKit(rive, await source(options.kit ?? 'atelier'));
   const core = createCore({ ghosts: options.ghosts, customComponents: options.customComponents });
   core.setKit(kit.kit);
   core.onHostAction((a) => options.onAction?.(a));
@@ -197,7 +197,7 @@ export async function mount(canvas: HTMLCanvasElement, options: MountOptions = {
   return ui;
 }
 
-// <openui-rive kit="editorial" src="/answer.txt" wasm-url="…">: events `action` and `error` (detail), `ui`, `stream()`.
+// <openui-rive kit="atelier" src="/answer.txt" wasm-url="…">: events `action` and `error` (detail), `ui`, `stream()`.
 function defineElement() {
   class OpenUIRive extends HTMLElement {
     static observedAttributes = ['kit', 'src'];
@@ -222,7 +222,7 @@ function defineElement() {
     attributeChangedCallback(name: string) {
       if (!this.ui) return; // before connect: connectedCallback reads the attributes
       if (name === 'src') return void this.#load();
-      void this.ui.then((u) => u.setKit(this.getAttribute('kit') ?? 'editorial')).catch(this.#fail);
+      void this.ui.then((u) => u.setKit(this.getAttribute('kit') ?? 'atelier')).catch(this.#fail);
     }
     async #load() {
       const src = this.getAttribute('src');

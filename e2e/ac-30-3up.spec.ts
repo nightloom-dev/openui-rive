@@ -4,7 +4,7 @@ import { openSettings } from './sandbox';
 // AC-30 (3-up half): the 3-up button opens three canvases; typing in one panel's Input reaches the other two and the
 // main Core's $state; leaving 3-up keeps that $state.
 
-const PANELS = ['editorial', 'blueprint', 'hud'];
+const PANELS = ['atelier', 'blueprint', 'hud'];
 // The first Input of each panel's own Core: its text and, for the click, its centre in viewport CSS px once the host entered it.
 const input = (page: import('@playwright/test').Page, panel: string) => page.evaluate((panel) => window.sandbox.then((s) => {
   const p = s.panels().find((x) => x.name === panel)!;

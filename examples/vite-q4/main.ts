@@ -7,7 +7,7 @@ import q4 from './q4-revenue.jsonl?raw';
 declare global { interface Window { ui?: Mounted; done?: { nodes: number } } }
 
 const chunks = q4.trim().split('\n').map((l) => (JSON.parse(l) as { t: number; chunk: string }).chunk);
-const ui = await mount(document.getElementById('c') as HTMLCanvasElement, { kit: 'editorial', wasmUrl, width: 720 });
+const ui = await mount(document.getElementById('c') as HTMLCanvasElement, { kit: 'atelier', wasmUrl, width: 720 });
 window.ui = ui;
 
 await ui.stream((async function* () {
