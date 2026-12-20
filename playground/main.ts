@@ -23,6 +23,8 @@ const metricsOf = import.meta.glob<KitMetrics>('../kits/*.metrics.json', { impor
 
 // CSS px, independent of the canvas backing store (which is scaled by devicePixelRatio).
 const SCENE_WIDTH = 720;
+const SHELL_PADDING = 88; // .work 2 × 20 px + .sheet 2 × 24 px (sandbox.css)
+const sceneWidth = () => Math.min(SCENE_WIDTH, innerWidth - SHELL_PADDING);
 const stage = document.querySelector<HTMLCanvasElement>('canvas#stage')!; // 2D debug
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, testid: string, init?: (e: HTMLElementTagNameMap[K]) => void) => {
@@ -161,13 +163,15 @@ function draw2d(s: Scene) {
 }
 const draw = () => {
   if (!core) return;
-  scene = core.layout(SCENE_WIDTH);
+  scene = core.layout(sceneWidth());
   overlay.scene(scene);
   mirror.setScene(scene);
   nodeCount.textContent = String(scene.nodes.length);
   if (host) host.setScene(scene);
   else draw2d(scene);
 };
+
+addEventListener('resize', () => draw()); // a narrow window: the scene is laid out again at its width
 
 // Every call waits for Rive, so calls finish in order and the last one matches the select.
 async function setRenderer() {

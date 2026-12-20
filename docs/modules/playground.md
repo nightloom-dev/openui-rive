@@ -29,8 +29,7 @@ here is part of the npm package.
   - `sandbox.css`: the shell around the stage: the bar of controls, the sheet under the canvas in the theme's colour,
     the side column (links to the gallery and the report, live request, the source that follows its end, errors). It
     styles the shell's own classes only: the DOM mirror and the host's text field sit in the body and keep the
-    browser's defaults. From 1200 px the side column stands beside the stage, below that under it; the stage is always
-    720 px wide.
+    browser's defaults. From 1200 px the side column stands beside the stage, below that under it; the stage is 720 px wide, less in a window narrower than 808 px
 - Host page, `/playground/host/index.html` (`?kit=<url>`): the host on contract scenes, `window.hostPage` (e2e AC-9,
   AC-11, AC-19).
 - Kit loader page, `/playground/kit/index.html`: `window.kitPage`, `loadKit` results as plain data (e2e AC-13).

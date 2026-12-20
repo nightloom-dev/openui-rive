@@ -48,9 +48,10 @@ body { margin: 0; background: #0d0e11; }
 .popover .field { justify-content: space-between; }
 .popover input[type='password'] { width: 220px; }
 
-/* The stage keeps its 720 px; the sheet around it carries the theme's colour (set with the canvas's). */
+
+/* The stage is 720 px, less in a narrow window (main.ts); the sheet around it carries the theme's colour (set with the canvas's). */
 .work { display: grid; grid-template-columns: max-content minmax(0, 1fr); align-items: start; gap: 20px; padding: 0 20px; }
-.sheet { box-sizing: border-box; width: 768px; padding: 16px 24px 24px; background: #ffffff; border-radius: 12px; box-shadow: 0 0 0 1px #2a2e37; }
+.sheet { box-sizing: border-box; width: 768px; max-width: 100%; padding: 16px 24px 24px; background: #ffffff; border-radius: 12px; box-shadow: 0 0 0 1px #2a2e37; }
 .sheet canvas { display: block; }
 
 .side { display: flex; flex-direction: column; gap: 10px; box-sizing: border-box; min-width: 0; padding-bottom: 20px; }
