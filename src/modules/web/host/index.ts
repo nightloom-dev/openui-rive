@@ -4,6 +4,7 @@
 import type { Artboard, Renderer, RiveCanvas, StateMachineInstance, ViewModelInstance } from '@rive-app/webgl2-advanced';
 import type { Core, Rect, Scene, SceneNode } from '../../../contracts';
 import { createTextField } from '../input/text';
+import type { CustomRegistry } from '../kit/inspect';
 import type { LoadedKit } from '../kit/index';
 import { diffScene, nodeMatrix, overlaps, snap, toLocal, turnedBounds } from './diff';
 import { stepSpring } from './spring';
@@ -30,6 +31,11 @@ export interface HostOptions {
   /** Reduced motion: no enter stagger, no springs (a rect jumps to its target), VM `reveal` (if the kit has it) is 1.
    *  Default: `matchMedia('(prefers-reduced-motion: reduce)')`, read at start. */
   reducedMotion?: boolean;
+  /** `Custom` nodes (ADR-0013, plan §4.3.3): the .riv of each component by name. A node whose component is not in it, or
+   *  without this option, draws nothing and raises no error. The artboard is drawn whole (Fit.contain) in the node's rect;
+   *  a State Machine that changes a bindable property or fires a trigger / Rive Event reaches Core as `vmChange` /
+   *  `vmEvent`; what Core wrote itself is never sent back. */
+  custom?: CustomRegistry;
 }
 
 export interface HostStats {
@@ -79,6 +85,8 @@ interface Inst {
   textOnly: boolean;
   /** Host clock time its `enter` fires (stagger, SPEC §6.3); until then it is neither advanced nor drawn. null: fired. */
   enterAt: number | null;
+  /** A `Custom` node: the artboard's own size, the bindable properties to poll with the last value seen. */
+  custom?: { w: number; h: number; watch: Map<string, string>; triggers: string[]; last: Map<string, string | number | boolean> };
 }
 
 /** Nodes entering in one frame wait `min(index, STAGGER_STEPS) × Tokens.enterStagger` ms: the cascade stays short. */
@@ -100,7 +108,7 @@ const REDUCED_ENTER_S = 1; // longer than any kit's enter (KIT.md: a short fade+
 
 export function createHost(
   canvas: HTMLCanvasElement,
-  { rive, kit, dpr: fixedDpr, exitMs = 300, height, core, mirrorScope, reducedMotion }: HostOptions,
+  { rive, kit, dpr: fixedDpr, exitMs = 300, height, core, mirrorScope, reducedMotion, custom: registry }: HostOptions,
 ): Host {
   const reduced = reducedMotion ?? (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches);
   const renderer = rive.makeRenderer(canvas) as Renderer & ClipRect;
@@ -129,7 +137,8 @@ export function createHost(
   };
 
   // A kit may lack a property (KIT.md): skip it silently.
-  function writeProps({ vmi, types: t, node }: Inst, props: SceneNode['props']) {
+  function writeProps(inst: Inst, props: SceneNode['props']) {
+    const { vmi, types: t, node } = inst;
     if (!vmi) return;
     // Input.caretX (KIT.md): where the caret stands, in px from the start of the text. Core sends the index; the kit
     // cannot measure text, the host can.
@@ -149,10 +158,41 @@ export function createHost(
       if (k === 'caret' && type === 'number') continue;
       // Icon.name holds the glyph, not the icon name (KIT.md): the icon font's glyph is not in the text metrics.
       if (node.primitive === 'Icon' && k === 'name' && typeof v === 'string' && type === 'string') vmi.string(k).value = kit.icon(v);
-      else if (typeof v === 'string' && type === 'string') vmi.string(k).value = kit.drawable(v, node.primitive);
+      else if (typeof v === 'string' && type === 'string') vmi.string(k).value = inst.custom ? v : kit.drawable(v, node.primitive);
       else if (typeof v === 'string' && type === 'enumType') vmi.enum(k).value = v;
       else if (typeof v === 'number' && type === 'number') vmi.number(k).value = v;
       else if (typeof v === 'boolean' && type === 'boolean') vmi.boolean(k).value = v;
+    }
+    if (inst.custom) remember(inst, Object.keys(props)); // what Core wrote is not a change of the State Machine
+  }
+
+  const readProp = ({ vmi, custom }: Inst, name: string) => {
+    const type = custom!.watch.get(name);
+    return type === 'number' ? vmi!.number(name).value : type === 'boolean' ? vmi!.boolean(name).value : type === 'enumType' ? vmi!.enum(name).value : vmi!.string(name).value;
+  };
+  const remember = (inst: Inst, names: string[]) => {
+    for (const k of names) if (inst.custom!.watch.has(k)) inst.custom!.last.set(k, readProp(inst, k));
+  };
+  // Once per frame after the State Machine ran: bindable values that differ from the last seen, triggers that fired and
+  // Rive Events go to Core (spike S-A: polling; the runtime has no VM subscription).
+  function report(inst: Inst) {
+    const { custom, vmi, sm, node } = inst;
+    if (!custom || !core || !vmi) return;
+    for (const k of custom.watch.keys()) {
+      const v = readProp(inst, k);
+      if (v === custom.last.get(k)) continue;
+      custom.last.set(k, v);
+      core.dispatch({ type: 'vmChange', key: node.key, prop: k, value: v });
+    }
+    for (const k of custom.triggers) {
+      const t = vmi.trigger(k);
+      if (!t.hasChanged) continue;
+      t.clearChanges();
+      core.dispatch({ type: 'vmEvent', key: node.key, event: k });
+    }
+    for (let k = 0; k < (sm?.reportedEventCount() ?? 0); k++) {
+      const e = sm!.reportedEventAt(k);
+      if (e) core.dispatch({ type: 'vmEvent', key: node.key, event: e.name, ...(e.properties && { payload: { ...e.properties } }) });
     }
   }
 
@@ -162,17 +202,19 @@ export function createHost(
   };
 
   const fire = (i: Inst, trigger: 'enter' | 'exit') => {
-    const has = i.types.get(trigger) === 'trigger';
+    const has = !i.custom && i.types.get(trigger) === 'trigger'; // a component's own triggers are its State Machine's
     if (has) i.vmi!.trigger(trigger).trigger();
     return has;
   };
 
   // A kit may lack a primitive (KIT.md): `resolve` picks active, base, then `Fallback`; null skips the node.
   function spawn(node: SceneNode) {
-    const pick = kit.resolve(node.primitive);
+    const entry = node.primitive === 'Custom' ? registry?.get(node.custom?.component ?? '') : undefined;
+    const pick = node.primitive === 'Custom' ? entry && { file: entry.file, artboard: entry.spec.artboard } : kit.resolve(node.primitive);
     if (!pick) return;
-    const { file, artboard: name } = pick;
-    const ab = file.artboardByName(name);
+    const { file, artboard } = pick;
+    const name = entry ? `custom:${entry.spec.name}` : artboard;
+    const ab = file.artboardByName(artboard);
     // KIT.md: one state machine `SM` per artboard; files without it get their first one.
     const smCount = ab.stateMachineCount();
     const smDef = Array.from({ length: smCount }, (_, k) => ab.stateMachineByIndex(k)).find((s) => s.name === 'SM') ?? (smCount ? ab.stateMachineByIndex(0) : null);
@@ -185,9 +227,15 @@ export function createHost(
     }
     if (!types.has(name)) types.set(name, new Map((vm?.getProperties() ?? []).map((p) => [p.name, String(p.type)])));
     const enterAt = clock + (Math.min(entering++, STAGGER_STEPS) * (reduced ? 0 : tokens.enterStagger)) / 1000;
-    const inst: Inst = { node, ab, sm, vmi, types: types.get(name)!, rect: { ...node.rect }, v: { x: 0, y: 0, w: 0, h: 0 }, listens: !!sm && rive.hasListeners(sm), textOnly: TEXT_ONLY.has(name), enterAt };
+    const inst: Inst = { node, ab, sm, vmi, types: types.get(name)!, rect: { ...node.rect }, v: { x: 0, y: 0, w: 0, h: 0 }, listens: !!entry || (!!sm && rive.hasListeners(sm)), textOnly: TEXT_ONLY.has(name), enterAt };
     if (inst.types.get('reveal') === 'number') vmi!.number('reveal').value = 1; // a new instance reads 0 (KIT.md): shown until a driver writes it
+    if (entry) {
+      const watch = new Map(entry.spec.props.filter((p) => p.bindable && p.type !== 'trigger' && p.type !== 'image').map((p) => [p.name, inst.types.get(p.name) ?? ''] as const).filter(([, t]) => ['string', 'number', 'boolean', 'enumType'].includes(t)));
+      const triggers = entry.spec.props.filter((p) => p.type === 'trigger' && inst.types.get(p.name) === 'trigger').map((p) => p.name);
+      inst.custom = { w: ab.width, h: ab.height, watch, triggers, last: new Map() };
+    }
     writeProps(inst, node.props);
+    if (inst.custom) remember(inst, [...inst.custom.watch.keys()]);
     if (node.key === focus) flag(inst, 'focused', true);
     pool.set(node.key, inst);
     created++;
@@ -224,7 +272,8 @@ export function createHost(
   // shows nowhere; a primitive with a body keeps the snapped size (neighbours share an edge).
   // ponytail: the shipped kits leave a label inside a body (Button, Tag, Tab) 8 px or more of room, so those are not
   // widened; a user kit whose label box is exactly the measure can still wrap it.
-  const size = ({ ab, rect, textOnly }: Inst, d: Rect) => {
+  const size = ({ ab, rect, textOnly, custom }: Inst, d: Rect) => {
+    if (custom) return; // keeps its own size: `fitCustom` scales it
     const w = Math.fround(textOnly ? Math.max(d.w, Math.ceil(rect.w * dpr)) / dpr + TEXT_SLACK : d.w / dpr);
     const h = Math.fround(d.h / dpr);
     // Assign only on change: a write re-lays-out the artboard. Artboard sizes read back as float32: compare as such.
@@ -235,6 +284,14 @@ export function createHost(
   const fit = () => {
     viewH = Math.min(scene!.height, (typeof height === 'function' ? height() : height) ?? Infinity);
     maxScroll = Math.max(0, scene!.height - viewH);
+  };
+
+  // Fit.contain (plan §4.3.3): a Custom artboard keeps its proportions and sits centred in its rect `d`; `s` scales it.
+  const fitCustom = ({ custom }: Inst, d: Rect) => {
+    if (!custom || !(custom.w > 0 && custom.h > 0)) return { d, s: 1 };
+    const s = Math.min(d.w / dpr / custom.w, d.h / dpr / custom.h);
+    const w = custom.w * s * dpr, h = custom.h * s * dpr;
+    return { d: { x: d.x + (d.w - w) / 2, y: d.y + (d.h - h) / 2, w, h }, s };
   };
 
   function frame(dt: number) {
@@ -284,9 +341,12 @@ export function createHost(
       size(inst, d);
       sm?.advance(dt);
       ab.advance(dt);
+      report(inst);
       const box = turnedBounds(d, node.rotate ?? 0);
       if (!overlaps(box, view) || (clip && !(overlaps(clip, view) && overlaps(clip, box)))) continue;
-      [m.xx, m.xy, m.yx, m.yy, m.tx, m.ty] = nodeMatrix(d, node.rotate ?? 0, dpr);
+      const f = fitCustom(inst, d);
+      [m.xx, m.xy, m.yx, m.yy, m.tx, m.ty] = nodeMatrix(f.d, node.rotate ?? 0, dpr);
+      m.xx *= f.s; m.xy *= f.s; m.yx *= f.s; m.yy *= f.s;
       if (clip) renderer.saveClipRect(clip.x, clip.y, clip.x + clip.w, clip.y + clip.h);
       renderer.save();
       renderer.transform(m);
@@ -339,16 +399,18 @@ export function createHost(
   /** Canvas device px (`x`, `y`) in artboard px of `i` (may lie outside it); `on`: inside its rect and clip. */
   const at = (i: Inst, x: number, y: number) => {
     const { d, clip } = placed(i, Math.round(scrollY * dpr));
-    const p = toLocal(d, i.node.rotate ?? 0, dpr, x, y);
-    const w = d.w / dpr;
+    const f = fitCustom(i, d);
+    const l = toLocal(f.d, i.node.rotate ?? 0, dpr, x, y);
+    const p = { x: l.x / f.s, y: l.y / f.s };
+    const w = f.d.w / dpr / f.s;
     const inClip = !clip || (x >= clip.x && y >= clip.y && x < clip.x + clip.w && y < clip.y + clip.h);
-    return { ...p, w, on: inClip && p.x >= 0 && p.y >= 0 && p.x < w && p.y < d.h / dpr };
+    return { ...p, w, on: inClip && p.x >= 0 && p.y >= 0 && p.x < w && p.y < f.d.h / dpr / f.s };
   };
   const hitAt = (x: number, y: number) => {
     for (let k = order.length - 1; k >= 0; k--) {
       const i = order[k]!;
       const scrim = i.node.primitive === 'Scrim';
-      if ((!i.node.role && !scrim) || i.node.props.disabled === true || !live(i) || i.enterAt !== null) continue;
+      if ((!i.node.role && !scrim && !i.custom) || i.node.props.disabled === true || !live(i) || i.enterAt !== null) continue;
       const p = at(i, x, y);
       // A Scrim is also swallowed when something is drawn above it at the point (Modal's role-less sheet): only a Scrim, so
       // text inside a button or card still clicks the node below.
@@ -445,7 +507,7 @@ export function createHost(
       press = { i: h.i, id: e.pointerId, value: Number(h.i.node.props.value), x, y };
       h.i.sm?.pointerDown(h.x, h.y, e.pointerId);
       if (!h.i.listens) flag(h.i, 'pressed', true);
-      if (fk !== key) core!.dispatch({ type: 'focus', key });
+      if (role && fk !== key) core!.dispatch({ type: 'focus', key });
       if (role === 'slider') slide(h.i, h);
     }
     syncFocus(); // inside the gesture: a mobile keyboard opens only for a focus() made in one
@@ -460,7 +522,7 @@ export function createHost(
       i.sm?.pointerUp(p.x, p.y, e.pointerId);
       if (!i.listens) flag(i, 'pressed', false);
       // A click is a press and release on the same node; a slider drags, an Input takes focus only.
-      if (hitAt(x, y)?.i === i && i.node.role !== 'slider' && i.node.role !== 'input') core!.dispatch({ type: 'click', key: i.node.key });
+      if (hitAt(x, y)?.i === i && i.node.role && i.node.role !== 'slider' && i.node.role !== 'input') core!.dispatch({ type: 'click', key: i.node.key });
     }
     syncFocus();
   };

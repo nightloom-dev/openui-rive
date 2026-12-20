@@ -30,6 +30,9 @@ Draws Core scenes with Rive on one WebGL2 canvas (SPEC §6). Parts: `host/` (wit
   from the scene, `enter` staggered); drawn rect and spring velocity carry over, the spring takes the new tokens. Keys,
   scene, scroll, Core focus, the hidden `<input>` and a slider drag (new instance pressed) stay; nodes playing `exit` go
   at once. Then the caller disposes the old kit.
+- `Custom` nodes (`opts.custom`: a `CustomRegistry`): artboard by `node.custom.component`, drawn whole in the rect (Fit.contain),
+  props to its own VM, pointer to its SM (no `role`: no focus/click). Per frame the host polls bindable VM properties: a
+  change not made by Core is `vmChange`; a fired VM trigger or Rive Event is `vmEvent`. Unknown component: no instance.
 - `Host.frame(dt)`: advance by `dt` seconds and draw (the rAF loop, tests).
 - `Host.stats()`: `instances`, `exiting`, `created` (new keys, `setKit`), `drawn` (last frame), `scrollY`.
 - `Host.destroy()`.
@@ -72,4 +75,4 @@ Draws Core scenes with Rive on one WebGL2 canvas (SPEC §6). Parts: `host/` (wit
 
 - `playground/probe/stage.ts` is frozen; build on `createHost`.
 - Input tests: stand-in runtime and e2e AC-16/17 (`e2e/sandbox.ts`).
-- Unit tests: stand-in runtime, real `loadKit` (`tests/web/host.test.ts`); pixels: e2e `ac-9`, `ac-11`, `ac-19`, `ac-11-sandbox`.
+- Unit tests: stand-in runtime, real `loadKit` (`tests/web/host.test.ts`); `Custom` on the real one (`custom.test.ts`); pixels: e2e `ac-9`, `ac-11`, `ac-19`, `ac-11-sandbox`.
