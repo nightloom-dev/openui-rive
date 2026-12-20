@@ -240,7 +240,7 @@ let panels: Panel[] = [];
 let base: string | undefined; // the run's patch base, if it is a patch replay (catch-up for panels opened mid-run)
 let unsync = () => {};
 const sink = (c: Core): Sink => tee([c, ...panels.map((p) => p.core)]);
-const drawPanel = (p: Panel) => p.host.setScene(p.core.layout(PANEL_WIDTH));
+const drawPanel = (p: Panel) => { if (panels.includes(p)) p.host.setScene(p.core.layout(PANEL_WIDTH)); }; // a queued frame can outlive closeThreeUp
 /** Fresh Cores for the open panels, on the stream so far and the main Core's $state, all in one sync group. */
 function wirePanels() {
   unsync();
@@ -256,20 +256,29 @@ function wirePanels() {
   }
   unsync = syncState([core!, ...panels.map((p) => p.core)]);
 }
+let opening = false; // a second click while kits load must not open six panels
 async function openThreeUp() {
+  if (opening) return;
+  opening = true;
+  try { await openPanels(); } finally { opening = false; }
+}
+async function openPanels() {
   const rt = await ready;
   if (!rt || !core || panels.length) return say('3-up needs Rive (WebGL2)', 'error');
   try {
     const b = await kitFiles(BASE);
     for (const name of PANEL_KITS) {
       const k = await loadKit(rt, b, name === BASE ? undefined : await kitFiles(name));
-      const box = el('div', `threeup-${name}`, (d) => { d.className = 'panel'; d.style.background = bg(name); });
+      let box: HTMLElement | undefined;
+      try {
+      box = el('div', `threeup-${name}`, (d) => { d.className = 'panel'; d.style.background = bg(name); });
       const canvas = el('canvas', `threeup-canvas-${name}`);
       box.append(box.ownerDocument.createTextNode(name), canvas);
       panelsBox.append(box);
       const host = createHost(canvas, { rive: rt, kit: k, core: { dispatch: (e) => p.core.dispatch(e), focusedKey: () => p.core.focusedKey() }, height: () => Math.max(200, innerHeight - canvas.offsetTop - 16), mirrorScope: box });
       const p: Panel = { name, canvas, box, kit: k, core: createCore(), host, off: () => {} }; // wirePanels gives it its run
       panels.push(p);
+      } catch (e) { box?.remove(); k.dispose(); throw e; }
     }
   } catch (e) { closeThreeUp(); return say(`3-up: ${e instanceof Error ? e.message : String(e)}`, 'error'); }
   wirePanels();
