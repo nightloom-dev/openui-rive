@@ -8,3 +8,8 @@ test('src/kit-default.ts inlines kits/atelier.riv with its metrics', () => {
   expect(src).toMatch(/from '\.\.\/kits\/atelier\.riv\?inline'/);
   expect(src).toMatch(/from '\.\.\/kits\/atelier\.metrics\.json'/);
 });
+
+test('mount rejects a built-in kit name other than atelier', async () => {
+  const { mount } = await import('../../src/web');
+  await expect(mount({} as HTMLCanvasElement, { kit: 'editorial', rive: {} as never })).rejects.toThrow(/only "atelier"/);
+});

@@ -83,12 +83,12 @@ npm i openui-rive @rive-app/webgl2-advanced
 ```ts
 import { mount } from 'openui-rive/web';
 
-const ui = await mount(canvas, { kit: 'editorial' });   // Rive runtime + built-in kit + Core + host
+const ui = await mount(canvas, { kit: 'atelier' });   // Rive runtime + built-in kit + Core + host
 await ui.stream(response.body);                          // or a Response, an AsyncIterable of strings; ends with `end()`
 ui.destroy();                                            // frees the host and the kit
 ```
 
-In HTML: `<openui-rive kit="editorial" src="/answer.txt"></openui-rive>` (events `action` and `error`; `el.stream(source)`).
+In HTML: `<openui-rive kit="atelier" src="/answer.txt"></openui-rive>` (events `action` and `error`; `el.stream(source)`).
 `rive.wasm` comes from unpkg by default (the version of the installed runtime); `mount(canvas, { wasmUrl })` or the
 `wasm-url` attribute points at your own copy (bundler `?url`, offline, CSP). Other options: `kit` as `{ riv, metrics }`
 for your own kit, `width`, `height`, `ghosts`, `customComponents`, `onAction`, `rive` (a runtime you already started).
