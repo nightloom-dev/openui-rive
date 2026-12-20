@@ -1,7 +1,7 @@
 {
   "name": "openui-rive",
   "version": "0.1.0",
-  "description": "OpenUI Lang 1.0 renderer core: streams OpenUI Lang text into a flat scene with stable node keys, ghosts and Yoga layout (the Rive host lives in the repo)",
+  "description": "OpenUI Lang 1.0 renderer core: streams OpenUI Lang text into a flat scene with stable node keys, ghosts and Yoga layout plus the Rive host: `openui-rive/web` (`mount`, `<openui-rive>`)",
   "keywords": [
     "openui",
     "openui-lang",
@@ -57,12 +57,26 @@
     "marked": "^18.4.2",
     "yoga-layout": "^3.2.1"
   },
-  "sideEffects": false,
+  "sideEffects": [
+    "./dist-lib/web.js"
+  ],
+  "peerDependencies": {
+    "@rive-app/webgl2-advanced": "^2.60.0"
+  },
+  "peerDependenciesMeta": {
+    "@rive-app/webgl2-advanced": {
+      "optional": true
+    }
+  },
   "types": "./dist-lib/index.d.ts",
   "exports": {
     ".": {
       "types": "./dist-lib/index.d.ts",
       "import": "./dist-lib/index.js"
+    },
+    "./web": {
+      "types": "./dist-lib/web.d.ts",
+      "import": "./dist-lib/web.js"
     }
   },
   "files": [
