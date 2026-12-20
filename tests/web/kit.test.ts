@@ -140,3 +140,14 @@ test('runWidth: a box uses metrics.notdef; U+FE0F and ZWJ after a box add nothin
   expect(w('Input', '☃️‍☃')).toBeCloseTo(2 * box, 9);
   expect(w('Input', 'a️')).toBeGreaterThan(w('Input', 'a'));
 });
+
+test('fallback advance: a glyph outside the font takes metrics.fallback (runWidth without notdef, measure always)', () => {
+  const m: KitMetrics = { unitsPerEm: 1000, advances: { a: 500 }, fallback: 900, styles: { body: { size: 16, lineHeight: 20, firstLine: 15 } } };
+  const px = (units: number) => (units * 16) / 1000; // 1000 upm: 2048/1000 grid multiplier is exact enough to compare with toBeCloseTo
+  expect(createRunWidth(m)('body', '☃')).toBeCloseTo(px(900), 1);
+  expect(createRunWidth(m)('body', 'a☃')).toBeCloseTo(px(1400), 1);
+  expect(createMeasure(m)('body', '☃', 1000).w).toBeCloseTo(px(900), 1);
+  expect(createMeasure(m)('body', '☃', 1000).w).toBeGreaterThan(createMeasure(m)('body', 'a', 1000).w);
+  // notdef, when the metrics have it, replaces the fallback for the run width only
+  expect(createRunWidth({ ...m, notdef: 400 })('body', '☃')).toBeCloseTo(px(400), 1);
+});
