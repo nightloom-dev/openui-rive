@@ -127,9 +127,9 @@ export const createCore: CreateCore = (opts = {}) => {
       props.mutationStatus = st === 'loading' ? 'pending' : st;
     }
     // у компонента без своего примитива (TextContent: обёртка + Text) props получают его собственные узлы; вложенные компоненты (owner) — нет
-    const put = (n: VNode, top: boolean): VNode => n.props ? { ...n, props: { ...n.props, ...props } }
-      : { ...n, children: n.children?.map((c) => (c.owner && !top ? c : put(c, false))) };
-    return Object.keys(props).length ? put(node, true) : node;
+    const put = (n: VNode): VNode => n.props ? { ...n, props: { ...n.props, ...props } }
+      : { ...n, children: n.children?.map((c) => (c.owner ? c : put(c))) };
+    return Object.keys(props).length ? put(node) : node;
   };
   const draw = (c: El, ctx: Ctx) => withTelemetry(c, renderElement(c, ctx, components));
 

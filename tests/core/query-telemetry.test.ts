@@ -25,14 +25,13 @@ function setup(tools: Record<string, (a: Record<string, unknown>) => Promise<unk
 describe('телеметрия Query/Mutation в props узлов', () => {
   it('loading у читающего Query узла, у остальных нет; после ответа false', async () => {
     let done!: (v: unknown) => void;
-    const { core, props, frame } = setup({ get: () => new Promise((r) => { done = r; }), save: async () => ({}) });
+    const { props, frame } = setup({ get: () => new Promise((r) => { done = r; }), save: async () => ({}) });
     await frame();
     expect(props('list/0')).toMatchObject({ loading: true, refetching: false });
     expect(props('head/0')).not.toHaveProperty('loading');
     done({ title: 'y' });
     await frame();
     expect(props('list/0')).toMatchObject({ loading: false, refetching: false });
-    void core;
   });
   it('refetching после смены аргумента: прежний результат виден, запрос идёт заново', async () => {
     const pending: ((v: unknown) => void)[] = [];
@@ -68,6 +67,21 @@ describe('телеметрия Query/Mutation в props узлов', () => {
     done(new Error('boom'));
     await frame();
     expect(props(btn.key).mutationStatus).toBe('error');
+  });
+  it('соседи и неизвестный компонент перед читающим не получают props', async () => {
+    const run = async (root: string) => {
+      const core = createCore({ ghosts: false, tools: { get: () => new Promise(() => {}) } });
+      core.reset(`${root}\ntickets = Query("get", {}, {title: "x"})\n`);
+      await settle();
+      core.layout(360);
+      await settle();
+      return core.layout(360).nodes;
+    };
+    const a = await run('root = Stack([tickets.n > 0 ? TextContent("a") : TextContent("b"), Button("B"), TextContent(tickets.title)])');
+    expect(a.filter((n) => n.props.loading === true).map((n) => n.primitive)).toEqual(['Text']);
+    expect(a.find((n) => n.primitive === 'Button')!.props).not.toHaveProperty('loading');
+    const b = await run('root = Stack([Foo("x"), TextContent(tickets.title), TextContent("z")])');
+    expect(b.filter((n) => n.props.loading === true).map((n) => n.key)).toEqual(['root.1/0']);
   });
   it('без Query/Mutation props не меняются', () => {
     const core = createCore({ ghosts: false });

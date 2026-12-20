@@ -34,7 +34,7 @@ const NAME = /^[A-Z][A-Za-z0-9]*$/;
 const PROP = /^(?!__proto__$)[a-zA-Z_][A-Za-z0-9_]*$/;
 // Имена lang-core, которые парсер принимает за функцию/действие/запрос, а не за компонент (BUILTIN_CALLS и RESERVED_CALLS в
 // node_modules/@openuidev/lang-core/dist/validation-*.mjs; пакет их не экспортирует). Компонент с таким именем молча не рисуется.
-const RESERVED = new Set(['Abs', 'Avg', 'Ceil', 'Count', 'Each', 'Filter', 'First', 'Floor', 'Last', 'Max', 'Min', 'Round', 'Sort', 'Sum', 'OpenUrl', 'Reset', 'Run', 'Set', 'ToAssistant', 'Action', 'Query', 'Mutation']);
+export const RESERVED = new Set(['Abs', 'Avg', 'Ceil', 'Count', 'Each', 'Filter', 'First', 'Floor', 'Last', 'Max', 'Min', 'Round', 'Sort', 'Sum', 'OpenUrl', 'Reset', 'Run', 'Set', 'ToAssistant', 'Action', 'Query', 'Mutation']);
 const ENUM = /^[A-Za-z0-9_. -]{1,40}$/;
 const TYPES = ['string', 'number', 'boolean', 'enum', 'trigger', 'image'];
 const TS: Record<string, string> = { string: 'string', number: 'number', boolean: 'boolean', image: 'string' };

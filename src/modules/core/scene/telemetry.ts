@@ -1,6 +1,7 @@
 // Телеметрия Query/Mutation в props узлов (b49.23): loading, refetching у узлов, читающих Query; mutationStatus у Button с @Run(Mutation).
 import { parseExpression, split, tokenize, type ASTNode } from '@openuidev/lang-core';
 import type { LibrarySpec } from '../../../contracts/index.js';
+import { RESERVED } from '../runtime/library.js';
 
 type Call = Extract<ASTNode, { k: 'Comp' }>;
 /** Запросы и мутации, которые компонент читает сам: напрямую или через значения-statements; вложенные компоненты и ссылки на компоненты — их собственные. */
@@ -21,7 +22,7 @@ const kids = (node: ASTNode, f: (n: ASTNode) => void): void => {
  */
 export function dependencies(text: string, queries: string[], mutations: string[], schema: LibrarySpec['schema']): Map<string, Deps> {
   const out = new Map<string, Deps>(), q = new Set(queries), m = new Set(mutations);
-  const isComp = (n: ASTNode): n is Call => n.k === 'Comp' && !!schema.$defs?.[n.name];
+  const isComp = (n: ASTNode): n is Call => n.k === 'Comp' && !RESERVED.has(n.name); // как isComponentCall в lang-core: считает и неизвестные компоненты
   const stmts = new Map<string, ASTNode>();
   for (const st of split(tokenize(text))) { try { stmts.set(st.id, parseExpression(st.tokens)); } catch { /* недописанный statement */ } }
   const scan = (node: ASTNode, into: Deps, seen: Set<string>, root: boolean): void => {
