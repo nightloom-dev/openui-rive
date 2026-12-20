@@ -21,13 +21,13 @@ describe.each(Object.entries(deep))('глубокий патч %s', (_n, patch) 
   for (const [how, parts] of [['целиком', [patch]], ['чанками по 997', cut(patch, 997)]] as const) {
     it(how, () => {
       const c = make();
-      const before = JSON.stringify(c.layout(400));
+      const before = JSON.stringify(c.layout(400).nodes);
       expect(() => feed(c, parts)).not.toThrow();
       expect(c.errors().some((e) => e.code === 'parse-exception')).toBe(true);
-      expect(JSON.stringify(c.layout(400))).toBe(before);
+      expect(JSON.stringify(c.layout(400).nodes)).toBe(before);
       // следующий нормальный патч применяется
       expect(() => c.applyPatch('b = TextContent("три")', true)).not.toThrow();
-      const after = JSON.stringify(c.layout(400));
+      const after = JSON.stringify(c.layout(400).nodes);
       expect(after).not.toBe(before);
       expect(after).toContain('три');
       expect(c.errors().some((e) => e.code === 'parse-exception')).toBe(false);
@@ -38,10 +38,10 @@ describe.each(Object.entries(deep))('глубокий патч %s', (_n, patch) 
 describe('граница лимита 1000 скобок', () => {
   const rejected = (patch: string) => {
     const c = make();
-    const before = JSON.stringify(c.layout(400));
+    const before = JSON.stringify(c.layout(400).nodes);
     expect(() => c.applyPatch(patch, true)).not.toThrow();
     expect(crashed(c)?.message).toBe('Parser crashed: patch nested deeper than 1000 brackets');
-    expect(JSON.stringify(c.layout(400))).toBe(before);
+    expect(JSON.stringify(c.layout(400).nodes)).toBe(before);
   };
   it.each(Object.entries(over))('%s на 1001 скобку отвергается', (_n, p) => rejected(p));
   it.each([['Stack', nest(499, S)], ['Tabs', nest(249, T)]])('%s на 999/997 скобок применяется', (_n, p) => {
@@ -54,13 +54,13 @@ describe('граница лимита 1000 скобок', () => {
     const c = make();
     c.applyPatch('a = TextContent("' + '('.repeat(1100) + '")', true);
     expect(crashed(c)).toBeUndefined();
-    expect(JSON.stringify(c.layout(400))).toContain('(((');
+    expect(JSON.stringify(c.layout(400).nodes)).toContain('(((');
   });
   it('скобки в комментарии не считаются', () => {
     const c = make();
     c.applyPatch('// ' + '('.repeat(1100) + '\nb = TextContent("три")', true);
     expect(crashed(c)).toBeUndefined();
-    expect(JSON.stringify(c.layout(400))).toContain('три');
+    expect(JSON.stringify(c.layout(400).nodes)).toContain('три');
   });
   it('апостроф в прозе перед оградой не включает строковый режим', () => rejected("Here's it:\n```openui\n" + over.Stack + "```\n"));
   it('лишние `)` перед программой не уводят счётчик в минус', () => rejected(')'.repeat(600) + '\n' + over.Stack));
