@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Request } from '@playwright/test';
+import { openSettings } from './sandbox';
 
 // AC-21 Live BYOK: the user's key and request go from the page straight to the provider. The provider is replaced by
 // `page.route` with the AC-0.7 fixture stream, so no key is needed and nothing leaves the machine.
@@ -39,7 +40,9 @@ test('AC-21: live BYOK — the provider stream renders chunk by chunk; the key s
   await page.goto('/');
   await page.evaluate(() => window.sandbox);
   await page.getByTestId('prompt-input').fill(PROMPT);
+  await openSettings(page);
   await page.getByTestId('key-input').fill(`  ${KEY} `); // pasted with spaces around it
+  await openSettings(page, false);
   // Count the appends to the source column from the click on: one per chunk the page takes from the stream.
   await page.evaluate(() => {
     const w = window as Window & { appends?: number };
@@ -108,6 +111,7 @@ test('AC-21: without a key or a request nothing is sent; a provider error and an
   await expect(page.getByTestId('toast')).toContainText('enter a request and your API key');
   expect(calls).toBe(0);
 
+  await openSettings(page);
   await page.getByTestId('key-input').fill(KEY);
   await page.getByTestId('prompt-input').fill('  ');
   await page.getByTestId('key-input').press('Enter'); // no request
@@ -116,6 +120,7 @@ test('AC-21: without a key or a request nothing is sent; a provider error and an
 
   await page.getByTestId('prompt-input').fill(PROMPT);
   await page.getByTestId('key-input').press('Enter'); // Enter in either field sends
+  await openSettings(page, false);
   await expect(page.getByTestId('toast')).toContainText('invalid x-api-key');
   await expect(page.getByTestId('toast')).not.toContainText(KEY);
   await expect(page.getByTestId('source')).toHaveAttribute('data-ended', '1');

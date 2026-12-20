@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { openSettings } from './sandbox';
 import { SCENARIOS } from '../src/modules/llm/scenario-list';
 
 // AC-20: sandbox works without a key. Runs real Core on OpenUI Lang replays (recorded streams and fixtures).
@@ -19,6 +20,7 @@ test('AC-20: every replay plays and streams source', async ({ page }) => {
 test('AC-20: speed scales duration', async ({ page }) => {
   await page.goto('/');
   await page.getByTestId('replay-select').selectOption('with-errors');
+  await openSettings(page);
   await page.getByTestId('speed-select').selectOption('1');
   await page.getByTestId('play-button').click();
   const d1 = await duration(page);
@@ -30,6 +32,7 @@ test('AC-20: speed scales duration', async ({ page }) => {
 test('AC-20: errors appear only after the end', async ({ page }) => {
   await page.goto('/');
   await page.getByTestId('replay-select').selectOption('with-errors');
+  await openSettings(page);
   await page.getByTestId('speed-select').selectOption('0.5');
   await page.getByTestId('play-button').click();
   await expect(page.getByTestId('errors').locator('li')).toHaveCount(0);
@@ -57,6 +60,7 @@ test('AC-20: the ghosts toggle (off by default) controls ghosts from the first f
   const firstFrameGhosts = async (ghosts: boolean) => {
     await page.goto('/');
     await page.getByTestId('replay-select').selectOption('stream-ghosts');
+    await openSettings(page);
     await page.getByTestId('speed-select').selectOption('0.5');
     await page.getByTestId('ghosts-toggle').setChecked(ghosts);
     await page.getByTestId('play-button').click();

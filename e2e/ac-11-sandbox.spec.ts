@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { openSettings } from './sandbox';
 import type { Scene } from '../src/contracts';
 
 // AC-11 in the sandbox (/, playground/main.ts): the recorded Q4 replay (playground/streams/q4-revenue.jsonl) plays
@@ -19,7 +20,9 @@ test('AC-11 sandbox: q4-revenue plays on Rive, instances only for new keys, canv
   await expect(page.getByTestId('replay-select')).toHaveValue('q4-revenue');
   await expect(page.getByTestId('rive-stage')).toBeVisible();
   // x1, not x4: Editorial frames are heavier than the Button kit's, and a loaded machine drew too few scenes at x4.
+  await openSettings(page);
   await page.getByTestId('speed-select').selectOption('1');
+  await openSettings(page, false);
 
   // Record every scene the sandbox hands the host, then press Play in the same task: no scene slips in between.
   await page.evaluate(async () => {
