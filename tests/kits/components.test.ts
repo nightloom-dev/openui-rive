@@ -17,9 +17,9 @@ const press = (o: Awaited<ReturnType<typeof openArtboard>>, [x, y]: readonly [nu
 };
 
 describe('kitgen smoke on the real runtime in Node', () => {
-  it('editorial Button: hover false, pointer move to the center, hover true', async () => {
+  it('blueprint Button: hover false, pointer move to the center, hover true', async () => {
     const rive = await riveNode();
-    const o = await openArtboard(rive, bytes('../editorial.riv'), 'Button');
+    const o = await openArtboard(rive, bytes('../blueprint.riv'), 'Button');
     o.ab.width = 120;
     o.ab.height = 40;
     o.step();

@@ -1,5 +1,5 @@
-// The 21 KIT.md primitives on Rive Layouts, drawn in a Theme: the Editorial kit (kits/editorial.riv, EDITORIAL
-// below) and themes 2–4 (themes.ts) are this code with other parameters. View models, their props and enum values
+// The 21 KIT.md primitives on Rive Layouts, drawn in a Theme: every kit (themes.ts) is this code with other
+// parameters. View models, their props and enum values
 // are read from the KIT.md table (parseKitMd), so names cannot drift from the contract.
 import { readFileSync } from 'node:fs';
 import { parseKitMd, STREAM_PHASES, TOKEN_FIELDS } from '../kit-lint.ts';
@@ -78,35 +78,8 @@ export const TEXT_STYLES: Record<string, TextStyle> = {
 export const clear = (c: number) => (c & 0xffffff) >>> 0;
 export const PILL = 9999; // corner radius; the runtime clamps it to half the shorter side
 
-// Warm neutral greys and one accent.
-const INK = 0xff1d1c1a;
-const PAPER = 0xffffffff;
-const LINE = 0xffe3e1dc;
-const TONES: Record<string, { mark: number; tint: number }> = {
-  neutral: { mark: 0xff8a867e, tint: 0xffeeece8 },
-  accent: { mark: 0xff2a5bd7, tint: 0xffe6ecfb },
-  positive: { mark: 0xff1e8a4f, tint: 0xffe2f2e8 },
-  negative: { mark: 0xffc8392e, tint: 0xfffbe7e5 },
-  warning: { mark: 0xffb7791f, tint: 0xfff9efdb },
-};
-const ACCENT = TONES.accent!.mark;
-export const EDITORIAL: Theme = {
-  type: TEXT_STYLES,
-  tokens: { space: 8, radius: 6, textScale: 1, springStiffness: 170, springDamping: 26, enterStagger: 30 },
-  ink: INK, paper: PAPER, line: LINE, muted: 0xff6f6c66, shade: INK, tones: TONES,
-  surfaces: { card: { bg: PAPER, border: 1 }, panel: { bg: 0xfff7f6f3, border: 0 }, inset: { bg: 0xffefede9, border: 0 },
-    modal: { bg: PAPER, border: 1 }, header: { bg: 0xfffaf9f7, border: 0 }, clear: { bg: 0x00ffffff, border: 0 } },
-  buttons: { primary: { bg: ACCENT, border: clear(ACCENT), ink: PAPER }, secondary: { bg: PAPER, border: LINE, ink: INK },
-    tertiary: { bg: clear(PAPER), border: clear(PAPER), ink: ACCENT },
-    danger: { bg: TONES.negative!.mark, border: clear(PAPER), ink: PAPER } },
-  veil: { hover: 0x0f000000, pressed: 0x1f000000 },
-  focus: { color: ACCENT, width: 2, gap: 3 },
-  border: 1, disabled: 0.4, barRadius: 2,
-  toggles: { checkbox: [16, 3, 4, 8, 1.5], radio: [16, PILL, 5, 6, PILL], switch: [28, PILL, 2, 12, PILL] },
-  ghost: [0xffe3e1dc, 0xfff2f0ec],
-  motion: { interpolation: 2, ease: [0.2, 0, 0, 1], enter: 24, fade: [[0, 0], [18, 1]], grow: [[0, 0], [24, 1]],
-    exit: 12, fadeOut: [[0, 1], [12, 0]], switchMs: 150, pulse: 90, countUp: 0.6 },
-};
+/** Toggle look shared by the themes: track width, track radius, track padding, mark size, mark radius. */
+export const TOGGLES: Theme['toggles'] = { checkbox: [16, 3, 4, 8, 1.5], radio: [16, PILL, 5, 6, PILL], switch: [28, PILL, 2, 12, PILL] };
 
 /** Values a fresh view model instance shows before the host sets any (enum props default to their first value). */
 const DEFAULTS: Record<string, Record<string, string | number>> = {
@@ -163,8 +136,6 @@ type Cond = { prop: string; is: number | boolean | string; not?: boolean };
  * pressed to the VM (KIT.md interactive artboards). `loop` tracks play for ever in a layer of their own. */
 type Look = { root: number; switches?: Record<string, (value: string) => Key[]>;
   layers?: Record<string, [string, Cond[], Key[]][]>; enter?: [Cond[], Track[]][]; listen?: number; loop?: Track[] };
-
-export const editorialKit = (font: Uint8Array): KitOutput => themeKit(EDITORIAL, font);
 
 export function themeKit(th: Theme, font: Uint8Array, mono?: Uint8Array): KitOutput {
   /** Text runs of primitives other than Text, for Kit.measure(primitive). */

@@ -1,4 +1,4 @@
-// Gallery page (AC-22): spec/gallery.oui through the real Core, drawn by the Rive host (kits/editorial.riv);
+// Gallery page (AC-22): spec/gallery.oui through the real Core, drawn by the Rive host (kits/blueprint.riv);
 // no WebGL2 or Rive (or ?renderer=2d): the 2D debug renderer. The DOM mirror takes clicks and keys into Core.
 import type { Core, Scene } from '../../src/contracts';
 import { createCore } from '../../src/index';
@@ -6,8 +6,8 @@ import { drawScene } from '../../src/modules/debug';
 import { createHost, drawChart, createMirror, loadKit, type Host, type KitMetrics } from '../../src/modules/web';
 import library from '../../spec/openui-library.json';
 import src from '../../spec/gallery.oui?raw';
-import rivUrl from '../../kits/editorial.riv?url';
-import metrics from '../../kits/editorial.metrics.json';
+import rivUrl from '../../kits/blueprint.riv?url';
+import metrics from '../../kits/blueprint.metrics.json';
 import { getRive } from '../probe/rive.ts';
 import { coverage, statusLine } from './coverage';
 

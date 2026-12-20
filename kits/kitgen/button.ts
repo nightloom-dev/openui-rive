@@ -1,7 +1,7 @@
 // Probe kit: artboard `Button` on Layouts with view model ButtonVM, global view model Tokens and state machine SM.
 import type { Manifest } from '../kit-lint.ts';
 import { manifest, path, RivFile } from './riv.ts';
-import { TEXT_STYLES } from './editorial.ts';
+import { TEXT_STYLES } from './theme.ts';
 import { fontMetrics, type Metrics, type TextStyle } from './metrics.ts';
 
 export type KitOutput = { riv: Uint8Array; manifest: Manifest; metrics: Metrics };

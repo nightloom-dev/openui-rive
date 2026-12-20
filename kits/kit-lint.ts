@@ -26,10 +26,10 @@ export const TOKEN_FIELDS = ['space', 'radius', 'textScale', 'springStiffness', 
 const OPTIONAL_ARTBOARDS = ['Backdrop', 'Overlay'];
 
 // ponytail: enum values are not checked (only the type `enum`); value checks come after the S5 probe reads real .riv files.
-const BASE_KIT = 'editorial.riv';
+const BASE_KIT = 'blueprint.riv';
 const kitsDir = new URL('.', import.meta.url);
 
-/** The base Editorial kit is linted in full mode, picked by file name. */
+/** The base Blueprint kit is linted in full mode, picked by file name. */
 export const isFullKit = (file: string): boolean => basename(file) === BASE_KIT;
 
 /** OpenUI library component names (`components` keys of spec/openui-library.json); artboards may be named after them. */
@@ -63,7 +63,7 @@ export function parseKitMd(md: string, heading = 'Primitives'): Contract {
 /** The "Optional artboards" table of KIT.md (`Icon`): checked like a primitive when the kit has it, never required. */
 export const readOptional = (): Contract => parseKitMd(readFileSync(kitMdUrl, 'utf8'), 'Optional artboards');
 
-/** Returns error strings; `full` demands every primitive and Tokens (the base Editorial kit). */
+/** Returns error strings; `full` demands every primitive and Tokens (the base Blueprint kit). */
 export function lintManifest(m: Manifest, contract: Contract, full: boolean, library: string[] = readLibrary(),
   optional: Contract = readOptional()): string[] {
   const errors: string[] = [];
@@ -128,7 +128,7 @@ export function hasCyrillic(metricsPath: string): boolean {
   return CYRILLIC.every(([from, to]) => Array.from({ length: to - from + 1 }, (_, i) => String.fromCodePoint(from + i)).every((c) => c in advances));
 }
 
-// Usage: kit-lint [--full] [kit.riv | manifest.json]...   (no args = every kits/*.riv; editorial.riv or --full = all 21 primitives and Tokens)
+// Usage: kit-lint [--full] [kit.riv | manifest.json]...   (no args = every kits/*.riv; blueprint.riv or --full = all 21 primitives and Tokens)
 function main(args: string[]): number {
   const forceFull = args.includes('--full');
   let files = args.filter((a) => a !== '--full');

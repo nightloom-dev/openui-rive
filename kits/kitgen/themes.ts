@@ -1,7 +1,7 @@
-// Themes 2–4 (SPEC §6.4): the Editorial generator with other parameters, so a hot-swap changes colors, type,
+// Themes (SPEC §6.4): the generator in theme.ts with other parameters, so a hot-swap changes colors, type,
 // corners, outlines, the focus ring, the enter and exit motion and the Tokens springs, not only the palette.
 // Fonts: Noto Sans; HUD also has JetBrains Mono for `code`; Atelier has Geist and JetBrains Mono, Blueprint JetBrains Mono, Hardware Martian Mono (ADR-0016).
-import { clear, EDITORIAL, PILL, type Theme } from './editorial.ts';
+import { clear, PILL, TOGGLES, type Theme } from './theme.ts';
 
 const type = (h1: number, h2: number, h3: number, body: number, caption: number, label: number, lead: number) => {
   const style = (size: number) => ({ size, lineHeight: size + lead });
@@ -142,7 +142,7 @@ export const ATELIER: Theme = {
     danger: { bg: 0xffb0351a, border: clear(A_SURFACE), ink: WHITE } },
   veil: { hover: 0x0f17160f, pressed: 0x2117160f },
   focus: { color: A_ACCENT, width: 2, gap: 4 },
-  border: 1, disabled: 0.4, buttonRadius: 10, barRadius: 2, toggles: EDITORIAL.toggles,
+  border: 1, disabled: 0.4, buttonRadius: 10, barRadius: 2, toggles: TOGGLES,
   ghost: [0xffebe7dd, 0xfff3f0e9],
   motion: { interpolation: 2, ease: [0.2, 0, 0, 1], enter: 24, fade: [[0, 0], [18, 1]], grow: [[0, 0], [24, 1]],
     exit: 12, fadeOut: [[0, 1], [12, 0]], switchMs: 120, pulse: 90, countUp: 0.6 },
@@ -188,7 +188,7 @@ export const HARDWARE: Theme = {
     danger: { bg: HW_NEGATIVE, border: clear(HW_NEGATIVE), ink: HW_ON_INK } },
   veil: { hover: 0x14ffffff, pressed: 0x40000000 },
   focus: { color: HW_INK, width: 2, gap: 5 },
-  border: 1, disabled: 0.4, buttonRadius: 6, barRadius: 3, toggles: EDITORIAL.toggles,
+  border: 1, disabled: 0.4, buttonRadius: 6, barRadius: 3, toggles: TOGGLES,
   ghost: [0xff131415, 0xff2a2b2e],
   motion: { interpolation: 2, ease: [0.2, 0, 0, 1], enter: 12, fade: [[0, 0], [3, 1]], grow: [[0, 0], [12, 1]],
     exit: 6, fadeOut: [[0, 1], [6, 0]], switchMs: 60, pulse: 72, countUp: 0.4 },

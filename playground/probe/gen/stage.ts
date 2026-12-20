@@ -1,5 +1,5 @@
 // Draws one artboard with its state machine on a canvas the way a host does (Fit.layout, centered) and reads the
-// frame back. Shared by the probe pages (main.ts for button.riv, kit.ts for the Editorial kit).
+// frame back. Shared by the probe pages (main.ts for button.riv, kit.ts for the generated kits).
 import type RiveCanvas from '@rive-app/webgl2-advanced';
 import type { Artboard, StateMachineInstance } from '@rive-app/webgl2-advanced';
 

@@ -38,7 +38,7 @@ try {
     await page.waitForSelector('[data-testid="source"][data-ended="1"]');
     await page.waitForFunction(() => (window as unknown as Sandbox).sandbox.then((s) => s.host()!.stats().instances === s.core()!.layout(720).nodes.length));
     const swaps = [];
-    for (const theme of ['arcade', 'blueprint', 'hud', 'editorial']) {
+    for (const theme of ['arcade', 'blueprint', 'hud', 'atelier']) {
       await page.getByTestId(`kit-${theme}`).click();
       await page.evaluate(() => (window as unknown as Sandbox).sandbox.then((s) => s.swapped()));
       const o = page.getByTestId('overlay');

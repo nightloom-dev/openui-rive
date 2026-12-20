@@ -7,14 +7,14 @@ import { stubKit } from '../../src/modules/core/layout/index';
 import { createMeasure } from '../../src/modules/web/kit/measure';
 
 const stub = stubKit();
-const editorial: Kit = { tokens: stub.tokens, measure: createMeasure(JSON.parse(fs.readFileSync(path.resolve(import.meta.dirname, '../../kits/editorial.metrics.json'), 'utf8'))) };
+const blueprint: Kit = { tokens: stub.tokens, measure: createMeasure(JSON.parse(fs.readFileSync(path.resolve(import.meta.dirname, '../../kits/blueprint.metrics.json'), 'utf8'))) };
 const cards = (n: number) => 'root = ' + 'Card([TextContent("hello world text"), '.repeat(n) + 'TextContent("x")' + '], "card", "column", "s", "center")'.repeat(n);
 // два текста на уровень: на main n=39 @320 даёт NaN (переполнение float32 той же лавины высот)
 const cards2 = (n: number) => 'root = ' + 'Card([TextContent("hello world text"), TextContent("second"), '.repeat(n) + 'TextContent("x")' + '], "card", "column", "s", "center")'.repeat(n);
 
 // 0et.73: падинги глубокой вложенности съедают ширину (content-box 0) — Yoga в shrink-to-fit давал высоты до 1e38; rect конечны и в разумных пределах.
 describe('вложенные центрированные Card с padding: rect конечны', () => {
-  for (const [name, kit] of [['stub', undefined], ['editorial', editorial]] as const)
+  for (const [name, kit] of [['stub', undefined], ['blueprint', blueprint]] as const)
     for (const [prog, make] of [['cards', cards], ['cards2', cards2]] as const)
     for (const n of [10, 39, 45, 60])
       for (const w of [320, 600])

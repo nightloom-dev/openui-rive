@@ -31,11 +31,11 @@ silently draw nothing (`RivFile.check`, `refs` in `defs`).
 - `riv.ts`: binary writer, the table of objects and keys (`defs`), id numbering (`RivFile`), manifest.
 - `metrics.ts`: reads advances from the TrueType font.
 - `button.ts`: the probe kit (`playground/probe/gen/button.*`, e2e `ac-0.5-kitgen`).
-- `editorial.ts`: the 21 primitives drawn in a `Theme` (`themeKit`); `EDITORIAL` is the base kit, `kits/editorial.*`
-  (kit-lint full mode). View models, props and enum values come from the KIT.md table; the look (colors, type scale,
+- `theme.ts`: the 21 primitives drawn in a `Theme` (`themeKit`); the themes are in `themes.ts`, the base kit is Blueprint
+  (`kits/blueprint.*`, kit-lint full mode). View models, props and enum values come from the KIT.md table; the look (colors, type scale,
   outlines, focus ring, Tokens defaults) and the motion (enter/exit curves, keyframe interpolation, switch blend, Ghost
   pulse, count-up) are the theme. Page `playground/probe/gen/kit.html` (`window.kit`, `window.loadKit(name)`), e2e
-  `ac-15-editorial`.
+  `ac-15-kitgen`.
   Interactive primitives (K2): pointer enter/exit/down/up listeners on the artboard itself (not the inset root, so the outer 1.5 px of the focus ring hover too) write the VM booleans `hover` and
   `pressed` (SPEC §6.2 main path), and SM layers switch the look on those booleans, so a host that writes them itself
   (fallback) gets the same frames; hover and press show only while `disabled` is false. `focused` draws a ring along

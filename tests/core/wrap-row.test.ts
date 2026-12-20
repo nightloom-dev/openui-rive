@@ -8,8 +8,8 @@ import { stubKit } from '../../src/modules/core/layout/index';
 import { createMeasure } from '../../src/modules/web/kit';
 import { cut, streamCheck } from './ac4';
 
-const metrics = JSON.parse(fs.readFileSync(path.resolve(import.meta.dirname, '../../kits/editorial.metrics.json'), 'utf8'));
-const KITS = { stub: undefined, editorial: { tokens: stubKit().tokens, measure: createMeasure(metrics) } } as const;
+const metrics = JSON.parse(fs.readFileSync(path.resolve(import.meta.dirname, '../../kits/blueprint.metrics.json'), 'utf8'));
+const KITS = { stub: undefined, blueprint: { tokens: stubKit().tokens, measure: createMeasure(metrics) } } as const;
 // Программы прежних записей (Sonnet) заморожены в fixtures/: реплеи перезаписаны Опусом (0et.87), а раскладку ряда с wrap сторожат эти программы.
 const fixture = (n: string) => fs.readFileSync(path.resolve(import.meta.dirname, `fixtures/${n}-sonnet.oui`), 'utf8');
 const heavy = fixture('charts-heavy');

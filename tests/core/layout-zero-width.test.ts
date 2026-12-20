@@ -8,12 +8,12 @@ import { stubKit } from '../../src/modules/core/layout/index';
 import { createMeasure } from '../../src/modules/web/kit/measure';
 
 const stub = stubKit();
-const editorial: Kit = { tokens: stub.tokens, measure: createMeasure(JSON.parse(fs.readFileSync(path.resolve(import.meta.dirname, '../../kits/editorial.metrics.json'), 'utf8'))) };
+const blueprint: Kit = { tokens: stub.tokens, measure: createMeasure(JSON.parse(fs.readFileSync(path.resolve(import.meta.dirname, '../../kits/blueprint.metrics.json'), 'utf8'))) };
 const long = 'TextContent("' + 'word '.repeat(200) + '")';
 const link = (n: number): string => n === 0 ? 'TextContent("end")' : `Stack([${long}, Stack([Card([TextContent("t${n}"), ${link(n - 1)}], "card", "column", "s", "center")], "column", "s", "center")], "row")`;
 
 describe('контейнер нулевой ширины в ряду: все узлы внутри сцены', () => {
-  for (const [name, kit] of [['stub', stub], ['editorial', editorial]] as const)
+  for (const [name, kit] of [['stub', stub], ['blueprint', blueprint]] as const)
     for (const n of [8, 20])
       for (const w of [320, 600])
         it(`${name} links${n} @${w}`, () => {
@@ -27,7 +27,7 @@ describe('контейнер нулевой ширины в ряду: все у�
 // Card с pad, сама hug в ряду: minW 1 (8 px) перебил бы 2·pad+1 и вернул content-box 0
 const deep = (n: number): string => 'Card([TextContent("hello world text"), '.repeat(n) + 'TextContent("x")' + '], "card", "column", "s", "center")'.repeat(n);
 describe('ряд: длинный текст + глубокая центрированная Card', () => {
-  for (const [name, kit] of [['stub', stub], ['editorial', editorial]] as const)
+  for (const [name, kit] of [['stub', stub], ['blueprint', blueprint]] as const)
     for (const n of [20, 40])
       for (const w of [240, 320, 600])
         it(`${name} ${n} @${w}`, () => {
@@ -59,7 +59,7 @@ weekRow = Stack([TextContent("wk1 +1%"), TextContent("wk2 +3%"), TextContent("wk
 const DEEP = DASH.replace('weekRow = Stack([TextContent("wk1 +1%"), TextContent("wk2 +3%"), TextContent("wk3 -1%")], "row")',
   'weekRow = Stack([TextContent("wk1 +1%"), d0], "row")\n' + Array.from({ length: 8 }, (_, i) => `d${i} = Stack([TextContent("lvl ${i}"), Stack([TextContent("a${i}"), ${i < 7 ? `d${i + 1}` : 'TextContent("end")'}], "row")])`).join('\n'));
 describe('дашборд на 14 вложенных рядов', () => {
-  for (const [name, kit] of [['stub', stub], ['editorial', editorial]] as const)
+  for (const [name, kit] of [['stub', stub], ['blueprint', blueprint]] as const)
     for (const w of [320, 600])
       it(`${name} @${w}`, () => {
         const c = createCore(); c.setKit(kit); c.reset(DEEP);

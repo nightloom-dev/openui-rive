@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { themeFont } from '../../kits/kitgen/build.ts';
 import { ARCADE } from '../../kits/kitgen/themes.ts';
-import { editorialKit, themeKit, type Theme } from '../../kits/kitgen/editorial.ts';
+import { themeKit, type Theme } from '../../kits/kitgen/theme.ts';
 import { checkCoverage, fontMetrics } from '../../kits/kitgen/metrics.ts';
 import { createCore } from '../../src/index';
 import { stubKit } from '../../src/modules/core/layout/index';
@@ -22,8 +22,8 @@ describe('kit font', () => {
     const k = themeKit({ ...own, font: { ...NOTO, name: 'Other-Regular' } }, readFileSync(themeFont(NOTO.file)));
     expect(k.metrics.font).toBe('Other-Regular');
     expect(Buffer.from(k.riv).includes('Other')).toBe(true); // FontAsset name = family part of the theme font name
-    expect(Buffer.from(editorialKit(noto).riv).includes('Other')).toBe(false);
-    expect(k.metrics.advances.W).toBe(editorialKit(noto).metrics.advances.W);
+    expect(Buffer.from(themeKit(ARCADE, noto).riv).includes('Other')).toBe(false);
+    expect(k.metrics.advances.W).toBe(themeKit(ARCADE, noto).metrics.advances.W);
   });
 
   it('JetBrains Mono: monospace metrics, and a kit accepts it without the arrowheads (the chevron is a path)', () => {
@@ -101,7 +101,7 @@ describe('kit mono font (code style)', () => {
 });
 
 describe('kerning in runWidth', () => {
-  const KITS = ['editorial', 'arcade', 'atelier', 'hud'];
+  const KITS = ['arcade', 'atelier', 'hud'];
   const load = (n: string) => JSON.parse(readFileSync(new URL(`../../kits/${n}.metrics.json`, import.meta.url), 'utf8')) as KitMetrics;
 
   it('a monospace font has no kerning classes, and the code face of a mono theme is not kerned', () => {

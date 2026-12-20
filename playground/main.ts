@@ -22,7 +22,7 @@ import './sandbox.css';
 
 // Themes (SPEC §6.4): kits/<theme>.riv over the Blueprint base, fetched on first pick; their canvas background.
 // ponytail: background by a table: loadKit does not read Tokens.bg yet (only chart1…6), so no kit carries it; read it there, then drop the table.
-const BG: Record<string, string> = { atelier: '#f3f0e9', editorial: '#ffffff', arcade: '#000000', blueprint: '#0b2f55', hardware: '#0e0f10', hud: '#0a2a33' }; // the backdrop: paper in kits/kitgen/themes.ts, Atelier's backdrop token (its paper is the card)
+const BG: Record<string, string> = { atelier: '#f3f0e9', arcade: '#000000', blueprint: '#0b2f55', hardware: '#0e0f10', hud: '#0a2a33' }; // the backdrop: paper in kits/kitgen/themes.ts, Atelier's backdrop token (its paper is the card)
 const BASE = 'blueprint';
 const kitName = (file: string) => file.replace(/^.*\//, '').replace(/\.riv$/, '');
 const bg = (name: string) => BG[kitName(name)] ?? BG[BASE]!; // a dropped hud.riv sits on hud's

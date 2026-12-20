@@ -132,7 +132,7 @@ test.describe('AC-19 scroll, DPR, clip', () => {
   test.describe('text at device pixel ratio 2', () => {
     test.use({ deviceScaleFactor: 2 });
     test('a text whose rect is its measure rounded to 0.01 px stays on one line', async ({ page }) => {
-      const errors = await open(page, '?kit=/kits/editorial.riv');
+      const errors = await open(page, '?kit=/kits/arcade.riv');
       // Caption (12 px, line 16): "Apr" measures 20.004 and "Actual" 35.004; Core rounds the rects to 20 and 35.
       const text = (key: string, y: number, w: number): SceneNode =>
         ({ key, primitive: 'Text', rect: { x: 10, y, w, h: 16 }, z: 0, props: { text: key, style: 'caption', tone: 'neutral' } });
@@ -149,7 +149,7 @@ test.describe('AC-19 scroll, DPR, clip', () => {
   test.describe('text at device pixel ratio 1', () => {
     test.use({ deviceScaleFactor: 1 });
     test('a text whose rect is its measure rounded to 0.01 px stays on one line', async ({ page }) => {
-      const errors = await open(page, '?kit=/kits/editorial.riv');
+      const errors = await open(page, '?kit=/kits/arcade.riv');
       const text = (key: string, y: number, w: number): SceneNode =>
         ({ key, primitive: 'Text', rect: { x: 10, y, w, h: 16 }, z: 0, props: { text: key, style: 'caption', tone: 'neutral' } });
       await page.evaluate((s) => window.hostPage.then((p) => p.host.setScene(s)), { width: 120, height: 100, nodes: [text('Apr', 10, 20), text('Actual', 50, 35)] });

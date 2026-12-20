@@ -15,7 +15,7 @@ import { cut, streamCheck } from './ac4';
 
 const read = (f: string) => fs.readFileSync(path.resolve(import.meta.dirname, f), 'utf8');
 const stub = stubKit();
-const editorial: Kit = { tokens: stub.tokens, measure: createMeasure(JSON.parse(read('../../kits/editorial.metrics.json'))) };
+const blueprint: Kit = { tokens: stub.tokens, measure: createMeasure(JSON.parse(read('../../kits/blueprint.metrics.json'))) };
 const nest = (n: number, open: (i: number) => string, close: (i: number) => string, leaf = 'TextContent("x")') =>
   Array.from({ length: n }, (_, i) => open(i)).join('') + leaf + Array.from({ length: n }, (_, i) => close(n - 1 - i)).join('');
 const plain = (n: number) => nest(n, () => 'Stack([TextContent("t"),', () => '])');
@@ -155,8 +155,8 @@ describe.runIf(stretches)('вид: содержимое и ключи те же,
     const card = (n: number, flat = false) => 'root = ' + nest(n, () => 'Card([TextContent("t"),', (i) => `], "card", "${flat || i % 2 === 0 ? 'column' : 'row'}")`);
     for (const n of [16, 30]) expect(sig(lay(card(n)).s)).toEqual(sig(lay(card(n, true)).s));
   });
-  it('галерея (все вкладки и Modal) и t1 на 320/600/1280, заглушка и editorial: упрощения нет', () => {
-    for (const kit of [stub, editorial]) for (const w of [320, 600, 1280]) {
+  it('галерея (все вкладки и Modal) и t1 на 320/600/1280, заглушка и blueprint: упрощения нет', () => {
+    for (const kit of [stub, blueprint]) for (const w of [320, 600, 1280]) {
       const g = createCore(); g.setKit(kit); g.reset(read('../../spec/gallery.oui')); g.end();
       for (const t of ['tOverview', 'tText', 'tCharts', 'tForms', 'tLayout', 'tCards']) {
         g.dispatch({ type: 'click', key: g.layout(w).nodes.find((n) => n.role === 'tab' && n.key.endsWith(`/${t}`))!.key });
@@ -173,10 +173,10 @@ describe.runIf(stretches)('вид: содержимое и ключи те же,
 });
 
 describe('реплеи песочницы (charts-heavy: высота 5) не растягиваются', () => {
-  it('все полные реплеи на 320/600/1280, заглушка и editorial', () => {
+  it('все полные реплеи на 320/600/1280, заглушка и blueprint', () => {
     const full = replays.filter((r) => !r.base);
     expect(full.length).toBeGreaterThan(5);
-    for (const r of full) for (const kit of [stub, editorial]) for (const w of [320, 600, 1280]) {
+    for (const r of full) for (const kit of [stub, blueprint]) for (const w of [320, 600, 1280]) {
       const c = createCore(); c.setKit(kit); c.reset(r.chunks.map((x) => x.text).join('')); c.end(); c.layout(w);
       expect(deepErr(c), `${r.name} @${w}`).toEqual([]);
     }
@@ -187,7 +187,7 @@ describe('реплеи песочницы (charts-heavy: высота 5) не р
 const week = (k: number) => `Stack([TextContent("W${k}"), TextContent("${k}0 k"), TextContent("${k}2 ord")])`;
 const dash = 'root = ' + nest(6, (i) => `Stack([CardHeader("Region ${i + 1}"), Stack([${week(i + 1)}, Stack([`, () => '])], "row")])', week(7));
 describe.runIf(stretches)('дашборд из 6 вложенных рядов', () => {
-  for (const [kn, kit] of [['заглушка', stub], ['editorial', editorial]] as const) for (const w of [600, 1280]) {
+  for (const [kn, kit] of [['заглушка', stub], ['blueprint', blueprint]] as const) for (const w of [600, 1280]) {
     it(`${kn} @${w}: ничего не за краем сцены, соседи не перекрываются`, () => {
       const { c, s } = lay(dash, w, kit);
       expect(c.errors()).toEqual([expect.objectContaining({ code: 'max-depth', message: expect.stringContaining('stretched') })]);

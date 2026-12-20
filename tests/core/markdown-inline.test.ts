@@ -8,8 +8,8 @@ import { stubKit } from '../../src/modules/core/layout/index';
 import { createMeasure } from '../../src/modules/web/kit';
 import { cut, streamCheck } from './ac4';
 
-const metrics = JSON.parse(fs.readFileSync(path.resolve(import.meta.dirname, '../../kits/editorial.metrics.json'), 'utf8'));
-const editorial = { tokens: stubKit().tokens, measure: createMeasure(metrics) };
+const metrics = JSON.parse(fs.readFileSync(path.resolve(import.meta.dirname, '../../kits/blueprint.metrics.json'), 'utf8'));
+const blueprint = { tokens: stubKit().tokens, measure: createMeasure(metrics) };
 
 const prog = (text: string) => `root = TextContent(${JSON.stringify(text)})\n`;
 const open = (text: string, w = 400) => {
@@ -131,8 +131,8 @@ describe('перенос по словам через сегменты', () => {
   }
 });
 
-describe('настоящий кит (editorial): части без пробелов по краям, зазор = пробел', () => {
-  const texts2 = (md: string, w: number, kit?: typeof editorial) => {
+describe('настоящий кит (blueprint): части без пробелов по краям, зазор = пробел', () => {
+  const texts2 = (md: string, w: number, kit?: typeof blueprint) => {
     const c = createCore({ ghosts: false });
     if (kit) c.setKit(kit);
     c.reset(prog(md));
@@ -141,23 +141,23 @@ describe('настоящий кит (editorial): части без пробел�
   };
   const md = 'A paragraph with a **bold phrase** and `some code` then a [link here](https://e.x/p) and a long tail of plain words that wraps over lines. **Bold** start.';
   it.each([240, 320, 400, 720])('w%i: текст части влезает в rect, края без пробелов, строк как у плоского', (w) => {
-    const sc = texts2(md, w, editorial), parts = texts(sc);
+    const sc = texts2(md, w, blueprint), parts = texts(sc);
     for (const n of parts) {
       const t = String(n.props?.text), st = String(n.props?.style);
       expect(t).toBe(t.trim());
       expect(t).not.toBe('');
-      expect(editorial.measure(st, t, Infinity).w).toBeLessThanOrEqual(n.rect.w + 0.01);
+      expect(blueprint.measure(st, t, Infinity).w).toBeLessThanOrEqual(n.rect.w + 0.01);
       expect(n.rect.x + n.rect.w).toBeLessThanOrEqual(w + 0.5);
     }
-    const lm = md.replace(/\*\*|`/g, ''), flat = texts2(lm.replace(/\[|\]\(.*?\)/g, ''), w, editorial);
+    const lm = md.replace(/\*\*|`/g, ''), flat = texts2(lm.replace(/\[|\]\(.*?\)/g, ''), w, blueprint);
     // тот же текст, но стили только body (ссылка): ширины слов те же, строк столько же
-    const sameStyle = texts2(lm, w, editorial);
-    const line = editorial.measure('body', 'x', Infinity).h, flatRows = Math.round(bottom(flat) / line), ys = new Set(texts(sameStyle).map((n) => n.rect.y));
+    const sameStyle = texts2(lm, w, blueprint);
+    const line = blueprint.measure('body', 'x', Infinity).h, flatRows = Math.round(bottom(flat) / line), ys = new Set(texts(sameStyle).map((n) => n.rect.y));
     expect(Math.abs(ys.size - flatRows)).toBeLessThanOrEqual(1);
   });
   it('зазор между plain и bold ≈ ширине пробела', () => {
-    const sc = texts2('plain **bold** end', 720, editorial), a = by(sc, 'plain'), b = by(sc, 'bold');
-    const sp = editorial.measure('body', 'x x', Infinity).w - editorial.measure('body', 'xx', Infinity).w;
+    const sc = texts2('plain **bold** end', 720, blueprint), a = by(sc, 'plain'), b = by(sc, 'bold');
+    const sp = blueprint.measure('body', 'x x', Infinity).w - blueprint.measure('body', 'xx', Infinity).w;
     expect(b.rect.x - (a.rect.x + a.rect.w)).toBeCloseTo(sp, 1);
   });
   it('мягкий перенос на границе сегментов: часть новой строки не начинается с пробела, пустых частей нет', () => {
@@ -171,7 +171,7 @@ describe('настоящий кит (editorial): части без пробел�
     }
   });
   it('нет пустых частей на тексте с соседней разметкой', () => {
-    for (const w of [240, 320, 720, 1280]) for (const k of [undefined, editorial]) {
+    for (const w of [240, 320, 720, 1280]) for (const k of [undefined, blueprint]) {
       const sc = texts2('Two **bold** **words** adjacent and **more**, **and** then supercalifragilisticexpialidocious tail', w, k);
       for (const n of texts(sc)) { expect(n.props?.text).not.toBe(''); expect(n.rect.w).toBeGreaterThan(0); expect(n.rect.x + n.rect.w).toBeLessThanOrEqual(w + 0.5); }
     }
@@ -194,16 +194,16 @@ describe('настоящий кит (editorial): части без пробел�
     for (const p of ['**Bold** start of a paragraph that is long enough to wrap onto more lines than one', 'This paragraph ends with a long tail of words **highlighted in bold at the very end**', 'Short `c` then **bolder words that go on** and on `code` and **again bold words here** that keep going and going']) {
       const prg = prog(p);
       for (const w of [240, 320, 400, 560]) {
-        const r = streamCheck(prg, cut(prg, 1), { width: w, ghosts: false, afterPush: (c) => { c.setKit(editorial); } });
+        const r = streamCheck(prg, cut(prg, 1), { width: w, ghosts: false, afterPush: (c) => { c.setKit(blueprint); } });
         expect(r.maxUp).toBe(0);
       }
     }
   });
   it('строка из одних bold/code частей не ниже строки body', () => {
-    const sc = texts2('x **bold words that fill several whole lines of this narrow paragraph on their own** y', 150, editorial);
+    const sc = texts2('x **bold words that fill several whole lines of this narrow paragraph on their own** y', 150, blueprint);
     const ys = [...new Set(texts(sc).map((n) => n.rect.y))].sort((a, b) => a - b);
     expect(ys.length).toBeGreaterThan(2);
-    const body = editorial.measure('body', ' ', Infinity).h;
+    const body = blueprint.measure('body', ' ', Infinity).h;
     for (let i = 1; i < ys.length; i++) expect(ys[i]! - ys[i - 1]!).toBeGreaterThanOrEqual(body - 0.01);
   });
   it('списки с жирным: AC-4 на настоящем ките, ghosts true/false', () => {
