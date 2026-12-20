@@ -11,6 +11,7 @@ import { drawScene } from '../src/modules/debug';
 import { createOverlay } from './overlay';
 import report from '../tests/conformance/report.json';
 import { summarize, tally, type Report } from './report/summary';
+import { canWatch, pickAndWatch } from './watch';
 import './sandbox.css';
 
 // Themes (SPEC §6.4): kits/<theme>.riv over the Editorial base, fetched on first pick; their canvas background.
@@ -79,7 +80,8 @@ const badges = box('nav', 'badges', badge('badge-l1', 'L1', sum.l1), badge('badg
 const settings = el('details', 'settings', (d) => { d.className = 'settings'; });
 const toggle = el('summary', 'settings-toggle', (s) => { s.textContent = 'Settings'; });
 settings.append(toggle, box('div', 'popover', field('Speed', speedSel), field('2D Debug', rendererSel), ghostsLabel, field('Live BYOK key', keyInput)));
-const bar = box('header', 'bar', brand, badges, field('Scenario', replaySel), field('Kit', themeSel), playBtn,
+const watchBtn = el('button', 'watch-button', (b) => { b.textContent = 'Watch .riv'; b.title = 'Pick a .riv exported from Rive Editor; saving it swaps the kit live'; });
+const bar = box('header', 'bar', brand, badges, field('Scenario', replaySel), field('Kit', themeSel), ...(canWatch() ? [watchBtn] : []), playBtn,
   box('div', 'stats', duration, nodeCount), settings);
 const sheet = box('div', 'sheet', stage, riveStage);
 const hint = box('p', 'hint', 'Replays feed recorded OpenUI Lang into the real Core, no key needed. Drop a .riv kit, optionally with ' +
@@ -315,6 +317,15 @@ addEventListener('drop', (e) => {
     return src;
   })());
 });
+
+// Watch .riv (AC-32): every save of the picked file swaps the kit; core and host keep $state, text and scroll.
+let stopWatch = () => {};
+watchBtn.onclick = () => void pickAndWatch((riv, name) => void swapTo(name, Promise.resolve({ riv }))).then(({ name, stop }) => {
+  stopWatch();
+  stopWatch = stop;
+  watchBtn.textContent = `Watching ${name}`;
+  say(`watching ${name}; using base metrics (drop its .metrics.json for a custom font)`, 'ok');
+}, () => {}); // a cancelled picker is not an error
 
 replaySel.onchange = () => { if (replaySel.value === 'stream-ghosts') ghostsToggle.checked = true; }; // the replay is about ghosts
 playBtn.onclick = play;
