@@ -51,6 +51,7 @@ body{margin:0;background:var(--shell-seam)}
 .btn.pri:hover{background:var(--shell-inverse-hover)}
 .btn.pri:active{background:var(--shell-inverse-active)}
 .btn[aria-pressed=true]{background:var(--shell-raised-2)}
+.fill{flex:1 1 0}
 .cell{display:flex;align-items:center;min-height:var(--h-topbar);background:var(--shell-panel);padding:0 var(--space-5)}
 .seg{display:flex;align-items:stretch;align-self:stretch}
 .seg button{position:relative;display:flex;align-items:center;justify-content:center;gap:var(--space-4);padding:0 var(--space-5);border:0;background:none;color:var(--shell-text-2);white-space:nowrap;
@@ -163,11 +164,17 @@ body{margin:0;background:var(--shell-seam)}
 
 /* Wide window: the inspector stays in view and the source scrolls inside it; the sheet reaches the window's bottom. */
 @media (min-width:961px){
-  .main{height:calc(100vh - var(--h-topbar))}
+  body{display:grid;grid-template-rows:auto minmax(0,1fr);height:100vh} /* grid, not flex: a flex column would shrink a tall page to the window */
+  .main{min-height:0}
   .sheet{min-height:100%;padding-bottom:0}
   .side{overflow:auto}
   .source{flex:1}
 }
+/* Compact bar (prototype :807-812): the cells shrink so the bar keeps one row. */
+@media (max-width:1520px){.top .scn{max-width:280px}}
+@media (max-width:1400px){.brand>span{display:none}}
+@media (max-width:1300px){.top .scn{max-width:220px}}
+@media (max-width:1200px) and (min-width:961px){.brand{display:none}.kits .seg button{padding:0 var(--space-4)}.top .scn{max-width:168px}}
 @media (max-width:960px){
   .main{grid-template-columns:minmax(0,1fr)}
   .source{max-height:60vh}
