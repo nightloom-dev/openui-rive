@@ -32,7 +32,12 @@ describe('component replays', () => {
     expect(gauge.custom?.component).toBe('Gauge');
     expect(gauge.props).toMatchObject({ value: 40, label: 'Growth' });
     expect(texts(core)).toContain('Forecast revenue: $1680k');
+    // the chart (Series read $growth): Chart.chart or the Segment/Dot drawing it
+    const plot = () => JSON.stringify(nodes(core).filter((n) => ['Chart', 'Segment', 'Dot'].includes(n.primitive)).map((n) => [n.primitive, n.chart, n.rect]));
+    const before = plot();
+    expect(before).not.toBe('[]');
     core.dispatch({ type: 'vmChange', key: gauge.key, prop: 'value', value: 75 });
+    expect(plot()).not.toBe(before);
     expect(core.state()['$growth']).toBe(75);
     expect(texts(core)).toContain('Forecast revenue: $2100k');
     expect(texts(core)).not.toContain('Forecast revenue: $1680k');
