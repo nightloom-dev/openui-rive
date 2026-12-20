@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { buttonKit, type KitOutput } from './button.ts';
 import { editorialKit, themeKit } from './editorial.ts';
 import { componentFiles } from './components.ts';
+import { iconTable } from './icons.ts';
 import { THEMES } from './themes.ts';
 
 export const FONT = new URL('./fonts/NotoSans-Regular.ttf', import.meta.url);
@@ -27,6 +28,7 @@ export function kitFiles(): Map<string, Uint8Array> {
     files.set(`${base}.riv`, kit.riv);
     files.set(`${base}.manifest.json`, json(kit.manifest));
     files.set(`${base}.metrics.json`, json(kit.metrics));
+    if ('Icon' in kit.manifest.artboards) files.set(`${base}.icons.json`, json(iconTable()));
   }
   for (const [file, bytes] of componentFiles(font, new URL('../components/', import.meta.url))) files.set(file, bytes);
   return files;

@@ -376,8 +376,8 @@ describe('kitgen output', () => {
     const kit = editorialKit(readFileSync(FONT));
     const interactive = ['Button', 'Input', 'Toggle', 'Slider', 'Select', 'MenuItem', 'Tab'];
     expect(Object.keys(kit.manifest.artboards)).toEqual(['Surface', 'Text', 'Divider', 'Tag', 'Progress', 'Bar', 'Dot',
-      'Segment', 'Scrim', 'Fallback', ...interactive, 'Number', 'Arc', 'Ghost', 'Image']);
-    expect(Object.keys(kit.manifest.artboards).sort()).toEqual(Object.keys(contract).sort());
+      'Segment', 'Scrim', 'Fallback', ...interactive, 'Number', 'Arc', 'Ghost', 'Image', 'Icon']);
+    expect(Object.keys(kit.manifest.artboards).sort()).toEqual([...Object.keys(contract), 'Icon'].sort());
     // Full mode: every artboard, hover/pressed/focused/disabled on the interactive ones, Image.src an image, Tokens.
     expect(lintManifest(kit.manifest, contract, true)).toEqual([]);
     expect(interactive.filter((name) => contract[name]?.interactive)).toEqual(interactive);

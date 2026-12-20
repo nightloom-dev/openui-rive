@@ -12,6 +12,7 @@ Each kit writes three files next to each other:
 - `<kit>.riv`: the kit, with the font embedded.
 - `<kit>.manifest.json`: the artboards, view models, state machines and `Tokens` read back from the written
   objects, for `kits/kit-lint.ts`.
+- `<kit>.icons.json`: icon name → glyph for the optional artboard `Icon` (`icons.ts`, the font in `fonts/lucide/`).
 - `<kit>.metrics.json`: font advances (Latin, Cyrillic, punctuation, and the arrows, math operators, shapes and
   dingbats the font has: a host replaces a fixed set of the ones it lacks, `src/modules/web/kit/glyphs.ts`; `fallback` = the widest), ascender/descender,
   and per text style (`h1`…`code`) and primitive text run: `size`, `lineHeight` and `firstLine`, all in px. Text of
@@ -55,6 +56,9 @@ silently draw nothing (`RivFile.check`, `refs` in `defs`).
   only; `textScale` stays 1, the type scale is in the styles and `metrics.json`. e2e `ac-15-themes`.
 - `components.ts`: the demo components `kits/components/Rating.riv` and `Gauge.riv` with their `.openui.json` sidecars
   (not kits: one artboard each); exports the sizes and press centers the tests use.
+- `icons.ts`: the icon table. Every kit gets the optional artboard `Icon` (KIT.md, "Optional artboards"): one text run of
+  one glyph of the embedded Lucide subset (`fonts/lucide/`, second font asset), `name` the glyph, `size` bound to the
+  font size, `tone` the ink. Drawn pixels are not checked in Node (the runtime there has no renderer).
 - `build.ts`: the kit list and the `kitgen` entry.
 - `check-keys.ts`: checks `defs` against rive-runtime's `include/rive/generated/**/*_base.hpp`, and which kinds take an
   artboard slot against the `claimsArtboardSlot` overrides in the other `include/rive` headers (Component,

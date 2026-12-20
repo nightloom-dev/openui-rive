@@ -77,7 +77,7 @@ test('AC-15 kitgen: the Editorial file holds the KIT.md view models, enums and T
       artboards: names.map((n) => k.open(n, 100, 100).structure) };
   }, CASES.map(([name]) => name));
   expect(errors).toEqual([]);
-  expect(r.names).toEqual(CASES.map(([name]) => name));
+  expect(r.names).toEqual([...CASES.map(([name]) => name), 'Icon']); // Icon: host-drawn, after the 21 primitives
   expect(r.globals).toEqual(['Tokens']);
   expect(r.tokens).toEqual(TOKEN_FIELDS);
   const enumValues = Object.fromEntries(r.enums.map((e) => [e.name, e.values]));
