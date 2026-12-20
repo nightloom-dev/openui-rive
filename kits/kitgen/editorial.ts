@@ -603,9 +603,8 @@ export function themeKit(th: Theme, font: Uint8Array, mono?: Uint8Array): KitOut
       part('rest', flipped, LINE);
       return interactive(c, v);
     },
-    // The chevron is U+02C5 (modifier letter down arrowhead; Noto Sans has no arrows). Its ink spans 546..781 font units
-    // above the baseline: at size 28, line height 12 its middle is 4.9 px above the middle of the line (metrics.ts
-    // formula); a top padding of twice that moves the middle of the glyph box down as much.
+    // The chevron is a path (ADR-0016, ibn): the same in every kit, whatever the font has. A 12x12 box that the row
+    // centers; the Shape sits at its middle, the points are relative to the Shape.
     Select: () => {
       const c = control('Select', { layoutAlignmentType: 3, ...pad(SPACE, X) });
       padX();
@@ -613,10 +612,12 @@ export function themeKit(th: Theme, font: Uint8Array, mono?: Uint8Array): KitOut
       const border = stroke(c.body, LINE, th.border);
       const v = veils(c.body);
       text(layout('label', c.body, FILL), 'label', RUN_STYLES.Select!, INK, middle);
-      const glyph = layout('glyph', layout('chevron', c.body, { layoutHeightScaleType: 1, ...pad(9.8, ['Top']) },
-        { width: 12 }), FILL);
-      const box = f.add('Text', { name: 'chevron', parentId: glyph, ...centered });
-      const chevron = run(box, { size: 28, lineHeight: 12 }, MUTED, undefined, '\u02c5');
+      const box = layout('chevron', c.body, {}, { width: 12, height: 12 });
+      const shape = f.add('Shape', { name: 'chevron-shape', parentId: box, x: 6, y: 6 });
+      const arrow = f.add('PointsPath', { parentId: shape });
+      for (const [x, y] of [[-4, -2], [0, 2], [4, -2]] as const) f.add('StraightVertex', { parentId: arrow, x, y });
+      const ink = f.add('Stroke', { parentId: shape, thickness: 1.5, cap: 1, join: 1 });
+      const chevron = { color: f.add('SolidColor', { parentId: ink, colorValue: MUTED }) };
       return interactive(c, { ...v, open: (on) => [[border.color, K.color, 'color', on === 'true' ? ACCENT : LINE],
         [chevron.color, K.color, 'color', on === 'true' ? ACCENT : MUTED]],
       invalid: (on) => [[border.color, K.color, 'color', on === 'true' ? mark('negative') : LINE]] });

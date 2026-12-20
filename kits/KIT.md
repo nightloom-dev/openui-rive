@@ -75,7 +75,7 @@ Assumption: `Divider` and `Scrim` have only `tone` (SPEC 4.3).
 | Scrim | tone:enum(neutral,accent,positive,negative,warning) | no |
 | Fallback | text:string | no |
 
-Notes: `Surface.variant` `clear` draws no background (OpenUI `Card` variant `clear`, A-12).
+Notes: the `Select` chevron is a path (a stroked Shape in a 12x12 box), not a glyph: it looks the same in every kit and needs nothing from the kit's font. `Surface.variant` `clear` draws no background (OpenUI `Card` variant `clear`, A-12).
 Telemetry props (b49.23, optional VM properties; the host skips absent ones): a node of a component that reads a `Query` gets `loading:boolean`,
 `refetching:boolean`; a `Button` whose action runs a `Mutation` gets `mutationStatus:enum(idle,pending,success,error)`. Not in the table: no Query/Mutation, no props.
 `Bar.value` is carried by the rect (the host sizes the bar to it, SPEC §5.3); the kit does not draw it.
