@@ -10,6 +10,8 @@ export interface KitMetrics {
   unitsPerEm: number;
   advances: Record<string, number>;
   fallback: number;
+  /** Advance of the box the runtime draws for a character the font lacks (kitgen writes it; absent: `fallback`). */
+  notdef?: number;
   styles: Record<string, { size: number; lineHeight: number; firstLine: number }>;
 }
 
@@ -25,8 +27,9 @@ const RUN_FALLBACK = new Map<string, string>([['Number', 'h1'], ['Tag', 'caption
 // needs: caption "Apr" sums to 20.004 px and takes 20.0098. The truncated multiplier matters for a few advances
 // (698 of 1000 is 1429, not the 1430 that rounding 1429.504 gives).
 const SHAPING_UPM = 2048;
-const shaped = (m: KitMetrics, ch: string) =>
-  Math.floor(((m.advances[ch] ?? m.fallback) * Math.trunc((SHAPING_UPM * 65536) / m.unitsPerEm) + 32768) / 65536);
+const scaled = (m: KitMetrics, adv: number) =>
+  Math.floor((adv * Math.trunc((SHAPING_UPM * 65536) / m.unitsPerEm) + 32768) / 65536);
+const shaped = (m: KitMetrics, ch: string) => scaled(m, m.advances[ch] ?? m.fallback);
 
 const styleOf = (m: KitMetrics, style: string) => {
   const own = (k: string | undefined) => (k !== undefined && Object.hasOwn(m.styles, k) ? m.styles[k] : undefined);
@@ -40,7 +43,14 @@ export function createRunWidth(m: KitMetrics): (style: string, raw: string) => n
   return (style, raw) => {
     const s = styleOf(m, style);
     let units = 0;
-    for (const ch of drawable(raw)) units += shaped(m, ch);
+    let prevBox = false; // the previous character is a box (a character the font lacks)
+    for (const ch of drawable(raw)) {
+      const has = Object.hasOwn(m.advances, ch);
+      // U+FE0F and ZWJ after a box draw nothing; the box has its own, narrower advance than the metrics' widest.
+      if (!has && prevBox && (ch === '\uFE0F' || ch === '\u200D')) continue;
+      units += has ? shaped(m, ch) : scaled(m, m.notdef ?? m.fallback);
+      prevBox = !has;
+    }
     return s ? (units * s.size) / SHAPING_UPM : 0;
   };
 }
