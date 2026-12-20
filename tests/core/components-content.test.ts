@@ -87,16 +87,22 @@ describe('Tag / TagBlock / Icon / IconButton', () => {
     expect(n.style).toMatchObject({ dir: 'row', wrap: true });
     expect(kids(n).map((c) => [c.id, c.primitive, c.props!.label])).toEqual([['0', 'Tag', 'a'], ['2', 'Tag', 'c']]);
   });
-  it('Icon: имя не печатается, пустое место 2×2 (0et.32)', () => {
-    const n = r(el('Icon', { name: 'star' }));
-    expect(n.primitive).toBeUndefined();
+  it('Icon: узел Icon с name, tone, size', () => {
+    const n = r(el('Icon', { name: 'check' }));
+    expect(n).toMatchObject({ primitive: 'Icon', props: { name: 'check', tone: 'neutral', size: 16 }, style: { w: 2, h: 2 } });
     expect(n.text).toBeUndefined();
-    expect(n.style).toEqual({ w: 2, h: 2 });
+  });
+  it('IconButton: с name — Icon и Text, без name — только Icon', () => {
+    const withLabel = r(el('IconButton', { name: 'Save', icon: el('Icon', { name: 'save' }) }));
+    expect(kids(withLabel).map((c) => [c.primitive, c.props!.name ?? c.props!.text])).toEqual([['Icon', 'save'], ['Text', 'Save']]);
+    const bare = r(el('IconButton', { name: '', icon: el('Icon', { name: 'save' }) }));
+    expect(kids(bare).map((c) => c.primitive)).toEqual(['Icon']);
+    expect(bare.label).toBe('save');
   });
   it('IconButton: label = name или имя иконки, role button, действие', () => {
     const f = fakeCtx();
     const n = r(el('IconButton', { name: 'Save', icon: el('Icon', { name: 'save' }), action: {}, variant: 'tertiary' }), f.ctx);
-    expect(n).toMatchObject({ primitive: 'Button', role: 'button', label: 'Save', props: { label: 'Save', variant: 'tertiary' } });
+    expect(n).toMatchObject({ primitive: 'Button', role: 'button', label: 'Save', props: { label: '', variant: 'tertiary' } });
     n.on!.click!();
     expect(f.calls.map((c) => [c.prop, c.label])).toEqual([['action', 'Save']]);
     expect(r(el('IconButton', { name: '', icon: el('Icon', { name: 'save' }) })).label).toBe('save');
