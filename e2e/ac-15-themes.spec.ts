@@ -126,7 +126,7 @@ test('AC-15 themes: the same props draw a visibly different frame in every kit',
         return a.pixels();
       });
       // Per pair of kits: the share of pixels painted in either frame whose color differs by 24 or more in a channel.
-      const pairs: number[] = [];
+      const pairs: [string, number][] = [];
       for (let x = 0; x < px.length; x++) {
         for (let y = x + 1; y < px.length; y++) {
           const pair = [names[x], names[y]].sort().join('|');
@@ -140,14 +140,14 @@ test('AC-15 themes: the same props draw a visibly different frame in every kit',
             painted++;
             if ([0, 1, 2, 3].some((c) => Math.abs(a[i + c]! - b[i + c]!) >= 24)) differ++;
           }
-          pairs.push(differ / painted);
+          pairs.push([pair, differ / painted]);
         }
       }
       return pairs;
     });
   }, [KITS, SCENE] as const);
   expect(errors).toEqual([]);
-  r.forEach((pairs, j) => expect(Math.min(...pairs), SCENE[j]![0]).toBeGreaterThanOrEqual(0.25));
+  r.forEach((pairs, j) => pairs.forEach(([pair, share]) => expect(share, `${SCENE[j]![0]} ${pair}`).toBeGreaterThanOrEqual(0.25)));
 });
 
 // AC-30: Atelier is left out of the pairwise test above (its Surface is warm paper like Editorial's), so it is compared
