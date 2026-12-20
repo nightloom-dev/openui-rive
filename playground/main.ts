@@ -710,7 +710,8 @@ xrayBtn.onclick = () => { xray.set(!xray.on); xrayBtn.ariaPressed = String(xray.
 rendererSel.onchange = () => void setRenderer();
 // A shared link: scenario and kit from the hash, values go into the new Core before the first chunk (Core.restoreState).
 if (shared.scenario && replays.some((r) => r.name === shared.scenario)) setReplay(shared.scenario);
-if (shared.kit && Object.hasOwn(BG, shared.kit) && shared.kit !== BASE) void swapTo(shared.kit);
+const startKit = new URLSearchParams(location.search).get('kit') ?? shared.kit; // `?kit=<name>` (kit-compare) or the shared link's
+if (startKit && Object.hasOwn(BG, startKit) && startKit !== BASE) void swapTo(startKit);
 play();
 core?.restoreState(shared.state);
 // e2e (AC-11 sandbox): resolves once the first renderer is set up; `kit` is the current one, `swapped` the last swap.

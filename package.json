@@ -36,6 +36,7 @@
     "bench": "BENCH=1 vitest run bench && node playground/bench/run.ts",
     "kit-lint": "node kits/kit-lint.ts",
     "kitgen": "node kits/kitgen/build.ts",
+    "kit-compare": "node playground/kit-compare.ts",
     "record": "node src/modules/llm/record.ts",
     "gen-spec": "bash spec/gen-spec.sh",
     "record:components": "node playground/record-components.ts"
