@@ -1,17 +1,24 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { RivFile } from '../../kits/kitgen/riv';
-import { CustomRegistry, inspectRivComponent, type Sidecar } from '../../src/modules/web/kit/inspect';
+import type { CustomComponentSpec } from '../../src/contracts';
+import { CustomRegistry, inspectRivComponent } from '../../src/modules/web/kit/inspect';
 import { riveNode } from '../kits/rive-node';
 
 const DIR = new URL('../../kits/components/', import.meta.url);
 const bytes = (n: string) => new Uint8Array(readFileSync(new URL(n, DIR)));
-const sidecar = (n: string) => JSON.parse(readFileSync(new URL(n, DIR), 'utf8')) as Sidecar;
+const ratingSidecar: Partial<CustomComponentSpec> = {
+  description: 'Row of five dots that light up to show a score from 0 to 5.',
+  props: [
+    { name: 'rating', type: 'number', bindable: true, description: 'Score from 0 to 5.' },
+    { name: 'label', type: 'string', description: 'Caption left of the dots.' },
+  ],
+};
 
 describe('inspectRivComponent on the real runtime', () => {
   it('Rating: types, bindable, aspect ratio, sidecar text', async () => {
     const file = await (await riveNode()).load(bytes('Rating.riv'));
-    const [spec, ...rest] = inspectRivComponent(file, { sidecar: sidecar('Rating.openui.json') });
+    const [spec, ...rest] = inspectRivComponent(file, { sidecar: ratingSidecar });
     expect(rest).toEqual([]);
     expect(spec).toMatchObject({ name: 'Rating', artboard: 'Rating' });
     expect(spec!.props).toEqual([
@@ -37,8 +44,17 @@ describe('inspectRivComponent on the real runtime', () => {
 
   it('sidecar marks another property bindable', async () => {
     const file = await (await riveNode()).load(bytes('Gauge.riv'));
-    const [spec] = inspectRivComponent(file, { sidecar: { props: { unit: { bindable: true } } } });
-    expect(spec!.props.find((p) => p.name === 'unit')!.bindable).toBe(true);
+    const [spec] = inspectRivComponent(file, { sidecar: { props: [{ name: 'unit', type: 'string', bindable: true, defaultValue: '%' }] } });
+    expect(spec!.props.find((p) => p.name === 'unit')).toMatchObject({ type: 'string', bindable: true, defaultValue: '%' });
+    file.unref();
+  });
+
+  it('enum property: values from the file', async () => {
+    const file = await (await riveNode()).load(new Uint8Array(readFileSync(new URL('../../kits/editorial.riv', import.meta.url))));
+    const [spec] = inspectRivComponent(file, { name: 'Surface' });
+    const variant = spec!.props.find((p) => p.name === 'variant')!;
+    expect(variant.type).toBe('enum');
+    expect(variant.enumValues).toEqual(expect.arrayContaining(['card', 'clear']));
     file.unref();
   });
 

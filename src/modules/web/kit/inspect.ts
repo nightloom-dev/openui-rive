@@ -3,18 +3,11 @@
 import type { DataType, File } from '@rive-app/webgl2-advanced';
 import type { CustomComponentProp, CustomComponentSpec } from '../../../contracts';
 
-/** `*.openui.json` next to a .riv (kitgen writes it): descriptions and `bindable` marks per property name. */
-export interface Sidecar {
-  name?: string;
-  description?: string;
-  props?: Record<string, { description?: string; bindable?: boolean }>;
-  events?: string[];
-}
-
 export interface InspectOptions {
   /** Inspect this artboard only (else every artboard with a view model). */
   name?: string;
-  sidecar?: Sidecar;
+  /** `*.openui.json` next to the .riv, in the contract's form: texts, `bindable` and `defaultValue` per prop name. */
+  sidecar?: Partial<CustomComponentSpec>;
 }
 
 const BINDABLE = new Set(['value', 'checked', 'selected', 'rating', 'progress']);
@@ -27,6 +20,7 @@ export function inspectRivComponent(file: File, options: InspectOptions = {}): C
   const specs: CustomComponentSpec[] = [];
   const enums = new Map(file.enums().map((e) => [e.name, e.values]));
   const side = options.sidecar;
+  const marks = new Map((side?.props ?? []).map((p) => [p.name, p]));
   for (let i = 0; i < file.artboardCount(); i++) {
     const ab = file.artboardByIndex(i);
     try {
@@ -38,26 +32,30 @@ export function inspectRivComponent(file: File, options: InspectOptions = {}): C
       const props: CustomComponentProp[] = [];
       for (const p of vm.getProperties()) {
         if (p.name === '_doc' && p.type === ('string' as DataType)) {
-          const v = vm.defaultInstance().string('_doc').value;
+          const inst = vm.defaultInstance();
+          const v = inst.string('_doc').value;
+          inst.unref();
           if (v) doc = v;
           continue;
         }
         const type = TYPES[p.type];
         if (!type) continue; // color, list, nested view models: not props of the language
-        const mark = side?.props?.[p.name];
+        const mark = marks.get(p.name);
         const prop: CustomComponentProp = { name: p.name, type };
         if (type === 'enum') prop.enumValues = enums.get(p.enumName ?? '') ?? [];
         if (type !== 'trigger' && (BINDABLE.has(p.name) || mark?.bindable)) prop.bindable = true;
         if (mark?.description) prop.description = mark.description;
+        if (mark?.defaultValue !== undefined) prop.defaultValue = mark.defaultValue;
         props.push(prop);
       }
       const spec: CustomComponentSpec = { name: side?.name ?? ab.name, artboard: ab.name, props };
       const description = side?.description ?? doc;
       if (description) spec.description = description;
-      if (ab.width > 0 && ab.height > 0) {
-        spec.aspectRatio = ab.width / ab.height;
-        spec.defaultHeight = ab.height;
-      }
+      const sized = ab.width > 0 && ab.height > 0;
+      const aspectRatio = side?.aspectRatio ?? (sized ? ab.width / ab.height : undefined);
+      const defaultHeight = side?.defaultHeight ?? (sized ? ab.height : undefined);
+      if (aspectRatio !== undefined) spec.aspectRatio = aspectRatio;
+      if (defaultHeight !== undefined) spec.defaultHeight = defaultHeight;
       const events = side?.events ?? props.filter((p) => p.type === 'trigger').map((p) => p.name);
       if (events.length) spec.events = events;
       specs.push(spec);
