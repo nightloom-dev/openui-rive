@@ -115,6 +115,15 @@ describe('optional artboard Icon', () => {
       'artboard Icon: missing property size (number)',
     ]);
   });
+
+  it('flags a foreign view model and a missing name property', () => {
+    const m = fullManifest();
+    m.artboards.Icon = { ...icon, vm: 'GlyphVM', props: { tone: 'enum', size: 'number', enter: 'trigger', exit: 'trigger' } };
+    expect(lintManifest(m, contract, true, library)).toEqual([
+      'artboard Icon: view model must be IconVM, found GlyphVM',
+      'artboard Icon: missing property name (string)',
+    ]);
+  });
 });
 
 describe('CLI', () => {
