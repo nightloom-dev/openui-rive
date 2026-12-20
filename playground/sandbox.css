@@ -125,3 +125,9 @@ body { margin: 0; background: #0d0e11; }
 @media (prefers-reduced-motion: reduce) {
   .source::after { animation: none; }
 }
+
+/* 3-up: three canvases side by side, each on its kit's colour. */
+.threeup { display: flex; gap: 12px; min-width: 0; }
+.threeup[hidden] { display: none; }
+.threeup .panel { box-sizing: border-box; padding: 8px 12px 16px; border-radius: 12px; box-shadow: 0 0 0 1px #2a2e37; font: 600 11px sans-serif; text-transform: uppercase; color: #888; }
+.threeup canvas { display: block; }
