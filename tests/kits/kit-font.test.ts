@@ -21,6 +21,8 @@ describe('kit font', () => {
   it('own font: metrics come from it, the .riv embeds it', () => {
     const k = themeKit({ ...own, font: { ...NOTO, name: 'Other-Regular' } }, readFileSync(themeFont(NOTO.file)));
     expect(k.metrics.font).toBe('Other-Regular');
+    expect(Buffer.from(k.riv).includes('Other')).toBe(true); // FontAsset name = family part of the theme font name
+    expect(Buffer.from(editorialKit(noto).riv).includes('Other')).toBe(false);
     expect(k.metrics.advances.W).toBe(editorialKit(noto).metrics.advances.W);
   });
 
