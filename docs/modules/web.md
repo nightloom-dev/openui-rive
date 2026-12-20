@@ -20,7 +20,13 @@ Draws Core scenes with Rive on one WebGL2 canvas (SPEC §6). Parts: `host/` (wit
 - `createHost(canvas, opts): Host`. `opts`: `rive` (runtime), `kit` (`LoadedKit`), `dpr` (default
   `window.devicePixelRatio`, read every frame), `exitMs` (default 300), `height` (at most viewport CSS px, or a function
   read every frame; a taller scene scrolls; default the scene height), `core` (Core's `dispatch`, `focusedKey`; without
-  it the host only draws). From `kit.kit.tokens`: the rect spring, `enterStagger` (ms).
+  it the host only draws), `reducedMotion` (default `matchMedia('(prefers-reduced-motion: reduce)')`, read at start:
+  stagger 0, rect without the spring, SM plays `enter` for 1 s before the first frame). From `kit.kit.tokens`: the
+  rect spring, `enterStagger` (ms).
+- `createPacer(emit, maxDelayMs = PACING_MAX_DELAY_MS): Pacer` (`pacing.ts`, off by default): the host app wraps its
+  chunk `push` with it; chunks keep order and content, each leaves at most `PACING_MAX_DELAY_MS` (200 ms) after it
+  arrived, about one per frame. `Pacer`: `write(chunk)`, `flush()` (release all, in order: at the stream end),
+  `clear()` (drop the queue: run cancelled).
 - `Host.setScene(scene)`: diff by key. New key: artboard from `kit.resolve(primitive)` (null: no instance), SM `SM`, own
   VM instance, props; `enter` fires at `min(k, 12) × enterStagger` for the k-th new node of a frame (scene order),
   undrawn and unhit until then (`entered(key)`: false). Gone key: trigger `exit`, removed after `exitMs`, drawn at
