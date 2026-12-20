@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { createCore } from '../../src/index';
-import { createPlayer, replayDuration } from '../../playground/player';
+import { createPlayer, jittered, replayDuration } from '../../playground/player';
 import { replays } from '../../playground/replays';
 
 beforeEach(() => vi.useFakeTimers());
@@ -90,4 +90,27 @@ test('player: stop cancels the pending run', () => {
   p.stop();
   vi.advanceTimersByTime(10_000);
   expect(got).toEqual([]);
+});
+
+test('pacing: a burst of chunks is spread, nothing lost, the end waits for the last; off, chunks arrive when due', () => {
+  const r = { ...replays[0]!, base: undefined, chunks: Array.from({ length: 10 }, (_, i) => ({ at: 0, text: `x${i} ` })) };
+  const run = (pacing: boolean) => {
+    const got: string[] = [];
+    const end = vi.fn(() => expect(got).toHaveLength(10));
+    createPlayer((t) => got.push(t), end, { pacing }).play(createCore({ ghosts: false }), r, 1);
+    vi.advanceTimersByTime(1);
+    const early = got.length;
+    vi.advanceTimersByTime(replayDuration(r, 1));
+    return { early, got, end };
+  };
+  expect(run(false).early).toBe(10);
+  const paced = run(true);
+  expect(paced.early).toBe(0);
+  expect(paced.got).toEqual(r.chunks.map((c) => c.text));
+  expect(paced.end).toHaveBeenCalledOnce();
+});
+
+test('jittered: chunks arrive in bursts at the due time of the last chunk of each group', () => {
+  const at = [0, 10, 20, 30, 40, 50, 60, 70].map((a) => ({ at: a, text: 't' }));
+  expect(jittered(at).map((c) => c.at)).toEqual([50, 50, 50, 50, 50, 50, 70, 70]);
 });

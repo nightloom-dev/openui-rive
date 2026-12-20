@@ -1,7 +1,7 @@
 // Host logic on a stand-in Rive runtime: time only through host.frame(dt), no rAF. Pixels are checked in e2e
 // (e2e/ac-9.spec.ts, e2e/ac-19.spec.ts); here — what the host asks the runtime to do. The kit is loaded by the real
 // `loadKit` from stand-in files.
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import type { HostEvent, KitTokens, Scene, SceneNode } from '../../src/contracts';
 import { createHost, loadKit, type HostOptions } from '../../src/modules/web';
 import { fakeRive, type FakeFile } from './fake-rive';
@@ -765,4 +765,30 @@ test('reveal repeats on the scene a focus change causes, for a few frames only',
   host.setScene(scene(228, 1500));
   expect(host.stats().scrollY).toBe(44);
   expect(events).toEqual([{ type: 'focus', key: 'f' }]);
+
+test('reducedMotion: no enter stagger, no spring (the rect jumps), VM reveal is 1; off, all three as before', async () => {
+  const run = async (reducedMotion: boolean) => {
+    const f = await setup({ reducedMotion }, { name: 'base', artboards: ['Button'], tokens: { enterStagger: 50, springStiffness: 170, springDamping: 26 }, numbers: ['reveal'] });
+    f.host.setScene(staggered(3));
+    f.host.frame(0);
+    const entered = f.host.stats().drawn;
+    f.host.setScene({ width: 100, height: 400, nodes: [node('n0', { x: 50, y: 0, w: 10, h: 10 })] });
+    f.host.frame(1 / 60);
+    return { entered, reveal: f.draws[0]!.numbers.reveal, tx: f.draws[0]!.tx };
+  };
+  expect(await run(true)).toEqual({ entered: 3, reveal: 1, tx: 50 });
+  const normal = await run(false);
+  expect(normal.entered).toBe(1);
+  expect(normal.reveal).toBe(1); // b49.37: любой новый инстанс получает reveal=1
+  expect(normal.tx).toBeLessThan(50);
+});
+
+test('reducedMotion defaults to matchMedia(prefers-reduced-motion: reduce)', async () => {
+  vi.stubGlobal('matchMedia', (q: string) => ({ matches: q === '(prefers-reduced-motion: reduce)' }));
+  try {
+    const f = await setup({}, { name: 'base', artboards: ['Button'], tokens: { enterStagger: 50 } });
+    f.host.setScene(staggered(3));
+    f.host.frame(0);
+    expect(f.host.stats().drawn).toBe(3);
+  } finally { vi.unstubAllGlobals(); }
 });
