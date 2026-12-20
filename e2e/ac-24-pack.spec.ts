@@ -52,5 +52,7 @@ test('the packed example streams Q4 and the real Rive runtime draws it on a WebG
   expect(seen.nodes).toBeGreaterThanOrEqual(50);
   expect(seen.webgl2).toBe(true); // the canvas already has a WebGL2 context: asking for it again returns it
   expect(seen.twoD).toBe(false); // ...and so a 2D context cannot be had: nothing drew with Canvas 2D
+  // ponytail: пиксели — по размеру PNG (холст одного цвета сжимается в единицы КБ); точнее — разброс цветов, если станет мало
+  expect((await page.locator('#c').screenshot()).length).toBeGreaterThan(20_000);
   expect(problems).toEqual([]);
 });
