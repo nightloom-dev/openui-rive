@@ -11,7 +11,7 @@ import { riveNode } from '../kits/rive-node';
 const bytes = (p: string) => new Uint8Array(readFileSync(new URL(p, import.meta.url)));
 const metrics = JSON.parse(readFileSync(new URL('../../kits/editorial.metrics.json', import.meta.url), 'utf8'));
 
-async function setup(opts: { focused?: string } = {}, riv = 'Rating.riv', name = 'Rating') {
+async function setup(opts: { focused?: string } = {}, riv = 'Rating.riv', name = 'Rating', onEvent?: (host: ReturnType<typeof createHost>) => void) {
   const real = await riveNode();
   const events: HostEvent[] = [];
   const vmis: ViewModelInstance[] = [];
@@ -50,7 +50,7 @@ async function setup(opts: { focused?: string } = {}, riv = 'Rating.riv', name =
   registry.add(file, { name });
   const kit = await loadKit(rive, { riv: bytes('../../kits/editorial.riv'), metrics });
   const canvas = Object.assign(new EventTarget(), { width: 0, height: 0, style: {}, getBoundingClientRect: () => ({ left: 0, top: 0 }), setPointerCapture() {} });
-  const host = createHost(canvas as unknown as HTMLCanvasElement, { rive, kit, dpr: 1, custom: registry, core: { dispatch: (e) => events.push(e), focusedKey: () => opts.focused ?? null } });
+  const host: ReturnType<typeof createHost> = createHost(canvas as unknown as HTMLCanvasElement, { rive, kit, dpr: 1, custom: registry, core: { dispatch: (e) => { events.push(e); onEvent?.(host); }, focusedKey: () => opts.focused ?? null } });
   const pointer = (type: string, x: number, y: number) => canvas.dispatchEvent(Object.assign(new Event(type), { clientX: x, clientY: y, pointerId: 1, button: 0 }));
   return { host, events, vmis, reported, pointer, registry, file, draws: () => draws };
 }
@@ -119,6 +119,18 @@ test('a Rive Event of the state machine becomes vmEvent with its properties', as
   reported.length = 0;
   host.frame(0.016);
   expect(events).toEqual([{ type: 'vmEvent', key: 'r', event: 'rated', payload: { stars: 3 } }]);
+});
+
+test('a synchronous Core reaction to vmEvent (setScene) cannot delete instances the frame is still drawing', async () => {
+  const { host, events, reported, draws } = await setup({}, 'Rating.riv', 'Rating', (h) => h.setScene({ width: 480, height: 96, nodes: [] }));
+  const two = (): Scene => ({ width: 480, height: 96, nodes: ['r', 's'].map((key) => ({ ...custom().nodes[0]!, key })) });
+  host.setScene(two());
+  host.frame(0.016);
+  const before = draws();
+  reported.push({ name: 'rated' });
+  expect(() => host.frame(0.016)).not.toThrow();
+  expect(draws() - before).toBe(2); // both drawn before the first event reached Core
+  expect(events.map((e) => e.type === 'vmEvent' && e.key)).toEqual(['r', 's']);
 });
 
 test('a view model trigger fired inside the file becomes vmEvent; the host itself fires none', async () => {
