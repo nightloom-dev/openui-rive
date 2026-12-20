@@ -141,6 +141,7 @@ xray.set(false);
 let scene: Scene | undefined;
 let unsub = () => {};
 const onChunk = (text: string) => {
+  xray.chunk();
   const follow = source.scrollHeight - source.scrollTop - source.clientHeight < 24; // the reader has not scrolled up
   source.textContent += text;
   if (follow) source.scrollTop = source.scrollHeight;
@@ -229,7 +230,6 @@ function start(): Core {
   xray.reset();
   unsub = c.onChange(() => {
     overlay.chunk();
-    xray.chunk();
     if (queued) return;
     queued = true;
     requestAnimationFrame(() => { queued = false; draw(); });
