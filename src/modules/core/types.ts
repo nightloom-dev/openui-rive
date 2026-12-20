@@ -28,6 +28,9 @@ export interface Handlers {
   change?(value: number | boolean | string): void;
   /** Enter в однострочном поле формы. */
   submit?(): void;
+  /** Узел `Custom`: State Machine изменила свойство VM / сработал Rive Event (ADR-0013). */
+  vmChange?(prop: string, value: unknown): void;
+  vmEvent?(event: string, payload?: Record<string, unknown>): void;
 }
 
 export interface VNode {
@@ -41,6 +44,8 @@ export interface VNode {
   text?: { style: string; text: string };
   role?: Role;
   label?: string;
+  /** Узел `Custom`: компонент из .riv. */
+  custom?: { component: string; artboard: string; aspectRatio?: number };
   /** Обрезать потомков по своему rect (скролл-контейнер, модалка). */
   clip?: boolean;
   /** Обработчики событий; работают только у узла с `primitive` (ключ события — ключ узла сцены). */
