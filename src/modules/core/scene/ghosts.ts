@@ -45,8 +45,10 @@ export function unresolvedSlots(text: string, unresolved: string[], schema: Libr
   const classify = (r: string, own: string): Pick<Entry, 'id' | 'ref' | 'any'> | null => {
     if (!open.has(r) && !sticky.includes(r)) return { id: r }; // обычная ссылка: не парсим её statement (бюджет); ponytail: алиас/не-элемент сюда не попадает
     const chain = [r];
-    let ex = expr(r);
-    while (ex?.k === 'Ref' && chain.length < 8 && !chain.includes(ex.n)) { chain.push(ex.n); ex = expr(ex.n); }
+    // Битый statement (`t9 =)`) lang-core разбирает в Null без токена null: содержимого нет, призрак держится (AC-4)
+    const val = (n: string) => { const x = expr(n); return x?.k === 'Null' && !byId.get(n)!.tokens.some((t) => t.t === 12) ? undefined : x; };
+    let ex = val(r);
+    while (ex?.k === 'Ref' && chain.length < 8 && !chain.includes(ex.n)) { chain.push(ex.n); ex = val(ex.n); }
     if (chain.includes(own)) return null;
     if (ex && !isCall(ex)) return { any: true }; // тернарник/литерал по ссылке: ребёнок с другим componentId, запасной выбор нужен
     return { id: ex ? chain.at(-1) : undefined, ref: chain.some((n) => open.has(n) || sticky.includes(n)) ? r : undefined };
