@@ -62,10 +62,15 @@ test.each(['linear', 'step', 'natural'] as const)('line %s: strokes a path in th
   if (variant === 'step') expect(calls.filter((c) => c.op === 'lineTo').length).toBe(4); // a corner per step
 });
 
-test('natural stays inside the data: control points of a peak never rise above it (monotone)', () => {
-  const calls = draw(chart({ kind: 'line', variant: 'natural', labels: ['a', 'b', 'c', 'd'], series: [{ name: 's', values: [0, 4, 0, 1] }] }));
-  const top = R.y; // value 4 = max = the top edge (smaller y is higher)
-  for (const c of calls.filter((k) => k.op === 'bezierCurveTo')) for (const y of [c.args[1]!, c.args[3]!]) expect(y).toBeGreaterThanOrEqual(top - 1e-9);
+test('natural stays inside the data: asymmetric peak, control points never rise above it nor sink below the minimum (monotone)', () => {
+  const calls = draw(chart({ kind: 'line', variant: 'natural', labels: ['a', 'b', 'c', 'd'], series: [{ name: 's', values: [0, 4, 3, 0] }] }));
+  const curves = calls.filter((k) => k.op === 'bezierCurveTo');
+  expect(curves).toHaveLength(3);
+  const ys = curves.flatMap((c) => [c.args[1]!, c.args[3]!]);
+  for (const y of ys) {
+    expect(y).toBeGreaterThanOrEqual(R.y - 1e-9); // value 4 = the top edge
+    expect(y).toBeLessThanOrEqual(R.y + R.h + 1e-9); // value 0 = the bottom edge
+  }
 });
 
 test('area: filled with alpha down to the baseline, then the line; a null value splits the series', () => {
@@ -131,16 +136,18 @@ test('host: Chart goes to the layer, never to a Rive artboard; the layer takes t
 
 test('host: a node after the Chart that overlaps it is cut out of the layer; one before it or apart is not', async () => {
   const r = recorder();
-  await hostWith([
+  const { host } = await hostWith([
     node('under', 'Surface', { x: 0, y: 0, w: 200, h: 100 }),
     plot,
     node('menu', 'Scrim', { x: 50, y: 30, w: 20, h: 10 }),
     node('far', 'Button', { x: 150, y: 80, w: 20, h: 10 }),
   ], r.ctx);
+  r.calls.length = 0;
+  host.frame(0.5); // the stagger of the entering nodes is over
   expect(r.calls.filter((c) => c.op === 'fillRect').map((c) => c.args)).toEqual([[50, 30, 20, 10]]);
 });
 
-test('host: scroll moves the chart, a clip restricts it, without a layer or a context nothing breaks', async () => {
+test('host: a clip restricts the chart; without a layer or a context nothing breaks', async () => {
   const r = recorder();
   const clipped = { ...plot, clip: { x: 0, y: 0, w: 60, h: 100 } };
   await hostWith([clipped], r.ctx);
@@ -153,6 +160,74 @@ test('host: scroll moves the chart, a clip restricts it, without a layer or a co
   host.setScene(sceneWith([plot]));
   host.frame(0);
   expect(host.stats().instances).toBe(0);
+});
+
+test('host: scroll moves the chart by scrollY * dpr on the layer', async () => {
+  const r = recorder();
+  const f = fakeRive();
+  const kit = await loadKit(f.rive, { riv: f.riv({ name: 'base', artboards: ['Fallback'] }), metrics: { unitsPerEm: 1000, advances: {}, fallback: 500, styles: {} } });
+  const layer = { width: 0, height: 0, style: {}, getContext: () => r.ctx } as unknown as HTMLCanvasElement;
+  const host = createHost(f.canvas as unknown as HTMLCanvasElement, { rive: f.rive, kit, dpr: 2, height: 100, chartLayer: layer });
+  host.setScene({ width: 200, height: 300, nodes: [{ ...plot, rect: { x: 10, y: 120, w: 100, h: 50 } }] });
+  host.frame(0);
+  expect(bars(r.calls)).toHaveLength(0); // below the view
+  const canvas = f.canvas as unknown as HTMLCanvasElement;
+  const wheel = Object.assign(new Event('wheel', { cancelable: true }), { deltaY: 80, deltaMode: 0 });
+  canvas.dispatchEvent(wheel);
+  expect(host.stats().scrollY).toBe(80);
+  r.calls.length = 0;
+  host.frame(0);
+  // chart top: (120 - 80) css px = 40 css = 80 device px; bars are in css px under a dpr transform: y = 40 + (50 - bar h)
+  const tops = bars(r.calls).map((c) => c.args[1]! + c.args[3]!);
+  for (const b of tops) expect(b).toBeCloseTo(40 + 50);
+});
+
+test('host: the layer is cleared once when the last Chart goes, then left alone', async () => {
+  const r = recorder();
+  const f = fakeRive();
+  const kit = await loadKit(f.rive, { riv: f.riv({ name: 'base', artboards: ['Fallback', 'Button'] }), metrics: { unitsPerEm: 1000, advances: {}, fallback: 500, styles: {} } });
+  let gets = 0;
+  const layer = { width: 0, height: 0, style: {}, getContext: () => (gets++, r.ctx) } as unknown as HTMLCanvasElement;
+  const host = createHost(f.canvas as unknown as HTMLCanvasElement, { rive: f.rive, kit, dpr: 1, chartLayer: layer });
+  host.setScene(sceneWith([plot]));
+  host.frame(0);
+  host.setScene(sceneWith([node('b', 'Button', { x: 0, y: 0, w: 20, h: 20 })]));
+  host.frame(0);
+  const cleared = r.calls.filter((c) => c.op === 'clearRect').length;
+  host.frame(0.016);
+  host.frame(0.016);
+  expect(r.calls.filter((c) => c.op === 'clearRect')).toHaveLength(cleared);
+  expect(gets).toBe(2);
+});
+
+test('host: the chart and its cut-outs follow the drawn (springing) rect of the instance, not the target', async () => {
+  const r = recorder();
+  const f = fakeRive();
+  const kit = await loadKit(f.rive, { riv: f.riv({ name: 'base', artboards: ['Fallback', 'Button'] }), metrics: { unitsPerEm: 1000, advances: {}, fallback: 500, styles: {} } });
+  const layer = { width: 0, height: 0, style: {}, getContext: () => r.ctx } as unknown as HTMLCanvasElement;
+  const host = createHost(f.canvas as unknown as HTMLCanvasElement, { rive: f.rive, kit, dpr: 1, chartLayer: layer });
+  const menu = (y: number) => node('menu', 'Scrim', { x: 50, y, w: 20, h: 10 });
+  host.setScene(sceneWith([plot, menu(30)]));
+  for (let k = 0; k < 30; k++) host.frame(0.05); // settle: the stagger is over
+  host.setScene(sceneWith([plot, menu(60)]));
+  r.calls.length = 0;
+  host.frame(0.016);
+  const cut = r.calls.filter((c) => c.op === 'fillRect')[0]!.args;
+  expect(cut[1]).toBeGreaterThan(30);
+  expect(cut[1]).toBeLessThan(60); // mid-flight, not at the target
+});
+
+test('host: an instance clipped by its own clip cuts out only the visible part', async () => {
+  const r = recorder();
+  const f = fakeRive();
+  const kit = await loadKit(f.rive, { riv: f.riv({ name: 'base', artboards: ['Fallback', 'Button'] }), metrics: { unitsPerEm: 1000, advances: {}, fallback: 500, styles: {} } });
+  const layer = { width: 0, height: 0, style: {}, getContext: () => r.ctx } as unknown as HTMLCanvasElement;
+  const host = createHost(f.canvas as unknown as HTMLCanvasElement, { rive: f.rive, kit, dpr: 1, chartLayer: layer });
+  host.setScene(sceneWith([plot, node('menu', 'Scrim', { x: 50, y: 30, w: 20, h: 10 }, { clip: { x: 0, y: 0, w: 60, h: 100 } })]));
+  for (let k = 0; k < 30; k++) host.frame(0.05);
+  r.calls.length = 0;
+  host.frame(0.016);
+  expect(r.calls.filter((c) => c.op === 'fillRect').map((c) => c.args)).toEqual([[50, 30, 10, 10]]);
 });
 
 test('loadKit reads chart1…chart6 from Tokens; a kit without all six leaves the host palette', async () => {

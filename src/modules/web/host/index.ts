@@ -312,11 +312,17 @@ export function createHost(
     return { d: { x: d.x + (d.w - w) / 2, y: d.y + (d.h - h) / 2, w, h }, s };
   };
 
-  // ADR-0019: Chart nodes on the layer above the canvas, in device px like the artboards (snap, scroll, clip). What the
-  // scene draws after a Chart and overlaps it is cut out of the layer afterwards.
+  // ADR-0019: Chart nodes on the layer above the canvas, in device px like the artboards (snap, scroll, clip). A Chart has no
+  // artboard, so it springs here like one: its drawn rect and the rects of the cut-outs are the ones the artboards are drawn at.
+  // What the scene draws after a Chart (an instance still entering is not drawn yet; one playing `exit` still is) and overlaps
+  // it is cut out of the layer afterwards, within that instance's own clip.
   // ponytail: cut-outs are erased with destination-out per chart (not one evenodd clip: overlapping cut-outs would
   // toggle back); rounded corners are not followed, the whole rect goes.
-  function paintCharts(w: number, h: number, sy: number) {
+  let charts: { node: SceneNode; rect: Rect; v: Rect; at: number }[] = [];
+  let sceneAt = new Map<string, number>(); // key -> index in the scene (draw order within one z); exiting keys are absent // z order, built in setScene
+  let layerDirty = false; // something is drawn on the layer: it is cleared once when the last Chart goes (ADR-0019 §1)
+  function paintCharts(w: number, h: number, sy: number, dt: number) {
+    if (!charts.length && !layerDirty) return;
     const ctx = chartLayer!.getContext('2d');
     if (!ctx) return;
     if (chartLayer!.width !== w || chartLayer!.height !== h) {
@@ -327,15 +333,18 @@ export function createHost(
     }
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, w, h);
-    const sorted = [...(scene?.nodes ?? [])].sort((a, b) => a.z - b.z);
+    layerDirty = charts.length > 0;
     const view = { x: 0, y: 0, w, h };
-    sorted.forEach((node, k) => {
-      if (node.primitive !== 'Chart' || !node.chart) return;
-      const d = snap(node.rect, dpr);
+    for (const c of charts) {
+      if (reduced) {
+        Object.assign(c.rect, c.node.rect);
+        Object.assign(c.v, { x: 0, y: 0, w: 0, h: 0 });
+      } else stepSpring(c.rect, c.v, c.node.rect, dt, tokens);
+      const d = snap(c.rect, dpr);
       d.y -= sy;
-      const clip = node.clip && snap(node.clip, dpr);
+      const clip = c.node.clip && snap(c.node.clip, dpr);
       if (clip) clip.y -= sy;
-      if (!overlaps(d, view) || (clip && !(overlaps(clip, view) && overlaps(clip, d)))) return;
+      if (!overlaps(d, view) || (clip && !(overlaps(clip, view) && overlaps(clip, d)))) continue;
       ctx.save();
       if (clip) {
         ctx.beginPath();
@@ -343,16 +352,22 @@ export function createHost(
         ctx.clip();
       }
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      drawChart(ctx, node.chart, { x: d.x / dpr, y: d.y / dpr, w: d.w / dpr, h: d.h / dpr }, tokens.chart ?? CHART_COLORS);
+      drawChart(ctx, c.node.chart!, { x: d.x / dpr, y: d.y / dpr, w: d.w / dpr, h: d.h / dpr }, tokens.chart ?? CHART_COLORS);
       ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.restore();
+      ctx.save();
       ctx.globalCompositeOperation = 'destination-out';
-      for (const o of sorted.slice(k + 1)) {
-        const r = snap(o.rect, dpr);
-        r.y -= sy;
-        if (o.primitive !== 'Chart' && overlaps(r, d)) ctx.fillRect(r.x, r.y, r.w, r.h);
+      for (const i of order) {
+        if (i.enterAt !== null || i.node.z < c.node.z || (i.node.z === c.node.z && (sceneAt.get(i.node.key) ?? -1) < c.at)) continue;
+        const o = placed(i, sy);
+        if (!overlaps(o.d, d)) continue;
+        // the cut-out is the instance's rect inside its own clip
+        const x0 = Math.max(o.d.x, o.clip?.x ?? -Infinity), y0 = Math.max(o.d.y, o.clip?.y ?? -Infinity);
+        const x1 = Math.min(o.d.x + o.d.w, o.clip ? o.clip.x + o.clip.w : Infinity), y1 = Math.min(o.d.y + o.d.h, o.clip ? o.clip.y + o.clip.h : Infinity);
+        if (x1 > x0 && y1 > y0) ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
       }
       ctx.restore();
-    });
+    }
   }
 
   function frame(dt: number) {
@@ -382,7 +397,6 @@ export function createHost(
       canvas.style.width = `${scene.width}px`;
       canvas.style.height = `${viewH}px`;
     }
-    if (chartLayer) paintCharts(w, h, Math.round(scrollY * dpr));
     const view = { x: 0, y: 0, w, h };
     const sy = Math.round(scrollY * dpr); // whole device px: scrolling never changes a snapped size
     renderer.clear();
@@ -418,6 +432,7 @@ export function createHost(
       drawn++;
     }
     renderer.flush();
+    if (chartLayer) paintCharts(w, h, sy, dt); // after the instances stepped: cut-outs use the rects they were just drawn at
     if (revealFor > 0) revealFor--;
   }
 
@@ -699,6 +714,11 @@ export function createHost(
       nodes = new Map(next.nodes.map((n) => [n.key, n]));
       scene = next;
       if (revealFor > 0 && focus !== null && nodes.has(focus)) { fit(); reveal(nodes.get(focus)!); }
+      sceneAt = new Map(next.nodes.map((n, k) => [n.key, k]));
+      const had = new Map(charts.map((c) => [c.node.key, c]));
+      charts = next.nodes
+        .flatMap((n, at) => (n.primitive === 'Chart' && n.chart ? [{ node: n, rect: had.get(n.key)?.rect ?? { ...n.rect }, v: had.get(n.key)?.v ?? { x: 0, y: 0, w: 0, h: 0 }, at }] : []))
+        .sort((a, b) => a.node.z - b.node.z);
       reorder();
     },
     frame,
