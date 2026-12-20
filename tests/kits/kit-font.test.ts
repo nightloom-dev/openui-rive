@@ -7,7 +7,7 @@ import { editorialKit, themeKit, type Theme } from '../../kits/kitgen/editorial.
 import { checkCoverage, fontMetrics } from '../../kits/kitgen/metrics.ts';
 import { createCore } from '../../src/index';
 import { stubKit } from '../../src/modules/core/layout/index';
-import { createMeasure } from '../../src/modules/web/kit/measure';
+import { createMeasure, createRunWidth, type KitMetrics } from '../../src/modules/web/kit/measure';
 import type { Kit } from '../../src/contracts/index';
 
 const FONT = { file: 'jetbrains-mono/JetBrainsMono-Regular.ttf', name: 'JetBrainsMono-Regular' };
@@ -93,5 +93,34 @@ describe('kit mono font (code style)', () => {
 
   it('a mono theme without the font bytes fails', () => {
     expect(() => themeKit(theme, noto)).toThrow(/mono font/);
+  });
+});
+
+describe('kerning in runWidth', () => {
+  const KITS = ['editorial', 'arcade', 'blueprint', 'hud'];
+  const load = (n: string) => JSON.parse(readFileSync(new URL(`../../kits/${n}.metrics.json`, import.meta.url), 'utf8')) as KitMetrics;
+
+  it('a monospace font has no kerning classes, and the code face of a mono theme is not kerned', () => {
+    const k = fontMetrics(readFileSync(themeFont(FONT.file)), FONT.name, {}).kerning;
+    expect(k.values).toEqual({});
+    const { metrics } = themeKit({ ...BLUEPRINT, mono: FONT }, noto, readFileSync(themeFont(FONT.file)));
+    const w = createRunWidth(metrics);
+    expect(w('code', 'AVAV')).toBeCloseTo(2 * w('code', 'AV'), 9);
+    expect(w('code', 'AV')).toBeCloseTo(w('code', 'A') + w('code', 'V'), 9);
+  });
+
+  it.each(KITS)('%s: AV narrows, AVAV = AV + VA + AV, a pair torn by a glyph the font lacks is not kerned', (name) => {
+    const m = load(name);
+    const w = createRunWidth(m);
+    const plain = createRunWidth({ ...m, kerning: undefined });
+    const style = 'body';
+    expect(plain(style, 'AV')).toBeCloseTo(plain(style, 'A') + plain(style, 'V'), 9);
+    expect(w(style, 'AV')).toBeLessThan(plain(style, 'AV'));
+    // AVAV has the pairs AV, VA, AV: each kerned, the sum of the runs less the letters counted twice
+    expect(w(style, 'AVAV')).toBeCloseTo(w(style, 'AV') + w(style, 'VA') + w(style, 'AV') - w(style, 'V') - w(style, 'A'), 9);
+    expect(w(style, 'AVAV')).toBeLessThan(plain(style, 'AVAV'));
+    // U+2603 is no glyph of the font: A and V are not neighbours, so no pair applies
+    expect(Object.hasOwn(m.advances, '☃')).toBe(false);
+    expect(w(style, 'A☃V')).toBeCloseTo(plain(style, 'A☃V'), 9);
   });
 });
