@@ -46,6 +46,17 @@ gates = false         # хакатон: вехи без гейтов людей,
 state_chars = 4000    # лимит STATE машины в bd
 verify = "ci"         # ci: воркер — verify --fast и push, полный verify — CI на SHA
 
+# Тяжёлое — только в CI (при verify = "ci"): хук guard отказывает Bash-командам Claude вне CI ($CI пуст), если
+# команда или тело npm-скрипта, который она запускает (`npm test`, `npm run e2e`), совпала с шаблоном из `deny`
+# (регэксп Python; текст в кавычках не считается). `scripts/verify --local` Claude запрещён всегда. Человек в
+# своём терминале запускает что угодно.
+[heavy]
+deny = ['playwright\s+(--\s+)?test\b',  # e2e: `npx playwright test`, `npm run e2e`
+        'playground/bench/run\.ts',     # `npm run bench`: headed Chromium
+        'FUZZ_N=\d{5,}']                # `npm run fuzz`: 100 000 сцен
+# serial = 'e2e/live'   # живые e2e, пока для них нет CI-workflow (реальный LLM, секреты): только с `--workers=1`
+# hint = "gh workflow run …"   # как запустить тяжёлое в CI руками — в ответе хука
+
 # Лимиты доков в символах сверх встроенных (AGENTS.md 12000, модули 8000, ADR 4000, ...).
 # Красный — только если ветка раздувает файл сверх лимита.
 [limits]
