@@ -111,6 +111,14 @@ export interface KitTokens {   // глобальная view model `Tokens` в .r
   bg?: number;
   /** v1 (ADR-0019): цвета серий `Chart`, ARGB, из `chart1…chart6` VM `Tokens`; нет — хост берёт свою палитру. */
   chart?: number[];
+  /** v1 (ADR-0021): узор фона под холстом: `dots` поле точек, `grid` сетка с линейками, `metal` металл с трассами; нет — заливка `bg`. */
+  backdrop?: 'dots' | 'grid' | 'metal';
+  /** v1 (ADR-0021): цвет узора фона и волны импульса, ARGB; нет — хост берёт свой к `bg`. */
+  backdropInk?: number;
+  /** v1 (ADR-0021): заливка под линией `Chart`: `gradient` к прозрачному, `hatch` штриховка; нет — сплошная с альфой (ADR-0019). */
+  chartArea?: 'gradient' | 'hatch';
+  /** v1 (ADR-0021): горизонтальная сетка `Chart` пунктиром или точками; нет — без сетки. */
+  chartGrid?: 'dashed' | 'dotted';
 }
 
 export interface Kit {
