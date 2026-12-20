@@ -111,7 +111,7 @@ export const barMax = (series: number[][], stacked: boolean) =>
     ? Array.from({ length: Math.max(0, ...series.map((v) => v.length)) }, (_, i) => series.reduce((a, v) => a + (v[i] ?? 0), 0))
     : series.flat()));
 
-const fin = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+export const fin = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 const VARIANTS: Record<ChartPayload['kind'], readonly string[]> = { bar: ['grouped', 'stacked'], line: ['natural', 'linear', 'step'], area: ['natural', 'linear', 'step'] };
 /**
  * Один узел `Chart` (ADR-0013): ключ — statementId, при патче вида меняется только `chart.kind`. Оси, подписи и легенда — узлы

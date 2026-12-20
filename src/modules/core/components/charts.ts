@@ -1,9 +1,8 @@
 import type { ComponentFn, El, VNode } from '../types';
-import { barMax, card, chartCard, labelsOf, norm, num, stackedOf, toneOf, valuesOf, withAxes } from './data';
+import { barMax, card, chartCard, fin, labelsOf, norm, num, stackedOf, toneOf, valuesOf, withAxes } from './data';
 import { asArray, column, divider, elsOf, keysOf, look, row, textLeaf } from './render';
 
 const empty: ComponentFn = () => ({ id: '' });
-const fin = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 // wrap и естественная ширина подписей: в узкой карточке подпись уходит на новую строку, а не сжимается и рвётся по буквам
 const legend = (labels: string[]): VNode =>
   ({ ...row('legend', labels.map((l, i) => textLeaf(`leg/${i}`, 'caption', l)), 2), style: { dir: 'row', wrap: true, gap: 2 } });

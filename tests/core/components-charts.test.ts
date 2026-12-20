@@ -27,6 +27,14 @@ const lay = (e: El, w = 400) => {
 const cx = (n: SceneNode) => [n.rect.x + n.rect.w / 2, n.rect.y + n.rect.h / 2];
 // у каждой серии свой componentId: он — ключ в id узлов
 const ser = (...values: unknown[]) => el('Series', { values }, `s${values.join('_')}`);
+// патч через Core.applyPatch: тот же statement `chart`, меняется только имя компонента
+const patched = (from: string, ...to: string[]) => {
+  const c = createCore();
+  const chartOf = () => c.layout(400).nodes.filter((n) => n.primitive === 'Chart');
+  c.reset(`root = Card([chart])\nchart = ${from}(["a","b"], [Series("X", [1, 2])])\n`);
+  const first = chartOf()[0]!;
+  return { first, steps: to.map((name) => { c.applyPatch(`chart = ${name}(["a","b"], [Series("X", [1, 2])])\n`, true); const all = chartOf(); expect(all).toHaveLength(1); return all[0]!; }) };
+};
 const labels5 = ['a', 'b', 'c', 'd', 'e'];
 
 describe('реестр', () => {
@@ -80,11 +88,10 @@ describe('LineChart / AreaChart', () => {
         lay(el('LineChart', { labels, series }));
       }
   });
-  it('патч LineChart → AreaChart → BarChart того же statement: ключ и примитив те же, меняется chart.kind', () => {
-    const keyed = (name: string) => lay(e(name))('Chart').map((n) => [n.key, n.primitive, n.chart!.kind]);
-    expect(keyed('LineChart')).toEqual([['lc/chart', 'Chart', 'line']]);
-    expect(keyed('AreaChart')).toEqual([['lc/chart', 'Chart', 'area']]);
-    expect(keyed('BarChart')).toEqual([['lc/chart', 'Chart', 'bar']]);
+  it('патч LineChart → AreaChart → BarChart того же statement: ключ и примитив те же, меняется chart.kind, justPatched', () => {
+    const { first, steps } = patched('LineChart', 'AreaChart', 'BarChart');
+    expect(first.chart!.kind).toBe('line');
+    expect(steps.map((n) => [n.key, n.primitive, n.chart!.kind, n.justPatched])).toEqual([[first.key, 'Chart', 'area', true], [first.key, 'Chart', 'bar', true]]);
   });
   it('id стабильны при добавлении точки и серии', () => {
     const a = prims(draw(el('LineChart', { labels: ['a', 'b'], series: [ser(1, 2)] })));
@@ -547,9 +554,8 @@ describe('stacked, подписи осей, легенда', () => {
     expect(chart(prog('BarChart', 'natural'))[0]!.chart!.variant).toBe('grouped');
   });
   it('патч BarChart → LineChart того же statement: ключ и примитив те же, меняется chart.kind', () => {
-    const [bar, line] = [chart(prog('BarChart', 'stacked'))[0]!, chart(prog('LineChart', 'step'))[0]!];
-    expect([line.key, line.primitive]).toEqual([bar.key, bar.primitive]);
-    expect([bar.chart!.kind, line.chart!.kind, line.chart!.variant]).toEqual(['bar', 'line', 'step']);
+    const { first, steps: [line] } = patched('BarChart', 'LineChart');
+    expect([first.chart!.kind, line!.key, line!.primitive, line!.chart!.kind, line!.justPatched]).toEqual(['bar', first.key, 'Chart', 'line', true]);
     expect(chart(prog('AreaChart', 'linear'))[0]!.chart!.kind).toBe('area');
   });
   it('HorizontalBarChart stacked: сегменты в одной строке, длина — сумма', () => {
