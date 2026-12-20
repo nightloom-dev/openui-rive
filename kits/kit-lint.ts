@@ -12,10 +12,14 @@ export interface Manifest {
   artboards: Record<string, { vm?: string; sm?: string; props?: Record<string, string> }>;
   tokens?: Record<string, string>;
   stream?: Record<string, string>;
+  /** Values of `Stream.phase`, when the manifest lists them. */
+  streamPhases?: string[];
 }
 
 /** The global view model `Stream` (KIT.md): required by the base kit, optional elsewhere. */
 export const STREAM_FIELDS: Record<string, string> = { phase: 'enum', tokenRate: 'number', stalledMs: 'number' };
+/** Values of `Stream.phase` (KIT.md), in the order kitgen writes them. */
+export const STREAM_PHASES = ['idle', 'streaming', 'stalled', 'settled', 'error'];
 /** Stream telemetry props of artboards: optional (a kit without them is valid), but typed when present. */
 const TELEMETRY: Record<string, string> = { patched: 'trigger', reveal: 'number' };
 export const TOKEN_FIELDS = ['space', 'radius', 'textScale', 'springStiffness', 'springDamping', 'enterStagger'];
@@ -96,6 +100,9 @@ export function lintManifest(m: Manifest, contract: Contract, full: boolean, lib
   }
   for (const [f, found] of Object.entries(m.stream ?? {})) {
     if (STREAM_FIELDS[f] && STREAM_FIELDS[f] !== found) errors.push(`Stream: field ${f} must be ${STREAM_FIELDS[f]}, found ${found}`);
+  }
+  if (m.streamPhases && m.streamPhases.join() !== STREAM_PHASES.join()) {
+    errors.push(`Stream: phase values must be ${STREAM_PHASES.join(', ')}, found ${m.streamPhases.join(', ')}`);
   }
   if (full) {
     for (const [f, type] of Object.entries(STREAM_FIELDS)) {

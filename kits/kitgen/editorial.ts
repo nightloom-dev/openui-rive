@@ -2,7 +2,7 @@
 // below) and themes 2–4 (themes.ts) are this code with other parameters. View models, their props and enum values
 // are read from the KIT.md table (parseKitMd), so names cannot drift from the contract.
 import { readFileSync } from 'node:fs';
-import { parseKitMd, TOKEN_FIELDS } from '../kit-lint.ts';
+import { parseKitMd, STREAM_PHASES, TOKEN_FIELDS } from '../kit-lint.ts';
 import type { KitOutput } from './button.ts';
 import { iconTable, ICON_FONT } from './icons.ts';
 import { checkCoverage, fontMetrics, type TextStyle } from './metrics.ts';
@@ -139,7 +139,6 @@ const X = ['Left', 'Right'];
 // layout participant of its own the text reads this, not the layout's width (rive-runtime text.cpp).
 const UNBOUNDED = 1e6;
 const FPS = 60;
-export const STREAM_PHASES = ['idle', 'streaming', 'stalled', 'settled', 'error'];
 /** Artboards with `reveal` (0..1, the host's reveal progress): text and cards. */
 const REVEALS = ['Text', 'Surface'];
 /** Length of the `patched` flash in frames, and the opacity it dips to. */

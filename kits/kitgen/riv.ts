@@ -440,10 +440,15 @@ export function encodeRiv(objects: RivObject[], fileId = 0): Uint8Array {
 export function manifest(file: RivFile): Manifest {
   const vms: { name: string; global: boolean; props: Record<string, string> }[] = [];
   const out: Manifest = { artboards: {} };
+  const enums: string[][] = [];
+  let phaseEnum: number | undefined;
   let artboard: Manifest['artboards'][string] | undefined;
   for (const o of file.objects) {
     const def: Def = defs[o.kind];
     const p = o.props as Record<string, Value | undefined>;
+    if (o.kind === 'DataEnumCustom') enums.push([]);
+    else if (o.kind === 'DataEnumValue') enums.at(-1)!.push(String(p.key));
+    else if (o.kind === 'ViewModelPropertyEnumCustom' && p.name === 'phase' && vms.at(-1)?.name === 'Stream') phaseEnum = Number(p.enumId);
     if (o.kind === 'ViewModel') vms.push({ name: String(p.name), global: p.viewModelType === 2, props: {} });
     else if (def.vmType) vms.at(-1)!.props[String(p.name)] = def.vmType;
     else if (o.kind === 'Artboard') {
@@ -455,5 +460,6 @@ export function manifest(file: RivFile): Manifest {
   if (tokens) out.tokens = tokens.props;
   const stream = vms.find((vm) => vm.global && vm.name === 'Stream');
   if (stream) out.stream = stream.props;
+  if (stream && phaseEnum !== undefined) out.streamPhases = enums[phaseEnum];
   return out;
 }
