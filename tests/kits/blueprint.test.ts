@@ -2,18 +2,10 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { BLUEPRINT } from '../../kits/kitgen/themes.ts';
+import { contrast, lstar } from './color.ts';
 import { riveNode } from './rive-node.ts';
 
 const kit = (name: string) => new URL(`../../kits/${name}`, import.meta.url);
-const lum = (argb: number) => {
-  const c = [16, 8, 0].map((s) => ((argb >>> s) & 255) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
-  return 0.2126 * c[0]! + 0.7152 * c[1]! + 0.0722 * c[2]!;
-};
-const lstar = (argb: number) => {
-  const y = lum(argb);
-  return y > 216 / 24389 ? 116 * Math.cbrt(y) - 16 : (y * 24389) / 27;
-};
-const contrast = (a: number, b: number) => (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lum(b)) + 0.05);
 
 describe('Blueprint kit', () => {
   it('Tokens carries chart1…chart6 as colors, chart1 = accent (real runtime)', async () => {
