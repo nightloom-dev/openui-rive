@@ -412,6 +412,7 @@ describe('kitgen output', () => {
     expect(Object.keys(m.styles)).toEqual(['h1', 'h2', 'h3', 'body', 'caption', 'label', 'code', 'Button']);
     expect(m.advances['Ж']).toBeGreaterThan(0);
     expect(m.fallback).toBe(Math.max(...Object.values(m.advances)));
+    expect(m.notdef).toBe(600); // advance of glyph 0 (.notdef) in Noto Sans, the box for a missing character
     // One line: size * A / upm + L * D / (A + D), A = 1069, D = 293 (rive-runtime line_breaker.cpp).
     expect(m.styles.h1!.firstLine).toBeCloseTo(42.8, 1);
     expect(m.styles.Button).toEqual({ size: 16, lineHeight: 20, firstLine: expect.closeTo(21.4, 1) });

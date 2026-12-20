@@ -482,6 +482,7 @@
     "◌": 594
   },
   "fallback": 1220,
+  "notdef": 600,
   "styles": {
     "h1": {
       "size": 30,
