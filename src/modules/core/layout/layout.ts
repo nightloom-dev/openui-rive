@@ -102,40 +102,45 @@ export function layoutScene(root: VNode | null, width: number, kit: Kit): { scen
     if (!m) { const r = kit.measure(style, text, maxW); m = { width: r.w, height: r.h }; cache.set(k, m); }
     return m;
   };
-  // Абзац с inline-разметкой (VNode.flow): жадный перенос по словам через сегменты. Слово — с хвостовыми пробелами; ведущие пробелы после мягкого переноса отбрасываются, `\n` — жёсткий.
-  // ponytail: ширина части — сумма ширин слов (без кернинга между словами), части одной строки — по верху; апгрейд — перенос в ките
+  // Абзац с inline-разметкой (VNode.flow): жадный перенос по словам через сегменты. Часть (Part) — слова одного сегмента на одной строке без пробелов по краям;
+  // пробел между частями разных сегментов — сдвиг x на ширину пробела стиля; ведущие пробелы мягкой строки отбрасываются, `\n` — жёсткий перенос.
+  // ponytail: ширина части — measure всего её текста (кит), без кернинга между частями; части одной строки — по верху; апгрейд — перенос в ките
+  const space = (style: string) => measure(style, 'x x', Infinity).width - measure(style, 'xx', Infinity).width;
   const flowLines = (runs: VNode[], maxW: number) => {
     type Part = { run: number; part: number; text: string; x: number; y: number; w: number; h: number };
     const out: Part[] = [], count = new Map<number, number>();
-    let line: Part[] = [], x = 0, y = 0, hard = true, last = 0;
+    // строка не ниже самого высокого стиля flow: часть, ушедшая на другую строку, не меняет высоту (K2)
+    const minH = Math.max(0, ...runs.map((r) => measure(r.text!.style, ' ', Infinity).height));
+    let line: Part[] = [], y = 0, hard = true, gap = 0, gapRun = -1, gapText = '';
+    const end = () => { const t = line[line.length - 1]; return t ? t.x + t.w : 0; };
     const finish = () => {
-      const t = line[line.length - 1];
-      if (t) { t.w -= last; t.text = t.text.trimEnd(); } // хвостовые пробелы конца строки не рисуются
-      last = 0;
       for (const q of line) {
         q.part = count.get(q.run) ?? 0;
         count.set(q.run, q.part + 1);
-        q.h = measure(runs[q.run]!.text!.style, q.text || ' ', Math.max(1, maxW)).height;
+        q.h = measure(runs[q.run]!.text!.style, q.text, Infinity).height;
         q.w = Math.min(q.w, Math.max(0, maxW - q.x));
+        q.y = y;
+        out.push(q);
       }
-      for (const q of line) { q.y = y; out.push(q); }
-      y += Math.max(0, ...line.map((q) => q.h));
-      line = []; x = 0;
+      if (line.length) y += Math.max(minH, ...line.map((q) => q.h));
+      line = []; gap = 0; gapText = '';
     };
     runs.forEach((r, run) => {
       const { style, text } = r.text!;
-      for (const word of text.match(/\S+\s*|\s+/g) ?? []) {
-        const trimmed = word.trimEnd(), flat = word.replace(/\n/g, '');
-        const full = measure(style, flat, Infinity).width, tw = trimmed ? measure(style, trimmed, Infinity).width : 0;
-        if (!trimmed && x === 0 && !hard) continue; // пробелы в начале мягкой строки
-        if (trimmed && x > 0 && x + tw > maxW) { finish(); hard = false; }
-        if (!flat) { if (word.includes('\n')) { finish(); hard = true; } continue; }
+      for (const tok of text.match(/\s+|\S+/g) ?? []) {
+        if (!/\S/.test(tok)) {
+          if (tok.includes('\n')) { finish(); hard = true; continue; }
+          if (!line.length && !hard) continue; // пробелы в начале мягкой строки
+          gap += tok.length * space(style); gapRun = run; gapText += tok;
+          continue;
+        }
         let q = line[line.length - 1];
-        if (q?.run !== run) line.push(q = { run, part: 0, text: '', x, y, w: 0, h: 0 });
-        q.text += flat;
-        q.w += full; last = full - tw;
-        x += full;
-        if (word.includes('\n')) { finish(); hard = true; } else hard = false;
+        const join = !!q && q.run === run && (gapText === '' || gapRun === run);
+        let t = join ? q!.text + gapText + tok : tok, x0 = join ? q!.x : end() + gap, w = measure(style, t, Infinity).width;
+        if (line.length && x0 + w > maxW) { finish(); hard = false; q = undefined; t = tok; x0 = 0; w = measure(style, tok, Infinity).width; }
+        if (q && join) { q.text = t; q.w = w; }
+        else line.push({ run, part: 0, text: t, x: line.length ? x0 : gap, y, w, h: 0 });
+        gap = 0; gapText = ''; hard = false;
       }
     });
     finish();
@@ -221,7 +226,8 @@ export function layoutScene(root: VNode | null, width: number, kit: Kit): { scen
       n.setMeasureFunc((w, wm) => {
         const maxW = wm === MeasureMode.Undefined ? Infinity : w > 0 ? r2(w + MEASURE_EPS) : w;
         const { parts, height } = flowLines(flow, maxW);
-        return { width: wm === MeasureMode.Undefined ? Math.max(0, ...parts.map((q) => q.x + q.w)) : w, height };
+        const used = Math.max(0, ...parts.map((q) => q.x + q.w));
+        return { width: wm === MeasureMode.Exactly ? w : wm === MeasureMode.AtMost ? Math.min(w, used) : used, height };
       });
     }
     // line/at/overlay вне потока: их Yoga-узлы строятся в walk, когда известен родитель

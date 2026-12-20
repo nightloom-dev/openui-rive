@@ -36,8 +36,10 @@ const join = (rs: Run[]) => rs.map((r) => r.t).join('');
 function heal(md: string): string {
   const i = md.lastIndexOf('\n') + 1, ws = /\s*$/.exec(md)![0], line = md.slice(i, md.length - ws.length);
   if ((md.match(/```/g) ?? []).length % 2) return md; // внутри незакрытого блока кода
-  const head = /^\s*(?:[-*+]|\d+\.)\s+/.exec(line)?.[0] ?? '';
-  let s = line.slice(head.length).replace(/(?<=\S\s+)(?:\*+|_+|`+)$/, ''); // одинокий открывающий маркер в конце: не показываем сырым
+  const LI = /^\s*(?:[-*+]|\d+\.)\s+/, head = LI.exec(line)?.[0] ?? '';
+  // недописанный маркер пункта сразу после строки списка: «2» — ленивое продолжение прошлого пункта, «2.» ещё не пункт — не показываем (AC-4)
+  if (/^\s*(?:[-*+]|\d{1,9}[.)]?)\s*$/.test(line) && LI.test(md.slice(0, i).split('\n').slice(-2)[0] ?? '')) return md.slice(0, i);
+  let s = line.slice(head.length).replace(head ? /(?<=^|\S\s+)(?:\*+|_+|`+)$/ : /(?<=\S\s+)(?:\*+|_+|`+)$/, ''); // одинокий открывающий маркер в конце (после маркера пункта — тоже): не показываем сырым
   const tail = /\[[^\]]*(?:\](?:\([^)]*)?)?$/.exec(s); // недописанная ссылка: пока адрес не начался, текст скрыт (иначе он перетекает в сегмент ссылки и узел пропадает)
   if (tail) s = /^\[[^\]]*\]\((?:https?:\/\/|mailto:)\S/.test(tail[0]) ? s + ')' : s.slice(0, tail.index);
   const core = s.replace(/[*_]+$/, ''), marks = core.match(/\*+|(?<!\w)_+(?=\w)|(?<=\w)_+(?!\w)/g) ?? []; // `_` — только на границе слова: snake_case не трогаем
