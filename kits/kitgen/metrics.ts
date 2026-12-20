@@ -42,10 +42,10 @@ export type Metrics = {
 export const RANGES = [[0x20, 0x7e], [0xa0, 0xff], [0x400, 0x4ff], [0x2010, 0x2027],
   [0x2c2, 0x2c5], [0x2190, 0x21ff], [0x2200, 0x22ff], [0x25a0, 0x25ff], [0x2600, 0x27ff]] as const;
 
-/** What a kit's own font must have (ADR-0016): ASCII, Latin-1 (no soft hyphen), Russian Cyrillic with Ё/ё, the
- *  punctuation of running text. The rest of RANGES (arrowheads U+02C2..02C5, ‣ U+2023, arrows, shapes) is optional:
+/** What a kit's own font must have (ADR-0016): ASCII, Latin-1 (no soft hyphen), the punctuation of running text.
+ *  Russian Cyrillic is optional (kit-lint names a kit without it), like the rest of RANGES (arrowheads U+02C2..02C5, ‣ U+2023, arrows, shapes):
  *  the Select chevron is a path, a host substitutes the glyphs a font lacks (src/modules/web/kit/glyphs.ts). */
-export const REQUIRED = [[0x20, 0x7e], [0xa0, 0xac], [0xae, 0xff], [0x401, 0x401], [0x410, 0x44f], [0x451, 0x451],
+export const REQUIRED = [[0x20, 0x7e], [0xa0, 0xac], [0xae, 0xff],
   [0x2013, 0x2014], [0x2018, 0x2019], [0x201c, 0x201d], [0x2026, 0x2026]] as const;
 
 /** Throws with the font name and the first missing range when `m` lacks a REQUIRED character. */

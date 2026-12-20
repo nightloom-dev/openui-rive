@@ -59,10 +59,12 @@ describe('kit font', () => {
     expect(Math.abs(height(monoK) - height(shared))).toBeGreaterThan(20); // monospace i is as wide as W: more lines
   });
 
-  it('a font without a required glyph fails with its name and the range', () => {
+  it('Cyrillic is optional, Latin is not', () => {
     const m = fontMetrics(noto, 'Latin-only', {});
-    delete m.advances['Ж'];
-    expect(() => checkCoverage(m)).toThrow(/Latin-only has no glyph U\+0416 in required range U\+0410\.\.U\+044F/);
+    for (const c of Object.keys(m.advances)) if (c >= '\u0400' && c <= '\u04ff') delete m.advances[c];
+    expect(() => checkCoverage(m)).not.toThrow();
+    delete m.advances['W'];
+    expect(() => checkCoverage(m)).toThrow(/Latin-only has no glyph U\+0057 in required range U\+0020\.\.U\+007E/);
     expect(() => checkCoverage(fontMetrics(noto, 'Noto', {}))).not.toThrow();
   });
 });
