@@ -96,6 +96,8 @@ const TEXT_ONLY: ReadonlySet<string> = new Set(['Text', 'Number']);
  *  (which is the width the runtime lays the line out at, kit/measure.ts). */
 const TEXT_SLACK = 0.01;
 
+const REDUCED_ENTER_S = 1; // longer than any kit's enter (KIT.md: a short fade+scale)
+
 export function createHost(
   canvas: HTMLCanvasElement,
   { rive, kit, dpr: fixedDpr, exitMs = 300, height, core, mirrorScope, reducedMotion }: HostOptions,
@@ -266,6 +268,7 @@ export function createHost(
       if (inst.enterAt !== null) {
         if (inst.enterAt - clock > 1e-9) continue; // waits for its stagger step: no frame before `enter`, no flash
         fire(inst, 'enter');
+        if (reduced) sm?.advance(REDUCED_ENTER_S); // the enter animation is over before the first draw
         inst.enterAt = null;
       }
       const { d, clip } = placed(inst, sy);

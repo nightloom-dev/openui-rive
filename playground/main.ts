@@ -3,7 +3,7 @@
 // the 2D debug renderer is a draw-only toggle. The theme select and a .riv dropped on the page swap the kit live (U9).
 import { KIT_PRIMITIVES, type Core, type HostEvent, type Scene } from '../src/contracts';
 import { createCore } from '../src/index';
-import { createHost, createMeasure, createMirror, loadKit, type Host, type KitMetrics, type KitSource, type LoadedKit } from '../src/modules/web';
+import { createHost, createPacer, createMeasure, createMirror, loadKit, type Host, type KitMetrics, type KitSource, type LoadedKit } from '../src/modules/web';
 import { createPlayer, replayDuration, SPEEDS } from './player';
 import { getRive } from './probe/rive.ts';
 import { replays } from './replays';
@@ -319,21 +319,23 @@ async function live() {
   delete duration.dataset.unit;
   duration.textContent = 'waiting for the model…';
   let chunks = 0;
+  const pacer = createPacer((t) => { if (core === c) { sink(c).push(t); onChunk(t); } }); // network chunks are the jittery ones
   try {
     const { liveStream } = await import('./live');
     if (core !== c) return; // taken over while the module loaded: no request goes out
     for await (const chunk of liveStream(key, prompt)) {
       if (core !== c) return;
       if (!chunks++) duration.textContent = 'live';
-      sink(c).push(chunk);
-      onChunk(chunk);
+      pacer.write(chunk);
     }
     if (core === c && !chunks) say('Live: the model returned nothing', 'error');
   } catch (e) {
+    pacer.clear();
     if (core === c) say(`Live: ${e instanceof Error ? e.message : String(e)}`.slice(0, 300), 'error');
   }
   if (core !== c) return;
   duration.textContent = '';
+  pacer.flush();
   sink(c).end();
   onEnd();
 }

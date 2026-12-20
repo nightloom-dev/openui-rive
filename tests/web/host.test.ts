@@ -783,6 +783,17 @@ test('reducedMotion: no enter stagger, no spring (the rect jumps), VM reveal is 
   expect(normal.tx).toBeLessThan(50);
 });
 
+test('reducedMotion: the SM is advanced past the enter animation before the first draw; off, only dt', async () => {
+  const run = async (reducedMotion: boolean) => {
+    const f = await setup({ reducedMotion }, { name: 'base', artboards: ['Button'], sm: 'listeners' });
+    f.host.setScene(staggered(1));
+    f.host.frame(1 / 60);
+    return f.advances;
+  };
+  expect(await run(true)).toEqual([1, 1 / 60]);
+  expect(await run(false)).toEqual([1 / 60]);
+});
+
 test('reducedMotion defaults to matchMedia(prefers-reduced-motion: reduce)', async () => {
   vi.stubGlobal('matchMedia', (q: string) => ({ matches: q === '(prefers-reduced-motion: reduce)' }));
   try {
