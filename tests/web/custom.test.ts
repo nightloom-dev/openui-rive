@@ -11,7 +11,7 @@ import { riveNode } from '../kits/rive-node';
 const bytes = (p: string) => new Uint8Array(readFileSync(new URL(p, import.meta.url)));
 const metrics = JSON.parse(readFileSync(new URL('../../kits/editorial.metrics.json', import.meta.url), 'utf8'));
 
-async function setup(riv = 'Rating.riv', name = 'Rating') {
+async function setup(opts: { focused?: string } = {}, riv = 'Rating.riv', name = 'Rating') {
   const real = await riveNode();
   const events: HostEvent[] = [];
   const vmis: ViewModelInstance[] = [];
@@ -50,7 +50,7 @@ async function setup(riv = 'Rating.riv', name = 'Rating') {
   registry.add(file, { name });
   const kit = await loadKit(rive, { riv: bytes('../../kits/editorial.riv'), metrics });
   const canvas = Object.assign(new EventTarget(), { width: 0, height: 0, style: {}, getBoundingClientRect: () => ({ left: 0, top: 0 }), setPointerCapture() {} });
-  const host = createHost(canvas as unknown as HTMLCanvasElement, { rive, kit, dpr: 1, custom: registry, core: { dispatch: (e) => events.push(e), focusedKey: () => null } });
+  const host = createHost(canvas as unknown as HTMLCanvasElement, { rive, kit, dpr: 1, custom: registry, core: { dispatch: (e) => events.push(e), focusedKey: () => opts.focused ?? null } });
   const pointer = (type: string, x: number, y: number) => canvas.dispatchEvent(Object.assign(new Event(type), { clientX: x, clientY: y, pointerId: 1, button: 0 }));
   return { host, events, vmis, reported, pointer, registry, file, draws: () => draws };
 }
@@ -67,9 +67,17 @@ test('a press on a Rating dot, scaled by Fit.contain into a larger rect, becomes
   pointer('pointerdown', x * 2, y * 2);
   pointer('pointerup', x * 2, y * 2);
   host.frame(0.016);
-  expect(events).toEqual([{ type: 'vmChange', key: 'r', prop: 'rating', value: 3 }]);
+  expect(events).toEqual([{ type: 'dismiss' }, { type: 'vmChange', key: 'r', prop: 'rating', value: 3 }]);
   host.frame(0.016);
-  expect(events).toHaveLength(1); // once per change, no focus / click events for a node without a role
+  expect(events).toHaveLength(2); // once per change, no focus / click events for a node without a role
+});
+
+test('a press on a Custom node closes menus and blurs the focused field like a press on empty canvas', async () => {
+  const { host, events, pointer } = await setup({ focused: 'f' });
+  host.setScene(custom());
+  host.frame(0.016);
+  pointer('pointerdown', 5, 5);
+  expect(events.slice(0, 2)).toEqual([{ type: 'dismiss' }, { type: 'blur', key: 'f' }]);
 });
 
 test('Fit.contain: a wide rect centres the artboard, a press in the empty side misses', async () => {
@@ -99,7 +107,7 @@ test('a value written from Core is not echoed back as vmChange, a later press st
   pointer('pointerdown', x * 2, y * 2);
   pointer('pointerup', x * 2, y * 2);
   host.frame(0.016);
-  expect(events).toEqual([{ type: 'vmChange', key: 'r', prop: 'rating', value: 5 }]);
+  expect(events).toEqual([{ type: 'dismiss' }, { type: 'vmChange', key: 'r', prop: 'rating', value: 5 }]);
 });
 
 test('a Rive Event of the state machine becomes vmEvent with its properties', async () => {
@@ -114,7 +122,7 @@ test('a Rive Event of the state machine becomes vmEvent with its properties', as
 });
 
 test('a view model trigger fired inside the file becomes vmEvent; the host itself fires none', async () => {
-  const { host, events, vmis } = await setup('../editorial.riv', 'Button'); // its VM has the triggers enter and exit
+  const { host, events, vmis } = await setup({}, '../editorial.riv', 'Button'); // its VM has the triggers enter and exit
   host.setScene(custom(undefined, { label: 'x' }, 'Button'));
   host.frame(0.016);
   host.frame(0.016);
