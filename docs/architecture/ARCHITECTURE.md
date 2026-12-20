@@ -67,3 +67,4 @@ L2 и тест фокуса (0et.4).
 - ADR-0014 — kitgen даёт 21 базовый примитив и демо-компоненты; из Rive Editor (человек) — override-киты и кастомные
   `.riv` в `kits/sources/` с исходниками `.rev`.
 - ADR-0016 — шрифты китов (OFL) и шрифт иконок Lucide (ISC) в `kits/kitgen/fonts/`; иконка — артборд `Icon` кита.
+- ADR-0017 — `Core.restoreState(values)`: вернуть `$state` (из `state()` или `openui:context`) в любой момент.
