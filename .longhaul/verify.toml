@@ -1,14 +1,19 @@
 # Шаги стека для scripts/verify (профиль ts). Порядок = порядок выполнения.
+# `fast` — шаг входит в `verify --fast` (локальный набор воркера; строка — своя команда для него),
+# остальное идёт в CI. `needs_env` — шаг без этой переменной не запускается и попадает в «не прогнано».
+# Env шагов: $LONGHAUL_BASE_SHA, $LONGHAUL_MODULE, $LONGHAUL_PATHS (пути модуля ветки воркера из OWNERS).
 # Пути, которые ветка воркера не меняет (в дополнение к базовым из scripts/lhlib.py).
 worker_protected = ["src/contracts/", ".dependency-cruiser.cjs", "eslint.config.js", "tsconfig.json", "playwright.config.ts", "vitest.config.ts"]
 
 [[step]]
 name = "build"
 run = "npm run -s build"
+fast = true
 
 [[step]]
 name = "lint"
 run = "npm run -s lint"
+fast = true
 
 [[step]]
 name = "arch"
@@ -17,6 +22,7 @@ run = "npm run -s arch"
 [[step]]
 name = "test"
 run = "npm run -s test"
+fast = "npx vitest run --passWithNoTests $LONGHAUL_PATHS"
 
 [[step]]
 name = "kits"
@@ -31,10 +37,14 @@ when = "e2e/*.spec.ts"
 [test_count]
 run = "npx vitest list --json --passWithNoTests 2>/dev/null | python3 -c 'import json,sys; print(len(json.load(sys.stdin)))'"
 
+# Известные флаки: шаг повторяется один раз, повтор виден в выводе. <шаг> = "<задача bd: что мигает>"
+[flaky]
+
 # Процесс проекта (scripts/hydrate, scripts/land).
 [process]
 gates = false         # хакатон: вехи без гейтов людей, демо — сообщением to:human
 state_chars = 4000    # лимит STATE машины в bd
+verify = "ci"         # ci: воркер — verify --fast и push, полный verify — CI на SHA
 
 # Лимиты доков в символах сверх встроенных (AGENTS.md 12000, модули 8000, ADR 4000, ...).
 # Красный — только если ветка раздувает файл сверх лимита.

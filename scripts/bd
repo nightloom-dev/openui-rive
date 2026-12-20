@@ -24,7 +24,7 @@ from lhlib import TRANSIENT, bd_env, bd_json, load_profile  # noqa: E402
 def call(env, args, tries=1):
     """bd with stdout and stderr kept apart (JSON stays parseable); retry transient errors `tries` times."""
     for n in range(tries):
-        r = subprocess.run(["bd", *args], env=env, capture_output=True, text=True, timeout=120)
+        r = subprocess.run(["bd", *args], env=env, capture_output=True, text=True, errors="replace", timeout=120)
         if r.returncode == 0 or not TRANSIENT.search(r.stdout + r.stderr) or n == tries - 1:
             return r.returncode, r.stdout, r.stderr
         time.sleep(2 * 3 ** n)

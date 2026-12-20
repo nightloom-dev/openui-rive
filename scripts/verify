@@ -2,12 +2,17 @@
 """Longhaul single gate. Exit 0 = green. Done is decided by this exit code, not by an agent's words.
 
   scripts/verify                 all checks
+  scripts/verify --fast          worker's local set: file checks + steps with `fast` (lint, typecheck, module tests);
+                                 the rest runs in CI on the pushed branch (verify = "ci")
   scripts/verify --only a,b      only these checks
   scripts/verify --skip a,b      all except these
+  scripts/verify --force         run even if this clean commit is already green (cache by SHA)
 
-Checks: size-limits, unique-numbers, invariants, protected-paths, owners, deps-allowlist, <stack steps
+Checks: size-limits, unique-numbers, invariants, protected-paths, owners, deps-allowlist, diff-size, <stack steps
 from .longhaul/verify.toml>, test-count. Base for diffs: $LONGHAUL_BASE | origin/$GITHUB_BASE_REF | origin/main | main.
-A full green run on a clean tree leaves evidence <git-common-dir>/longhaul/verify/<HEAD sha> for scripts/land.
+Steps get $LONGHAUL_BASE_SHA, $LONGHAUL_MODULE, $LONGHAUL_PATHS (OWNERS paths of a worker branch's module).
+A green run on a clean tree leaves evidence <git-common-dir>/longhaul/verify/<HEAD sha>[.fast] for scripts/land,
+and the next run on that commit is answered from it.
 """
 import fcntl
 import json
@@ -19,10 +24,12 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from lhlib import (ROOT, common_dir, current_branch, git, load_profile, owners, protected_for, run,  # noqa: E402
-                   under, worker_branch)
+from lhlib import (ROOT, common_dir, current_branch, diff_lines, git, load_profile, owners, protected_for,  # noqa: E402
+                   run, under, worker_branch)
 
-BUILTIN = ["size-limits", "unique-numbers", "invariants", "protected-paths", "owners", "deps-allowlist", "test-count"]
+BUILTIN = ["size-limits", "unique-numbers", "invariants", "protected-paths", "owners", "deps-allowlist", "diff-size",
+           "test-count"]
+DIFF_WARN, DIFF_MAX = 400, 800  # lines of a worker branch: reject rate doubles past 400, a third get 2+ rejects past 800
 LIMITS = {"AGENTS.md": 150, "docs/state/STATE.*.md": 60}
 # Characters, not lines: a line limit is bypassed by 400-character lines. Over the limit is red only when the
 # branch changes the file and makes it bigger; files already over the limit are listed as a warning.
@@ -65,7 +72,8 @@ def check_size_limits(ctx):
             rel, n = str(f.relative_to(ROOT)), len(f.read_text())
             if n <= limit:
                 continue
-            was = len(git("show", f"{ctx['base']}:{rel}")) if ctx["base"] else 0
+            rc, old = run(["git", "show", f"{ctx['base']}:{rel}"]) if ctx["base"] else (1, "")
+            was = len(old) if rc == 0 else 0  # exact text: a stripped newline made an unchanged size look grown
             if rel in ctx["changed"] and n > was:
                 errs.append(f"{rel}: {n} символов > {limit} и файл растёт (было {was}) — сожми или вынеси "
                             "историю в docs/archive/")
@@ -147,6 +155,21 @@ def check_owners(ctx):
             for p in ctx["changed"] if any(under(p, ps) for ps in foreign)]
 
 
+def check_diff_size(ctx):
+    """Worker branch size: over DIFF_WARN a warning (the reviewer sees it), over DIFF_MAX red without a reason."""
+    if not ctx["base"] or not worker_branch(ctx["branch"]):
+        return []
+    n = diff_lines(ctx["base"], exclude=stack_config().get("limits", {}).get("diff_exclude", []))
+    print(f"    дифф ветки: {n} строк (без lock, фикстур, бинарников)")
+    if n <= DIFF_WARN:
+        return []
+    why = re.findall(r"(?mi)^Large-Diff:\s*(.+)$", git("log", "--format=%B", f"{ctx['base']}..HEAD"))
+    if n <= DIFF_MAX or why:
+        print(f"    ⚠ дифф {n} > {DIFF_WARN} строк: остаток — новой задачей" + (f"; причина: {why[-1]}" if why else ""))
+        return []
+    return [f"дифф {n} строк > {DIFF_MAX}: разрежь задачу или объясни строкой `Large-Diff: <причина>` в коммите"]
+
+
 def manifest_deps():
     """Dependencies from tracked (not git-ignored) package.json / Cargo.toml files."""
     deps = {}
@@ -193,16 +216,90 @@ def stack_config():
     return tomllib.loads(f.read_text()) if f.is_file() else {}
 
 
+SKIP_MARK = "longhaul:skip"  # a step prints `longhaul:skip <why>` and exits 0 when its tool is absent here
+
+
+def added_lines(base):
+    """{file: set of line numbers the branch added} against base (working tree); None = the whole file is new."""
+    res, cur = {}, None
+    for line in run(["git", "diff", "-U0", "--no-color", base])[1].splitlines():
+        if line.startswith("+++ "):
+            cur = line[6:] if line.startswith("+++ b/") else None
+        elif line.startswith("@@") and cur:
+            m = re.search(r"\+(\d+)(?:,(\d+))?", line)
+            a, n = int(m.group(1)), int(m.group(2) or 1)
+            res.setdefault(cur, set()).update(range(a, a + n))
+    for rel in git("ls-files", "--others", "--exclude-standard").splitlines():
+        res[rel] = None
+    return res
+
+
+def findings(fmt, text):
+    """(file, first line, last line, what) from a jscpd or knip JSON report."""
+    data = json.loads(text[text.find("{"):]) if "{" in text else {}
+    rel = lambda p: os.path.relpath(p, ROOT) if os.path.isabs(p) else p  # noqa: E731
+    if fmt == "jscpd":
+        return [(rel(a["name"]), a["start"], a["end"], f"дубль {d.get('lines', '?')} строк с {rel(b['name'])}:{b['start']}")
+                for d in data.get("duplicates", []) for a, b in ((d["firstFile"], d["secondFile"]),
+                                                                 (d["secondFile"], d["firstFile"]))]
+    out = [(f, 1, 10 ** 9, "файл не используется") for f in data.get("files", [])]
+    for i in data.get("issues", []):
+        for kind, items in i.items():
+            if isinstance(items, list) and kind not in ("owners",):
+                out += [(i["file"], x.get("line") or 1, x.get("line") or 10 ** 9,
+                         "файл не используется" if kind == "files" else f"{kind}: {x.get('name')}")
+                        for x in items if isinstance(x, dict)]
+    return out
+
+
+def new_findings(step, out, ctx):
+    """Findings of a report step that touch lines this branch added: old debt warns, new debt is red."""
+    rel = step["report"]
+    text = out if rel == "-" else (ROOT / rel).read_text() if (ROOT / rel).is_file() else ""
+    try:
+        found = findings(step["format"], text)
+    except (ValueError, KeyError, TypeError) as e:
+        return [f"не разобрал отчёт {rel} ({step['format']}): {e}"]
+    added = ctx["added"] if "added" in ctx else ctx.setdefault("added", added_lines(ctx["base"]) if ctx["base"] else {})
+    new = [x for x in found if x[0] in added and (added[x[0]] is None or added[x[0]] & set(range(x[1], min(x[2], x[1] + 5000) + 1)))]
+    if len(found) > len(new):
+        print(f"    ⚠ {step['name']}: старых находок {len(found) - len(new)} (не в строках этой ветки)")
+    return [f"{f}:{a} — {what}" for f, a, _, what in new]
+
+
 def make_step(step):
     def check(ctx):
-        when = step.get("when")
+        name, cmd = step["name"], step["run"]
+        when, need = step.get("when"), step.get("needs_env")
         if when and not list(ROOT.glob(when)):
-            return None  # skipped
-        rc, out = run(step["run"], timeout=step.get("timeout", 1800))
-        if rc == 0:
-            return []
-        tail = "\n".join(out.rstrip().splitlines()[-40:])
-        return [f"`{step['run']}` → exit {rc}\n{tail}"]
+            ctx["not_run"].append(f"{name} (нет {when})")
+            return None
+        if need and not os.environ.get(need):
+            ctx["not_run"].append(f"{name} (нет ${need})")
+            return None
+        if ctx["fast"]:
+            if not step.get("fast"):
+                ctx["not_run"].append(name)
+                return None
+            cmd = step["fast"] if isinstance(step["fast"], str) else cmd
+        flaky = stack_config().get("flaky", {}).get(name)
+        for attempt in range(2 if flaky else 1):
+            rc, out = run(cmd, env=ctx["env"], timeout=step.get("timeout", 1800))
+            if step.get("format"):
+                errs = new_findings(step, out, ctx) if rc in (0, 1) else [f"`{cmd}` → exit {rc}"]
+            elif rc == 0:
+                errs = []
+            else:
+                errs = [f"`{cmd}` → exit {rc}\n" + "\n".join(out.rstrip().splitlines()[-40:])]
+            if not errs:
+                if attempt:
+                    print(f"    ⚠ флаки: {name} зелёный со второго раза ({flaky})")
+                skipped = [x.split(SKIP_MARK, 1)[1].strip() for x in out.splitlines() if SKIP_MARK in x]
+                if skipped:
+                    ctx["not_run"].append(f"{name} ({skipped[0]})")
+                    return None
+                return []
+        return errs
     return check
 
 
@@ -268,24 +365,46 @@ def main(argv):
         only = set(argv[argv.index("--only") + 1].split(","))
     if "--skip" in argv:
         skip = set(argv[argv.index("--skip") + 1].split(","))
+    fast = "--fast" in argv
+    head = git("rev-parse", "-q", "--verify", "HEAD")
+    clean = bool(head) and not git("status", "--porcelain")
+    evidence = common_dir() / "longhaul" / "verify"
+    if clean and not only and not skip and "--force" not in argv:
+        hit = next((evidence / n for n in [head, head + ".fast"][:2 if fast else 1] if (evidence / n).is_file()), None)
+        if hit:
+            print(f"verify: зелёный (кэш {hit.name[:10]}{' --fast' if hit.suffix == '.fast' else ''}, "
+                  f"{hit.read_text().split()[-1]}) — `--force` прогонит заново")
+            return 0
     base = base_ref()
-    ctx = {"base": base, "branch": current_branch(), "changed": changed_files(base)}
+    branch = current_branch()
+    wb = worker_branch(branch)
+    paths = owners().get(wb[0], ("", []))[1] if wb else []
+    ctx = {"base": base, "branch": branch, "changed": changed_files(base), "fast": fast, "not_run": [],
+           "env": dict(os.environ, LONGHAUL_BASE_SHA=base or "", LONGHAUL_MODULE=wb[0] if wb else "",
+                       LONGHAUL_PATHS=" ".join(paths))}
     lock = None
-    if load_profile().get("verify_lock"):  # one heavy verify at a time on this machine: no load-flaky timing tests
+    if load_profile().get("verify_lock") and not fast:  # one heavy verify at a time: no load-flaky timing tests
         (common_dir() / "longhaul").mkdir(parents=True, exist_ok=True)
         lock = open(common_dir() / "longhaul" / "verify.lock", "w")
         fcntl.flock(lock, fcntl.LOCK_EX)
     checks = [("size-limits", check_size_limits), ("unique-numbers", check_unique_numbers),
               ("invariants", check_invariants),
               ("protected-paths", check_protected_paths), ("owners", check_owners),
-              ("deps-allowlist", check_deps_allowlist)]
+              ("deps-allowlist", check_deps_allowlist), ("diff-size", check_diff_size)]
     checks += [(s["name"], make_step(s)) for s in stack_config().get("step", [])]
     checks.append(("test-count", check_test_count))
 
-    print(f"verify: ветка {ctx['branch']}, база {base[:10] if base else '—'}, изменено файлов: {len(ctx['changed'])}")
+    print(f"verify{' --fast' if fast else ''}: ветка {branch}, база {base[:10] if base else '—'}, "
+          f"изменено файлов: {len(ctx['changed'])}")
     failed = []
     for name, fn in checks:
-        if (only and name not in only) or (skip and name in skip):
+        if only and name not in only:
+            continue
+        if skip and name in skip:
+            ctx["not_run"].append(f"{name} (--skip)")
+            continue
+        if fast and name == "test-count":
+            ctx["not_run"].append(name)
             continue
         errs = fn(ctx)
         if errs is None:
@@ -297,12 +416,13 @@ def main(argv):
                 print("      " + e.replace("\n", "\n      "))
         else:
             print(f"  ✓ {name}")
+    if ctx["not_run"]:
+        print("verify: не прогнано: " + ", ".join(ctx["not_run"]) + (" — полный набор идёт в CI" if fast else ""))
     print("verify: " + ("КРАСНЫЙ — " + ", ".join(failed) if failed else "зелёный"))
-    head = git("rev-parse", "-q", "--verify", "HEAD")
-    if head and not failed and not only and not skip and not git("status", "--porcelain", "--untracked-files=no"):
-        ev = common_dir() / "longhaul" / "verify" / head
+    if clean and not failed and not only and not skip:
+        ev = evidence / (head + (".fast" if fast else ""))
         ev.parent.mkdir(parents=True, exist_ok=True)
-        ev.write_text(f"{ctx['branch']} {datetime.now(timezone.utc).isoformat(timespec='seconds')}\n")
+        ev.write_text(f"{branch} {datetime.now(timezone.utc).isoformat(timespec='seconds')}\n")
     if lock:
         lock.close()
     return 1 if failed else 0

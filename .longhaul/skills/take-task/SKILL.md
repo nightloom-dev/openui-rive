@@ -1,14 +1,16 @@
 ---
 name: take-task
-description: Взять ready-задачу своей машины через атомарный --claim, отдать воркеру в отдельной worktree, прогнать ревью и посадить в main через scripts/land. Основной рабочий цикл лида.
+description: Ручной цикл задачи (claim → воркер → ревью → land) — только когда человек велел вести задачу руками. Обычно этот цикл ведёт диспетчер scripts/dispatch.
 ---
 
 # take-task
 
 ## 0. Ёмкость
 
-`scripts/hydrate status` — мои задачи в работе и очередь, отсортированная по приоритету и числу
-разблокируемых. Воркеры + ревьюеры одновременно ≤ `max_workers` (`scripts/hydrate profile`).
+Цикл задач ведёт диспетчер `scripts/dispatch`; не запущен — запусти его фоном (Bash `run_in_background`),
+а не этот скилл. Скилл — только для задачи, которую человек велел вести руками: возьми её с `dispatch=0`
+(`scripts/bd update <id> -s in_progress -a <машина> --set-metadata dispatch=0 --if-status open`), чтобы
+диспетчер её не трогал. Воркеры + ревьюеры (твои и диспетчера) одновременно ≤ `max_workers`.
 
 ## 1. Взять
 
@@ -20,7 +22,8 @@ scripts/bd update <id> --claim     # падает, если задачу уже 
 
 ## 2. Воркер
 
-Claude Code: сабагент `worker` (своя worktree от `origin/main`), `model` = `models.worker`, в фоне:
+Claude Code: сабагент `worker` (своя worktree от `origin/main`), `model` = `models.worker`, в фоне.
+Промпт — только id, карточку не пересказывай (воркер получит её из пакета):
 > «Задача <id>. Первым делом `scripts/hydrate worker <id>`, ветка `<модуль>/<id>`.»
 
 `scripts/bd update <id> --set-metadata branch=<модуль>/<id>` — по ней `land` найдёт ветку.
@@ -33,19 +36,23 @@ codex exec -C .longhaul/tmp/wt-<id> -s workspace-write -c sandbox_workspace_writ
 git -C .longhaul/tmp/wt-<id> add -A && git -C .longhaul/tmp/wt-<id> commit -m "<id>: ..."   # коммит за Codex
 ```
 
-## 3. Отчёт воркера
+## 3. Отчёт воркера (≤5 строк; детали — в `scripts/bd comments <id>`)
 
 - Создал `decision` → задача ждёт ADR (`write-adr`), потом новый воркер с той же веткой.
-- `verify` красный → новый воркер на ту же ветку с выводом verify.
+- `verify` (или CI на его SHA — `scripts/hydrate ci <sha>`) красный → новый воркер на ту же ветку.
 - Зелёный → скилл `review`.
+- Ждёт approve или работы соседа → задача соседу с `--deps blocks:<id>`, не тред с просьбой.
 
 ## 4. Посадить
 
 ```bash
-scripts/land <id>      # approve на HEAD + след зелёного verify → PR, CI, squash, bd close, уборка
+scripts/land <id>           # approve на HEAD (или тот же патч после rebase) + verify (CI на SHA или
+                            # локальный след) → PR, CI, squash, bd close, уборка
+scripts/land <id> --queue   # то же фоном; итог придёт событием wake
 ```
-`land` отказывает с причиной (ревью не на этот коммит, verify не было, CI красный, конфликт) —
-исправь причину, не обходи. Посадки идут по одной (блокировка), параллельные `land` ждут.
+`land` отказывает с причиной (ревью не на этот коммит, verify не было, CI красный или не стартует,
+конфликт, контракт без `peer_approve`) — исправь причину, не обходи. Конфликт с main — rebase делает
+воркер (approve сохранится: тот же патч). Посадки идут по одной (блокировка).
 
 ## 5. После
 
