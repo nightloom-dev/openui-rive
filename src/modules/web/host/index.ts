@@ -416,7 +416,7 @@ export function createHost(
       if (inst.enterAt !== null) {
         if (inst.enterAt - clock > 1e-9) continue; // waits for its stagger step: no frame before `enter`, no flash
         fire(inst, 'enter');
-        if (reduced) sm?.advance(REDUCED_ENTER_S); // the enter animation is over before the first draw
+        if (reduced && !inst.custom) sm?.advance(REDUCED_ENTER_S); // enter is over before the first draw; a Custom has no `enter`, and this advance would drop its Rive Events
         inst.enterAt = null;
       }
       const { d, clip } = placed(inst, sy);
