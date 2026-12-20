@@ -1,7 +1,7 @@
 // Kit.measure without Rive: greedy word wrap over `<kit>.metrics.json` advances (kits/kitgen/metrics.ts has the formula).
-// ponytail: kerning is not counted (Noto Sans keeps it in GPOS only), so widths run wide by the sum of the kerning:
-// nothing to 2 px on an ordinary 14 px sentence, several percent on a run of kerned pairs ("AV", "T.", "r."); an
-// Input's caret stands that far past such text. textScale is
+// ponytail: `measure` does not count kerning (Noto Sans keeps it in GPOS only), so its widths run wide by the sum of
+// the kerning: nothing to 2 px on an ordinary 14 px sentence, several percent on a run of kerned pairs ("AV", "T.");
+// layout keeps that upper bound. `runWidth` (the Input caret) applies `metrics.kerning`. textScale is
 // not applied either. Runs of spaces collapse to one and leading/trailing spaces are dropped (the runtime keeps them). Ceiling: a line that fits by <2% may wrap here; parse GPOS PairPos if layout needs it.
 import type { Kit } from '../../../contracts';
 import { createDrawable } from './glyphs';
@@ -9,12 +9,15 @@ import { createDrawable } from './glyphs';
 export interface KitMetrics {
   unitsPerEm: number;
   advances: Record<string, number>;
+  /** GPOS pair adjustment in font units, key = the two characters ("AV"); absent: no kerning. */
+  kerning?: Record<string, number>;
   fallback: number;
   /** Advance of the box the runtime draws for a character the font lacks (kitgen writes it; absent: `fallback`). */
   notdef?: number;
   styles: Record<string, { size: number; lineHeight: number; firstLine: number }>;
   /** The monospace face of style `code` (a theme with `mono`): its own advances; absent: `code` uses the text face. */
-  code?: { unitsPerEm: number; advances: Record<string, number>; fallback: number; notdef?: number };
+  code?: { unitsPerEm: number; advances: Record<string, number>; kerning?: Record<string, number>; fallback: number;
+    notdef?: number };
 }
 
 // Core measures the text of a primitive other than Text in a style named after the primitive. A metrics file without
@@ -34,7 +37,7 @@ const scaled = (m: Pick<KitMetrics, 'unitsPerEm'>, adv: number) =>
 const shaped = (m: Pick<KitMetrics, 'unitsPerEm' | 'advances' | 'fallback'>, ch: string) => scaled(m, m.advances[ch] ?? m.fallback);
 
 /** The face a style is drawn in: `code` has its own when the kit carries a monospace font. */
-const faceOf = (m: KitMetrics, style: string): Pick<KitMetrics, 'unitsPerEm' | 'advances' | 'fallback' | 'notdef'> =>
+const faceOf = (m: KitMetrics, style: string): Pick<KitMetrics, 'unitsPerEm' | 'advances' | 'kerning' | 'fallback' | 'notdef'> =>
   style === 'code' && m.code ? m.code : m;
 
 const styleOf = (m: KitMetrics, style: string) => {
@@ -52,12 +55,15 @@ export function createRunWidth(m: KitMetrics): (style: string, raw: string) => n
     const drawable = drawables.get(face) ?? drawables.set(face, createDrawable(face.advances)).get(face)!;
     let units = 0;
     let prevBox = false; // the previous character is a box (a character the font lacks)
+    let prev = ''; // the previous character when the font has it
     for (const ch of drawable(raw)) {
       const has = Object.hasOwn(face.advances, ch);
       // U+FE0F and ZWJ after a box draw nothing; the box has its own, narrower advance than the metrics' widest.
       if (!has && prevBox && (ch === '\uFE0F' || ch === '\u200D')) continue;
       units += has ? shaped(face, ch) : scaled(face, face.notdef ?? face.fallback);
+      if (has && prev) units += scaled(face, face.kerning?.[prev + ch] ?? 0);
       prevBox = !has;
+      prev = has ? ch : '';
     }
     return s ? (units * s.size) / SHAPING_UPM : 0;
   };

@@ -80,13 +80,26 @@ test('runWidth: one line as drawn, every space counted (measure drops the ones a
   for (const kit of ['editorial', 'arcade', 'blueprint', 'hud']) {
     const m = JSON.parse(readFileSync(`kits/${kit}.metrics.json`, 'utf8')) as KitMetrics;
     const px = (t: string) => ([...t].reduce((a, ch) => a + Math.round((m.advances[ch]! * 2048) / m.unitsPerEm), 0) * m.styles.Input!.size) / 2048; // none of these is a 698
-    const runWidth = createRunWidth(m);
+    const runWidth = createRunWidth({ ...m, kerning: undefined }); // the sum of advances; kerning has its own test
     expect(runWidth('Input', 'Hi  there '), kit).toBeCloseTo(px('Hi  there '), 9);
     expect(runWidth('Input', 'Hi  there ')).toBeGreaterThan(createMeasure(m)('Input', 'Hi  there ', 1e6).w);
     expect(runWidth('Input', '→')).toBeCloseTo(px('->'), 9);
     expect(runWidth('Input', '')).toBe(0);
     // A character outside the BMP is one glyph: one fallback advance, not one per UTF-16 unit.
     expect(runWidth('Input', '\u{1F600}')).toBeCloseTo(runWidth('Input', '\u2603'), 9);
+  }
+});
+
+test('runWidth: a kerned pair narrows the run by its adjustment; a pair the box or a missing glyph breaks is not kerned', () => {
+  for (const kit of ['editorial', 'arcade', 'blueprint', 'hud']) {
+    const m = JSON.parse(readFileSync(`kits/${kit}.metrics.json`, 'utf8')) as KitMetrics;
+    const plain = createRunWidth({ ...m, kerning: undefined });
+    const kerned = createRunWidth(m);
+    const k = (pair: string) => (Math.round((m.kerning![pair]! * 2048) / m.unitsPerEm) * m.styles.Input!.size) / 2048;
+    expect(m.kerning!.AV, kit).toBeLessThan(0);
+    expect(kerned('Input', 'AV') - plain('Input', 'AV'), kit).toBeCloseTo(k('AV'), 9);
+    expect(kerned('Input', 'AVAV') - plain('Input', 'AVAV'), kit).toBeCloseTo(2 * k('AV') + k('VA'), 9);
+    expect(kerned('Input', 'A\u2603V'), kit).toBeCloseTo(plain('Input', 'A\u2603V'), 9);
   }
 });
 

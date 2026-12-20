@@ -51,7 +51,7 @@ Rive editor, and the four shipped kits, each with all 21 primitives: `editorial`
   on `playground/probe/gen/index.html`.
 - `RivFile.bytes()` refuses a file with a reference to the wrong kind of object: the runtime would load such a file
   and draw nothing, without an error.
-- Text: the runtime shapes at 2048 units per em and applies kerning; the metrics hold advances only
+- Text: the runtime shapes at 2048 units per em and applies kerning; the metrics hold advances and GPOS pair kerning (the caret applies it, `measure` does not)
   (`kitgen/metrics.ts`, `src/modules/web/kit/measure.ts`).
 - Known limits of the drawn primitives are listed in `kits/kitgen/README.md` (the Input caret, an Arc over 512 px).
 - Not done (SPEC §6.4 extras): pixel and mono fonts (another font needs an ADR), the Arcade scanlines, the Blueprint
