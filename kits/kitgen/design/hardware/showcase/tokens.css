@@ -1,0 +1,68 @@
+/* Hardware Live — generated from tokens.json */
+:root, [data-theme="dark"] {
+  --backdrop: #0e0f10;
+  --surface: #1b1c1e;
+  --surface-inset: #070808;
+  --key: #2a2b2e;
+  --key-side: #0b0b0c;
+  --ink: #ecebe6;
+  --ink-muted: #a4a39d;
+  --ink-faint: #86857f;
+  --on-ink: #131415;
+  --line: rgba(255, 255, 255, 0.06);
+  --line-strong: rgba(255, 255, 255, 0.14);
+  --accent: #ff7a1a;
+  --accent-soft: rgba(255, 122, 26, 0.16);
+  --on-accent: #1a0d02;
+  --focus: var(--ink);
+  --positive: #36d399;
+  --positive-soft: rgba(54, 211, 153, 0.16);
+  --warning: #ffd21f;
+  --warning-soft: rgba(255, 210, 31, 0.16);
+  --negative: #ff2e4d;
+  --negative-soft: rgba(255, 46, 77, 0.16);
+  --glow: #fff1dc;
+  --sheen: #ffffff;
+  --shade: #000000;
+  --shadow-contact: 0 1px 0 rgba(0, 0, 0, 0.65);
+  --shadow-ambient: 0 18px 30px -14px rgba(0, 0, 0, 0.75);
+  --shadow-raised: 0 2px 0 #0b0b0c, 0 6px 10px -2px rgba(0, 0, 0, 0.6);
+  --shadow-lifted: 0 2px 0 #0b0b0c, 0 12px 18px -4px rgba(0, 0, 0, 0.7);
+  --shadow-inset: inset 0 1px 3px rgba(0, 0, 0, 0.9), inset 0 0 0 1px rgba(0, 0, 0, 0.55), 0 1px 0 rgba(255, 255, 255, 0.055);
+  --shadow-key: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 2.6px 0 #0b0b0c, 0 9px 12px -2px rgba(0, 0, 0, 0.6);
+  --shadow-key-pressed: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 0 0 #0b0b0c, 0 1px 2px rgba(0, 0, 0, 0.6);
+}
+:root {
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-12: 48px;
+  --radius-sm: 3px;
+  --radius-md: 6px;
+  --radius-lg: 10px;
+  --radius-full: 999px;
+  --control-md: 40px;
+  --control-sm: 32px;
+  --key-travel: 2.6px;
+  --slider-track: 6px;
+  --slider-thumb: 18px;
+  --chart-stroke: 1.6px;
+  --led: 6px;
+  --font-sans: Geist, ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica Neue, Arial, sans-serif;
+  --font-mono: "Martian Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+.text-label { font-family: var(--font-mono); font-size: 10.5px; line-height: 16px; font-weight: 500; letter-spacing: 0.07em; }
+.text-body { font-family: var(--font-sans); font-size: 14px; line-height: 22px; font-weight: 400; }
+.text-title { font-family: var(--font-mono); font-size: 16px; line-height: 24px; font-weight: 600; letter-spacing: 0.03em; }
+.text-display { font-family: var(--font-mono); font-size: 28px; line-height: 34px; font-weight: 600; letter-spacing: 0em; }
+.number-hero { font-family: var(--font-mono); font-size: 56px; line-height: 1.1; font-weight: 500; }
+.number-lg { font-family: var(--font-mono); font-size: 32px; line-height: 1.1; font-weight: 500; }
+.number-md { font-family: var(--font-mono); font-size: 20px; line-height: 1.1; font-weight: 500; }
+.number-sm { font-family: var(--font-mono); font-size: 13px; line-height: 1.1; font-weight: 500; }
+@font-face { font-family: "Geist"; src: url("Geist-Variable.woff2") format("woff2"); font-weight: 100 900; font-style: normal; font-display: swap; }
+@font-face { font-family: "Martian Mono"; src: url("MartianMono-Latin.woff2") format("woff2"); font-weight: 100 800; font-style: normal; font-display: swap; unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Martian Mono"; src: url("MartianMono-Cyrillic.woff2") format("woff2"); font-weight: 100 800; font-style: normal; font-display: swap; unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
