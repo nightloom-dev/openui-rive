@@ -16,6 +16,13 @@ const KNOWN = [
 const known = (v: string) => { const seed = Number(/^seed (\d+) /.exec(v)?.[1]); return KNOWN.some((k) => k.seeds.includes(seed) && k.kind.test(v)); };
 
 describe('фаззер сцены Core', () => {
+  // b49.86: призрак ссылки, чей элемент уже в дереве, но в неактивной вкладке, держится до отрисовки (раньше исчезал без содержимого)
+  it.each([1309, 1333])('сид %i: призрак не исчезает без содержимого', (seed) => {
+    const { p, chunks } = repro(seed), st = emptyStats();
+    fuzzOne(p, chunks, true, rng(seed ^ 0x9e3779b9), st, `seed ${seed}`);
+    expect(st.violations.filter((v) => v.includes('исчез без содержимого'))).toEqual([]);
+  });
+
   it(full ? `полный прогон: ${N} проверок, сид ${SEED}` : `быстрый срез: >= ${N} проверок и >= ${MIN_PROGRAMS} программ, сид ${SEED}`, () => {
     const t = Date.now();
     const res = fuzz(N, SEED, MIN_PROGRAMS);

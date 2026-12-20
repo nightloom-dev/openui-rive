@@ -232,7 +232,7 @@ export const createCore: CreateCore = (opts = {}) => {
       const qs = pr?.queryStatements.map((x) => x.statementId) ?? [], ms = pr?.mutationStatements.map((x) => x.statementId) ?? [];
       tele = qs.length || ms.length ? { deps: dependencies(src, qs, ms), view } : undefined;
       const top = root && draw(root, makeCtx(view, !ended, undefined, plan));
-      const extra = plan ? finishPlan(plan, root) : [];
+      const extra = plan ? finishPlan(plan, root, sticky) : [];
       sticky = plan?.seen ?? new Set();
       const vnode = top && extra.length ? { ...top, children: [...(top.children ?? []), ...extra] } : top;
       const { deep, ...laid } = layoutScene(vnode, w, kit);

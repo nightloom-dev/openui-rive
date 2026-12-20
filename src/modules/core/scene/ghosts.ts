@@ -154,7 +154,7 @@ export function ghostPlan(text: string, unresolved: string[], sticky: Set<string
 }
 
 /** Вариант «в»: имена, которые не нашлись или чей родитель не отрисован (lang-core выбросил), — Ghost block в конце root. */
-export function finishPlan(plan: GhostPlan, root: El | null): VNode[] {
+export function finishPlan(plan: GhostPlan, root: El | null, sticky: ReadonlySet<string> = new Set()): VNode[] {
   const placed = new Set<string>([...plan.seen, ...plan.live]), present = new Set<string>();
   const todo: unknown[] = plan.slots.size ? [root] : []; // стек, не рекурсия: обход идёт по полному дереву, до среза глубины (AC-6)
   while (todo.length) {
@@ -168,5 +168,7 @@ export function finishPlan(plan: GhostPlan, root: El | null): VNode[] {
   // Хозяин выброшенного родителя виден, если его слот запрошен, либо хозяин сам нарисован (графики, Table, списки рисуют детей через elsOf).
   const shown = (h?: string) => { const k = h?.replace(/^!/, ''), o = k?.split(':')[0]; return !h || plan.drawn.has(k!) || (!h.startsWith('!') && (plan.rendered.has(o!) || o === root?.componentId)); };
   const slotRefs = [...plan.slots].filter(([k]) => { const p = k.split(':')[0]!; return !/:slide[1-9]\d*$/.test(k) && !present.has(p) && !plan.seen.has(p.split('.')[0]!) && (p.split('.')[0] === root?.componentId || plan.used.has(p.split('.')[0]!)) && shown(plan.holders.get(p.split('.')[0]!)); }).flatMap(([, es]) => es).filter((e) => e.ref).map((e) => e.ref!);
-  return [...new Set([...plan.lost, ...slotRefs])].filter((n) => !placed.has(n)).map((n) => ghost(plan, n, '', 'block'));
+  // Призрак прошлого кадра, чей элемент уже в дереве, но не нарисован (хозяин в неактивной вкладке): держится в конце root, пока ссылка не отрисуется (AC-4, b49.86).
+  const held = [...sticky].filter((n) => present.has(n) && !plan.rendered.has(n));
+  return [...new Set([...plan.lost, ...slotRefs, ...held])].filter((n) => !placed.has(n)).map((n) => ghost(plan, n, '', 'block'));
 }
