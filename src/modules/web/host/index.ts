@@ -141,7 +141,12 @@ export function createHost(
   let dpr = fixedDpr ?? 1; // of the last frame: the hit test works on the scene as drawn
   let focus: string | null = null; // key whose VM `focused` is on
   // Global VM `Stream` of the kit (active file, else base): the host writes it every frame; a kit without it is fine.
-  const openStream = (k: LoadedKit) => (k.files.active?.viewModelByName('Stream') ?? k.files.base.viewModelByName('Stream'))?.defaultInstance() ?? null;
+  // viewModelByName logs an error for a missing VM, and most kits have no Stream: look it up by index.
+  const findStream = (f: LoadedKit['files']['base']) => {
+    for (let i = 0; i < f.viewModelCount(); i++) { const vm = f.viewModelByIndex(i); if (vm.name === 'Stream') return vm; }
+    return null;
+  };
+  const openStream = (k: LoadedKit) => (k.files.active && findStream(k.files.active) || findStream(k.files.base))?.defaultInstance() ?? null;
   let stream = openStream(kit);
   let phase: NonNullable<Scene['stream']>['phase'] = 'idle';
   let chunks = 0; // scenes with new content since the last frame

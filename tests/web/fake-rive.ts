@@ -64,6 +64,14 @@ export function fakeRive() {
     };
     let bound: ReturnType<typeof artboard>;
     const t = { enterStagger: 0, ...tokens } as unknown as Record<string, number>; // no stagger unless a test sets it
+    const streamVm = {
+      name: 'Stream',
+      defaultInstance: () => ({
+        enum: (k: string) => ({ set value(v: string) { streamLog.push({ [k]: v }); } }),
+        number: (k: string) => ({ set value(v: number) { streamLog.push({ [k]: v }); } }),
+        unref() {},
+      }),
+    };
     return {
       artboardCount: () => artboards.length,
       artboardByIndex: (i: number) => artboard(artboards[i]!),
@@ -81,11 +89,9 @@ export function fakeRive() {
           };
         },
       }),
-      viewModelByName: (n: string) => n === 'Stream' && stream ? { defaultInstance: () => ({
-        enum: (k: string) => ({ set value(v: string) { streamLog.push({ [k]: v }); } }),
-        number: (k: string) => ({ set value(v: number) { streamLog.push({ [k]: v }); } }),
-        unref() {},
-      }) } : (n === 'Tokens' ? { defaultInstance: () => ({ number: (k: string) => (k in t ? { value: t[k] } : null), color: (k: string) => { const v = tokens.chart?.[Number(k.slice(5)) - 1]; return v === undefined ? null : { value: v }; }, unref() {} }) } : null),
+      viewModelCount: () => (stream ? 1 : 0),
+      viewModelByIndex: () => streamVm,
+      viewModelByName: (n: string) => n === 'Stream' && stream ? streamVm : (n === 'Tokens' ? { defaultInstance: () => ({ number: (k: string) => (k in t ? { value: t[k] } : null), color: (k: string) => { const v = tokens.chart?.[Number(k.slice(5)) - 1]; return v === undefined ? null : { value: v }; }, unref() {} }) } : null),
       unref() {},
     };
   };
