@@ -5,16 +5,11 @@ import { readFileSync, readdirSync } from 'node:fs';
 import type { File, RiveCanvas } from '@rive-app/webgl2-advanced';
 import { sceneProblems, type Core, type KitTokens, type Scene, type SceneNode } from '../../src/contracts';
 import { createCore } from '../../src/index';
+import { rng as prng, type Rng } from '../core/fuzz-scene';
 import { createHost, loadKit, type Host, type KitMetrics, type LoadedKit } from '../../src/modules/web';
 
-// ---------- PRNG (mulberry32) ----------
-type Rnd = () => number;
-const prng = (seed: number): Rnd => () => {
-  seed = (seed + 0x6d2b79f5) | 0;
-  let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-};
+// ---------- PRNG (mulberry32 из фаззера сцены) ----------
+type Rnd = Rng;
 const int = (r: Rnd, n: number) => Math.floor(r() * n);
 const pick = <T>(r: Rnd, xs: readonly T[]): T => xs[int(r, xs.length)]!;
 
