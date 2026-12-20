@@ -11,8 +11,13 @@ export type Contract = Record<string, { props: Record<string, string>; enums: Re
 export interface Manifest {
   artboards: Record<string, { vm?: string; sm?: string; props?: Record<string, string> }>;
   tokens?: Record<string, string>;
+  stream?: Record<string, string>;
 }
 
+/** The global view model `Stream` (KIT.md): required by the base kit, optional elsewhere. */
+export const STREAM_FIELDS: Record<string, string> = { phase: 'enum', tokenRate: 'number', stalledMs: 'number' };
+/** Stream telemetry props of artboards: optional (a kit without them is valid), but typed when present. */
+const TELEMETRY: Record<string, string> = { patched: 'trigger', reveal: 'number' };
 export const TOKEN_FIELDS = ['space', 'radius', 'textScale', 'springStiffness', 'springDamping', 'enterStagger'];
 const OPTIONAL_ARTBOARDS = ['Backdrop', 'Overlay'];
 
@@ -67,6 +72,10 @@ export function lintManifest(m: Manifest, contract: Contract, full: boolean, lib
     }
     if (ab.vm !== `${name}VM`) errors.push(`artboard ${name}: view model must be ${name}VM, found ${ab.vm ?? 'none'}`);
     if (ab.sm !== 'SM') errors.push(`artboard ${name}: state machine must be SM, found ${ab.sm ?? 'none'}`);
+    for (const [prop, type] of Object.entries(TELEMETRY)) {
+      const found = ab.props?.[prop];
+      if (found !== undefined && found !== type) errors.push(`artboard ${name}: property ${prop} must be ${type}, found ${found}`);
+    }
     const expected: Record<string, string> = { ...spec.props, enter: 'trigger', exit: 'trigger' };
     if (spec.interactive) for (const b of ['hover', 'pressed', 'focused', 'disabled']) expected[b] = 'boolean';
     for (const [prop, type] of Object.entries(expected)) {
@@ -83,6 +92,14 @@ export function lintManifest(m: Manifest, contract: Contract, full: boolean, lib
   if (full) {
     for (const f of TOKEN_FIELDS) {
       if (m.tokens?.[f] !== 'number') errors.push(`Tokens: missing number field ${f}`);
+    }
+  }
+  for (const [f, found] of Object.entries(m.stream ?? {})) {
+    if (STREAM_FIELDS[f] && STREAM_FIELDS[f] !== found) errors.push(`Stream: field ${f} must be ${STREAM_FIELDS[f]}, found ${found}`);
+  }
+  if (full) {
+    for (const [f, type] of Object.entries(STREAM_FIELDS)) {
+      if (m.stream?.[f] !== type) errors.push(`Stream: missing ${type} field ${f}`);
     }
   }
   return errors;

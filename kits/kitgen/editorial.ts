@@ -136,6 +136,12 @@ const X = ['Left', 'Right'];
 // layout participant of its own the text reads this, not the layout's width (rive-runtime text.cpp).
 const UNBOUNDED = 1e6;
 const FPS = 60;
+export const STREAM_PHASES = ['idle', 'streaming', 'stalled', 'settled', 'error'];
+/** Artboards with `reveal` (0..1, the host's reveal progress): text and cards. */
+const REVEALS = ['Text', 'Surface'];
+/** Length of the `patched` flash in frames, and the opacity it dips to. */
+const FLASH = 14;
+const FLASH_DIP = 0.55;
 
 /** [object, property key, field, value] set by one state of a switch layer. */
 type Key = [number, number, Field, number];
@@ -199,11 +205,14 @@ export function themeKit(th: Theme, font: Uint8Array): KitOutput {
       for (const key of values) f.add('DataEnumValue', { key });
     }
   }
+  // Global `Stream` (KIT.md): the phase enum comes with the other enums, before the view models.
+  const phaseEnum = f.add('DataEnumCustom', { name: 'StreamPhase' });
+  for (const key of STREAM_PHASES) f.add('DataEnumValue', { key });
   const vms = new Map<string, { id: number; P: Record<string, number>; types: Record<string, string> }>();
   for (const name of names) {
     const types: Record<string, string> = { ...spec(name).props,
       ...(spec(name).interactive ? { hover: 'boolean', pressed: 'boolean', focused: 'boolean', disabled: 'boolean' } : {}),
-      enter: 'trigger', exit: 'trigger' };
+      enter: 'trigger', exit: 'trigger', patched: 'trigger', ...(REVEALS.includes(name) ? { reveal: 'number' } : {}) };
     const id = f.add('ViewModel', { name: `${name}VM` });
     const P: Record<string, number> = {};
     for (const [prop, type] of Object.entries(types)) {
@@ -215,6 +224,10 @@ export function themeKit(th: Theme, font: Uint8Array): KitOutput {
   }
   const tokensVm = f.add('ViewModel', { name: 'Tokens', viewModelType: 2 });
   const T = Object.fromEntries(TOKEN_FIELDS.map((name) => [name, f.add('ViewModelPropertyNumber', { name })]));
+  const streamVm = f.add('ViewModel', { name: 'Stream', viewModelType: 2 });
+  const phase = f.add('ViewModelPropertyEnumCustom', { name: 'phase', enumId: phaseEnum });
+  const rate = f.add('ViewModelPropertyNumber', { name: 'tokenRate' });
+  const stalled = f.add('ViewModelPropertyNumber', { name: 'stalledMs' });
   // Number: the value eases to each new one over motion.countUp s (file level ease, the first interpolator of the
   // file), then prints with Number.decimals places (bound on the converter).
   const numberVm = vms.get('Number')!;
@@ -228,7 +241,7 @@ export function themeKit(th: Theme, font: Uint8Array): KitOutput {
   for (const [name, { id, P, types }] of vms) {
     f.add('ViewModelInstance', { name: 'Default', viewModelId: id });
     for (const [prop, type] of Object.entries(types)) {
-      const d = DEFAULTS[name]?.[prop];
+      const d = prop === 'reveal' ? 1 : DEFAULTS[name]?.[prop];
       const viewModelPropertyId = P[prop]!;
       if (type === 'string') f.add('ViewModelInstanceString', { viewModelPropertyId, propertyValue: String(d ?? '') });
       else if (type === 'number') f.add('ViewModelInstanceNumber', { viewModelPropertyId, propertyValue: Number(d ?? 0) });
@@ -241,6 +254,10 @@ export function themeKit(th: Theme, font: Uint8Array): KitOutput {
       }
     }
   }
+  f.add('ViewModelInstance', { name: 'Default', viewModelId: streamVm });
+  f.add('ViewModelInstanceEnum', { viewModelPropertyId: phase, propertyValue: 0 });
+  f.add('ViewModelInstanceNumber', { viewModelPropertyId: rate, propertyValue: 0 });
+  f.add('ViewModelInstanceNumber', { viewModelPropertyId: stalled, propertyValue: 0 });
   f.add('ViewModelInstance', { name: 'Default', viewModelId: tokensVm });
   for (const name of TOKEN_FIELDS) {
     f.add('ViewModelInstanceNumber', { viewModelPropertyId: T[name]!, propertyValue: th.tokens[name] ?? fail(name) });
@@ -279,8 +296,9 @@ export function themeKit(th: Theme, font: Uint8Array): KitOutput {
     return { paint, color };
   };
   /** A text run bound to the VM string `prop`, in a text box that fills `parentId`. */
-  const text = (parentId: number, prop: string, style: TextStyle, colorValue: number, props = {}) => {
+  const text = (parentId: number, prop: string, style: TextStyle, colorValue: number, props = {}, reveal = false) => {
     const box = f.add('Text', { name: prop, parentId, ...props });
+    if (reveal) bindVm(K.opacity, 'reveal'); // a bind belongs to the object before it
     return { box, ...run(box, style, colorValue, prop) };
   };
   const centered = { alignValue: 2, verticalAlignValue: 2 };
@@ -349,8 +367,13 @@ export function themeKit(th: Theme, font: Uint8Array): KitOutput {
       const ab = artboard('Surface', ...SIZES.Surface!);
       const root = layout('surface', ab, { ...FILL, cornerRadiusTL: th.tokens.radius }, th.edge ? { clip: true } : {});
       token(K.radius, 'radius');
-      const bg = fill(root, surface('card').bg);
-      const border = stroke(root, line('neutral'), surface('card').border);
+      // `plate` carries the look and fades with `reveal` (root's opacity belongs to enter, exit and patched).
+      const plate = f.add('LayoutComponent', { name: 'plate', parentId: root, styleId: f.peek('slot') + 1 });
+      f.add('DataBindContext', { propertyKey: K.opacity, sourcePathIds: path(vm.id, vm.P.reveal!) });
+      f.add('LayoutComponentStyle', { parentId: plate, ...FILL, cornerRadiusTL: th.tokens.radius });
+      token(K.radius, 'radius');
+      const bg = fill(plate, surface('card').bg);
+      const border = stroke(plate, line('neutral'), surface('card').border);
       const variant = (v: string): Key[] => [[bg, K.color, 'color', surface(v).bg],
         [border.stroke, K.thickness, 'double', surface(v).border]];
       const tone = (t: string): Key[] => [[border.color, K.color, 'color', line(t)]];
@@ -361,7 +384,7 @@ export function themeKit(th: Theme, font: Uint8Array): KitOutput {
           frames: [[0, 0], [th.motion.enter, 1]] }]]];
       }
       if (th.edge) {
-        const edge = layout('edge', root, { layoutHeightScaleType: 1 }, { width: th.edge });
+        const edge = layout('edge', plate, { layoutHeightScaleType: 1 }, { width: th.edge });
         const c = fill(edge, mark('neutral'));
         look.switches = { variant: (v) => [...variant(v), [edge, K.opacity, 'double', v === 'clear' ? 0 : 1]],
           tone: (t) => [...tone(t), [c, K.color, 'color', mark(t)]] };
@@ -374,7 +397,7 @@ export function themeKit(th: Theme, font: Uint8Array): KitOutput {
       const ab = artboard('Text', ...SIZES.Text!, { flexDirectionValue: 0, intrinsicallySizedValue: true,
         layoutHeightScaleType: 2 });
       const box = layout('box', ab, { layoutWidthScaleType: 1, layoutHeightScaleType: 2, intrinsicallySizedValue: true });
-      const t = text(box, 'text', th.type.body!, INK, { sizingValue: 1, width: UNBOUNDED });
+      const t = text(box, 'text', th.type.body!, INK, { sizingValue: 1, width: UNBOUNDED }, true);
       return { root: box, switches: {
         style: (s) => [[t.paint, K.fontSize, 'double', th.type[s]!.size],
           [t.paint, K.lineHeight, 'double', th.type[s]!.lineHeight]],
@@ -740,6 +763,10 @@ function stateMachine(f: RivFile, vm: { id: number; P: Record<string, number>; t
     when: [{ prop: 'enter', is: 'fired' }, ...when], then: 0 }));
   life.push({ anim: animation('exit', m.exit, [opacity(...m.fadeOut)]), when: [{ prop: 'exit', is: 'fired' }] });
   layers.push(['life', life]);
+  // `patched`: a short dip of the root's opacity (nothing is keyed while idle, so enter and exit keep the opacity).
+  layers.push(['patch', [{ anim: animation('idle', 1, []) },
+    { anim: animation('patched', FLASH, [opacity([0, 1], [FLASH / 2, FLASH_DIP], [FLASH, 1])]),
+      when: [{ prop: 'patched', is: 'fired' }], then: 0 }]]);
   if (look.loop) {
     const frames = Math.max(...look.loop.flatMap((t) => t.frames.map(([frame]) => frame)));
     layers.push(['loop', [{ anim: animation('loop', frames, look.loop, true) }]]);
