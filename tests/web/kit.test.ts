@@ -1,5 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
+import { RANGES } from '../../kits/kitgen/metrics';
+import { SUBSTITUTES } from '../../src/modules/web/kit/glyphs';
 import { createDrawable, createMeasure, createRunWidth, imageReady, pickArtboard, type KitMetrics } from '../../src/modules/web/kit';
 
 const metrics = JSON.parse(readFileSync('playground/probe/gen/button.metrics.json', 'utf8')) as KitMetrics;
@@ -105,13 +107,18 @@ test('drawable: symbols the kit font lacks are replaced by characters it has; wh
       swapped++;
       for (const c of out) expect(Object.hasOwn(m.advances, c), `${kit} U+${cp.toString(16)} -> ${out}`).toBe(true);
     }
-    expect(swapped, kit).toBe(34); // every entry of the table
+    expect(swapped, kit).toBe(Object.keys(SUBSTITUTES).filter((c) => c.codePointAt(0)! >= 0x2190).length); // every entry of the table
     // The text is measured as it is drawn.
     const measure = createMeasure(m);
     expect(measure('body', 'Oct → Dec', 1000)).toEqual(measure('body', 'Oct -> Dec', 1000));
     expect(measure('body', '↑', 1000).w).toBeLessThan(measure('body', '\u2603', 1000).w); // the arrowhead's own advance, not the fallback
   }
-  const own = createDrawable({ '→': 500, '✓': 500 }); // a kit whose font has them
+  // A replacement the font lacks is not applied; the text form selector goes with the symbol.
+  expect(createDrawable({ '-': 1, '>': 1 })('a → ↑ ✔\uFE0E')).toBe('a -> ↑ ✔\uFE0E');
+  expect(createDrawable({ '+': 1 })('✔\uFE0E ✅')).toBe('+ +');
+  // Every table key is a character kitgen lists in the metrics (a font that has it says so).
+  for (const ch of Object.keys(SUBSTITUTES)) expect(RANGES.some(([a, b]) => ch.codePointAt(0)! >= a && ch.codePointAt(0)! <= b), ch).toBe(true);
+  const own = createDrawable({ '→': 500, '✓': 500, '˄': 500 }); // a kit whose font has them
   expect(own('a → b ✓ ↑')).toBe('a → b ✓ ˄');
   const all = createDrawable(Object.fromEntries([...'→←↔⇒⇐⟶➔➜↑↓▲▼▶►▸◀◄◂−≈≠≤≥✓✔✗✘✕✖●■▪★☆'].map((c) => [c, 1])));
   expect(all('→ ✔\uFE0F')).toBe('→ ✔\uFE0F');
