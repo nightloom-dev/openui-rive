@@ -22,7 +22,8 @@ const randomCut = (s: string, next: () => number) => {
   for (let i = 0; i < s.length;) { const n = 1 + Math.floor(next() * 12); out.push(s.slice(i, i + n)); i += n; }
   return out;
 };
-const json = (s: Scene) => JSON.stringify(s);
+// stream/justPatched — телеметрия патча, у батча её нет (tests/core/stream-telemetry.test.ts)
+const json = (s: Scene) => JSON.stringify(s, (k, v) => (k === 'stream' || k === 'justPatched' ? undefined : v));
 const byLabel = (s: Scene, label: string) => s.nodes.find((n) => n.label === label)!;
 
 function make(program: string, opts: Record<string, unknown> = {}) {
@@ -71,23 +72,23 @@ describe('applyPatch: во время стрима', () => {
     const before = c.layout(400);
     const wake = vi.fn();
     c.onChange(wake);
-    c.applyPatch('a = TextCont', false);
+    c.applyPatch('a = TextCont', false); // фаза settled -> streaming: одно уведомление
     c.applyPatch('ent("A2")', false);
     c.applyPatch('\n', false); // строка закрыта, но граница предварительная
-    expect(c.layout(400)).toBe(before);
-    expect(wake).not.toHaveBeenCalled();
-    c.applyPatch('b = T', false); // начался следующий statement
+    expect(c.layout(400).nodes).toEqual(before.nodes);
     expect(wake).toHaveBeenCalledTimes(1);
+    c.applyPatch('b = T', false); // начался следующий statement
+    expect(wake).toHaveBeenCalledTimes(2);
     expect(json(c.layout(400))).toContain('"A2"');
     const mid = c.layout(400);
     c.applyPatch('ext', false); // чанк без новой завершённой части: без onChange и та же сцена
-    expect(wake).toHaveBeenCalledTimes(1);
+    expect(wake).toHaveBeenCalledTimes(2);
     expect(c.layout(400)).toBe(mid);
     c.applyPatch('Content("B2")', false);
-    expect(wake).toHaveBeenCalledTimes(1);
+    expect(wake).toHaveBeenCalledTimes(2);
     expect(json(c.layout(400))).not.toContain('"B2"');
     c.applyPatch('', true);
-    expect(wake).toHaveBeenCalledTimes(2);
+    expect(wake).toHaveBeenCalledTimes(3);
     expect(json(c.layout(400))).toContain('"B2"');
   });
 
@@ -127,9 +128,10 @@ describe('applyPatch: во время стрима', () => {
     const c = make(BASE);
     const before = c.layout(400), wake = vi.fn();
     c.onChange(wake);
-    c.applyPatch('a = TextContent("A")\nb = T', false); // a тот же
-    expect(wake).not.toHaveBeenCalled();
-    expect(c.layout(400)).toBe(before);
+    c.applyPatch('a = TextContent("A")\nb = T', false); // a тот же: текст не менялся, уведомление только о фазе
+    expect(wake).toHaveBeenCalledTimes(1);
+    expect(c.layout(400).nodes).toEqual(before.nodes);
+    expect(c.layout(400).nodes.some((n) => n.justPatched)).toBe(false);
   });
 
   it('многострочный statement не мержится, пока скобки не закрыты', () => {
@@ -138,11 +140,12 @@ describe('applyPatch: во время стрима', () => {
     c.applyPatch('root = Stack([\n', false);
     c.applyPatch('a,\n', false);
     c.applyPatch('b\n', false);
-    expect(c.layout(400)).toBe(before);
+    const open = c.layout(400); // фаза streaming
+    expect(open.nodes).toEqual(before.nodes);
     c.applyPatch('])\n', false);
-    expect(c.layout(400)).toBe(before); // закрыт, но последний
+    expect(c.layout(400)).toBe(open); // закрыт, но последний
     c.applyPatch('a = TextContent("A3")\n', false);
-    expect(c.layout(400)).not.toBe(before); // слит до done
+    expect(c.layout(400)).not.toBe(open); // слит до done
     c.applyPatch('', true);
     expectMerged(c, BASE, 'root = Stack([\na,\nb\n])\na = TextContent("A3")\n');
   });
@@ -210,7 +213,8 @@ describe('applyPatch: дашборд, патч «по неделям»', () => {
     expect(same.some((o) => JSON.stringify(o.props) !== JSON.stringify(now.find((n) => n.key === o.key)!.props))).toBe(true);
     expect(c.state().$q).toBe('a@b.c');
     // вкладка и ввод сохранены, поэтому целиком со свежим ядром не сравниваем: график совпадает
-    expect(JSON.stringify(pick(after, true))).toBe(JSON.stringify(pick(make(mergeStatements(DASH, WEEKS)).layout(400), true)));
+    const plain = (ns: Scene['nodes']) => JSON.stringify(ns.map((n) => ({ ...n, justPatched: undefined })));
+    expect(plain(pick(after, true))).toBe(plain(pick(make(mergeStatements(DASH, WEEKS)).layout(400), true)));
   });
 });
 
