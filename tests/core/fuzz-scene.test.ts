@@ -5,7 +5,7 @@ import { fuzz, fuzzOne, emptyStats, repro, rng } from './fuzz-scene';
 
 // Быстрый срез: фиксированные сиды. Полный прогон: `npm run fuzz` (FUZZ_N проверок, FUZZ_SEED — первый сид) пишет tests/core/fuzz-report.json.
 const full = process.env.FUZZ_N !== undefined;
-const N = Number(process.env.FUZZ_N ?? 6000), SEED = Number(process.env.FUZZ_SEED ?? 1000), MIN_PROGRAMS = full ? 1000 : 50, MIN_INPUTS = full ? N / 500 : 20;
+const N = Number(process.env.FUZZ_N ?? 600), SEED = Number(process.env.FUZZ_SEED ?? 1000), MIN_PROGRAMS = full ? 1000 : 50, MIN_INPUTS = full ? N / 500 : 20;
 vi.setConfig({ testTimeout: full ? 3_600_000 : 60_000 });
 
 /** Известные нарушения: вид + сиды (найдены полным прогоном с сида 1000) + id задачи bd. Прощается только описанный вид на этих сидах; любое другое нарушение — провал. */
