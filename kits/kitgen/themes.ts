@@ -174,7 +174,7 @@ export const HARDWARE: Theme = {
   tokens: { space: 8, radius: 10, textScale: 1, springStiffness: 1500, springDamping: 30, enterStagger: 60 },
   // chart1 = accent; the rest apart by CIE L* (>= 8 pairwise), each >= 3:1 on the inset glass and the card
   chart: [HW_ACCENT, HW_INK, 0xff84e0ec, 0xffc3b0fa, 0xff5a8ae0, 0xff4372cc],
-  ink: HW_INK, paper: HW_BACKDROP, line: 0x24ffffff, muted: 0xffa4a39d, shade: 0xff000000,
+  ink: HW_INK, paper: HW_BACKDROP, line: 0x24ecebe6, muted: 0xffa4a39d, shade: 0xff000000,
   tones: {
     neutral: { mark: 0xffa4a39d, tint: HW_INSET }, accent: { mark: HW_ACCENT, tint: 0xff402b1d },
     positive: { mark: 0xff36d399, tint: 0xff1f3932 }, negative: { mark: HW_NEGATIVE, tint: 0xff401f26 },
