@@ -204,3 +204,10 @@ test('loadKit: a primitive the user kit leaves to the base kit is drawn and meas
   expect(kit.kit.measure('Button', '→', 1e6).w).toBeCloseTo(10, 9);
   expect(kit.kit.measure('body', '→', 1e6).w).toBeCloseTo(9, 2);
 });
+
+test('measure: a word that fits kerned on one line is not cut by the unkerned sum (Atelier Button "Save" in a hugging row)', () => {
+  const atelier = JSON.parse(readFileSync('kits/atelier.metrics.json', 'utf8')) as KitMetrics;
+  const m = createMeasure(atelier);
+  const one = m('Button', 'Save', 1000);
+  expect(m('Button', 'Save', one.w + 0.01)).toEqual(one);
+});

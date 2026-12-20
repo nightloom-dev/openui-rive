@@ -106,7 +106,8 @@ export function createMeasure(m: KitMetrics): Kit['measure'] {
       lines++;
       let cur = 0;
       for (const word of para.split(' ').filter(Boolean)) {
-        for (const piece of fit(word, maxWidth, adv)) {
+        // a word that fits kerned is not cut: the unkerned sum `fit` uses may be wider (Geist "Save" 31.47 kerned)
+        for (const piece of width(word) <= maxWidth ? [word] : fit(word, maxWidth, adv)) {
           const pw = width(piece);
           if (cur > 0 && cur + space + pw > maxWidth) { w = Math.max(w, cur); lines++; cur = pw; }
           else cur += (cur > 0 ? space : 0) + pw;
