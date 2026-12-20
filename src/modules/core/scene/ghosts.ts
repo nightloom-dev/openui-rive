@@ -7,10 +7,10 @@ import { streamText } from '../runtime/runtime';
 type Kind = 'block' | 'line' | 'chart';
 /** Элемент массива (или сам пропс): `id` — componentId настоящего ребёнка; `ref` — имя призрака, если ребёнка нет; `at` — позиция в массиве. */
 export interface Entry { id?: string; ref?: string; kind: Kind; at: number; any?: boolean }
-/** Слоты по `${componentId}:${prop}`; `seen` — имена поставленных призраков (липкие для следующего кадра), `live` — ссылки с настоящим ребёнком; `holders` — statement-родитель с неразрешёнными детьми → слот (`id:prop`), который на него ссылается;
+/** Слоты по `${componentId}:${prop}`; `seen` — имена поставленных призраков (липкие для следующего кадра), `live` — ссылки с настоящим ребёнком; `order` — слоты без призраков, где среди детей есть inline-вызов с призраками в своих слотах (он мог быть выброшен lang-core; нужны только для места призрака); `holders` — statement-родитель с неразрешёнными детьми → слот (`id:prop`), который на него ссылается;
  *  `drawn` — слоты, чьих детей кадр запросил (ctx.children);
  *  `rendered` — componentId детей, нарисованных через ctx.children; хозяин с `!` (Modal, Carousel) прячет детей сам. */
-export interface GhostPlan { slots: Map<string, Entry[]>; lost: string[]; seen: Set<string>; live: Set<string>; holders: Map<string, string>; drawn: Set<string>; rendered: Set<string>; used: Set<string> }
+export interface GhostPlan { slots: Map<string, Entry[]>; lost: string[]; seen: Set<string>; live: Set<string>; holders: Map<string, string>; order: Map<string, Entry[]>; drawn: Set<string>; rendered: Set<string>; used: Set<string> }
 
 // Недописанный хвост стрима (`Stack([hea`): его имя ещё растёт, ключ призрака исчез бы на следующем символе (AC-4).
 const tailIdent = (text: string) => /[A-Za-z_]\w*$/.exec(text)?.[0];
@@ -31,7 +31,7 @@ const isCall = (n: ASTNode): n is Call => n.k === 'Comp' && !n.fn && isComponent
 const TEXTY = /title|head|text|label|note|caption|status|desc|sub/i, NEIGH = /^(TextContent|CardHeader|InlineHeader|Text|BoldText|Tag|Button|IconButton)$/;
 
 /** Слоты-дети с неразрешёнными (и «липкими») ссылками: переразбор только statements, где эти имена встречаются. */
-export function unresolvedSlots(text: string, unresolved: string[], schema: LibrarySpec['schema'], streaming = false, sticky: string[] = [], refs = new Set<string>(), holders = new Map<string, string>(), used = new Set<string>()): Map<string, Entry[]> {
+export function unresolvedSlots(text: string, unresolved: string[], schema: LibrarySpec['schema'], streaming = false, sticky: string[] = [], refs = new Set<string>(), holders = new Map<string, string>(), used = new Set<string>(), order = new Map<string, Entry[]>()): Map<string, Entry[]> {
   const open = new Set(unresolved), names = new Set([...unresolved, ...sticky]), tail = streaming ? tailIdent(text) : undefined;
   const slots = new Map<string, Entry[]>();
   const stmts = split(tokenize(autoClose(text).text)), byId = new Map(stmts.map((s) => [s.id, s]));
@@ -52,6 +52,7 @@ export function unresolvedSlots(text: string, unresolved: string[], schema: Libr
     return { id: ex ? chain.at(-1) : undefined, ref: chain.some((n) => open.has(n) || sticky.includes(n)) ? r : undefined };
   };
   let lastFound: Entry[] = [];
+  const plain = new Map<string, Entry[]>(); // слоты без призраков
   stmts.forEach((st, si) => {
     if (byId.get(st.id) !== st || !st.tokens.some((t) => typeof t.v === 'string' && (names.has(t.v) || parents.has(t.v)))) return;
     const top = expr(st.id)!, ids = new Map<ASTNode, string>(), found: Entry[] = [];
@@ -75,7 +76,8 @@ export function unresolvedSlots(text: string, unresolved: string[], schema: Libr
             // any: алиас или тернарник — ребёнок с другим componentId, берём следующий неиспользованный по порядку
             if (c) entries.push({ ...c, kind: 'block', at, any: c.any || e.k !== 'Comp' && (e.k !== 'Ref' || c.id !== undefined) });
           });
-          if (key === undefined || !entries.some((e) => e.ref)) continue;
+          if (key === undefined) continue;
+          if (!entries.some((e) => e.ref)) { if (entries.some((e) => e.id?.includes('.'))) plain.set(`${id}:${key}`, entries); continue; } // слот без призраков нужен, если inline-ребёнок мог быть выброшен (см. childrenOf)
           const texty = els.some((e) => isCall(e) && NEIGH.test(e.name)) || /^(Buttons|TagBlock|Chips)$/.test((node as Call).name);
           for (const e of entries) if (e.ref) { e.kind = /chart|graph|plot/i.test(e.ref) ? 'chart' : texty || TEXTY.test(e.ref) ? 'line' : 'block'; found.push(e); }
           slots.set(`${id}:${key}`, [...(slots.get(`${id}:${key}`) ?? []), ...entries]);
@@ -84,6 +86,9 @@ export function unresolvedSlots(text: string, unresolved: string[], schema: Libr
     }
     if (si === stmts.length - 1) lastFound = found;
   });
+  // Слот без призраков берём, только если среди детей есть inline-вызов с призраками в своих слотах: он мог быть выброшен lang-core
+  const owners = new Set([...slots.keys()].map((k) => k.split(':')[0]));
+  for (const [k, es] of plain) if (!slots.has(k) && es.some((e) => owners.has(e.id))) order.set(k, es);
   // Токен в конце текста внутри последнего statement (у `@Co` смещения нет); одинокая строка `intro` без `=` — начало нового statement, не ссылка.
   // ponytail: хвост = последняя ссылка с этим именем в последнем statement; upgrade — сравнивать смещение токена
   const last = stmts.at(-1);
@@ -107,7 +112,7 @@ const ghost = (plan: GhostPlan, ref: string, id: string, kind: Kind): VNode => {
 export function childrenOf(plan: GhostPlan | undefined, el: El, prop: string, render: (c: El) => VNode): VNode[] {
   plan?.drawn.add(`${el.componentId}:${prop}`);
   const v = el.props[prop], arr = (Array.isArray(v) ? v : v === undefined ? [] : [v]).filter(isElementNode) as El[];
-  const entries = plan?.slots.get(`${el.componentId}:${prop}`) ?? arr.map((a, at): Entry => ({ id: a.componentId, kind: 'line', at }));
+  const entries = plan?.slots.get(`${el.componentId}:${prop}`) ?? plan?.order.get(`${el.componentId}:${prop}`) ?? arr.map((a, at): Entry => ({ id: a.componentId, kind: 'line', at }));
   const claimed = new Set(entries.map((e) => e.id)), queue = new Map<string, El[]>(), used = new Set<El>(), out: VNode[] = [];
   for (const a of arr) queue.set(a.componentId!, [...(queue.get(a.componentId!) ?? []), a]);
   const real = (a: El, id: string) => {
@@ -122,6 +127,9 @@ export function childrenOf(plan: GhostPlan | undefined, el: El, prop: string, re
     if (!a && e.any && !e.ref) a = arr.find((x) => !used.has(x) && !claimed.has(x.componentId!));
     if (a) { if (e.ref) plan?.live.add(e.ref); out.push(real(a, String(e.at))); }
     else if (plan && e.ref) out.push(ghost(plan, e.ref, String(e.at), e.kind));
+    // Inline-вызов выброшен lang-core (нет обязательного пропса: `Form("f", b4, [])`, b4 ещё не определён): его призраки встают на его место, а не в конец root (AC-4: порядок ключей)
+    else if (plan && e.id?.includes('.') && !e.any)
+      for (const [k, es] of plan.slots) if (k.startsWith(`${e.id}:`)) for (const g of es) if (g.ref && !plan.live.has(g.ref)) out.push(ghost(plan, g.ref, `${e.at}.${out.length}`, g.kind)); // ponytail: только прямые слоты выброшенного вызова, вложенные — в конец root
   }
   arr.forEach((a, i) => { if (!used.has(a)) out.push(real(a, String(entries.length + i))); }); // ponytail: не найденные в слотах (тернарники) — в конец
   return out;
@@ -129,12 +137,12 @@ export function childrenOf(plan: GhostPlan | undefined, el: El, prop: string, re
 
 /** План призраков для кадра; пусто unresolved и липких — переразбор не вызывается. Сбой — вариант «в» R-6. */
 export function ghostPlan(text: string, unresolved: string[], sticky: Set<string>, schema: LibrarySpec['schema']): GhostPlan {
-  const plan: GhostPlan = { slots: new Map(), lost: [], seen: new Set(), live: new Set(), holders: new Map(), drawn: new Set(), rendered: new Set(), used: new Set() };
+  const plan: GhostPlan = { slots: new Map(), lost: [], seen: new Set(), live: new Set(), holders: new Map(), order: new Map(), drawn: new Set(), rendered: new Set(), used: new Set() };
   if (!unresolved.length && !sticky.size) return plan;
   text = streamText(text);
   const tail = tailIdent(text), refs = new Set<string>();
   try {
-    plan.slots = unresolvedSlots(text, unresolved, schema, true, [...sticky], refs, plan.holders, plan.used);
+    plan.slots = unresolvedSlots(text, unresolved, schema, true, [...sticky], refs, plan.holders, plan.used, plan.order);
     plan.lost = unresolved.filter((r) => !refs.has(r)); // имени нет ни в одном statement
   } catch {
     plan.lost = unresolved;
