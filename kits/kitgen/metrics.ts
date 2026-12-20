@@ -29,7 +29,7 @@ export type Metrics = {
 
 // The last five: the symbols a host replaces when a font lacks them (src/modules/web/kit/glyphs.ts) and the arrowheads
 // it replaces some of them with, so a font that has them says so.
-const RANGES = [[0x20, 0x7e], [0xa0, 0xff], [0x400, 0x4ff], [0x2010, 0x2027],
+export const RANGES = [[0x20, 0x7e], [0xa0, 0xff], [0x400, 0x4ff], [0x2010, 0x2027],
   [0x2c2, 0x2c5], [0x2190, 0x21ff], [0x2200, 0x22ff], [0x25a0, 0x25ff], [0x2600, 0x27ff]] as const;
 
 export function fontMetrics(font: Uint8Array, name: string, styles: Record<string, TextStyle>): Metrics {

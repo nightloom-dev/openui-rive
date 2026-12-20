@@ -106,7 +106,7 @@ function fakeRive() {
   return { rive, riv, canvas, draws, pointers, downs, fired, deleted: () => deleted };
 }
 
-const metrics = { unitsPerEm: 1000, advances: {}, fallback: 500, styles: {} };
+const metrics = { unitsPerEm: 1000, advances: { '-': 250, '>': 750, '+': 500 }, fallback: 500, styles: {} };
 
 const node = (key: string, rect: SceneNode['rect'], over: Partial<SceneNode> = {}): SceneNode =>
   ({ key, primitive: 'Button', rect, z: 0, props: { label: key }, ...over });
@@ -812,4 +812,14 @@ test('Core focus on a node cut by the viewport top scrolls it to its top; one ta
   core.dispatch({ type: 'focus', key: 'tall' });
   f.host.frame(0);
   expect(f.host.stats().scrollY).toBe(500); // 400 + (300 - 100) / 2
+});
+
+test('Input caret in the VM counts characters of the drawn string: a longer replacement does not shift it', async () => {
+  const metrics = { unitsPerEm: 1000, advances: { '-': 250, '>': 750, a: 500 }, fallback: 500, styles: { label: { size: 10, lineHeight: 12, firstLine: 12 } } };
+  const f = fakeRive();
+  const kit = await loadKit(f.rive, { riv: f.riv({ name: 'base', artboards: ['Input'], numbers: ['caret'] }), metrics });
+  const host = createHost(f.canvas as unknown as HTMLCanvasElement, { rive: f.rive, kit, dpr: 1 });
+  host.setScene({ width: 200, height: 40, nodes: [node('in', { x: 0, y: 0, w: 200, h: 40 }, { primitive: 'Input', props: { text: 'a → a', caret: 3 } })] });
+  host.frame(0);
+  expect(f.draws.at(-1)!.numbers).toEqual({ caret: 4 }); // "a ->" is 4 characters
 });
