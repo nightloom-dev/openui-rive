@@ -3,12 +3,20 @@
 import type { Page } from '@playwright/test';
 import type { Rect, Role } from '../src/contracts';
 
+/** The settings popover (speed, 2D debug, strict, live key) is closed on load: open it (or close it) before touching them. */
+export async function openSettings(page: Page, open = true) {
+  const d = page.getByTestId('settings');
+  if ((await d.evaluate((e: HTMLDetailsElement) => e.open)) !== open) await page.getByTestId('settings-toggle').click();
+}
+
 /** Open the sandbox on the Rive host (kits/editorial.riv) and play `replay` at `speed` from the start. */
 export async function playOnRive(page: Page, replay: string, speed = 1) {
   await page.goto('/');
   await page.evaluate(() => window.sandbox);
   await page.getByTestId('replay-select').selectOption(replay);
+  await openSettings(page);
   await page.getByTestId('speed-select').selectOption(String(speed));
+  await openSettings(page, false);
   await page.getByTestId('play-button').click();
 }
 

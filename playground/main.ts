@@ -9,6 +9,8 @@ import { getRive } from './probe/rive.ts';
 import { replays } from './replays';
 import { drawScene } from '../src/modules/debug';
 import { createOverlay } from './overlay';
+import report from '../tests/conformance/report.json';
+import { summarize, tally, type Report } from './report/summary';
 import './sandbox.css';
 
 // Themes (SPEC §6.4): kits/<theme>.riv over the Editorial base, fetched on first pick; their canvas background.
@@ -67,12 +69,22 @@ const ghostsLabel = el('label', 'ghosts-label', (l) => {
   l.title = 'Ghosts where a reference is not defined yet (applies to the next run)';
   l.append(ghostsToggle, 'Show unresolved slots (diagnostic)');
 });
-const bar = box('header', 'bar', brand, field('Replay', replaySel), field('Speed', speedSel), field('Theme', themeSel),
-  field('Renderer', rendererSel), ghostsLabel, playBtn, box('div', 'stats', duration, nodeCount));
+// Facts badges (UPGRADE_PLAN 4.6.1): the numbers come from the conformance report the page links to; a click opens it.
+// ponytail: FPS and remounts badges wait for a measured source (bench report); no static claims here.
+const sum = summarize(report as Report);
+const badge = (testid: string, label: string, t: { pass: number; total: number; clean: boolean } | null) =>
+  el('a', testid, (a) => { a.className = 'badge'; a.href = './playground/report/index.html'; a.textContent = tally(label, t); a.dataset.ok = String(!!t?.clean); });
+const badges = box('nav', 'badges', badge('badge-l1', 'L1', sum.l1), badge('badge-l2', 'L2', sum.l2));
+// Secondary settings sit in a popover so the first screen stays the brand, the facts and the main choices.
+const settings = el('details', 'settings', (d) => { d.className = 'settings'; });
+const toggle = el('summary', 'settings-toggle', (s) => { s.textContent = 'Settings'; });
+settings.append(toggle, box('div', 'popover', field('Speed', speedSel), field('2D Debug', rendererSel), ghostsLabel, field('Live BYOK key', keyInput)));
+const bar = box('header', 'bar', brand, badges, field('Scenario', replaySel), field('Kit', themeSel), playBtn,
+  box('div', 'stats', duration, nodeCount), settings);
 const sheet = box('div', 'sheet', stage, riveStage);
 const hint = box('p', 'hint', 'Replays feed recorded OpenUI Lang into the real Core, no key needed. Drop a .riv kit, optionally with ' +
   'its .metrics.json, anywhere on the page to swap the theme live. ', box('kbd', '', '`'), ' shows the debug overlay.');
-const liveBar = el('div', 'live-bar', (d) => { d.className = 'live'; d.append(promptInput, keyInput, liveBtn); });
+const liveBar = el('div', 'live-bar', (d) => { d.className = 'live'; d.append(promptInput, liveBtn); });
 const link = (text: string, href: string) => Object.assign(box('a', '', text), { href }); // relative: the site may sit in a sub-path
 const links = box('nav', 'links', link('Gallery', './playground/gallery/index.html'), link('Conformance report', './playground/report/index.html'));
 const side = box('aside', 'side', box('div', 'head', box('h2', '', 'Live request'), links), liveBar, box('h2', '', 'Source'), source, errors, hint);

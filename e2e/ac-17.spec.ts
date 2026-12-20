@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { center, frameAt, onScreen, playOnRive } from './sandbox';
+import { center, frameAt, onScreen, openSettings, playOnRive } from './sandbox';
 
 // AC-17 on the Rive host in the sandbox: a click in an Input on the canvas binds the host's hidden <input> to it; the
 // browser edits and every change of value or caret reaches Core as HostEvent.input, which the scene carries to the VM.
@@ -103,6 +103,7 @@ test('AC-17: focus leaving the field for the page blurs the Input in Core and hi
   await page.mouse.click(...center(rect));
   const input = page.getByTestId('host-text-input');
   await expect(input).toBeFocused();
+  await openSettings(page);
   await page.getByTestId('speed-select').focus();
   await expect.poll(() => page.evaluate(() => window.sandbox.then((s) => s.core()!.focusedKey()))).toBe(null);
   await expect(input).toBeHidden();
