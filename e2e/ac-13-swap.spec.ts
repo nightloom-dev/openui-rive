@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { center, frameAt, inView, onScreen, playOnRive } from './sandbox';
+import { center, frameAt, inView, onScreen, playOnRive, pickReplay, pickKit } from './sandbox';
 
 // AC-13 hot-swap in the sandbox (/, playground/main.ts, host.setKit): a kit dropped mid-stream, then the theme select
 // through all four kits (kits/editorial, arcade, blueprint, hud). Core, the DOM mirror and the hidden <input> are not
@@ -105,7 +105,7 @@ test('AC-13: kit dropped mid-stream, then every theme — $state, text and caret
   await expect.poll(() => page.evaluate(() => (document.activeElement as HTMLElement).dataset.key)).toBe(slider.key);
 
   for (const theme of ['blueprint', 'hud', 'editorial', 'arcade']) {
-    const s = await swapKeeps(page, () => page.getByTestId('theme-select').selectOption(theme), theme);
+    const s = await swapKeeps(page, () => pickKit(page, theme), theme);
     expect(s.after.focused).toBe(slider.key);
     expect(s.after.state.$displayName).toBe('Ada Love!lace');
   }
@@ -118,7 +118,7 @@ test('AC-13: 300 nodes swap through all four kits in time; instances keep their 
   page.on('pageerror', (e) => errors.push(String(e)));
   await page.goto('/?debug');
   await page.evaluate(() => window.sandbox);
-  await page.getByTestId('replay-select').selectOption('nodes-300');
+  await pickReplay(page, 'nodes-300');
   await page.getByTestId('play-button').click();
   await expect(page.getByTestId('source')).toHaveAttribute('data-ended', '1');
   const n = await page.evaluate(() => window.sandbox.then((s) => s.core()!.layout(720).nodes.length));
@@ -135,7 +135,7 @@ test('AC-13: 300 nodes swap through all four kits in time; instances keep their 
   const times = [];
   for (const theme of ['arcade', 'blueprint', 'hud', 'editorial']) {
     const created = await page.evaluate(() => window.sandbox.then((s) => s.host()!.stats().created));
-    await page.getByTestId('theme-select').selectOption(theme);
+    await pickKit(page, theme);
     await page.evaluate(() => window.sandbox.then((s) => s.swapped()));
     await expect(page.getByTestId('toast')).toHaveAttribute('data-kind', 'ok');
     const stats = await page.evaluate(() => window.sandbox.then((s) => s.host()!.stats()));
@@ -169,7 +169,7 @@ test('AC-13: after a swap the nodes enter one by one, each kit at its own enterS
   await playOnRive(page, 'form', 4);
   await expect(page.getByTestId('source')).toHaveAttribute('data-ended', '1');
   const enters = async (theme: string) => {
-    await page.getByTestId('theme-select').selectOption(theme);
+    await pickKit(page, theme);
     await page.evaluate(() => window.sandbox.then((s) => s.swapped()));
     return page.evaluate(() => window.sandbox.then((s) => {
       const host = s.host()!;

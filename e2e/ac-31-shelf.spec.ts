@@ -16,7 +16,7 @@ test('AC-31: a click on Gauge.riv shows the schema and signature and streams Gau
   await expect(info).toContainText('Gauge.riv · view model');
   await expect(info).toContainText('value: number (bindable)');
   await expect(info).toContainText('LibrarySpec');
-  await expect(page.getByTestId('replay-select')).toHaveValue('gauge-forecast');
+  await expect(page.getByTestId('replay-select')).toHaveAttribute('data-value', 'gauge-forecast');
   await expect(page.getByTestId('source')).toHaveAttribute('data-ended', '1');
   const component = await page.evaluate(() => window.sandbox.then((s) => s.core()!.layout(720).nodes.find((n) => n.primitive === 'Custom')?.custom?.component));
   expect(component).toBe('Gauge');

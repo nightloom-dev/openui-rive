@@ -1,154 +1,179 @@
-/* Sandbox shell (SPEC §7.3): the bar, the sheet under the stage, the side column, the toast.
-   Only the shell's own elements are styled. The DOM mirror and the host's hidden text field live in the body next to
-   them and must keep the browser's defaults, so there are no element selectors and nothing inherited on the body. */
-body { margin: 0; background: #0d0e11; }
+/* Studio shell (docs/design/studio): tokens "Монтажный стол", the top bar of cells split by seams, the scene on a table,
+   the inspector. Only the shell's own classes are styled: the DOM mirror and the host's hidden text field live in the
+   body next to it and keep the browser's defaults, so there are no element selectors and nothing inherited on the body. */
+@property --key-h{syntax:'<number>';inherits:true;initial-value:265}
+@property --key-c{syntax:'<number>';inherits:true;initial-value:0.12}
+@font-face{font-family:"Recursive";src:url("./fonts/Recursive_VF.woff2") format("woff2");font-weight:300 1000;font-display:swap}
 
-.bar, .side, .toast {
-  --panel: #15171c;
-  --line: #2a2e37;
-  --text: #e8eaef;
-  --muted: #9aa1ae;
-  --accent: #ff6a3d;
-  --danger: #ff6b6b;
-  --mono: ui-monospace, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
-  color: var(--text);
-  color-scheme: dark;
-  font: 13px/1.4 ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+/* ===== shell tokens: "Монтажный стол". Every shell colour below comes from this block. ===== */
+:root{color-scheme:dark;
+ --shell-seam:#1A1A1A;--shell-well:#222222;--shell-panel:#2A2A2A;--shell-raised:#343434;--shell-raised-2:#3D3D3D;--shell-table:#474747;
+ --shell-text:#EDEDED;--shell-text-2:#A3A3A3;--shell-text-3:#7A7A7A;--shell-text-on-table-2:#C8C8C8;
+ --shell-inverse:#EDEDED;--shell-inverse-hover:#FFFFFF;--shell-inverse-active:#D4D4D4;--shell-on-inverse:#1A1A1A;
+ --shell-pass:oklch(0.80 0.15 150);--shell-fail:oklch(0.72 0.17 25);
+ --shell-literal:oklch(0.80 0.07 calc(var(--key-h) + 180));
+ --key-h:265;--key-c:0.12;
+ --shell-accent:oklch(0.80 clamp(0.08, var(--key-c), 0.13) var(--key-h));
+ --shell-accent-wash:oklch(0.80 clamp(0.08, var(--key-c), 0.13) var(--key-h) / 0.18);
+ --overlay-in:#FFFFFF;--overlay-out:rgb(0 0 0 / 0.6);--shell-scrim:rgb(0 0 0 / 0.5);--shadow-pop:0 8px 24px rgb(0 0 0 / 0.35);
+ --font-sans-axes:"MONO" 0,"CASL" 0,"CRSV" 0;--font-mono-axes:"MONO" 1,"CASL" 0,"CRSV" 0;--font-mono-slant:"MONO" 1,"CASL" 0,"CRSV" 0,"slnt" -10;
+ --fs-s:12px;--lh-s:16px;--fs-m:13px;--lh-m:18px;--fs-code:13px;--lh-code:20px;--fs-l:16px;--lh-l:22px;
+ --fw-regular:400;--fw-medium:550;--fw-bold:700;
+ --space-1:2px;--space-2:4px;--space-3:6px;--space-4:8px;--space-5:12px;--space-6:16px;--space-7:24px;
+ --h-control:28px;--h-topbar:40px;--h-tabs:32px;--h-row:28px;--h-dock-row:40px;
+ --r-control:3px;--r-popover:4px;
+ --dur-fast:80ms;--dur:140ms;--dur-theme:200ms;--ease:cubic-bezier(0.2,0,0,1);
+ --f:"Recursive",system-ui,-apple-system,"Segoe UI",sans-serif;--m:"Recursive",ui-monospace,Menlo,Consolas,monospace;
+ transition:--key-h var(--dur-theme) var(--ease),--key-c var(--dur-theme) var(--ease)}
+/* accent hue and chroma come from each kit's main data colour (bars, needle, active marks); see the report */
+
+body{margin:0;background:var(--shell-seam)}
+.top,.main,.toast,.modal{
+  color:var(--shell-text);color-scheme:dark;
+  font:var(--fw-regular) var(--fs-m)/var(--lh-m) var(--f);font-variation-settings:var(--font-sans-axes);-webkit-font-smoothing:antialiased;
 }
-.bar [hidden], .sheet [hidden], .side [hidden], .toast[hidden] { display: none; }
-.bar :focus-visible, .side :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.top *,.main *,.toast,.modal *{box-sizing:border-box;min-width:0}
+.top button,.top input,.main button,.main input,.modal button,.modal input{font:inherit;color:inherit;font-variation-settings:inherit;letter-spacing:inherit}
+.top button,.main button,.modal button{cursor:pointer}
+.top [hidden],.main [hidden],.modal[hidden],.toast[hidden]{display:none!important}
+.top :focus-visible,.main :focus-visible,.modal :focus-visible{outline:2px solid var(--shell-accent);outline-offset:1px}
+.top a,.main a,.modal a{color:inherit}
+.mono,.top code,.main code,.modal code,.main pre,.modal pre,.num{font-family:var(--m);font-variation-settings:var(--font-mono-axes)}
+.mute{color:var(--shell-text-2)}
+.ic{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
 
-.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; box-sizing: border-box; min-height: 52px; padding: 0 20px; }
-.brand { margin: 0 10px 0 0; font-size: 15px; font-weight: 650; letter-spacing: -0.01em; }
-.brand b { font-weight: inherit; color: var(--accent); }
-.field { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); white-space: nowrap; }
-.bar select, .bar button, .bar input[type='password'], .side input, .side button {
-  box-sizing: border-box;
-  height: 30px;
-  padding: 0 10px;
-  font: inherit;
-  color: var(--text);
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 8px;
-}
-.bar select { padding: 0 6px; }
-.bar input { margin: 0; accent-color: var(--accent); }
-.bar button, .side button { padding: 0 16px; font-weight: 600; color: #16110f; background: var(--accent); border-color: transparent; cursor: pointer; }
-.stats { display: flex; gap: 12px; margin-left: auto; font: 12px var(--mono); color: var(--muted); white-space: nowrap; }
-.stats [data-unit]::after { content: ' ' attr(data-unit); }
+/* ===== controls ===== */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:var(--space-3);height:var(--h-control);padding:0 10px;border:0;border-radius:var(--r-control);flex:none;
+ background:var(--shell-raised);color:var(--shell-text);font-weight:var(--fw-medium);white-space:nowrap;text-decoration:none;transition:background-color var(--dur-fast) var(--ease)}
+.btn:hover{background:var(--shell-raised-2)}
+.btn:active{background:var(--shell-table)}
+.btn.pri{background:var(--shell-inverse);color:var(--shell-on-inverse)}
+.btn.pri:hover{background:var(--shell-inverse-hover)}
+.btn.pri:active{background:var(--shell-inverse-active)}
+.btn[aria-pressed=true]{background:var(--shell-raised-2)}
+.cell{display:flex;align-items:center;min-height:var(--h-topbar);background:var(--shell-panel);padding:0 var(--space-5)}
+.seg{display:flex;align-items:stretch;align-self:stretch}
+.seg button{position:relative;display:flex;align-items:center;justify-content:center;gap:var(--space-4);padding:0 var(--space-5);border:0;background:none;color:var(--shell-text-2);white-space:nowrap;
+ transition:background-color var(--dur-fast) var(--ease)}
+.seg button:hover{background:var(--shell-raised);color:var(--shell-text)}
+.seg button[aria-checked=true]{color:var(--shell-text);font-weight:var(--fw-medium)}
+.seg button[aria-checked=true]::after{content:"";position:absolute;left:0;right:0;bottom:0;height:2px;background:var(--shell-text)}
+.seg button:focus-visible{outline-offset:-2px}
+.sq{width:10px;height:10px;flex:none;outline:1px solid var(--shell-seam)}
+.field{display:inline-flex;align-items:center;gap:var(--space-3);color:var(--shell-text-2);white-space:nowrap}
+.top select,.top input[type=password],.side input{height:var(--h-control);padding:0 var(--space-4);border:0;border-radius:var(--r-control);background:var(--shell-well);color:var(--shell-text)}
+.top input[type=checkbox]{accent-color:var(--shell-accent)}
 
-.badges { display: flex; gap: 6px; }
-.badge { padding: 2px 9px; font: 12px var(--mono); color: var(--muted); text-decoration: none; border: 1px solid var(--line); border-radius: 999px; }
-.badge[data-ok='true'] { color: #5fd38d; border-color: #2c5a3f; }
-.badge:hover { color: var(--text); }
-.settings { position: relative; }
-.settings summary { display: flex; align-items: center; height: 30px; padding: 0 12px; cursor: pointer; border: 1px solid var(--line); border-radius: 8px; }
-.popover { position: absolute; right: 0; top: 36px; z-index: 20; display: flex; flex-direction: column; align-items: stretch; gap: 10px; padding: 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 8px 30px rgb(0 0 0 / 0.45); }
-.popover .field { justify-content: space-between; }
-.popover input[type='password'] { width: 220px; }
+/* ===== top bar: cells split by seams ===== */
+.top{display:flex;flex-wrap:wrap;gap:1px;background:var(--shell-seam);position:relative;z-index:40}
+.brand{gap:var(--space-4);flex:none;white-space:nowrap;margin:0;font-size:inherit;font-weight:var(--fw-medium)}
+.brand span{color:var(--shell-text-2);font-weight:var(--fw-regular)}
+.dd{position:relative;display:flex}
+.scn{display:flex;align-items:center;gap:var(--space-4);padding:0 var(--space-5);border:0;background:var(--shell-panel);max-width:380px;white-space:nowrap;transition:background-color var(--dur-fast) var(--ease)}
+.scn:hover,.scn[aria-expanded=true]{background:var(--shell-raised)}
+.scn:focus-visible{outline-offset:-2px}
+.scn b{font-weight:var(--fw-regular);overflow:hidden;text-overflow:ellipsis}
+.scn .ic{width:12px;height:12px;color:var(--shell-text-2)}
+.menu{position:absolute;z-index:60;top:calc(100% + 1px);left:0;width:min(320px,calc(100vw - 24px));max-height:70vh;overflow:auto;padding:var(--space-2) 0;
+ background:var(--shell-raised);border:1px solid var(--shell-seam);border-radius:var(--r-popover);box-shadow:var(--shadow-pop)}
+.menu button{display:block;width:100%;min-height:var(--h-row);padding:var(--space-1) var(--space-5);border:0;background:none;color:var(--shell-text);text-align:left}
+.menu button:hover,.menu button[aria-current=true]{background:var(--shell-raised-2)}
+.menu button[aria-current=true]{font-weight:var(--fw-medium)}
+.menu button:focus-visible{outline-offset:-2px}
+.kits{padding:0}
+.view{gap:var(--space-2);padding:0 var(--space-3)}
+.top>.tele{gap:var(--space-6);font-size:var(--fs-s);line-height:var(--lh-s);letter-spacing:.01em;color:var(--shell-text-2);white-space:nowrap}
+.tele .p{display:inline-flex;align-items:baseline;gap:var(--space-2)}
+.tele .num{color:var(--shell-text);font-weight:var(--fw-medium)}
+.tele [data-unit]::after{content:' ' attr(data-unit)}
+.tests{gap:var(--space-5);border:0;font-size:var(--fs-s);color:var(--shell-text-2);white-space:nowrap;transition:background-color var(--dur-fast) var(--ease)}
+.tests:hover{background:var(--shell-raised)}
+.tests:focus-visible{outline-offset:-2px}
+.tests [data-ok=true]{color:var(--shell-pass)}
+.tests [data-ok=false]{color:var(--shell-fail)}
+.cta-c{padding:0 var(--space-3)}
+.settings{position:relative}
+.settings summary{display:flex;align-items:center;height:var(--h-control);padding:0 var(--space-5);cursor:pointer;color:var(--shell-text-2);border-radius:var(--r-control);list-style:none}
+.settings summary:hover,.settings[open] summary{background:var(--shell-raised);color:var(--shell-text)}
+.popover{position:absolute;right:0;top:calc(100% + 1px);z-index:60;display:flex;flex-direction:column;align-items:stretch;gap:var(--space-5);padding:var(--space-6);
+ background:var(--shell-raised);border:1px solid var(--shell-seam);border-radius:var(--r-popover);box-shadow:var(--shadow-pop)}
+.popover .field{justify-content:space-between}
+.popover input[type=password]{width:220px}
 
+/* ===== stage: the scene sits on a table, as an artboard ===== */
+.main{display:grid;grid-template-columns:minmax(0,1fr) clamp(360px,29vw,420px);gap:1px;background:var(--shell-seam)}
+.canvas{display:flex;flex-direction:column;align-items:center;gap:var(--space-5);padding:20px 20px 0;overflow-x:auto;background:var(--shell-table);align-self:stretch}
+/* The stage is 720 px, less in a narrow window (main.ts); the sheet around it carries the kit's colour (set with the canvas's). */
+.sheet{width:768px;max-width:100%;padding:16px 24px 24px;background:#fff;box-shadow:0 0 0 1px var(--shell-seam)}
+.sheet canvas{display:block}
+.threeup{display:flex;gap:12px;min-width:0}
+.threeup .panel{padding:8px 12px 16px;box-shadow:0 0 0 1px var(--shell-seam);font:var(--fs-s)/var(--lh-s) var(--m);text-transform:uppercase;color:var(--shell-text-on-table-2)}
+.threeup canvas{display:block}
 
-/* The stage is 720 px, less in a narrow window (main.ts); the sheet around it carries the theme's colour (set with the canvas's). */
-.work { display: grid; grid-template-columns: max-content minmax(0, 1fr); align-items: start; gap: 20px; padding: 0 20px; }
-.sheet { box-sizing: border-box; width: 768px; max-width: 100%; padding: 16px 24px 24px; background: #ffffff; border-radius: 12px; box-shadow: 0 0 0 1px #2a2e37; }
-.sheet canvas { display: block; }
-
-.side { display: flex; flex-direction: column; gap: 10px; box-sizing: border-box; min-width: 0; padding-bottom: 20px; }
-.side h2 { margin: 6px 0 0; font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
-.head, .links { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
-.links a { color: var(--muted); }
-.links a:hover { color: var(--text); }
-.live { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
-.live input { width: 100%; min-width: 0; }
-.live input::placeholder { color: var(--muted); opacity: 1; }
-.source {
-  min-height: 120px;
-  margin: 0;
-  padding: 12px 14px;
-  overflow: auto;
-  font: 12px/1.55 var(--mono);
-  color: #c9ced8;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 10px;
-}
+/* ===== inspector ===== */
+.side{display:flex;flex-direction:column;gap:var(--space-5);padding:var(--space-5) var(--space-5) var(--space-7);background:var(--shell-panel)}
+.side h2{margin:var(--space-3) 0 0;font-size:var(--fs-s);font-weight:var(--fw-medium);letter-spacing:.08em;text-transform:uppercase;color:var(--shell-text-2)}
+.head,.links{display:flex;align-items:baseline;justify-content:space-between;gap:var(--space-6)}
+.links a{color:var(--shell-text-2)}
+.links a:hover{color:var(--shell-text)}
+.live{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--space-4)}
+.live input{width:100%}
+.live input::placeholder{color:var(--shell-text-3)}
+.side button{height:var(--h-control);padding:0 var(--space-5);border:0;border-radius:var(--r-control);background:var(--shell-inverse);color:var(--shell-on-inverse);font-weight:var(--fw-medium)}
+.source{min-height:120px;margin:0;padding:var(--space-5) var(--space-6);overflow:auto;font-size:var(--fs-code);line-height:var(--lh-code);color:var(--shell-text);white-space:pre-wrap;overflow-wrap:anywhere;background:var(--shell-well)}
 /* The stream is still coming: a caret after its last character. */
-.source:not([data-ended])::after {
-  content: '';
-  display: inline-block;
-  width: 7px;
-  height: 1.1em;
-  margin-left: 1px;
-  vertical-align: text-bottom;
-  background: var(--accent);
-  animation: caret 1s steps(2, jump-none) infinite;
-}
-@keyframes caret { to { opacity: 0; } }
-.errors { flex: none; max-height: 30vh; overflow: auto; margin: 0; padding: 10px 14px 10px 30px; font: 12px/1.5 var(--mono); color: var(--danger); background: #2a1517; border: 1px solid #5a2529; border-radius: 10px; }
-.errors:empty { display: none; }
-.hint { margin: 0; font-size: 12px; color: var(--muted); }
-.hint kbd { padding: 1px 5px; font: 11px var(--mono); border: 1px solid var(--line); border-radius: 4px; }
+.source:not([data-ended])::after{content:'';display:inline-block;width:7px;height:1.1em;margin-left:1px;vertical-align:text-bottom;background:var(--shell-accent);animation:caret 1s steps(2,jump-none) infinite}
+@keyframes caret{to{opacity:0}}
+.errors{flex:none;max-height:30vh;overflow:auto;margin:0;padding:var(--space-5) var(--space-6) var(--space-5) var(--space-7);font-size:var(--fs-s);line-height:var(--lh-s);color:var(--shell-fail);background:var(--shell-well)}
+.errors:empty{display:none}
+.hint{margin:0;font-size:var(--fs-s);line-height:var(--lh-s);color:var(--shell-text-2)}
+.hint kbd{padding:0 4px;font:inherit;background:var(--shell-well);border-radius:var(--r-control)}
 
-/* Never in the way of a click on the stage; over the debug overlay, which sits in the same corner. */
-.toast {
-  position: fixed;
-  right: 20px;
-  bottom: 20px;
-  z-index: 10000;
-  max-width: min(460px, calc(100vw - 40px));
-  padding: 10px 14px;
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-left: 3px solid var(--accent);
-  border-radius: 8px;
-  box-shadow: 0 8px 30px rgb(0 0 0 / 0.45);
-  pointer-events: none;
-}
-.toast[data-kind='error'] { border-left-color: var(--danger); }
-
-/* Wide window: one row of controls, the side column stays in view and the source scrolls inside it. */
-@media (min-width: 1200px) {
-  .bar { flex-wrap: nowrap; height: 52px; }
-  /* The host's canvas is the scene's height, at most the window's: the sheet always reaches the window's bottom. */
-  .sheet { min-height: calc(100vh - 52px); padding-bottom: 0; border-radius: 12px 12px 0 0; }
-  .side { position: sticky; top: 0; height: calc(100vh - 52px); }
-  .source { flex: 1; }
-}
-@media (max-width: 1199px) {
-  .bar { padding: 10px 20px; }
-  .work { grid-template-columns: minmax(0, 1fr); }
-  .side { padding-top: 16px; }
-  .source { max-height: 60vh; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .source::after { animation: none; }
-}
-
-/* 3-up: three canvases side by side, each on its kit's colour. */
-.threeup { display: flex; gap: 12px; min-width: 0; }
-.threeup[hidden] { display: none; }
-.threeup .panel { box-sizing: border-box; padding: 8px 12px 16px; border-radius: 12px; box-shadow: 0 0 0 1px #2a2e37; font: 600 11px sans-serif; text-transform: uppercase; color: #888; }
-.threeup canvas { display: block; }
-
-/* X-Ray (AC-33): the panel in the side column; the boxes over the canvas are styled inline by xray.ts. */
-.xray-panel { display: flex; flex-direction: column; gap: 4px; margin: 10px 0; padding: 10px 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; font: 12px var(--mono); }
-.xray-panel[hidden] { display: none; }
-.xray-row { display: flex; justify-content: space-between; color: var(--muted); }
-.xray-value { color: var(--text); }
-.xray-scale { position: relative; height: 14px; border: 1px solid var(--line); border-radius: 4px; }
-.xray-extra { margin-top: 6px; }
-.bar button[aria-pressed='true'] { outline: 2px solid var(--text); }
-/* X-Ray two-way highlight: a source line and its boxes on the canvas. */
-.src-lit { background: rgba(255, 106, 61, .25); }
-.xray-box.xray-lit { background: rgba(255, 106, 61, .25); }
+/* X-Ray (AC-33): the panel in the inspector; the boxes over the canvas are styled inline by xray.ts. */
+.xray-panel{display:flex;flex-direction:column;gap:var(--space-2);padding:var(--space-5);background:var(--shell-well);font:var(--fs-s)/var(--lh-s) var(--m)}
+.xray-row{display:flex;justify-content:space-between;color:var(--shell-text-2)}
+.xray-value{color:var(--shell-text)}
+.xray-scale{position:relative;height:14px;border:1px solid var(--shell-seam)}
+.xray-extra{margin-top:var(--space-3)}
+.src-lit,.xray-box.xray-lit{background:var(--shell-accent-wash)}
 
 /* .riv Components shelf (UPGRADE_PLAN 4.6.1) */
-.shelf { display: flex; flex-direction: column; gap: 8px; }
-.shelf h2 { margin: 0; }
-.shelf .cards { display: flex; flex-wrap: wrap; gap: 8px; }
-.shelf .drop { padding: 12px; font-size: 12px; color: var(--muted); text-align: center; border: 1px dashed var(--line); border-radius: 10px; }
-.shelf .info { margin: 0; padding: 8px 12px; font: 12px/1.5 var(--mono); white-space: pre-wrap; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
-.shelf [hidden] { display: none; }
+.shelf{display:flex;flex-direction:column;gap:var(--space-4)}
+.shelf h2{margin:0}
+.shelf .cards{display:flex;flex-wrap:wrap;gap:var(--space-4)}
+.shelf .drop{padding:var(--space-5);font-size:var(--fs-s);color:var(--shell-text-2);text-align:center;border:1px dashed var(--shell-table)}
+.shelf .info{margin:0;padding:var(--space-4) var(--space-5);font:var(--fs-s)/var(--lh-m) var(--m);white-space:pre-wrap;background:var(--shell-well)}
+
+/* ===== modals ===== */
+.modal{position:fixed;inset:0;z-index:100;display:grid;place-items:center;padding:var(--space-6);background:var(--shell-scrim)}
+.mbox{width:min(600px,100%);max-height:calc(100% - 16px);overflow:auto;display:grid;gap:var(--space-5);padding:var(--space-6) var(--space-7);background:var(--shell-panel);border:1px solid var(--shell-seam);border-radius:var(--r-popover);box-shadow:var(--shadow-pop)}
+.mh{display:flex;align-items:center;justify-content:space-between;gap:var(--space-4)}
+.mh h3{margin:0;font-size:var(--fs-l);line-height:var(--lh-l);font-weight:var(--fw-bold)}
+.mbox p{margin:0;color:var(--shell-text-2)}
+.snip{margin:0;padding:var(--space-5) var(--space-6);overflow-x:auto;font-size:var(--fs-code);line-height:var(--lh-code);background:var(--shell-well);color:var(--shell-text)}
+.mrow{display:flex;flex-wrap:wrap;gap:var(--space-4)}
+.badges{display:flex;flex-wrap:wrap;gap:var(--space-4)}
+.badge{padding:var(--space-2) var(--space-5);font:var(--fs-s)/var(--lh-s) var(--m);color:var(--shell-text-2);text-decoration:none;background:var(--shell-well)}
+.badge[data-ok=true]{color:var(--shell-pass)}
+.badge:hover{color:var(--shell-text)}
+
+/* Never in the way of a click on the stage; over the debug overlay, which sits in the same corner. */
+.toast{position:fixed;right:20px;bottom:20px;z-index:10000;max-width:min(460px,calc(100vw - 40px));padding:var(--space-5) var(--space-6);background:var(--shell-raised);border-left:3px solid var(--shell-accent);border-radius:var(--r-popover);box-shadow:var(--shadow-pop);pointer-events:none}
+.toast[data-kind=error]{border-left-color:var(--shell-fail)}
+
+/* Wide window: the inspector stays in view and the source scrolls inside it; the sheet reaches the window's bottom. */
+@media (min-width:961px){
+  .main{height:calc(100vh - var(--h-topbar))}
+  .sheet{min-height:100%;padding-bottom:0}
+  .side{overflow:auto}
+  .source{flex:1}
+}
+@media (max-width:960px){
+  .main{grid-template-columns:minmax(0,1fr)}
+  .source{max-height:60vh}
+  .canvas{padding:12px 12px 0}
+}
+@media (prefers-reduced-motion:reduce){
+  .source::after{animation:none}
+  .top *,.main *{transition:none!important}
+}

@@ -14,8 +14,7 @@ here is part of the npm package.
 
 - Sandbox, `/` (`playground/main.ts`): a replay or a live answer goes chunk by chunk into the real Core; the Rive host
   draws the scene with a kit and sends pointer and text input back to Core; the DOM mirror sits over the canvas.
-  Controls: renderer (`rive`, or the draw-only 2D debug renderer), replay, speed (0.5, 1, 2, 4), theme (hot-swap
-  between the four kits), "Show unresolved slots (diagnostic)" (`ghosts-toggle`: Core with ghosts, off by default, `?ghosts=1`; the `stream-ghosts` replay turns it on), Play; "Jittery network" (`jitter-toggle`: the replay arrives in bursts of 6 chunks with pauses between; applies to the next run), a request field, a key field and Send for live mode. A
+  Controls (the Studio shell, `docs/design/studio`): a top bar of cells: the scenario menu (`replay-select` button, `replay-option` items), the kit segment (`theme-select` radiogroup of every `kits/*.riv`, a swatch of the kit's background), 3-up, X-Ray, Watch .riv, Play, Settings (renderer `rive` or the draw-only 2D debug one, speed 0.5, 1, 2, 4), telemetry (Remounts, FPS, Hot-Swap), the Tests button (opens the report modal) and Get Code (a `mount` snippet with the active kit, `npm i openui-rive`, Copy share link). The shell's accent follows the active kit (`accent.ts`: hue and chroma of `Tokens.chart[0]`). Kit hot-swap, "Show unresolved slots (diagnostic)" (`ghosts-toggle`: Core with ghosts, off by default, `?ghosts=1`; the `stream-ghosts` replay turns it on), Play; "Jittery network" (`jitter-toggle`: the replay arrives in bursts of 6 chunks with pauses between; applies to the next run), a request field, a key field and Send for live mode. A
   `.riv` dropped on the page (with its `.metrics.json`, or without) becomes a theme. Without WebGL2 or the wasm the
   page stays on the 2D renderer. `?debug` or the backtick key shows the overlay: fps, node count, kit swap time, time
   to the first ghost (`overlay.ts`). `window.sandbox`: a promise of `{ host(), core(), kit, swapped() }`, what the e2e
@@ -27,10 +26,8 @@ here is part of the npm package.
   - `live.ts` (AC-21): the user's own key, sent from the page straight to the provider; loaded on the first request.
     The key is read from its field when Send is pressed and kept nowhere else. An error, an empty answer or an
     answer that is not whole is shown in the toast; what was drawn stays.
-  - `sandbox.css`: the shell around the stage: the bar of controls, the sheet under the canvas in the theme's colour,
-    the side column (links to the gallery and the report, live request, the source that follows its end, errors). It
-    styles the shell's own classes only: the DOM mirror and the host's text field sit in the body and keep the
-    browser's defaults. From 1200 px the side column stands beside the stage, below that under it; the stage is 720 px wide, less in a window narrower than 808 px
+  - `sandbox.css`: the shell's tokens ("Монтажный стол", font Recursive), the top bar, the sheet under the canvas in the kit's colour on the table, the inspector (links, live request, source, errors), the modals. It
+    styles the shell's own classes only: the DOM mirror and the host's text field sit in the body and keep the browser's defaults. From 961 px the inspector stands beside the stage, below that under it.
 - Host page, `/playground/host/index.html` (`?kit=<url>`): the host on contract scenes, `window.hostPage` (e2e AC-9,
   AC-11, AC-19).
 - Kit loader page, `/playground/kit/index.html`: `window.kitPage`, `loadKit` results as plain data (e2e AC-13).

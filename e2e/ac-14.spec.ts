@@ -35,7 +35,7 @@ const colorIn = (page: Page, r: Rect, rgb: [number, number, number]) =>
 
 const kitState = (page: Page) => page.evaluate(() => window.sandbox.then((s) => ({
   same: s.kit === (window as W).kit0,
-  theme: document.querySelector<HTMLSelectElement>('[data-testid="theme-select"]')!.value,
+  theme: document.querySelector<HTMLElement>('[data-testid="theme-select"] [aria-checked="true"]')!.dataset.kit,
   button: s.kit!.resolve('Button')?.source,
   text: s.kit!.resolve('Text')?.source,
   instances: s.host()!.stats().instances,

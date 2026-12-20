@@ -1,12 +1,13 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { HostEvent } from '../src/contracts';
+import { pickReplay } from './sandbox';
 
 // AC-18: the DOM mirror. Sandbox, replay `form` (Input, Select, Button in scene order), checked by roles only.
 
 async function open(page: Page) {
   await page.goto('/');
   await page.evaluate(() => window.sandbox);
-  await page.getByTestId('replay-select').selectOption('form');
+  await pickReplay(page, 'form');
   await page.getByTestId('play-button').click();
   await expect(page.getByTestId('source')).toHaveAttribute('data-ended', '1');
   const actions = () => page.evaluate(() => (window as unknown as { actions: unknown[] }).actions);

@@ -32,13 +32,14 @@ try {
     type Sandbox = { sandbox: Promise<{ host(): { stats(): { instances: number } } | undefined; core(): { layout(w: number): { nodes: unknown[] } } | undefined; swapped(): Promise<void> }> };
     await page.goto(`${base}?debug`);
     await page.evaluate(() => (window as unknown as Sandbox).sandbox);
-    await page.getByTestId('replay-select').selectOption('nodes-300');
+    await page.getByTestId('replay-select').click();
+    await page.locator('[data-testid="replay-option"][data-name="nodes-300"]').click();
     await page.getByTestId('play-button').click();
     await page.waitForSelector('[data-testid="source"][data-ended="1"]');
     await page.waitForFunction(() => (window as unknown as Sandbox).sandbox.then((s) => s.host()!.stats().instances === s.core()!.layout(720).nodes.length));
     const swaps = [];
     for (const theme of ['arcade', 'blueprint', 'hud', 'editorial']) {
-      await page.getByTestId('theme-select').selectOption(theme);
+      await page.getByTestId(`kit-${theme}`).click();
       await page.evaluate(() => (window as unknown as Sandbox).sandbox.then((s) => s.swapped()));
       const o = page.getByTestId('overlay');
       swaps.push({ theme, ms: Number(await o.getAttribute('data-swap-ms')), cpuMs: Number(await o.getAttribute('data-swap-cpu-ms')) });
