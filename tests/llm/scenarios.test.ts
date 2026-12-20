@@ -4,6 +4,8 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createCore } from '../../src/index';
 import { jsonlText, main } from '../../src/modules/llm/record';
+import { COMPONENT_SPECS } from '../../playground/components';
+import { COMPONENT_SCENARIOS } from '../../playground/record-components';
 import { SCENARIOS, systemPrompt, userPrompt } from '../../src/modules/llm/scenarios';
 import type { LlmProvider } from '../../src/modules/llm/provider';
 
@@ -74,9 +76,9 @@ describe('scenarios', () => {
 /** Feeds one recorded scenario file to a fresh Core; returns its errors. */
 function coreErrors(dir: string, f: string) {
   const s = SCENARIOS.find((x) => `${x.name}.jsonl` === f);
-  if (!s && f !== 'probe.jsonl') throw new Error(`${f} is not a known scenario`);
+  if (!s && f !== 'probe.jsonl' && !COMPONENT_SCENARIOS.some((x) => `${x.name}.jsonl` === f)) throw new Error(`${f} is not a known scenario`);
   const chunksOf = (n: string) => readFileSync(join(dir, n), 'utf8').trim().split('\n').map((l) => (JSON.parse(l) as { chunk: string }).chunk);
-  const core = createCore();
+  const core = createCore({ customComponents: COMPONENT_SPECS });
   if (s?.basedOn) {
     core.reset(jsonlText(readFileSync(join(dir, `${s.basedOn}.jsonl`), 'utf8')));
     chunksOf(f).forEach((c) => core.applyPatch(c, false));
@@ -105,7 +107,7 @@ describe('recorded streams', () => {
   it('every recorded stream in playground/streams parses in Core without errors', () => {
     const dir = 'playground/streams';
     const files = readdirSync(dir).filter((x) => x.endsWith('.jsonl'));
-    expect(files.sort()).toEqual([...SCENARIOS.map((s) => `${s.name}.jsonl`), 'probe.jsonl'].sort());
+    expect(files.sort()).toEqual([...SCENARIOS.map((s) => `${s.name}.jsonl`), ...COMPONENT_SCENARIOS.map((s) => `${s.name}.jsonl`), 'probe.jsonl'].sort());
     for (const f of files) {
       expect(coreErrors(dir, f), f).toEqual([]);
     }

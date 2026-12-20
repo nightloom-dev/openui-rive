@@ -37,7 +37,8 @@
     "kit-lint": "node kits/kit-lint.ts",
     "kitgen": "node kits/kitgen/build.ts",
     "record": "node src/modules/llm/record.ts",
-    "gen-spec": "bash spec/gen-spec.sh"
+    "gen-spec": "bash spec/gen-spec.sh",
+    "record:components": "node playground/record-components.ts"
   },
   "devDependencies": {
     "@anthropic-ai/sdk": "^1.21.0",

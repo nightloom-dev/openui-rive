@@ -4,7 +4,8 @@
 import { parseShare, shareHash } from './share';
 import { KIT_PRIMITIVES, type Core, type HostEvent, type Scene } from '../src/contracts';
 import { createCore } from '../src/index';
-import { createHost, drawChart, createPacer, createMeasure, createMirror, loadKit, type Host, type KitIcons, type KitMetrics, type KitSource, type LoadedKit } from '../src/modules/web';
+import { COMPONENT_SPECS, loadComponents } from './components';
+import { createHost, drawChart, createPacer, createMeasure, createMirror, loadKit, type CustomRegistry, type Host, type KitIcons, type KitMetrics, type KitSource, type LoadedKit } from '../src/modules/web';
 import { createPlayer, replayDuration, SPEEDS } from './player';
 import { getRive } from './probe/rive.ts';
 import { replays } from './replays';
@@ -130,10 +131,12 @@ const kitFiles = (name: string) => {
   return s;
 };
 let kit: LoadedKit | undefined; // the kit the host draws with
+let customs: CustomRegistry | undefined; // the demo .riv components (Gauge, Rating) for `Custom` nodes
 let theme = BASE; // its name
 const ready = (async () => {
   const rt = await getRive();
   kit = await loadKit(rt, await kitFiles(BASE));
+  customs = await loadComponents(rt);
   return rt;
 })().catch((e: unknown) => {
   console.warn('Rive is unavailable, 2D debug only', e);
@@ -211,7 +214,7 @@ async function setRenderer() {
   if (rt && kit && rendererSel.value === 'rive') {
     // The canvas is at most the window below the bar: a taller scene scrolls inside it (wheel, touch), not the page.
     const height = () => Math.max(200, innerHeight - riveStage.offsetTop);
-    try { host = createHost(riveStage, { rive: rt, kit, core: input, height, mirrorScope: mirrorBox, chartLayer }); } catch (e) { // no WebGL2
+    try { host = createHost(riveStage, { rive: rt, kit, custom: customs, core: input, height, mirrorScope: mirrorBox, chartLayer }); } catch (e) { // no WebGL2
       console.warn('Rive host failed, 2D debug only', e);
       rendererSel.value = '2d';
     }
@@ -225,7 +228,7 @@ async function setRenderer() {
 /** A new run: a fresh Core wired to the page; the previous run's nodes leave, its source and errors are cleared. */
 function start(): Core {
   unsub();
-  core = createCore({ ghosts: ghostsToggle.checked });
+  core = createCore({ ghosts: ghostsToggle.checked, customComponents: COMPONENT_SPECS });
   const c = core;
   void ready.then(() => kit && c.setKit(kit.kit)); // text measure of the kit; before the first chunk once Rive is up
   // A new stream: keys of the old one leave (play `exit`), none is reused for a node of the new one.
@@ -264,7 +267,7 @@ function wirePanels() {
   const ended = source.dataset.ended === '1';
   for (const p of panels) {
     p.off();
-    p.core = createCore({ ghosts: ghostsToggle.checked });
+    p.core = createCore({ ghosts: ghostsToggle.checked, customComponents: COMPONENT_SPECS });
     p.core.setKit(p.kit.kit);
     let queued = false;
     p.off = p.core.onChange(() => { if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; drawPanel(p); }); } });
@@ -292,7 +295,7 @@ async function openPanels() {
       const canvas = el('canvas', `threeup-canvas-${name}`);
       box.append(box.ownerDocument.createTextNode(name), canvas);
       panelsBox.append(box);
-      const host = createHost(canvas, { rive: rt, kit: k, core: { dispatch: (e) => p.core.dispatch(e), focusedKey: () => p.core.focusedKey() }, height: () => Math.max(200, innerHeight - canvas.offsetTop - 16), mirrorScope: box });
+      const host = createHost(canvas, { rive: rt, kit: k, custom: customs, core: { dispatch: (e) => p.core.dispatch(e), focusedKey: () => p.core.focusedKey() }, height: () => Math.max(200, innerHeight - canvas.offsetTop - 16), mirrorScope: box });
       const p: Panel = { name, canvas, box, kit: k, core: createCore(), host, off: () => {} }; // wirePanels gives it its run
       panels.push(p);
       } catch (e) { box?.remove(); k.dispose(); throw e; }
