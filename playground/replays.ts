@@ -30,9 +30,14 @@ const recorded: Replay[] = Object.keys(streams)
     const base = basedOn.get(name);
     return { name, chunks: ls.map((l) => ({ at: l.t - ls[0]!.t, text: l.chunk })), ...(base && { base: stream(base).map((l) => l.chunk).join('') }) };
   })
-  .sort((a, b) => Number(b.name === 'q4-revenue') - Number(a.name === 'q4-revenue') || a.name.localeCompare(b.name));
+  .sort((a, b) => a.name.localeCompare(b.name));
 
-export const replays: Replay[] = [
+// UPGRADE_PLAN 4.6.1: the strongest scenarios on top (patch Bar -> Line, stress 300 nodes, form with mutation), the rest as they come.
+// ponytail: no Gauge .riv replay yet (b49.34); add its name here when it lands.
+const TOP = ['q4-revenue', 'q4-revenue-weekly', 'settings', 'signup', 'nodes-300'];
+const rank = (r: Replay) => { const i = TOP.indexOf(r.name); return i < 0 ? TOP.length : i; };
+
+const all: Replay[] = [
   ...recorded,
   // forward references: header/kpis/chart are used before they are defined (ghosts when enabled)
   timed('stream-ghosts', [
@@ -50,3 +55,5 @@ export const replays: Replay[] = [
     'y = TextContent("done")\n',
   ], 1000),
 ];
+
+export const replays: Replay[] = all.sort((a, b) => rank(a) - rank(b)); // stable: ties keep the order above
