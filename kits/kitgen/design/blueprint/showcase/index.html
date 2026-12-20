@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Шесть объектов Blueprint Live</title>
+<meta name="claude:search" content="Живая сцена из шести объектов дизайн-системы Blueprint Live: Surface, Text, Number, Button, Slider и LineChart как живой CAD-чертёж и плоттер. Слайдер-штангенциркуль ведёт цифру и график, перо перечерчивает линии, по миллиметровой сетке расходится фронт переобводки, линейки и перекрестие следуют за курсором, кнопка «Сгенерировать» проигрывает поток генерации интерфейса, ручка «Живость» меняет амплитуду. Синий чертёж с белыми линиями и янтарным акцентом, прототип движения для OpenUI и Rive, blueprint UI kit.">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="bundle.css">
+<style>
+/* Blueprint Live · six objects as one drawing. A bento of six sheets on Prussian blue with a millimetre grid;
+   colours, type and sizes come from tokens.css, the objects and their pen from bundle.js. One dark theme by choice.
+   Everything sits on the 8 px grid: the column is rounded to it, gaps are 16, sheets round their own height. */
+:root { color-scheme: dark; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--backdrop); color: var(--ink); font-family: var(--font-mono); }
+.page { min-height: 100vh; box-sizing: border-box; padding: calc(var(--bp-ruler) + var(--space-8)) var(--space-4) var(--space-12) calc(var(--bp-ruler) + var(--space-4)); }
+.wrap { width: 100%; max-width: 1136px; margin: 0 auto; display: grid; gap: var(--space-6); }
+@supports (width: round(down, 100%, 8px)) {
+  .wrap { width: calc(round(down, min(100%, 1136px) - 176px, 96px) + 176px); }
+  @media (max-width: 980px) { .wrap { width: round(down, 100%, 8px); } }
+}
+.cell { display: grid; gap: var(--space-4); align-content: start; min-width: 0; }
+.cell-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-height: var(--control-sm); color: var(--ink-muted); }
+.cell-head > .name { color: var(--ink); margin-right: auto; }
+.split { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: var(--space-3); }
+.stack { display: grid; gap: var(--space-2); min-width: 0; }
+@media (max-width: 560px) {
+  .page { padding-left: calc(var(--bp-ruler) + var(--space-3)); padding-right: var(--space-3); }
+  .bp-card { padding: var(--space-4); }
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main class="page bp-backdrop" id="page">
+<div class="wrap">
+
+<style>
+.top { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--space-5); }
+.intro { display: grid; gap: var(--space-2); max-width: 64ch; }
+.deck { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-5); }
+.energy { display: grid; gap: var(--space-2); width: 224px; }
+</style>
+<header class="top">
+  <div class="intro">
+    <p class="bp-text text-label bp-text--muted">Blueprint Live · демо-данные</p>
+    <h1 class="bp-text text-display" id="h1">Шесть объектов, одна физика</h1>
+    <p class="bp-text text-body bp-text--muted" data-text>Потяните губку штангенциркуля на слайдере роста: перо перечертит разряды цифры, линия графика оставит пунктир прошлой ревизии, а по сетке разойдётся фронт переобводки. Протяните курсором по пустому фону: встанет рамка выделения с размерами.</p>
+  </div>
+  <div class="deck">
+    <div class="energy">
+      <div class="split"><span class="bp-text text-label bp-text--muted">Живость</span><span id="n-energy"></span></div>
+      <div id="s-energy"></div>
+    </div>
+    <button class="bp-btn bp-btn--primary" id="b-generate" data-sheen>Сгенерировать</button>
+  </div>
+</header>
+
+<style>
+.scene { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: var(--space-4); }
+#c-number { grid-column: 1 / span 5; }
+#c-chart { grid-column: 6 / span 7; grid-row: 1 / span 2; }
+#c-slider { grid-column: 1 / span 5; }
+#c-button, #c-text, #c-surface { grid-column: span 4; }
+@media (max-width: 980px) {
+  .scene > * { grid-column: 1 / -1 !important; grid-row: auto !important; }
+  #c-slider { order: 1; } #c-chart { order: 2; } #c-button { order: 3; } #c-text { order: 4; } #c-surface { order: 5; }
+}
+#n-hero { font-size: clamp(32px, 10.4vw, 56px); } /* the hero steps down on a narrow screen */
+.stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); }
+.stat { display: grid; gap: var(--space-2); padding: var(--space-3) var(--space-4); }
+@media (max-width: 560px) { .stats { gap: var(--space-2); } .stat { padding: var(--space-3); } }
+</style>
+<div class="scene">
+
+  <section class="cell bp-card" id="c-number" aria-label="Number">
+    <div class="cell-head" data-icon="number">
+      <span class="bp-text text-label name">Number</span>
+      <span class="bp-text text-label bp-text--muted" id="live">Live · раз в 3 с</span>
+    </div>
+    <div class="stack">
+      <span class="bp-text text-label bp-text--muted" id="hero-label">MRR через 12 месяцев</span>
+      <div><span id="n-hero"></span></div>
+    </div>
+    <div class="stats">
+      <div class="stat bp-inset"><span class="bp-text text-label bp-text--muted">Сегодня</span><span id="n-now"></span></div>
+      <div class="stat bp-inset"><span class="bp-text text-label bp-text--muted">Клиентов к сроку</span><span id="n-clients"></span></div>
+    </div>
+  </section>
+
+  <section class="cell bp-card" id="c-chart" aria-label="LineChart">
+    <div class="cell-head" data-icon="chart">
+      <span class="bp-text text-label name">LineChart</span>
+      <div id="tabs" aria-label="Метрика">
+        <button aria-pressed="true">Выручка</button>
+        <button aria-pressed="false">Клиенты</button>
+        <button aria-pressed="false">Прибыль</button>
+      </div>
+    </div>
+    <div id="chart"></div>
+    <p class="bp-text text-body bp-text--muted" data-text>Раз в три секунды перо проходит по линии и приносит новое значение, от последней точки расходятся круги-локаторы. Перекрестие даёт отсчёты на осях, от точки до оси встаёт размерная линия. Метка стоит на выбранном месяце.</p>
+  </section>
+
+  <section class="cell bp-card" id="c-slider" aria-label="Slider">
+    <div class="cell-head" data-icon="slider"><span class="bp-text text-label name">Slider</span></div>
+    <div class="stack" style="gap: 48px">
+      <span class="bp-text text-label bp-text--muted">Рост в месяц · линейка, губка и выноска</span>
+      <div id="s-growth"></div>
+    </div>
+    <div class="stack" style="gap: var(--space-3)">
+      <div class="split"><span class="bp-text text-label bp-text--muted">Горизонт · шаг в месяц</span><span id="n-months"></span></div>
+      <div id="s-months"></div>
+    </div>
+  </section>
+
+<style>
+.keys { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4); }
+</style>
+  <section class="cell bp-card" id="c-button" aria-label="Button">
+    <div class="cell-head" data-icon="button"><span class="bp-text text-label name">Button</span></div>
+    <div class="keys" id="keys">
+      <button class="bp-btn bp-btn--primary" data-v="primary">Primary</button>
+      <button class="bp-btn bp-btn--secondary" data-v="secondary">Secondary</button>
+      <button class="bp-btn bp-btn--ghost" data-v="ghost">Ghost</button>
+      <button class="bp-btn bp-btn--secondary bp-btn--sm" data-v="secondary" data-s="sm">Small</button>
+      <button class="bp-btn bp-btn--primary bp-btn--sm" data-v="primary" data-s="sm" disabled>Disabled</button>
+    </div>
+    <p class="bp-text text-body bp-text--muted" data-text>Подведите курсор: выносные линии уходят за углы ещё до наведения. Нажатие заливает клавишу штриховкой под 45°, при отпускании штриховка стекает, а перо обходит контур.</p>
+  </section>
+
+  <section class="cell bp-card" id="c-text" aria-label="Text">
+    <div class="cell-head" data-icon="text"><span class="bp-text text-label name">Text</span></div>
+    <p class="bp-text text-title" id="t-title">Сводка</p>
+    <p class="bp-text text-body" id="t-summary" style="min-height: 110px"></p>
+    <div class="split" style="align-items: center">
+      <span class="bp-text text-label bp-text--muted">Текст приходит по токену</span>
+      <button class="bp-btn bp-btn--ghost bp-btn--sm" id="b-rewrite">Переписать</button>
+    </div>
+  </section>
+
+  <section class="cell bp-card" id="c-surface" aria-label="Surface">
+    <div class="cell-head" data-icon="surface"><span class="bp-text text-label name">Surface</span></div>
+    <p class="bp-text text-body bp-text--muted" data-text>Лист на сетке: контур защёлкнут в её линии, по углам приводочные кресты. Наведите курсор: кресты повернутся, встанут размеры, по периметру поползёт пунктир. Чужой импульс лист встречает пробегом пунктира по контуру.</p>
+    <div class="split bp-inset" style="align-items: center">
+      <span class="bp-text text-label bp-text--muted">Inset: скрытая линия</span>
+      <button class="bp-btn bp-btn--secondary bp-btn--sm" id="b-impulse">Импульс</button>
+    </div>
+  </section>
+
+</div>
+
+<footer>
+  <p class="bp-text text-label bp-text--muted" style="text-transform: none; letter-spacing: 0.02em">Это веб-прототип движения и спецификация для переноса в Rive. Цвета, типографика, правила и код объектов лежат в дизайн-системе <a href="https://claude.ai/artifact/K3g8UgmZKJbCRKonseyHgZ" style="color: var(--ink)">Blueprint Live</a>. Тот же экран в другом скине: <a href="https://claude.ai/artifact/48E92JRpvtTvsn1qeQp4dw" style="color: var(--ink)">Шесть объектов Atelier Live</a>.</p>
+</footer>
+
+</div>
+</main>
+
+<script src="bundle.js"></script>
+<script>
+(function () {
+  var A = window.Blueprint, NBSP = '\u00a0';
+  function $(id) { return document.getElementById(id); }
+  function all(sel, root) { return [].slice.call((root || document).querySelectorAll(sel)); }
+  function wait(ms) { return new Promise(function (r) { setTimeout(r, A.motion.reduced ? 0 : ms); }); }
+  function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
+  function months(n) { var a = n % 10, b = n % 100; return a === 1 && b !== 11 ? 'месяц' : a >= 2 && a <= 4 && (b < 12 || b > 14) ? 'месяца' : 'месяцев'; }
+  function money(v) { return Math.round(v).toString().replace(/\B(?=(\d{3})+(?!\d))/g, NBSP); }
+
+  /* Surface: the page is the backdrop with its grid, rulers and crosshair; every cell is a sheet */
+  A.Surface($('page'), { level: 'backdrop', field: 'viewport' });
+  var cards = {};
+  ['number', 'chart', 'slider', 'button', 'text', 'surface'].forEach(function (k) { cards[k] = A.Surface($('c-' + k), { level: 'card' }); });
+  all('.bp-inset').forEach(function (el) { A.Surface(el, { level: 'inset' }); });
+  all('[data-icon]').forEach(function (el) { el.insertBefore(A.icon(el.getAttribute('data-icon')), el.firstChild); });
+  A.Text($('h1'), { reveal: true });
+  A.Text($('t-title'));
+  all('[data-text]').forEach(function (el) { A.Text(el); });
+  var live = A.Text($('live'), { live: true });
+
+  /* the sample model: 1 284 clients paying $38 a month, growing g percent a month */
+  var ARPU = 38, state = { g: 4.5, h: 12, clients: 1284, metric: 0 };
+  var metrics = [
+    { domain: [0, 200000], prefix: '$', label: 'Прогноз выручки на 12 месяцев' },
+    { domain: [0, 6000], prefix: '', label: 'Прогноз числа клиентов на 12 месяцев' },
+    { domain: [0, 120000], prefix: '$', label: 'Прогноз прибыли на 12 месяцев' }
+  ];
+  function series(m) {
+    var out = [], n = state.clients;
+    for (var i = 0; i <= 12; i++) { var rev = n * ARPU; out.push(Math.round(m === 0 ? rev : m === 1 ? n : Math.max(0, rev * 0.62 - 18000))); n *= 1 + state.g / 100; }
+    return out;
+  }
+  var labels = ['Сейчас'];
+  for (var i = 1; i <= 12; i++) labels.push(i + ' мес');
+
+  /* Number */
+  var rev0 = series(0);
+  var hero = A.Number($('n-hero'), { value: rev0[state.h], prefix: '$', group: NBSP, point: ',', style: 'hero', delta: (rev0[state.h] / rev0[0] - 1) * 100 });
+  var nNow = A.Number($('n-now'), { value: rev0[0], prefix: '$', group: NBSP, style: 'md' });
+  var nClients = A.Number($('n-clients'), { value: series(1)[state.h], group: NBSP, style: 'md' });
+
+  /* LineChart with the rubber selection frame over its tabs */
+  var narrow = window.matchMedia('(max-width: 560px)').matches;
+  var chart = A.LineChart($('chart'), { data: rev0, labels: labels, domain: metrics[0].domain, ticks: 4, xTicks: narrow ? 3 : 5, height: narrow ? 240 : window.matchMedia('(max-width: 980px)').matches ? 304 : 400, prefix: '$', group: NBSP, point: ',', label: metrics[0].label, comet: false });
+  chart.mark(state.h);
+  A.Tabs($('tabs'), { onChange: function (i) { state.metric = i; chart.set(series(i), null, metrics[i]); } });
+
+  function update() {
+    var rev = series(0);
+    hero.set(rev[state.h], { delta: (rev[state.h] / rev[0] - 1) * 100 });
+    nNow.set(rev[0]);
+    nClients.set(series(1)[state.h]);
+    chart.set(state.metric === 0 ? rev : series(state.metric));
+    chart.mark(state.h);
+    $('hero-label').textContent = 'MRR через ' + state.h + ' ' + months(state.h);
+  }
+
+  /* Slider: the first drives the model on every step, the second picks the month */
+  var sGrowth = A.Slider($('s-growth'), { min: 0, max: 12, step: 0.1, value: state.g, suffix: '%', point: ',', label: 'Рост в месяц, процентов',
+    onInput: function (v) { state.g = v; update(); }, onChange: function () { rewrite(); } });
+  var nMonths = A.Number($('n-months'), { value: state.h, unit: 'мес', style: 'md', emit: false });
+  var sMonths = A.Slider($('s-months'), { min: 1, max: 12, step: 1, value: state.h, bubble: false, label: 'Горизонт прогноза, месяцев',
+    onInput: function (v) { state.h = v; nMonths.set(v); update(); }, onChange: function () { rewrite(); } });
+
+  /* Button */
+  var keys = all('#keys button').map(function (b) { return A.Button(b, { variant: b.getAttribute('data-v'), size: b.getAttribute('data-s') || 'md' }); });
+  A.Button($('b-impulse'), { variant: 'secondary', size: 'sm' });
+  $('b-impulse').addEventListener('click', function () {
+    var r = $('b-impulse').getBoundingClientRect();
+    A.bus.emit({ x: r.left + r.width / 2, y: r.top + r.height / 2, power: 0.9, kind: 'data', pulse: true });
+  });
+
+  /* Text: the summary is written from the current numbers, token by token */
+  var summary = A.Text($('t-summary')), writing = 0;
+  function sentence() {
+    var rev = series(0), end = rev[state.h], d = (end / rev[0] - 1) * 100;
+    return 'При росте ' + state.g.toFixed(1).replace('.', ',') + '% в месяц выручка через ' + state.h + ' ' + months(state.h) + ' дойдёт до $' + money(end) + '. Это ' + (d >= 0 ? '+' : '\u2212') + Math.abs(d).toFixed(0) + '% к сегодняшним $' + money(rev[0]) + '.';
+  }
+  function rewrite(keepCore) {
+    var id = ++writing, r = $('t-summary').getBoundingClientRect();
+    if (!keepCore) A.core.show({ x: r.left, y: r.top + 10 });
+    return summary.stream(sentence(), { rate: keepCore ? 24 : 16 }).then(function () { if (id === writing && !keepCore) A.core.hide(); });
+  }
+  summary.set(sentence());
+  A.Button($('b-rewrite'), { variant: 'ghost', size: 'sm' });
+  $('b-rewrite').addEventListener('click', function () { if (!generating) rewrite(); });
+
+  /* Live: every three seconds the pen goes down the line; the new value lands with it */
+  var generating = false, timer = 0;
+  function tick() {
+    if (document.hidden || generating || A.motion.reduced) return;
+    chart.fire(1100, function () { state.clients = clamp(state.clients + Math.round((Math.random() - 0.45) * 16), 1200, 1380); update(); });
+  }
+  function liveOn() { clearInterval(timer); timer = setInterval(tick, 3000); }
+  liveOn();
+
+  /* Живость: one multiplier for every amplitude in the system */
+  var nEnergy = A.Number($('n-energy'), { value: 100, suffix: '%', style: 'md', emit: false });
+  A.Slider($('s-energy'), { min: 0, max: 150, step: 5, value: 100, bubble: false, label: 'Живость, процентов',
+    onInput: function (v) { A.setEnergy(v / 100); nEnergy.set(v); } });
+
+  /* Сгенерировать: replay the stream. The pen travels to each sheet and draws it: contour, registration marks,
+     dimension lines, then what is inside; at the end one prop is patched. */
+  var gen = $('b-generate');
+  gen.insertBefore(A.icon('spark'), gen.firstChild);
+  A.Button(gen, { variant: 'primary', sheen: true });
+  var arrive = {
+    number: function () { nNow.intro(); nClients.intro(); hero.intro(); return wait(780); },
+    chart: function () { chart.replay(); return wait(A.motion.drawMs + 200); },
+    slider: function () { sGrowth.intro(); return wait(460).then(function () { sMonths.intro(); return wait(640); }); },
+    button: function () { keys.forEach(function (k, i) { k.pop(i * 80); }); A.core.follow($('keys')); return wait(680); },
+    text: function () { return rewrite(true).then(function () { return wait(160); }); },
+    surface: function () { A.core.follow($('b-impulse'), -60, 0); return wait(420); }
+  };
+  function generate() {
+    if (generating) return;
+    generating = true; gen.disabled = true;
+    var order = ['number', 'slider', 'chart', 'button', 'text', 'surface'], gr = gen.getBoundingClientRect(), chain = Promise.resolve();
+    order.forEach(function (k) { cards[k].hide(); });
+    A.core.show({ x: gr.left + gr.width / 2, y: gr.top + gr.height / 2 });
+    order.forEach(function (k) {
+      chain = chain.then(function () {
+        var el = cards[k].el, r = el.getBoundingClientRect();
+        if (r.top < 40 || r.bottom > window.innerHeight - 20) { el.scrollIntoView({ block: 'center', behavior: A.motion.reduced ? 'auto' : 'smooth' }); return wait(520); }
+      }).then(function () {
+        var r = cards[k].el.getBoundingClientRect();
+        return A.core.to(r.left, r.top);
+      }).then(function () {
+        var born = cards[k].birth({ x: A.core.x, y: A.core.y });
+        cards[k].streaming(true); A.core.beat(0.4);
+        return born;
+      }).then(function () { return arrive[k](); }).then(function () { cards[k].streaming(false); });
+    });
+    /* the patch: the model raises one prop; the jaw moves and everything it drives follows */
+    chain.then(function () {
+      var el = cards.slider.el, r = el.getBoundingClientRect();
+      if (r.top < 40 || r.bottom > window.innerHeight - 20) { el.scrollIntoView({ block: 'center', behavior: A.motion.reduced ? 'auto' : 'smooth' }); return wait(520); }
+    }).then(function () { return A.core.follow($('s-growth').querySelector('.bp-slider__thumb')); })
+      .then(function () { cards.slider.patch(); sGrowth.set(clamp(state.g + (state.g > 9 ? -3 : 2.5), 0, 12), true); return wait(900); })
+      .then(function () { return rewrite(true); })
+      .then(function () { var r = gen.getBoundingClientRect(); return A.core.to(r.left + r.width / 2, r.top + r.height / 2); })
+      .catch(function () {})
+      .then(function () {
+        A.core.hide();
+        order.forEach(function (k) { if (cards[k].el.style.opacity === '0') cards[k].el.style.opacity = ''; cards[k].el.classList.remove('is-unborn'); });
+        generating = false; gen.disabled = false;
+      });
+  }
+  gen.addEventListener('click', generate);
+})();
+</script>
+</body>
+</html>
