@@ -33,7 +33,6 @@ const recorded: Replay[] = Object.keys(streams)
   .sort((a, b) => a.name.localeCompare(b.name));
 
 // UPGRADE_PLAN 4.6.1: the strongest scenarios on top (patch Bar -> Line, form with mutation), the rest as they come; fixtures (nodes-300) stay after the 8 recorded + probe (e2e ac-20).
-// ponytail: no Gauge .riv replay yet (b49.34); add its name here when it lands.
 const TOP = ['q4-revenue', 'q4-revenue-weekly', 'settings', 'signup'];
 const rank = (r: Replay) => { const i = TOP.indexOf(r.name); return i < 0 ? TOP.length : i; };
 

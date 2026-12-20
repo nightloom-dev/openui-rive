@@ -1,0 +1,77 @@
+{"t":4898,"chunk":"root ="}
+{"t":4943,"chunk":" Stack([card])"}
+{"t":4986,"chunk":"\n$growth = "}
+{"t":5034,"chunk":"40\ncard = Card"}
+{"t":5077,"chunk":"([CardHeader"}
+{"t":5122,"chunk":"(\"Revenue"}
+{"t":5168,"chunk":" Forecast\", \""}
+{"t":5224,"chunk":"Adjust the growth ass"}
+{"t":5277,"chunk":"umption\"), row])"}
+{"t":5332,"chunk":"\nrow = Stack([g"}
+{"t":5388,"chunk":"auge, forecastText"}
+{"t":5443,"chunk":", chart], \"row\","}
+{"t":5497,"chunk":" \"m\", \"center\")"}
+{"t":5543,"chunk":"\ngauge = Gau"}
+{"t":5589,"chunk":"ge($growth, \""}
+{"t":5636,"chunk":"Growth\", \"%\")"}
+{"t":5686,"chunk":"\nforecastText = Text"}
+{"t":5728,"chunk":"Content(\"Forecast"}
+{"t":5776,"chunk":" revenue: $\" +"}
+{"t":5821,"chunk":" @Round(1200 "}
+{"t":5876,"chunk":"* (1 + $growth"}
+{"t":5934,"chunk":" / 100)) + \"k"}
+{"t":5989,"chunk":"\", \"large-heavy\")"}
+{"t":6042,"chunk":"\nchart = LineChart"}
+{"t":6101,"chunk":"([\"Jan\", \""}
+{"t":6145,"chunk":"Feb\", \"Mar"}
+{"t":6192,"chunk":"\", \"Apr\", \""}
+{"t":6237,"chunk":"May\", \"Jun\","}
+{"t":6282,"chunk":" \"Jul\", \""}
+{"t":6326,"chunk":"Aug\", \"Sep"}
+{"t":6372,"chunk":"\", \"Oct\", \""}
+{"t":6428,"chunk":"Nov\", \"Dec"}
+{"t":6480,"chunk":"\"], [Series(\"Rev"}
+{"t":6535,"chunk":"enue ($k)\", ["}
+{"t":6591,"chunk":"@Round(100 * ("}
+{"t":6647,"chunk":"1 + $growth / "}
+{"t":6703,"chunk":"100 * 1 / "}
+{"t":6750,"chunk":"12)), @Round(100"}
+{"t":6799,"chunk":" * (1 + $grow"}
+{"t":6860,"chunk":"th / 100 * 2"}
+{"t":6907,"chunk":" / 12)), @"}
+{"t":6960,"chunk":"Round(100 * (1 "}
+{"t":7016,"chunk":"+ $growth / 100 "}
+{"t":7060,"chunk":"* 3 / 12)"}
+{"t":7102,"chunk":"), @Round(100 *"}
+{"t":7150,"chunk":" (1 + $growth /"}
+{"t":7208,"chunk":" 100 * 4 /"}
+{"t":7250,"chunk":" 12)), @Round("}
+{"t":7307,"chunk":"100 * (1 + $"}
+{"t":7355,"chunk":"growth / 100 * "}
+{"t":7402,"chunk":"5 / 12)), @"}
+{"t":7452,"chunk":"Round(100 * (1"}
+{"t":7506,"chunk":" + $growth / 100"}
+{"t":7551,"chunk":" * 6 / 12"}
+{"t":7614,"chunk":")), @Round(100 "}
+{"t":7651,"chunk":"* (1 + $growth"}
+{"t":7710,"chunk":" / 100 * 7 "}
+{"t":7750,"chunk":"/ 12)), @Round"}
+{"t":7816,"chunk":"(100 * (1 +"}
+{"t":7851,"chunk":" $growth / 100 *"}
+{"t":7926,"chunk":" 8 / 12)),"}
+{"t":7951,"chunk":" @Round(100 * ("}
+{"t":8017,"chunk":"1 + $growth / "}
+{"t":8054,"chunk":"100 * 9 / "}
+{"t":8119,"chunk":"12)), @Round(100"}
+{"t":8157,"chunk":" * (1 + $grow"}
+{"t":8230,"chunk":"th / 100 * 10"}
+{"t":8253,"chunk":" / 12)), @"}
+{"t":8304,"chunk":"Round(100 * (1 "}
+{"t":8356,"chunk":"+ $growth / 100 "}
+{"t":8403,"chunk":"* 11 / 12)"}
+{"t":8452,"chunk":"), @Round(100 *"}
+{"t":8505,"chunk":" (1 + $growth /"}
+{"t":8549,"chunk":" 100))])], \"nat"}
+{"t":8598,"chunk":"ural\", \"Month\", \""}
+{"t":8653,"chunk":"Revenue ($k)\","}
+{"t":8705,"chunk":" 200)"}

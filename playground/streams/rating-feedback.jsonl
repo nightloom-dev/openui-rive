@@ -1,0 +1,19 @@
+{"t":563,"chunk":"root = Stack([card])"}
+{"t":943,"chunk":"\n$score = 0\ncard"}
+{"t":943,"chunk":" = Card([header, rating"}
+{"t":943,"chunk":", scoreText, send"}
+{"t":943,"chunk":"Btn])\nheader = C"}
+{"t":943,"chunk":"ardHeader(\"Feed"}
+{"t":943,"chunk":"back\", \"Rate your"}
+{"t":943,"chunk":" experience\")\nrating ="}
+{"t":967,"chunk":" Rating($score, \""}
+{"t":1010,"chunk":"Your rating\")\nscore"}
+{"t":1148,"chunk":"Text = TextContent(\""}
+{"t":1148,"chunk":"Your score: \" + $score)"}
+{"t":1161,"chunk":"\nsendBtn ="}
+{"t":1212,"chunk":" Button(\"Send feedback\","}
+{"t":1353,"chunk":" @ToAssistant(\""}
+{"t":1353,"chunk":"My"}
+{"t":1361,"chunk":" feedback score is \" + $"}
+{"t":1408,"chunk":"score, {score: $score}"}
+{"t":1559,"chunk":"), \"primary\")"}
