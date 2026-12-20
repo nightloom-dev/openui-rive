@@ -653,6 +653,7 @@ const dropChoice = (testid: string, title: string, note: string, run: (files: Fi
 const dropModal = modal('drop-modal', 'A .riv file', box('div', 'mrow',
   dropChoice('drop-as-kit', 'Apply as Kit / Override', 'Swap the design kit live; missing artboards come from the base kit', dropKit),
   dropChoice('drop-as-component', 'Add as OpenUI Component', 'Its view model becomes a component Claude can use', (f) => void dropComponent(f))));
+document.body.append(dropModal); // made after the other modals were appended (line with `...modals`)
 addEventListener('dragover', (e) => e.preventDefault());
 addEventListener('drop', (e) => {
   e.preventDefault();
