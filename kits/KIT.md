@@ -60,7 +60,7 @@ Assumption: `Divider` and `Scrim` have only `tone` (SPEC 4.3).
 | Input | text:string, placeholder:string, caret:number, caretX:number, selX:number, selW:number, invalid:boolean, multiline:boolean | yes |
 | Toggle | checked:boolean, kind:enum(checkbox,radio,switch), label:string | yes |
 | Slider | value:number, label:string | yes |
-| Select | label:string, open:boolean | yes |
+| Select | label:string, open:boolean, invalid:boolean | yes |
 | MenuItem | label:string, selected:boolean | yes |
 | Tab | label:string, active:boolean | yes |
 | Tag | label:string, tone:enum(neutral,accent,positive,negative,warning) | no |

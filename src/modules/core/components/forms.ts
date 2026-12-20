@@ -70,7 +70,7 @@ export const Select: ComponentFn = (el, ctx) => {
   return {
     id: '', style: { dir: 'column', gap: 0.5, ...fieldBox() },
     children: [
-      { id: 'select', primitive: 'Select', error: check?.error, role: 'select', label: label || name, props: { label, open }, style: { h: 5, pad: [0, '21px'] }, ...(probes.length && { children: probes }), on: { click: () => setOpen(!open) } },
+      { id: 'select', primitive: 'Select', error: check?.error, role: 'select', label: label || name, props: { label, open, invalid: !!check?.error }, style: { h: 5, pad: [0, '21px'] }, ...(probes.length && { children: probes }), on: { click: () => setOpen(!open) } },
       // меню — якорный overlay под контейнером Select: форма не сдвигается; id '' — ключи пунктов прежние
       ...(open ? [{
         id: '', overlay: 'anchor', style: { dir: 'column' },
