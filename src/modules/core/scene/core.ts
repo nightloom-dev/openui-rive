@@ -177,8 +177,9 @@ export const createCore: CreateCore = (opts = {}) => {
         return [(locals.has(key) ? locals.get(key) : initial) as T, (v: T) => { locals.set(key, v); changed(); }];
       },
       check: (el, value) => {
-        const rules = parseStructuredRules(el.props.rules);
+        const rules = el.props.rules == null ? [] : parseStructuredRules(el.props.rules);
         const err = rules.length ? validate(value, rules) : undefined;
+        if (!err && !rules.length) return { error: undefined, touch: () => {} }; // без rules touched не нужен
         // «тронуто» — по ключу поля (привязка или форма + name), как значение в ctx.field: вставка поля патчем не сдвигает его
         const v = el.props.value, k = `touched\0${isReactiveAssign(v) ? (v as { target: string }).target : `${formName}\0${el.props.name}`}`;
         const touched = locals.get(k) === true;
