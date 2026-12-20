@@ -11,6 +11,7 @@ vi.mock('../../src/kit-default', () => ({ defaultKit: async () => ({ riv, metric
 class Fake extends EventTarget {
   attrs = new Map<string, string>();
   children: unknown[] = [];
+  style = { display: '' };
   ownerDocument = { createElement: () => f.canvas };
   getAttribute = (n: string) => this.attrs.get(n) ?? null;
   append = (c: unknown) => this.children.push(c);
@@ -34,4 +35,20 @@ test('connect mounts, src is streamed, disconnect destroys', async () => {
   el.disconnectedCallback();
   await vi.waitFor(() => expect(f.deleted()).toBeGreaterThan(before));
   expect(el.ui).toBeUndefined();
+});
+
+test('element is block by default, and a disconnect before mount resolves raises no error', async () => {
+  vi.stubGlobal('fetch', () => new Response('root = Stack([a])\na = TextContent("hi")\n'));
+  await import('../../src/web');
+  const el = new Ctor!();
+  el.attrs.set('src', '/answer.txt');
+  const errors: unknown[] = [];
+  el.addEventListener('error', (e) => errors.push(e));
+  el.connectedCallback();
+  expect(el.style.display).toBe('block');
+  const ui = el.ui;
+  el.disconnectedCallback();
+  await ui;
+  await new Promise((r) => setTimeout(r, 20));
+  expect(errors).toEqual([]);
 });
