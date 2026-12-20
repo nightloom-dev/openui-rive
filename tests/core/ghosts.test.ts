@@ -508,3 +508,23 @@ describe('все записанные реплеи: AC-4 в обоих режи�
     }, 60_000);
   }
 });
+
+describe('ADR-0018: части переноса и inline-разметка в streamCheck', () => {
+  const prog = (t: string) => `root = TextContent(${JSON.stringify(t)}, "small")\n`;
+  const TEXTS = ['Text **Run `npm i` now', 'a **b [link](https://x.y/z)** c', 'Revenue **grew *fast*** this quarter', 'plain **bold *nested em* bold** end'];
+  it('вложенная разметка в жирном: сегменты не пропадают, сырых ** и ` на кадрах нет', () => {
+    for (const t of TEXTS) for (const width of [320, 400, 720]) for (const n of [1, 3, 7]) for (const ghosts of [true, false]) {
+      const bad: string[] = [];
+      const r = streamCheck(prog(t), cut(prog(t), n), { width, ghosts, afterPush: (core) => {
+        for (const x of core.layout(width).nodes) if (x.primitive === 'Text' && /\*\*|`/.test(String(x.props.text ?? ''))) bad.push(`${x.key}: ${x.props.text}`);
+      } });
+      expect(r.viol, `${t} w${width} n${n} g${ghosts}`).toEqual([]);
+      expect(bad, t).toEqual([]);
+    }
+  });
+  it('перенос блока: части <блок>.<n> исчезают без нарушения (body → caption)', () => {
+    const t = 'A fairly long plain opening sentence that wraps over several lines on a narrow screen and then **bold** end';
+    const p = `root = TextContent(${JSON.stringify(t)}, "small")\n`;
+    for (const width of [240, 320, 400]) expect(streamCheck(p, cut(p, 1), { width }).viol, `w${width}`).toEqual([]);
+  });
+});

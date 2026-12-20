@@ -2,6 +2,8 @@ head → Surface
 head.0/title → Text
 head.0/subtitle → Text
 head.1/0 → Text
+head.1/0/s1 → Text
+head.1/0/s2 → Text
 md/0 → Text
 md/1 → Text
 md/2 → Text

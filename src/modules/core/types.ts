@@ -55,6 +55,8 @@ export interface VNode {
   /** Ошибка rules поля (только у «тронутого»): FormControl рисует её строкой под полем; в сцену не попадает. */
   error?: string;
   children?: VNode[];
+  /** Абзац с inline-разметкой: сегменты-листья Text (id, props, text, role, label, on); раскладка переносит по словам через сегменты и даёт каждой части узел сцены `ключ`, `ключ.1`… Без primitive и children. */
+  flow?: VNode[];
   /**
    * Отрезок между точками в долях content-box родителя (rect минус padding, 0..1), вне потока: раскладка считает rect (длина × `style.h`)
    * с центром в середине отрезка и `rotate`. Для Segment.
@@ -101,6 +103,8 @@ export interface Ctx {
   children(el: El, prop: string): VNode[];
   /** Обработчик клика для пропса-действия (`Button.action`); `undefined` — действия нет. */
   action(el: El, prop: string, label: string): (() => void) | undefined;
+  /** Клик ссылки Markdown: хост получает `OpenUrl` с этим URL (как у `@OpenUrl`). */
+  openUrl?(url: string): () => void;
   /** Поле ввода `name`: значение из `$binding` в пропсе `valueProp` (по умолчанию `value`) или из формы. */
   field(el: El, name: string, valueProp?: string): Field;
   /** UI-состояние компонента (активная вкладка, открыт ли Select, каретка): живёт в Core по `componentId`. */
