@@ -2,7 +2,7 @@
 // (§6.3); rects spring and snap to device px, clip, viewport scroll with culling. Input: pointer hit test on the drawn
 // scene into the instance state machine and Core, slider drag, focus ring, hidden <input> for text.
 import type { Artboard, Renderer, RiveCanvas, StateMachineInstance, ViewModelInstance } from '@rive-app/webgl2-advanced';
-import type { Core, Rect, Scene, SceneNode } from '../../../contracts';
+import type { Core, HostEvent, Rect, Scene, SceneNode } from '../../../contracts';
 import { createTextField } from '../input/text';
 import type { CustomRegistry } from '../kit/inspect';
 import type { LoadedKit } from '../kit/index';
@@ -187,24 +187,25 @@ export function createHost(
   };
   // Once per frame after the State Machine ran: bindable values that differ from the last seen, triggers that fired and
   // Rive Events go to Core (spike S-A: polling; the runtime has no VM subscription).
-  function report(inst: Inst) {
+  // Core's onChange may be synchronous (setScene retires instances): events are queued and sent after the draw loop.
+  function report(inst: Inst, out: HostEvent[]) {
     const { custom, vmi, sm, node } = inst;
     if (!custom || !core || !vmi) return;
     for (const k of custom.watch.keys()) {
       const v = readProp(inst, k);
       if (v === custom.last.get(k)) continue;
       custom.last.set(k, v);
-      core.dispatch({ type: 'vmChange', key: node.key, prop: k, value: v });
+      out.push({ type: 'vmChange', key: node.key, prop: k, value: v });
     }
     for (const k of custom.triggers) {
       const t = vmi.trigger(k);
       if (!t.hasChanged) continue;
       t.clearChanges();
-      core.dispatch({ type: 'vmEvent', key: node.key, event: k });
+      out.push({ type: 'vmEvent', key: node.key, event: k });
     }
     for (let k = 0; k < (sm?.reportedEventCount() ?? 0); k++) {
       const e = sm!.reportedEventAt(k);
-      if (e) core.dispatch({ type: 'vmEvent', key: node.key, event: e.name, ...(e.properties && { payload: { ...e.properties } }) });
+      if (e) out.push({ type: 'vmEvent', key: node.key, event: e.name, ...(e.properties && { payload: { ...e.properties } }) });
     }
   }
 
@@ -339,6 +340,7 @@ export function createHost(
     const sy = Math.round(scrollY * dpr); // whole device px: scrolling never changes a snapped size
     renderer.clear();
     drawn = 0;
+    const reported: HostEvent[] = [];
     for (const inst of order) {
       const { ab, sm, node, rect, v } = inst;
       if (reduced) {
@@ -355,7 +357,7 @@ export function createHost(
       size(inst, d);
       sm?.advance(dt);
       ab.advance(dt);
-      report(inst);
+      report(inst, reported);
       const box = turnedBounds(d, node.rotate ?? 0);
       if (!overlaps(box, view) || (clip && !(overlaps(clip, view) && overlaps(clip, box)))) continue;
       const f = fitCustom(inst, d);
@@ -371,6 +373,7 @@ export function createHost(
     }
     renderer.flush();
     if (revealFor > 0) revealFor--;
+    for (const e of reported) core!.dispatch(e);
   }
 
   const scrollBy = (dy: number) => {
