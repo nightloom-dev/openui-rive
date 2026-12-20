@@ -1,0 +1,38 @@
+{"t":563,"chunk":"root = St"}
+{"t":605,"chunk":"ack([card]"}
+{"t":656,"chunk":")\n$score = "}
+{"t":719,"chunk":"0\ncard = Card([head"}
+{"t":768,"chunk":"er, rating, r"}
+{"t":827,"chunk":"eaction, act"}
+{"t":886,"chunk":"ions])\nhe"}
+{"t":944,"chunk":"ader = CardHeader(\""}
+{"t":989,"chunk":"Feedback\", \"Rat"}
+{"t":1049,"chunk":"e your experien"}
+{"t":1114,"chunk":"ce\")\nrating = Rating"}
+{"t":1170,"chunk":"($score, \"Rati"}
+{"t":1227,"chunk":"ng\")\nreaction = "}
+{"t":1283,"chunk":"TextContent($"}
+{"t":1324,"chunk":"score == "}
+{"t":1375,"chunk":"0 ? \"Tap a star "}
+{"t":1425,"chunk":"to rate\" : $sco"}
+{"t":1478,"chunk":"re + \" / 5 · \" + "}
+{"t":1523,"chunk":"($score >= 5 ? \"E"}
+{"t":1568,"chunk":"xcellent!\" :"}
+{"t":1615,"chunk":" $score ="}
+{"t":1660,"chunk":"= 4 ? \"Great!\""}
+{"t":1705,"chunk":" : $score ="}
+{"t":1761,"chunk":"= 3 ? \"Good\" : $s"}
+{"t":1812,"chunk":"core == 2 ? \"Coul"}
+{"t":1873,"chunk":"d be better\" : \"S"}
+{"t":1918,"chunk":"orry to hear tha"}
+{"t":1983,"chunk":"t\"), \"large-hea"}
+{"t":2046,"chunk":"vy\")\nactions = Bu"}
+{"t":2110,"chunk":"ttons([sendBtn"}
+{"t":2175,"chunk":"])\nsendBtn = Butto"}
+{"t":2226,"chunk":"n(\"Send feedba"}
+{"t":2280,"chunk":"ck\", @ToAss"}
+{"t":2344,"chunk":"istant(\"My feed"}
+{"t":2406,"chunk":"back score is \" + $s"}
+{"t":2460,"chunk":"core, {score: $scor"}
+{"t":2516,"chunk":"e}), \"primar"}
+{"t":2571,"chunk":"y\")"}

@@ -1,0 +1,26 @@
+{
+  "artboards": {
+    "Button": {
+      "vm": "ButtonVM",
+      "props": {
+        "hover": "boolean",
+        "pressed": "boolean",
+        "focused": "boolean",
+        "disabled": "boolean",
+        "label": "string",
+        "variant": "enum",
+        "enter": "trigger",
+        "exit": "trigger"
+      },
+      "sm": "SM"
+    }
+  },
+  "tokens": {
+    "space": "number",
+    "radius": "number",
+    "textScale": "number",
+    "springStiffness": "number",
+    "springDamping": "number",
+    "enterStagger": "number"
+  }
+}

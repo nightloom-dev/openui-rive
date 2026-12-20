@@ -1,0 +1,79 @@
+{"t":10309,"chunk":"root"}
+{"t":10346,"chunk":" = Stack([reg"}
+{"t":10391,"chunk":"Card])\n$name"}
+{"t":10434,"chunk":" = \"\"\n$email"}
+{"t":10479,"chunk":" = \"\"\n$password"}
+{"t":10524,"chunk":" = \"\"\n$country"}
+{"t":10578,"chunk":" = \"\"\n$terms"}
+{"t":10637,"chunk":" = {}\nregCard"}
+{"t":10686,"chunk":" = Card([header, reg"}
+{"t":10743,"chunk":"Form])\nheader = C"}
+{"t":10795,"chunk":"ardHeader(\"Create"}
+{"t":10850,"chunk":" your account\", \"Sign"}
+{"t":10905,"chunk":" up to get started\")\nreg"}
+{"t":10952,"chunk":"Form = Form(\"regist"}
+{"t":10996,"chunk":"ration\", formButtons,"}
+{"t":11043,"chunk":" [nameField, email"}
+{"t":11087,"chunk":"Field, passwordField,"}
+{"t":11133,"chunk":" countryField, termsS"}
+{"t":11176,"chunk":"witch])\nname"}
+{"t":11230,"chunk":"Field = FormControl(\""}
+{"t":11296,"chunk":"Full name\", Input(\"name\","}
+{"t":11350,"chunk":" \"Jane Doe\","}
+{"t":11396,"chunk":" \"text\", {required: true,"}
+{"t":11452,"chunk":" minLength: 2},"}
+{"t":11507,"chunk":" $name))\nemailField ="}
+{"t":11555,"chunk":" FormControl(\"Email"}
+{"t":11599,"chunk":"\", Input(\"email\", \"you"}
+{"t":11650,"chunk":"@example.com\", \"email\","}
+{"t":11700,"chunk":" {required: true, email: true"}
+{"t":11752,"chunk":"}, $email))\npassw"}
+{"t":11804,"chunk":"ordField = FormControl(\""}
+{"t":11855,"chunk":"Password\", Input(\"password\","}
+{"t":11904,"chunk":" \"At least 8 characters"}
+{"t":11958,"chunk":"\", \"password\", {required: true"}
+{"t":12008,"chunk":", minLength: 8}"}
+{"t":12059,"chunk":", $password), \"Use "}
+{"t":12110,"chunk":"8 or more characters\")"}
+{"t":12162,"chunk":"\ncountryField = FormControl"}
+{"t":12211,"chunk":"(\"Country\", Select(\"country"}
+{"t":12263,"chunk":"\", countryItems, \""}
+{"t":12312,"chunk":"Select your country\", {required: true"}
+{"t":12362,"chunk":"}, $country))\ncountry"}
+{"t":12412,"chunk":"Items = [SelectIt"}
+{"t":12461,"chunk":"em(\"us\", \"United States\""}
+{"t":12511,"chunk":"), SelectItem(\"u"}
+{"t":12566,"chunk":"k\", \"United Kingd"}
+{"t":12611,"chunk":"om\"), SelectItem"}
+{"t":12664,"chunk":"(\"ca\", \"Canada"}
+{"t":12712,"chunk":"\"), SelectItem(\""}
+{"t":12759,"chunk":"de\", \"Germany\""}
+{"t":12796,"chunk":"), SelectItem(\""}
+{"t":12849,"chunk":"fr\", \"France\"), S"}
+{"t":12901,"chunk":"electItem(\"in\", \""}
+{"t":12952,"chunk":"India\"), SelectItem"}
+{"t":13003,"chunk":"(\"au\", \"Australia\""}
+{"t":13054,"chunk":"), SelectItem(\"j"}
+{"t":13107,"chunk":"p\", \"Japan\")]"}
+{"t":13162,"chunk":"\ntermsSwitch ="}
+{"t":13220,"chunk":" SwitchGroup(\""}
+{"t":13280,"chunk":"terms\", [Switch"}
+{"t":13316,"chunk":"Item(\"I accept the"}
+{"t":13358,"chunk":" Terms of Service"}
+{"t":13401,"chunk":"\", \"You must acc"}
+{"t":13444,"chunk":"ept the terms to"}
+{"t":13495,"chunk":" create an account\", \"term"}
+{"t":13548,"chunk":"sAccepted\","}
+{"t":13603,"chunk":" false)], \"clear"}
+{"t":13656,"chunk":"\", $terms)"}
+{"t":13705,"chunk":"\nformButtons ="}
+{"t":13760,"chunk":" Buttons([signup"}
+{"t":13809,"chunk":"Btn])\nsign"}
+{"t":13861,"chunk":"upBtn ="}
+{"t":13916,"chunk":" Button(\"Sign up"}
+{"t":13964,"chunk":"\", @ToAssistant"}
+{"t":14019,"chunk":"(\"Sign up\", {name"}
+{"t":14066,"chunk":": $name, email: $email"}
+{"t":14115,"chunk":", password: $password, country:"}
+{"t":14165,"chunk":" $country, terms: $ter"}
+{"t":14217,"chunk":"ms}), \"primary\")"}

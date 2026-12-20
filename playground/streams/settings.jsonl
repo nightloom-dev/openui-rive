@@ -1,0 +1,174 @@
+{"t":7716,"chunk":"root"}
+{"t":7722,"chunk":" = Stack([header,"}
+{"t":7727,"chunk":" settingsTabs,"}
+{"t":7763,"chunk":" savedCallout, act"}
+{"t":7892,"chunk":"ionButtons], \"column"}
+{"t":7901,"chunk":"\", \"l\")\n$sa"}
+{"t":7919,"chunk":"ved = false\n$theme"}
+{"t":7961,"chunk":" = \"system\"\n$vol"}
+{"t":8083,"chunk":"ume = [70]\n$"}
+{"t":8087,"chunk":"displayName = \"\""}
+{"t":8131,"chunk":"\n$email = \"\"\nheader"}
+{"t":8142,"chunk":" = CardHeader(\""}
+{"t":8367,"chunk":"Settings\", \"Man"}
+{"t":8370,"chunk":"age your profile, notif"}
+{"t":8371,"chunk":"ications and privacy prefer"}
+{"t":8496,"chunk":"ences\")\nsettingsT"}
+{"t":8498,"chunk":"abs = Tabs"}
+{"t":8500,"chunk":"([profileTab, not"}
+{"t":8502,"chunk":"ifTab, privacy"}
+{"t":8554,"chunk":"Tab])\nprofileTab"}
+{"t":8572,"chunk":" = TabItem(\"profile"}
+{"t":8742,"chunk":"\", \"Profile\", [In"}
+{"t":8747,"chunk":"lineHeader(\"Prof"}
+{"t":8748,"chunk":"ile\", \"Your public information and"}
+{"t":8823,"chunk":" appearance\"), profileFor"}
+{"t":8856,"chunk":"m])\nprofileForm"}
+{"t":9068,"chunk":" = Form(\"profile\","}
+{"t":9069,"chunk":" Buttons([]),"}
+{"t":9073,"chunk":" [nameField, email"}
+{"t":9073,"chunk":"Field, bioField, them"}
+{"t":9130,"chunk":"eField])\nnameField ="}
+{"t":9131,"chunk":" FormControl(\"Display name"}
+{"t":9180,"chunk":"\", Input(\"displayName\","}
+{"t":9384,"chunk":" \"Jane Doe\","}
+{"t":9391,"chunk":" \"text\", {required: true,"}
+{"t":9392,"chunk":" maxLength: 50}"}
+{"t":9436,"chunk":", $displayName))\nem"}
+{"t":9479,"chunk":"ailField = FormControl"}
+{"t":9498,"chunk":"(\"Email\", Input(\""}
+{"t":9747,"chunk":"email\", \"jane@example"}
+{"t":9755,"chunk":".com\", \"email\", {"}
+{"t":9756,"chunk":"required: true, email: true"}
+{"t":9783,"chunk":"}, $email))\nb"}
+{"t":9795,"chunk":"ioField = FormControl"}
+{"t":9798,"chunk":"(\"Bio\", Text"}
+{"t":9932,"chunk":"Area(\"bio\", \""}
+{"t":9933,"chunk":"Tell us about your"}
+{"t":9975,"chunk":"self\", 3, {ma"}
+{"t":10157,"chunk":"xLength: 200}),"}
+{"t":10166,"chunk":" \"Up to 200 "}
+{"t":10167,"chunk":"characters\")\nthemeField"}
+{"t":10173,"chunk":" = FormControl(\""}
+{"t":10340,"chunk":"Theme\", Select(\"the"}
+{"t":10345,"chunk":"me\", [SelectIt"}
+{"t":10350,"chunk":"em(\"light\", \"Light"}
+{"t":10355,"chunk":"\"), SelectItem"}
+{"t":10394,"chunk":"(\"dark\", \"D"}
+{"t":10554,"chunk":"ark\"), SelectIt"}
+{"t":10563,"chunk":"em(\"system\", \"System default"}
+{"t":10576,"chunk":"\")], \"Choose a the"}
+{"t":10596,"chunk":"me\", null, $theme))"}
+{"t":10781,"chunk":"\nnotifTab = T"}
+{"t":10783,"chunk":"abItem(\"notifications"}
+{"t":10790,"chunk":"\", \"Notifications\","}
+{"t":10797,"chunk":" [InlineHeader"}
+{"t":10958,"chunk":"(\"Notifications\", \""}
+{"t":10963,"chunk":"Choose how you want to"}
+{"t":10968,"chunk":" be notified\"), notif"}
+{"t":11017,"chunk":"Switches, soundFor"}
+{"t":11164,"chunk":"m])\nnotifSwit"}
+{"t":11183,"chunk":"ches = SwitchGro"}
+{"t":11185,"chunk":"up(\"notifications\", [S"}
+{"t":11208,"chunk":"witchItem(\"Email"}
+{"t":11389,"chunk":" notifications\", \""}
+{"t":11402,"chunk":"Receive updates by"}
+{"t":11418,"chunk":" email\", \"emailN"}
+{"t":11419,"chunk":"otif\", true), S"}
+{"t":11585,"chunk":"witchItem(\""}
+{"t":11599,"chunk":"Push notifications\","}
+{"t":11601,"chunk":" \"Alerts on"}
+{"t":11648,"chunk":" your devices\", \"p"}
+{"t":11655,"chunk":"ushNotif\", true"}
+{"t":11782,"chunk":"), SwitchIt"}
+{"t":11783,"chunk":"em(\"SMS al"}
+{"t":11808,"chunk":"erts\", \"Text"}
+{"t":12025,"chunk":" messages for important events\", \""}
+{"t":12030,"chunk":"smsNotif\", false"}
+{"t":12035,"chunk":"), SwitchItem"}
+{"t":12037,"chunk":"(\"Weekly digest"}
+{"t":12217,"chunk":"\", \"A summary of activ"}
+{"t":12239,"chunk":"ity every Monday\", \""}
+{"t":12274,"chunk":"digest\", true)], \""}
+{"t":12290,"chunk":"card\")\nsoundForm"}
+{"t":12291,"chunk":" = Form(\"sound\","}
+{"t":12389,"chunk":" Buttons([]),"}
+{"t":12407,"chunk":" [volumeField])\nvol"}
+{"t":12424,"chunk":"umeField = FormControl"}
+{"t":12458,"chunk":"(\"Notification volume\","}
+{"t":12609,"chunk":" Slider(\"volume\","}
+{"t":12611,"chunk":" \"continuous\", 0"}
+{"t":12613,"chunk":", 100, 1,"}
+{"t":12624,"chunk":" [70], \"Volume"}
+{"t":12791,"chunk":"\", null, $volume), \""}
+{"t":12802,"chunk":"Current: \" + $volume"}
+{"t":12805,"chunk":"[0] + \"%\")"}
+{"t":12860,"chunk":"\nprivacyTab = Tab"}
+{"t":12996,"chunk":"Item(\"privacy\", \""}
+{"t":13000,"chunk":"Privacy\", [Inl"}
+{"t":13002,"chunk":"ineHeader(\"Privac"}
+{"t":13125,"chunk":"y\", \"Control who s"}
+{"t":13128,"chunk":"ees your information\"), privacy"}
+{"t":13162,"chunk":"Form])\nprivacyFor"}
+{"t":13287,"chunk":"m = Form(\"privacy"}
+{"t":13288,"chunk":"\", Buttons([]),"}
+{"t":13410,"chunk":" [visibilityField, s"}
+{"t":13411,"chunk":"haringField])\nvisibil"}
+{"t":13416,"chunk":"ityField = FormControl(\""}
+{"t":13467,"chunk":"Profile visibility\", R"}
+{"t":13528,"chunk":"adioGroup(\"visib"}
+{"t":13593,"chunk":"ility\", [RadioItem"}
+{"t":13605,"chunk":"(\"Public\", \"Any"}
+{"t":13660,"chunk":"one can see your profile"}
+{"t":13843,"chunk":"\", \"public\"), R"}
+{"t":13845,"chunk":"adioItem(\""}
+{"t":13846,"chunk":"Contacts only\", \""}
+{"t":13847,"chunk":"Only people you're conn"}
+{"t":13897,"chunk":"ected with\", \"contac"}
+{"t":13972,"chunk":"ts\"), Radio"}
+{"t":13985,"chunk":"Item(\"Private\","}
+{"t":14032,"chunk":" \"Only you\", \""}
+{"t":14087,"chunk":"private\")], \"contacts"}
+{"t":14157,"chunk":"\"))\nsharingField"}
+{"t":14212,"chunk":" = FormControl(\""}
+{"t":14269,"chunk":"Data sharing\", C"}
+{"t":14289,"chunk":"heckBoxG"}
+{"t":14338,"chunk":"roup(\"sharing"}
+{"t":14390,"chunk":"\", [CheckB"}
+{"t":14448,"chunk":"oxItem(\""}
+{"t":14512,"chunk":"Usage analytics\", \""}
+{"t":14588,"chunk":"Help improve the product with"}
+{"t":14589,"chunk":" anonymous usage data"}
+{"t":14644,"chunk":"\", \"analytics\", true"}
+{"t":14710,"chunk":"), CheckBox"}
+{"t":14756,"chunk":"Item(\"Personalized"}
+{"t":14821,"chunk":" ads\", \"Use activ"}
+{"t":14899,"chunk":"ity to tailor "}
+{"t":14901,"chunk":"ads\", \"ads\","}
+{"t":14942,"chunk":" false), CheckB"}
+{"t":14993,"chunk":"oxItem(\""}
+{"t":15028,"chunk":"Search engine indexing"}
+{"t":15073,"chunk":"\", \"Allow search"}
+{"t":15128,"chunk":" engines to link to your prof"}
+{"t":15179,"chunk":"ile\", \"indexing\","}
+{"t":15236,"chunk":" false)]))\nsaved"}
+{"t":15288,"chunk":"Callout = $saved"}
+{"t":15341,"chunk":" ? Callout(\"success"}
+{"t":15404,"chunk":"\", \"Settings saved"}
+{"t":15450,"chunk":"\", \"Your preferences"}
+{"t":15499,"chunk":" have been updated.\", $"}
+{"t":15554,"chunk":"saved) : null\nact"}
+{"t":15630,"chunk":"ionButtons = Bu"}
+{"t":15646,"chunk":"ttons([saveBt"}
+{"t":15706,"chunk":"n, cancelBt"}
+{"t":15742,"chunk":"n])\nsaveBt"}
+{"t":15811,"chunk":"n = Button(\"Save\","}
+{"t":15867,"chunk":" Action([@Set($sa"}
+{"t":15946,"chunk":"ved, true), @ToA"}
+{"t":15958,"chunk":"ssistant(\"Save settings"}
+{"t":16021,"chunk":"\")]), \"primary\")"}
+{"t":16053,"chunk":"\ncancelBtn ="}
+{"t":16121,"chunk":" Button(\"Cancel\", @"}
+{"t":16177,"chunk":"Reset($theme, $"}
+{"t":16261,"chunk":"volume, $displayName,"}
+{"t":16262,"chunk":" $email), \"secondary\")"}

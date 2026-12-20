@@ -1,0 +1,161 @@
+{"t":487,"chunk":"root = Stack([header,"}
+{"t":818,"chunk":" row1, row2,"}
+{"t":818,"chunk":" row3], \"column\", \"l"}
+{"t":818,"chunk":"\")\nheader = CardHe"}
+{"t":818,"chunk":"ader(\"Product Analytics"}
+{"t":818,"chunk":"\", \"Key"}
+{"t":818,"chunk":" metrics across users, reven"}
+{"t":830,"chunk":"ue, traffic and eng"}
+{"t":880,"chunk":"agement\")\nrow1 ="}
+{"t":1022,"chunk":" Stack([dauCard"}
+{"t":1022,"chunk":", revCard], \"row\","}
+{"t":1030,"chunk":" \"m\", \"st"}
+{"t":1080,"chunk":"retch\", \"start\", true)"}
+{"t":1182,"chunk":"\nrow2 = Stack"}
+{"t":1182,"chunk":"([trafficCard, feat"}
+{"t":1231,"chunk":"ureCard], \"row\", \""}
+{"t":1286,"chunk":"m\", \"stretch\", \""}
+{"t":1431,"chunk":"start\", true)\nrow3 "}
+{"t":1431,"chunk":"= Stack([signupC"}
+{"t":1432,"chunk":"ard, scatterCard],"}
+{"t":1482,"chunk":" \"row\", \"m\", \"st"}
+{"t":1650,"chunk":"retch\", \"start\", true)"}
+{"t":1650,"chunk":"\ndauCard = Card"}
+{"t":1650,"chunk":"([CardHeader(\""}
+{"t":1697,"chunk":"Daily Active Users\", \""}
+{"t":2073,"chunk":"Last 7"}
+{"t":2073,"chunk":" days\"), dauChart"}
+{"t":2073,"chunk":"])\nrevCard = Card"}
+{"t":2073,"chunk":"([CardHeader(\""}
+{"t":2074,"chunk":"Revenue by Plan\","}
+{"t":2074,"chunk":" \"This"}
+{"t":2074,"chunk":" qu"}
+{"t":2079,"chunk":"arter vs. last quar"}
+{"t":2124,"chunk":"ter\"), revChart"}
+{"t":2173,"chunk":"])\ntrafficCard"}
+{"t":2225,"chunk":" = Card([CardH"}
+{"t":2281,"chunk":"eader(\"Traffic"}
+{"t":2329,"chunk":" Sources\", \"Share"}
+{"t":2376,"chunk":" of sessions\"), tr"}
+{"t":2430,"chunk":"afficChart])\nfeat"}
+{"t":2479,"chunk":"ureCard = Card(["}
+{"t":2528,"chunk":"CardHeader(\""}
+{"t":2578,"chunk":"Feature Usage\", \""}
+{"t":2630,"chunk":"Usage score by segment"}
+{"t":2680,"chunk":"\"), featureChart])"}
+{"t":2726,"chunk":"\nsignupCard ="}
+{"t":2774,"chunk":" Card([CardH"}
+{"t":2825,"chunk":"eader(\"Signups"}
+{"t":2872,"chunk":"\", \"Weekly"}
+{"t":2917,"chunk":" new accounts\"),"}
+{"t":2966,"chunk":" signupChart])"}
+{"t":3011,"chunk":"\nscatterCard ="}
+{"t":3058,"chunk":" Card([CardH"}
+{"t":3115,"chunk":"eader(\"Session Length"}
+{"t":3170,"chunk":" vs. Purchases"}
+{"t":3224,"chunk":"\", \"Each point is a"}
+{"t":3282,"chunk":" user cohort\"), sc"}
+{"t":3324,"chunk":"atterChart])\nd"}
+{"t":3374,"chunk":"auChart = LineCh"}
+{"t":3420,"chunk":"art(days, [Series"}
+{"t":3468,"chunk":"(\"DAU\", dau"}
+{"t":3512,"chunk":"Values)], \"natural"}
+{"t":3565,"chunk":"\", \"Day\", \""}
+{"t":3607,"chunk":"Users\")\nrevChart ="}
+{"t":3666,"chunk":" BarChart(plans,"}
+{"t":3716,"chunk":" [Series(\"Last Qu"}
+{"t":3771,"chunk":"arter\", revLast),"}
+{"t":3823,"chunk":" Series(\"This Quarter\","}
+{"t":3878,"chunk":" revThis)], \"grou"}
+{"t":3928,"chunk":"ped\", \"Plan"}
+{"t":3980,"chunk":"\", \"Revenue"}
+{"t":4025,"chunk":" ($k)\")"}
+{"t":4077,"chunk":"\ntrafficChart ="}
+{"t":4125,"chunk":" PieChart([\""}
+{"t":4180,"chunk":"Organic\", \""}
+{"t":4223,"chunk":"Paid\", \"Refer"}
+{"t":4273,"chunk":"ral\", \"Social\","}
+{"t":4322,"chunk":" \"Direct\"],"}
+{"t":4370,"chunk":" [38, 22,"}
+{"t":4420,"chunk":" 12, 10,"}
+{"t":4478,"chunk":" 18], \"donut\")"}
+{"t":4525,"chunk":"\nfeatureChart"}
+{"t":4572,"chunk":" = RadarCh"}
+{"t":4621,"chunk":"art(features, ["}
+{"t":4668,"chunk":"Series(\"Free"}
+{"t":4717,"chunk":"\", [60, "}
+{"t":4764,"chunk":"45, 30,"}
+{"t":4816,"chunk":" 20, 55"}
+{"t":4861,"chunk":"]), Series(\""}
+{"t":4908,"chunk":"Pro\", ["}
+{"t":4968,"chunk":"85, 75, "}
+{"t":5019,"chunk":"70, 65, "}
+{"t":5075,"chunk":"80])])\nsignup"}
+{"t":5122,"chunk":"Chart = AreaCh"}
+{"t":5171,"chunk":"art(weeks, ["}
+{"t":5218,"chunk":"Series(\"Signups\","}
+{"t":5273,"chunk":" signupValues)], \""}
+{"t":5315,"chunk":"natural\", \"Week\","}
+{"t":5360,"chunk":" \"Signups\")\nsc"}
+{"t":5409,"chunk":"atterChart = Sc"}
+{"t":5456,"chunk":"atterChart([Sc"}
+{"t":5511,"chunk":"atterSeries(\"Free"}
+{"t":5576,"chunk":"\", freePoints), Sc"}
+{"t":5622,"chunk":"atterSeries(\"Pa"}
+{"t":5687,"chunk":"id\", paidPoints)"}
+{"t":5725,"chunk":"], \"Avg Session"}
+{"t":5775,"chunk":" (min)\", \"Pur"}
+{"t":5826,"chunk":"chases\")\ndays = "}
+{"t":5873,"chunk":"[\"Mon\", \""}
+{"t":5927,"chunk":"Tue\", \"Wed"}
+{"t":5971,"chunk":"\", \"Thu\", \""}
+{"t":6022,"chunk":"Fri\", \"S"}
+{"t":6071,"chunk":"at\", \"Sun\""}
+{"t":6124,"chunk":"]\ndauValues ="}
+{"t":6169,"chunk":" [12400, 13100"}
+{"t":6221,"chunk":", 12950, 13"}
+{"t":6276,"chunk":"800, 14200, 11"}
+{"t":6321,"chunk":"800, 11200]"}
+{"t":6363,"chunk":"\nplans = [\""}
+{"t":6415,"chunk":"Free\", \"Starter"}
+{"t":6466,"chunk":"\", \"Pro\", \""}
+{"t":6518,"chunk":"Enterprise\"]"}
+{"t":6570,"chunk":"\nrevLast = [0"}
+{"t":6621,"chunk":", 42, 118,"}
+{"t":6671,"chunk":" 205]\nrevThis"}
+{"t":6726,"chunk":" = [0, 48,"}
+{"t":6774,"chunk":" 136, 231]"}
+{"t":6824,"chunk":"\nfeatures = [\"Dash"}
+{"t":6883,"chunk":"boards\", \"Reports"}
+{"t":6923,"chunk":"\", \"Integrations"}
+{"t":6970,"chunk":"\", \"API\", \""}
+{"t":7015,"chunk":"Alerts\"]"}
+{"t":7074,"chunk":"\nweeks = [\""}
+{"t":7116,"chunk":"W1\", \"W2"}
+{"t":7164,"chunk":"\", \"W3\", \""}
+{"t":7208,"chunk":"W4\", \"W5\","}
+{"t":7262,"chunk":" \"W6\", \"W7"}
+{"t":7316,"chunk":"\", \"W8\"]"}
+{"t":7369,"chunk":"\nsignupValues = [820"}
+{"t":7423,"chunk":", 910, 870,"}
+{"t":7480,"chunk":" 1020, 1150"}
+{"t":7524,"chunk":", 1090, "}
+{"t":7573,"chunk":"1240, 1310"}
+{"t":7620,"chunk":"]\nfreePoints"}
+{"t":7668,"chunk":" = [Point(2"}
+{"t":7718,"chunk":", 0), Point"}
+{"t":7765,"chunk":"(4, 1),"}
+{"t":7813,"chunk":" Point(6, "}
+{"t":7866,"chunk":"1), Point(8"}
+{"t":7910,"chunk":", 2), Point"}
+{"t":7967,"chunk":"(10, 2),"}
+{"t":8020,"chunk":" Point(12, 3)"}
+{"t":8076,"chunk":"]\npaidPoints"}
+{"t":8125,"chunk":" = [Point(5,"}
+{"t":8181,"chunk":" 3), Point(8"}
+{"t":8229,"chunk":", 5), Point("}
+{"t":8281,"chunk":"11, 6), Point"}
+{"t":8327,"chunk":"(14, 8),"}
+{"t":8378,"chunk":" Point(17, 9),"}
+{"t":8428,"chunk":" Point(20, 12"}
+{"t":8480,"chunk":")]"}

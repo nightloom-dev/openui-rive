@@ -1,0 +1,234 @@
+{"t":9876,"chunk":"root"}
+{"t":9897,"chunk":" = Stack([header"}
+{"t":10055,"chunk":", kpiRow,"}
+{"t":10056,"chunk":" chartCard, region"}
+{"t":10056,"chunk":"Card, calcCard"}
+{"t":10241,"chunk":"], \"column\", \"l\")"}
+{"t":10241,"chunk":"\n$price = [0]"}
+{"t":10241,"chunk":"\n$growth = [0"}
+{"t":10251,"chunk":"]\n$scenario ="}
+{"t":10301,"chunk":" \"base\"\nheader = C"}
+{"t":10447,"chunk":"ardHeader(\"Q"}
+{"t":10451,"chunk":"4 Revenue"}
+{"t":10497,"chunk":" Breakdown\", \"October"}
+{"t":10506,"chunk":"–December actuals with"}
+{"t":10670,"chunk":" Q1 forec"}
+{"t":10671,"chunk":"ast and scenario plan"}
+{"t":10679,"chunk":"ning (figures in $"}
+{"t":10855,"chunk":"M)\")\nkp"}
+{"t":10857,"chunk":"iRow = St"}
+{"t":10858,"chunk":"ack([kpiT"}
+{"t":10858,"chunk":"otal, kpi"}
+{"t":10921,"chunk":"Growth, k"}
+{"t":11050,"chunk":"piMargin],"}
+{"t":11050,"chunk":" \"row\", \"m\","}
+{"t":11054,"chunk":" \"stretch\", \""}
+{"t":11105,"chunk":"start\", true)\nkp"}
+{"t":11285,"chunk":"iTotal = Card(["}
+{"t":11285,"chunk":"TextContent(\"Total"}
+{"t":11285,"chunk":" Revenue\", \"small\"),"}
+{"t":11307,"chunk":" TextContent(\"$\" +"}
+{"t":11473,"chunk":" total + \"M\", \"large-"}
+{"t":11473,"chunk":"heavy\"), TextCont"}
+{"t":11474,"chunk":"ent(\"Q4 actu"}
+{"t":11529,"chunk":"als\", \"small\")])\nk"}
+{"t":11554,"chunk":"piGrowth ="}
+{"t":11671,"chunk":" Card([TextContent(\"Q"}
+{"t":11672,"chunk":"oQ Growth\", \""}
+{"t":11739,"chunk":"small\"), TextContent"}
+{"t":11900,"chunk":"(growthPct + \""}
+{"t":11901,"chunk":"%\", \"large-heav"}
+{"t":11904,"chunk":"y\"), TextContent"}
+{"t":11904,"chunk":"(\"vs Q3 "}
+{"t":12084,"chunk":"$\" + q3 +"}
+{"t":12084,"chunk":" \"M\", \"small\")])"}
+{"t":12084,"chunk":"\nkpiMargin ="}
+{"t":12093,"chunk":" Card([TextContent(\""}
+{"t":12149,"chunk":"Gross Margin\", \"small"}
+{"t":12201,"chunk":"\"), TextContent(mar"}
+{"t":12256,"chunk":"ginPct + \"%\", \""}
+{"t":12314,"chunk":"large-heavy\""}
+{"t":12372,"chunk":"), TextContent(\""}
+{"t":12439,"chunk":"Revenue minus c"}
+{"t":12448,"chunk":"ost of sales\", \"small"}
+{"t":12508,"chunk":"\")])\nmonths = [\""}
+{"t":12548,"chunk":"Oct\", \"N"}
+{"t":12609,"chunk":"ov\", \"Dec\""}
+{"t":12673,"chunk":"]\nrevenue = ["}
+{"t":12736,"chunk":"4.2, 4."}
+{"t":12754,"chunk":"6, 5.4]"}
+{"t":12804,"chunk":"\ncosts = [2."}
+{"t":12859,"chunk":"9, 3.1,"}
+{"t":12919,"chunk":" 3.5]\nq3"}
+{"t":12984,"chunk":" = 12.8\ntotal"}
+{"t":13044,"chunk":" = @Round(@S"}
+{"t":13057,"chunk":"um(revenue), 2"}
+{"t":13111,"chunk":")\ngrowthPct = @"}
+{"t":13162,"chunk":"Round((total - q3)"}
+{"t":13225,"chunk":" / q3 * 100,"}
+{"t":13293,"chunk":" 1)\nmarginPct"}
+{"t":13355,"chunk":" = @Round((total - @"}
+{"t":13367,"chunk":"Sum(costs))"}
+{"t":13410,"chunk":" / total * 100, 1"}
+{"t":13473,"chunk":")\nchartCard ="}
+{"t":13543,"chunk":" Card([Inline"}
+{"t":13548,"chunk":"Header(\""}
+{"t":13596,"chunk":"Monthly Rev"}
+{"t":13663,"chunk":"enue\", \""}
+{"t":13719,"chunk":"Actuals through December,"}
+{"t":13745,"chunk":" forecast for Q"}
+{"t":13796,"chunk":"1\"), revenue"}
+{"t":13912,"chunk":"Chart])\nreven"}
+{"t":13913,"chunk":"ueChart = Line"}
+{"t":13973,"chunk":"Chart([\"O"}
+{"t":14006,"chunk":"ct\", \"Nov"}
+{"t":14064,"chunk":"\", \"Dec\","}
+{"t":14111,"chunk":" \"Jan\", \""}
+{"t":14147,"chunk":"Feb\", \"Mar"}
+{"t":14196,"chunk":"\"], [Series(\""}
+{"t":14239,"chunk":"Actual\", [4.2"}
+{"t":14288,"chunk":", 4.6, "}
+{"t":14338,"chunk":"5.4, null, null"}
+{"t":14399,"chunk":", null]), Series(\""}
+{"t":14465,"chunk":"Forecast\", [null, null"}
+{"t":14523,"chunk":", 5.4, 5"}
+{"t":14590,"chunk":".1, 5.3,"}
+{"t":14607,"chunk":" 5.7])], \"lin"}
+{"t":14661,"chunk":"ear\", \"Month\", \""}
+{"t":14707,"chunk":"Revenue ($M"}
+{"t":14768,"chunk":")\")\nregionC"}
+{"t":14832,"chunk":"ard = Card([Inl"}
+{"t":14847,"chunk":"ineHeader(\"Rev"}
+{"t":14900,"chunk":"enue by Region\", \""}
+{"t":14956,"chunk":"Q4 performance\""}
+{"t":15014,"chunk":"), regionTable])"}
+{"t":15078,"chunk":"\nregionRows = [{"}
+{"t":15140,"chunk":"region: \"North America\", rev"}
+{"t":15154,"chunk":"enue: 6.1"}
+{"t":15217,"chunk":", growth: 12."}
+{"t":15259,"chunk":"4, margin: 33"}
+{"t":15322,"chunk":".5}, {region"}
+{"t":15345,"chunk":": \"Europe\","}
+{"t":15393,"chunk":" revenue: 4"}
+{"t":15446,"chunk":".3, growth:"}
+{"t":15506,"chunk":" 9.8, margin"}
+{"t":15569,"chunk":": 30.1},"}
+{"t":15634,"chunk":" {region: \"Asia"}
+{"t":15649,"chunk":" Pacific\", reven"}
+{"t":15699,"chunk":"ue: 2.6,"}
+{"t":15752,"chunk":" growth: 15.2"}
+{"t":15815,"chunk":", margin: 28."}
+{"t":15865,"chunk":"7}, {region: \""}
+{"t":15910,"chunk":"Latin America\", reven"}
+{"t":15952,"chunk":"ue: 1.2,"}
+{"t":15994,"chunk":" growth: 6.3"}
+{"t":16041,"chunk":", margin: 25."}
+{"t":16086,"chunk":"4}]\nregionT"}
+{"t":16134,"chunk":"able = Table([Col"}
+{"t":16188,"chunk":"(\"Region\", regionRows"}
+{"t":16241,"chunk":".region), Col(\"Rev"}
+{"t":16296,"chunk":"enue ($M)\", reg"}
+{"t":16351,"chunk":"ionRows.revenue,"}
+{"t":16404,"chunk":" \"number\"), Col(\""}
+{"t":16459,"chunk":"Growth (%)\", region"}
+{"t":16502,"chunk":"Rows.growth, \""}
+{"t":16546,"chunk":"number\"), Col(\""}
+{"t":16592,"chunk":"Margin (%)\", reg"}
+{"t":16642,"chunk":"ionRows.margin, \""}
+{"t":16693,"chunk":"number\"), Col(\"Tr"}
+{"t":16748,"chunk":"end\", @Each(region"}
+{"t":16797,"chunk":"Rows, \"r\", T"}
+{"t":16850,"chunk":"ag(r.growth >="}
+{"t":16902,"chunk":" 10 ? \"Str"}
+{"t":16953,"chunk":"ong\" : \"Steady\","}
+{"t":17005,"chunk":" null, \"sm\", r."}
+{"t":17061,"chunk":"growth >= 10 "}
+{"t":17103,"chunk":"? \"success\" : \""}
+{"t":17149,"chunk":"neutral\")))])"}
+{"t":17193,"chunk":"\ncalcCard ="}
+{"t":17238,"chunk":" Card([Inline"}
+{"t":17287,"chunk":"Header(\"Sc"}
+{"t":17341,"chunk":"enario Calculator\","}
+{"t":17398,"chunk":" \"Adjust assum"}
+{"t":17451,"chunk":"ptions to project next-qu"}
+{"t":17498,"chunk":"arter revenue\"),"}
+{"t":17553,"chunk":" priceRow, growth"}
+{"t":17614,"chunk":"Row, scenario"}
+{"t":17662,"chunk":"Select, resultR"}
+{"t":17707,"chunk":"ow, resetBtn])"}
+{"t":17759,"chunk":"\npriceRow = St"}
+{"t":17808,"chunk":"ack([TextContent(\""}
+{"t":17861,"chunk":"Price change: \" + $price["}
+{"t":17912,"chunk":"0] + \"%\", \"small"}
+{"t":17962,"chunk":"-heavy\"), price"}
+{"t":18007,"chunk":"Slider], \"column\", \""}
+{"t":18062,"chunk":"xs\", \"stretch\")\nprice"}
+{"t":18108,"chunk":"Slider = Slider(\""}
+{"t":18162,"chunk":"price\", \"continuous\", -"}
+{"t":18209,"chunk":"20, 20, 1,"}
+{"t":18258,"chunk":" [0], null, null, $"}
+{"t":18311,"chunk":"price)\ngrowthRow ="}
+{"t":18358,"chunk":" Stack([TextContent"}
+{"t":18409,"chunk":"(\"Customer growth: \""}
+{"t":18458,"chunk":" + $growth[0] +"}
+{"t":18508,"chunk":" \"%\", \"small-heav"}
+{"t":18558,"chunk":"y\"), growthSlider"}
+{"t":18610,"chunk":"], \"column\", \"xs\", \""}
+{"t":18662,"chunk":"stretch\")\ngrowthSlider"}
+{"t":18708,"chunk":" = Slider(\"growth\","}
+{"t":18758,"chunk":" \"continuous\", -10,"}
+{"t":18815,"chunk":" 30, 1, [0"}
+{"t":18862,"chunk":"], null, null, $growth"}
+{"t":18903,"chunk":")\nscenarioS"}
+{"t":18949,"chunk":"elect = Select(\"sc"}
+{"t":18992,"chunk":"enario\", [Select"}
+{"t":19051,"chunk":"Item(\"base\", \"Base"}
+{"t":19094,"chunk":" case\"), SelectItem"}
+{"t":19149,"chunk":"(\"optimistic\", \""}
+{"t":19200,"chunk":"Optimistic (+5%"}
+{"t":19252,"chunk":")\"), SelectItem"}
+{"t":19316,"chunk":"(\"pessimistic\", \""}
+{"t":19355,"chunk":"Pessimistic (-"}
+{"t":19417,"chunk":"5%)\")], \"Cho"}
+{"t":19470,"chunk":"ose scenario\", null, $"}
+{"t":19522,"chunk":"scenario)\nmult ="}
+{"t":19562,"chunk":" $scenario == \"optim"}
+{"t":19610,"chunk":"istic\" ? 1."}
+{"t":19659,"chunk":"05 : $scenario =="}
+{"t":19709,"chunk":" \"pessimistic\" "}
+{"t":19758,"chunk":"? 0.95 : "}
+{"t":19817,"chunk":"1\nprojected = @Round"}
+{"t":19859,"chunk":"(total * (1 + $"}
+{"t":19909,"chunk":"price[0] / 100)"}
+{"t":19962,"chunk":" * (1 + $growth"}
+{"t":20010,"chunk":"[0] / 100) *"}
+{"t":20060,"chunk":" mult, 2)\nde"}
+{"t":20110,"chunk":"ltaPct = @"}
+{"t":20157,"chunk":"Round((projected - total)"}
+{"t":20227,"chunk":" / total * 100, "}
+{"t":20253,"chunk":"1)\nresultRow"}
+{"t":20303,"chunk":" = Stack([result"}
+{"t":20352,"chunk":"Card, deltaC"}
+{"t":20424,"chunk":"ard], \"row\", \"m"}
+{"t":20475,"chunk":"\", \"stretch\", \""}
+{"t":20505,"chunk":"start\", true)\nresult"}
+{"t":20551,"chunk":"Card = Card([Text"}
+{"t":20604,"chunk":"Content(\"Projected Rev"}
+{"t":20665,"chunk":"enue\", \"small\"), T"}
+{"t":20727,"chunk":"extContent(\"$\" + proj"}
+{"t":20782,"chunk":"ected + \"M\", \"large-"}
+{"t":20843,"chunk":"heavy\")], \"sun"}
+{"t":20869,"chunk":"k\")\ndeltaCard"}
+{"t":20911,"chunk":" = Card([TextContent"}
+{"t":20967,"chunk":"(\"Change vs Q4"}
+{"t":21032,"chunk":"\", \"small\"), TextCont"}
+{"t":21094,"chunk":"ent((deltaPct >"}
+{"t":21110,"chunk":"= 0 ? \"+"}
+{"t":21163,"chunk":"\" : \"\") + delta"}
+{"t":21209,"chunk":"Pct + \"%\", \"large"}
+{"t":21267,"chunk":"-heavy\")], \"s"}
+{"t":21309,"chunk":"unk\")\nresetBt"}
+{"t":21362,"chunk":"n = Button(\"Reset"}
+{"t":21413,"chunk":"\", @Reset($price,"}
+{"t":21464,"chunk":" $growth, $scenario"}
+{"t":21510,"chunk":"), \"secondary\")"}
