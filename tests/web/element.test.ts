@@ -17,7 +17,7 @@ class Fake extends EventTarget {
   append = (c: unknown) => this.children.push(c);
   replaceChildren = () => (this.children = []);
 }
-Object.assign(globalThis, { HTMLElement: Fake, CustomEvent: class extends Event { detail: unknown; constructor(t: string, i: { detail: unknown }) { super(t); this.detail = i.detail; } } });
+Object.assign(globalThis, { getComputedStyle: () => ({ display: 'inline' }), HTMLElement: Fake, CustomEvent: class extends Event { detail: unknown; constructor(t: string, i: { detail: unknown }) { super(t); this.detail = i.detail; } } });
 let Ctor: (new () => Fake & Record<string, any>) | undefined; // eslint-disable-line @typescript-eslint/no-explicit-any
 Object.assign(globalThis, { customElements: { get: () => undefined, define: (_: string, c: typeof Ctor) => (Ctor = c) } });
 
@@ -35,6 +35,18 @@ test('connect mounts, src is streamed, disconnect destroys', async () => {
   el.disconnectedCallback();
   await vi.waitFor(() => expect(f.deleted()).toBeGreaterThan(before));
   expect(el.ui).toBeUndefined();
+});
+
+test('element keeps a display set by user CSS', async () => {
+  const real = globalThis.getComputedStyle;
+  Object.assign(globalThis, { getComputedStyle: () => ({ display: 'flex' }) });
+  vi.stubGlobal('fetch', () => new Response('root = Stack([a])\na = TextContent("hi")\n'));
+  await import('../../src/web');
+  const el = new Ctor!();
+  el.connectedCallback();
+  expect(el.style.display).toBe('');
+  el.disconnectedCallback();
+  Object.assign(globalThis, { getComputedStyle: real });
 });
 
 test('element is block by default, and a disconnect before mount resolves raises no error', async () => {
