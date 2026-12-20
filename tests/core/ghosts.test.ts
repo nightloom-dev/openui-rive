@@ -527,4 +527,22 @@ describe('ADR-0018: части переноса и inline-разметка в st
     const p = `root = TextContent(${JSON.stringify(t)}, "small")\n`;
     for (const width of [240, 320, 400]) expect(streamCheck(p, cut(p, 1), { width }).viol, `w${width}`).toEqual([]);
   });
+  it('негативный контроль: <x>.<n> исчез, а Text <x> в кадре нет — «пропал»; с Text <x> — исключение ADR-0018', () => {
+    const t = 'A fairly long plain opening sentence that wraps over several lines on a narrow screen and then **bold** end';
+    const p = prog(t), width = 240;
+    const run = (dropText: boolean) => {
+      let seenPart = false;
+      const r = streamCheck(p, cut(p, 5), { width, afterPush: (c, text) => {
+        const real = c.layout.bind(c);
+        if (!seenPart) { seenPart = real(width).nodes.some((n) => n.key === 'root/0.1'); return; }
+        if (text.length === p.length) return;
+        // дальше root.1 исчезает; Text root/0 остаётся или тоже пропадает из кадра
+        c.layout = (w: number) => { const s = real(w); return { ...s, nodes: s.nodes.filter((n) => n.key !== 'root/0.1' && !(dropText && n.key === 'root/0')) }; };
+      } });
+      expect(seenPart).toBe(true);
+      return r.viol;
+    };
+    expect(run(true).some((v) => v.startsWith('root/0.1 пропал'))).toBe(true);
+    expect(run(false).some((v) => v.startsWith('root/0.1 пропал'))).toBe(false);
+  });
 });
