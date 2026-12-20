@@ -16,7 +16,7 @@ async function setup(opts: { focused?: string; reducedMotion?: boolean } = {}, r
   const events: HostEvent[] = [];
   const vmis: ViewModelInstance[] = [];
   const reported: { name: string; properties?: Record<string, number | string | boolean> }[] = [];
-  const queue: typeof reported = []; // events of the next advance
+  const queue: typeof reported = []; // events of the next advances, one per advance
   let draws = 0;
   // Only what cannot run in Node is replaced: the renderer, `draw`, and (to inject a Rive Event, the builder cannot make
   // one) the event list of a state machine; the .riv is loaded and run by the real runtime.
@@ -29,7 +29,7 @@ async function setup(opts: { focused?: string; reducedMotion?: boolean } = {}, r
         return function (def: never, ab: never) {
           const sm = new t.StateMachineInstance(def, ab);
           const advance = sm.advance.bind(sm); // like the runtime: events live until the next advance
-          return Object.assign(sm, { advance: (dt: number) => { reported.length = 0; reported.push(...queue.splice(0)); return advance(dt); }, reportedEventCount: () => reported.length, reportedEventAt: (i: number) => reported[i] });
+          return Object.assign(sm, { advance: (dt: number) => { reported.length = 0; reported.push(...queue.splice(0, 1)); return advance(dt); }, reportedEventCount: () => reported.length, reportedEventAt: (i: number) => reported[i] });
         };
       }
       return Reflect.get(t, k);
@@ -124,12 +124,13 @@ test('a Rive Event of the state machine becomes vmEvent with its properties', as
 });
 
 test('a synchronous Core reaction to vmEvent (setScene) cannot delete instances the frame is still drawing', async () => {
-  const { host, events, reported, draws } = await setup({}, 'Rating.riv', 'Rating', (h) => h.setScene({ width: 480, height: 96, nodes: [] }));
+  const { host, events, emit, draws } = await setup({}, 'Rating.riv', 'Rating', (h) => h.setScene({ width: 480, height: 96, nodes: [] }));
   const two = (): Scene => ({ width: 480, height: 96, nodes: ['r', 's'].map((key) => ({ ...custom().nodes[0]!, key })) });
   host.setScene(two());
   host.frame(0.016);
   const before = draws();
-  reported.push({ name: 'rated' });
+  emit({ name: 'rated' });
+  emit({ name: 'rated' }); // one per node
   expect(() => host.frame(0.016)).not.toThrow();
   expect(draws() - before).toBe(2); // both drawn before the first event reached Core
   expect(events.map((e) => e.type === 'vmEvent' && e.key)).toEqual(['r', 's']);
