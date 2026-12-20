@@ -321,6 +321,17 @@ export function createHost(
     i.ab.delete();
   }
 
+  // A Custom node whose registry entry changed: new instance, drawn rect and spring velocity carry over.
+  function respawnCustom(node: SceneNode, was: Inst) {
+    pool.delete(node.key);
+    if (over === was) over = null;
+    if (press?.i === was) press = null;
+    destroyInst(was);
+    spawn(node);
+    const now = pool.get(node.key);
+    if (now) Object.assign(now, { rect: was.rect, v: was.v });
+  }
+
   function retire(key: string) {
     const inst = pool.get(key);
     if (!inst) return;
@@ -769,18 +780,10 @@ export function createHost(
     refreshCustom() {
       for (const node of scene?.nodes ?? []) {
         if (node.primitive !== 'Custom') continue;
-        const entry = registry?.get(node.custom?.component ?? '');
         const was = pool.get(node.key);
-        if (was?.entry === entry) continue;
-        if (was) {
-          pool.delete(node.key);
-          destroyInst(was);
-          if (over === was) over = null;
-          if (press?.i === was) press = null;
-        }
-        spawn(node);
-        const now = pool.get(node.key);
-        if (was && now) Object.assign(now, { rect: was.rect, v: was.v });
+        if (was?.entry === registry?.get(node.custom?.component ?? '')) continue;
+        if (was) respawnCustom(node, was);
+        else spawn(node);
       }
       reorder();
     },
@@ -789,14 +792,7 @@ export function createHost(
       for (const key of d.exit) retire(key);
       for (const node of next.nodes) { // a Custom file re-added to the registry: new types, new instance (rect and velocity stay)
         const inst = pool.get(node.key);
-        if (!inst?.entry || inst.entry === registry?.get(node.custom?.component ?? '')) continue;
-        pool.delete(node.key);
-        if (over === inst) over = null;
-        if (press?.i === inst) press = null;
-        destroyInst(inst);
-        spawn(node);
-        const now = pool.get(node.key);
-        if (now) Object.assign(now, { rect: inst.rect, v: inst.v });
+        if (inst?.entry && inst.entry !== registry?.get(node.custom?.component ?? '')) respawnCustom(node, inst);
       }
       if (next.stream) {
         const grew = next.stream.phase === 'streaming' && next !== scene;
