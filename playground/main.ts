@@ -18,10 +18,10 @@ import { benchBadges, summarize, tally, type BenchFacts, type Report } from './r
 import { canWatch, pickAndWatch } from './watch';
 import './sandbox.css';
 
-// Themes (SPEC §6.4): kits/<theme>.riv over the Editorial base, fetched on first pick; their canvas background.
+// Themes (SPEC §6.4): kits/<theme>.riv over the Atelier base, fetched on first pick; their canvas background.
 // ponytail: background by a table here until the kits carry it in Tokens (egl.20).
-const BG: Record<string, string> = { editorial: '#ffffff', arcade: '#000000', blueprint: '#123f86', hud: '#0a2a33' };
-const BASE = 'editorial';
+const BG: Record<string, string> = { atelier: '#fcfbf8', editorial: '#ffffff', arcade: '#000000', blueprint: '#123f86', hud: '#0a2a33' };
+const BASE = 'atelier';
 const bg = (name: string) => BG[name.replace(/\.riv$/, '')] ?? BG[BASE]!; // a dropped hud.riv sits on hud's
 const rivUrls = import.meta.glob<string>('../kits/*.riv', { query: '?url', import: 'default', eager: true });
 const metricsOf = import.meta.glob<KitMetrics>('../kits/*.metrics.json', { import: 'default' });
@@ -253,7 +253,7 @@ function start(): Core {
 
 // 3-up (UPGRADE_PLAN 4.6.3): three canvases, each with its own Core, kit and layout (its font, Tokens.space), on one
 // stream and one $state. The main Core stays in the sync group, so leaving 3-up keeps $state, and the stream goes on.
-const PANEL_KITS = ['editorial', 'blueprint', 'hud'];
+const PANEL_KITS = ['atelier', 'blueprint', 'hud'];
 const PANEL_WIDTH = 440;
 interface Panel { name: string; canvas: HTMLCanvasElement; box: HTMLElement; kit: LoadedKit; core: Core; host: Host; off: () => void }
 let panels: Panel[] = [];
