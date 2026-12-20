@@ -4,6 +4,15 @@
 
 - Scrim без роли глотает нажатие. Scrim с ролью (Modal) глотает его же, если в точке выше него нарисован другой узел (лист Modal без роли): click на Scrim не уходит. Только Scrim: текст в кнопке по-прежнему кликает кнопку.
 - `dismiss` шлётся при нажатии мимо узлов, проглоченном нажатии и по Escape (DOM-зеркало, скрытое поле); не на blur и не на клик по интерактивному узлу.
+- Text (`input/text.ts`): one hidden `<input>` (`data-testid="host-text-input"`, fixed over the focused Input, `opacity: 0`, no
+  pointer, 16px) binds to the Input that has Core's focus; `input` and `selectionchange` send
+  `HostEvent.input` {value, caret}. While bound it owns value and caret (IME-safe): scenes that echo what it sent do
+  not write it back; other text (Core's own change) does, except mid-composition. Unbound it is `hidden` (no Tab
+  stop) and keeps its value. Leaving it for the page sends `blur`. Enter (no Shift, no IME) sends `submit`.
+  The field is `type=text` for a password Input too: Core sends bullets, so the echo is matched by length and a typed
+  password restarts from bullets on refocus. Echo matching assumes Core
+  stores input as is (no trim). The sandbox's 2D renderer is draw-only (`playground.md`).
+  The host sets `Input.caretX` (KIT.md): `kit.runWidth` of the text before the caret.
 
 ## Фаззер hot-swap
 

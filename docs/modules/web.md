@@ -57,15 +57,7 @@ Draws Core scenes with Rive on one WebGL2 canvas (SPEC §6). Parts: `host/` (wit
   Slider is pressed `touchmove` is prevented (no scroll, no page pan to cancel the drag). A press on the canvas keeps
   DOM focus where it is when that is a scene element (`data-key`: the mirror's, the text field), else it goes as usual.
 - `mirrorScope`: the mirror container; the field finds its key's element (Tab, focus back) only there.
-- Text (`input/text.ts`): one hidden `<input>` (`data-testid="host-text-input"`, fixed over the focused Input, `opacity: 0`, no
-  pointer, 16px) binds to the Input that has Core's focus; `input` and `selectionchange` send
-  `HostEvent.input` {value, caret}. While bound it owns value and caret (IME-safe): scenes that echo what it sent do
-  not write it back; other text (Core's own change) does, except mid-composition. Unbound it is `hidden` (no Tab
-  stop) and keeps its value. Leaving it for the page sends `blur`. Enter (no Shift, no IME) sends `submit`.
-  The field is `type=text` for a password Input too: Core sends bullets, so the echo is matched by length and a typed
-  password restarts from bullets on refocus. Echo matching assumes Core
-  stores input as is (no trim). The sandbox's 2D renderer is draw-only (`playground.md`).
-  The host sets `Input.caretX` (KIT.md): `kit.runWidth` of the text before the caret.
+- Text input (hidden `<input>`, IME, password, `Input.caretX`): web-details.md.
 
 ## DOM mirror
 
