@@ -385,6 +385,12 @@ export function createHost(
         Object.assign(c.rect, c.node.rect);
         Object.assign(c.v, { x: 0, y: 0, w: 0, h: 0 });
       } else stepSpring(c.rect, c.v, c.node.rect, dt, tokens);
+      const m = c.morph; // ages also off screen
+      if (m) {
+        m.age += dt;
+        stepSpring(m.p, m.v, MORPH_TO, dt, tokens);
+        if (m.age >= MORPH_S || m.p.x === 1) c.morph = undefined;
+      }
       if (c.enterAt !== null) {
         if (c.enterAt - clock > 1e-9) continue; // waits for its stagger step
         c.enterAt = null;
@@ -401,12 +407,6 @@ export function createHost(
         ctx.clip();
       }
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      const m = c.morph;
-      if (m) {
-        m.age += dt;
-        stepSpring(m.p, m.v, MORPH_TO, dt, tokens);
-        if (m.age >= MORPH_S || m.p.x === 1) c.morph = undefined;
-      }
       const into = { x: d.x / dpr, y: d.y / dpr, w: d.w / dpr, h: d.h / dpr }, colors = tokens.chart ?? CHART_COLORS;
       if (c.morph) drawChartMorph(ctx, c.morph.from, c.node.chart!, c.morph.p.x, into, colors);
       else drawChart(ctx, c.node.chart!, into, colors);
@@ -800,8 +800,10 @@ export function createHost(
           if (n.primitive !== 'Chart' || !n.chart) return [];
           const old = had.get(n.key);
           const prev = old?.node.chart;
-          const changed = !reduced && prev && JSON.stringify(prev) !== JSON.stringify(n.chart) && canMorph(prev, n.chart);
-          const morph = changed ? { from: prev, p: { x: 0, y: 0, w: 0, h: 0 }, v: { x: 0, y: 0, w: 0, h: 0 }, age: 0 } : old?.morph;
+          const ok = !!prev && canMorph(prev, n.chart);
+          const changed = !reduced && ok && JSON.stringify(prev) !== JSON.stringify(n.chart);
+          // an incompatible payload drops the running morph: its `from` no longer fits the new shape
+          const morph = changed ? { from: prev!, p: { x: 0, y: 0, w: 0, h: 0 }, v: { x: 0, y: 0, w: 0, h: 0 }, age: 0 } : ok ? old?.morph : undefined;
           return [{ node: n, rect: old?.rect ?? { ...n.rect }, v: old?.v ?? { x: 0, y: 0, w: 0, h: 0 }, at, enterAt: old?.enterAt ?? chartAt.get(n.key) ?? null, morph }];
         })
         .sort((a, b) => a.node.z - b.node.z);
