@@ -109,6 +109,7 @@ const link = (text: string, href: string) => Object.assign(box('a', '', text), {
 const links = box('nav', 'links', link('Gallery', './playground/gallery/index.html'), link('Conformance report', './playground/report/index.html'));
 const xray = createXray(() => host);
 xray.slot.append(ghostsLabel);
+xray.bindSource(source);
 const side = box('aside', 'side', box('div', 'head', box('h2', '', 'Live request'), links), liveBar, xray.panel, box('h2', '', 'Source'), source, errors, hint);
 document.body.prepend(bar, box('main', 'work', sheet, panelsBox, side));
 document.body.append(toast);
