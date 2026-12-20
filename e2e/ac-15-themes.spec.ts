@@ -115,7 +115,7 @@ for (const name of Object.keys(THEMES)) {
 test('AC-15 themes: the same props draw a visibly different frame in every kit', async ({ page }) => {
   const errors = await load(page);
   const r = await page.evaluate(async ([kits, scene]) => {
-    // Atelier is warm paper like Editorial (the Surface differs by under 24 per channel): it is left out of this pairwise comparison. The e2e on Atelier differing from the other kits is a follow-up (AC-30).
+    // Atelier is warm paper like Editorial (the Surface differs by under 24 per channel): it is left out of this pairwise comparison. AC-30 compares it below.
     const loaded = await Promise.all(kits.filter((name) => name !== 'atelier').map((name) => window.loadKit(name)));
     return scene.map(([artboard, w, h, props]) => {
       const px = loaded.map((k) => {
@@ -144,6 +144,38 @@ test('AC-15 themes: the same props draw a visibly different frame in every kit',
   }, [KITS, SCENE] as const);
   expect(errors).toEqual([]);
   r.forEach((pairs, j) => expect(Math.min(...pairs), SCENE[j]![0]).toBeGreaterThanOrEqual(0.25));
+});
+
+// AC-30: Atelier is left out of the pairwise test above (its Surface is warm paper like Editorial's), so it is compared
+// to every other kit on what it changes: Button (ink fill, radius 10) and Text (Geist).
+test('AC-30 themes: Atelier draws a visibly different Button and Text than every other kit', async ({ page }) => {
+  const errors = await load(page);
+  const scene = SCENE.filter(([artboard]) => artboard === 'Button' || artboard === 'Text');
+  const r = await page.evaluate(async ([kits, scene]) => {
+    const [atelier, ...others] = await Promise.all(['atelier', ...kits.filter((name) => name !== 'atelier')].map((name) => window.loadKit(name)));
+    return scene.map(([artboard, w, h, props]) => {
+      const draw = (k: typeof atelier) => {
+        const a = k!.open(artboard, w, h);
+        for (const [prop, value] of props) a.set(prop, value, 0);
+        a.settle();
+        return a.pixels();
+      };
+      const ref = draw(atelier);
+      return others.map((k) => {
+        const b = draw(k);
+        let painted = 0;
+        let differ = 0;
+        for (let i = 0; i < ref.length; i += 4) {
+          if (ref[i + 3] === 0 && b[i + 3] === 0) continue;
+          painted++;
+          if ([0, 1, 2, 3].some((c) => Math.abs(ref[i + c]! - b[i + c]!) >= 24)) differ++;
+        }
+        return differ / painted;
+      });
+    });
+  }, [KITS, scene] as const);
+  expect(errors).toEqual([]);
+  r.forEach((shares, j) => expect(Math.min(...shares), scene[j]![0]).toBeGreaterThanOrEqual(0.25));
 });
 
 test('AC-15 themes: enter differs in shape and length: eased, in steps, linear and slow, flickering', async ({ page }) => {
