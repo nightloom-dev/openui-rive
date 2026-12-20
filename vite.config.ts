@@ -22,6 +22,7 @@ export const kitReload = (): Plugin => ({
 export default defineConfig({
   plugins: [kitReload()],
   base: './',
+  assetsInclude: ['**/*.riv'], // src/kit-default.ts imports kits/editorial.riv?inline (<openui-rive> in the dev server)
   // Свой кэш на worktree: параллельные dev-серверы не пересобирают общий node_modules/.vite/deps.
   cacheDir: `node_modules/.vite/${basename(process.cwd())}`,
   server: { watch: { ignored: ['**/.longhaul/**', '**/.claude/**'] } },
