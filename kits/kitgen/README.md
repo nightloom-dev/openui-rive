@@ -31,7 +31,15 @@ silently draw nothing (`RivFile.check`, `refs` in `defs`).
 - `riv.ts`: binary writer, the table of objects and keys (`defs`), id numbering (`RivFile`), manifest.
 - `metrics.ts`: reads advances from the TrueType font.
 - `button.ts`: the probe kit (`playground/probe/gen/button.*`, e2e `ac-0.5-kitgen`).
-- `theme.ts`: the 21 primitives drawn in a `Theme` (`themeKit`); the themes are in `themes.ts`, the base kit is Blueprint
+- `theme.ts`: `themeKit` writes a kit from a `Theme`: fonts, enums, view models, `Tokens`, then each primitive's
+  artboard (its drawing) and its state machine (ADR-0021 p.3). `draw.ts`: the `Theme` type and the building blocks a
+  drawing uses (`context`: artboard, layout, fill, stroke, text, control, veils, interactive). `primitives.ts`: the
+  shared drawing, one function per primitive (`DRAW`). `kits/<kit>/`: what a kit draws its own way (`Theme.draw`), one
+  file per family: `materials.ts` (Surface, Text, Divider, Scrim, Ghost, Fallback), `controls.ts` (Button, Tab, Toggle,
+  Tag, MenuItem), `values.ts` (Slider, Progress, Bar, Arc, Segment, Dot), `fields.ts` (Number, Input, Select, Image,
+  Icon), gathered by `index.ts`; a primitive the kit does not draw comes from `DRAW` in the kit's theme. A drawing
+  makes its own artboard (`artboard`, `toned` or `control`), else kitgen fails.
+  The 21 primitives drawn in a `Theme`; the themes are in `themes.ts`, the base kit is Blueprint
   (`kits/blueprint.*`, kit-lint full mode). View models, props and enum values come from the KIT.md table; the look (colors, type scale,
   outlines, focus ring, Tokens defaults) and the motion (enter/exit curves, keyframe interpolation, switch blend, Ghost
   pulse, count-up) are the theme. Page `playground/probe/gen/kit.html` (`window.kit`, `window.loadKit(name)`), e2e

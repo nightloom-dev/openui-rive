@@ -4,6 +4,8 @@ import { describe, expect, it } from 'vitest';
 import { lintManifest, parseKitMd, TOKEN_FIELDS } from '../../kits/kit-lint.ts';
 import { buttonKit } from '../../kits/kitgen/button.ts';
 import { FONT, kitFiles, themeFont } from '../../kits/kitgen/build.ts';
+import { PRIMITIVES } from '../../kits/kitgen/draw.ts';
+import { DRAW } from '../../kits/kitgen/primitives.ts';
 import { themeKit } from '../../kits/kitgen/theme.ts';
 import { ARCADE, BLUEPRINT, THEMES } from '../../kits/kitgen/themes.ts';
 import { checkDefs, readHeaders, type Class } from '../../kits/kitgen/check-keys.ts';
@@ -420,5 +422,53 @@ describe('kitgen output', () => {
     expect(m.styles.h1!.firstLine).toBeCloseTo(42.8, 1);
     expect(m.styles.Button).toEqual({ size: 16, lineHeight: 20, firstLine: expect.closeTo(21.4, 1) });
     expect(m.styles.body!.firstLine).toBeCloseTo(22.3, 1);
+  });
+});
+
+describe('kitgen: a kit draws primitives its own way (ADR-0021 p.3)', () => {
+  /** The bytes of a .riv cut before each Artboard: the file head, then one slice per artboard. */
+  const artboards = (riv: Uint8Array): Buffer[] => {
+    const fields = new Map(Object.values(defs).flatMap((d): [number, string][] => Object.values(d.props)));
+    const size: Record<string, number> = { double: 4, color: 4, bool: 1 };
+    let i = 4; // "RIVE"
+    const varuint = () => {
+      let n = 0;
+      for (let shift = 1; ; shift *= 128) {
+        const b = riv[i++]!;
+        n += (b & 127) * shift;
+        if (b < 128) return n;
+      }
+    };
+    for (let k = 0; k < 4; k++) varuint(); // major, minor, file id, the empty ToC
+    const cuts = [0];
+    while (i < riv.length) {
+      const start = i;
+      if (varuint() === defs.Artboard.type) cuts.push(start);
+      for (let key = varuint(); key; key = varuint()) {
+        const field = fields.get(key) ?? 'unknown';
+        if (field === 'uint') varuint();
+        else if (field === 'string' || field === 'bytes') {
+          const n = varuint();
+          i += n;
+        } else i += size[field] ?? expect.fail(`key ${key}: ${field}`);
+      }
+    }
+    return cuts.map((at, n) => Buffer.from(riv.subarray(at, cuts[n + 1])));
+  };
+
+  it('a primitive the kit draws changes only its artboard; the rest is the shared drawing', () => {
+    const font = readFileSync(themeFont(BLUEPRINT.font!.file));
+    const base = artboards(themeKit(BLUEPRINT, font).riv);
+    const red = 0xffff0000;
+    const kit = themeKit({ ...BLUEPRINT, draw: { Divider: ({ toned }) => toned('Divider', () => red) } }, font);
+    const own = artboards(kit.riv);
+    expect(own.length).toBe(1 + PRIMITIVES.length);
+    expect(['head', ...PRIMITIVES].filter((_, n) => !own[n]!.equals(base[n]!))).toEqual(['Divider']);
+    expect(kit.manifest).toEqual(themeKit(BLUEPRINT, font).manifest);
+  });
+
+  it('refuses a drawing that does not make its own artboard', () => {
+    const font = readFileSync(themeFont(BLUEPRINT.font!.file));
+    expect(() => themeKit({ ...BLUEPRINT, draw: { Divider: DRAW.Dot } }, font)).toThrow('the drawing of Divider made the artboard Dot');
   });
 });
