@@ -16,6 +16,9 @@ export type Theme = {
   /** Monospace font of style `code` (ADR-0016), same shape as `font`; `themeKit` gets its bytes as `mono`. It is a
    *  second FontAsset of the .riv and the source of `code` in metrics.json; the Text artboard draws `code` in it. */
   mono?: { file: string; name: string };
+  /** Colors of the chart series (ADR-0019): written as `chart1…chartN` colors of `Tokens`. Absent: none, the host
+   *  draws its own palette. */
+  chart?: number[];
   /** Text.style sizes; the Tag and Fallback runs use `caption`, Number `h1`, the controls `label`. */
   type: Record<string, TextStyle>;
   /** Default values of the global `Tokens` view model. */
@@ -238,6 +241,7 @@ export function themeKit(th: Theme, font: Uint8Array, mono?: Uint8Array): KitOut
   }
   const tokensVm = f.add('ViewModel', { name: 'Tokens', viewModelType: 2 });
   const T = Object.fromEntries(TOKEN_FIELDS.map((name) => [name, f.add('ViewModelPropertyNumber', { name })]));
+  const chartProps = (th.chart ?? []).map((_, i) => f.add('ViewModelPropertyColor', { name: `chart${i + 1}` }));
   const streamVm = f.add('ViewModel', { name: 'Stream', viewModelType: 2 });
   const phase = f.add('ViewModelPropertyEnumCustom', { name: 'phase', enumId: phaseEnum });
   const rate = f.add('ViewModelPropertyNumber', { name: 'tokenRate' });
@@ -276,6 +280,7 @@ export function themeKit(th: Theme, font: Uint8Array, mono?: Uint8Array): KitOut
   for (const name of TOKEN_FIELDS) {
     f.add('ViewModelInstanceNumber', { viewModelPropertyId: T[name]!, propertyValue: th.tokens[name] ?? fail(name) });
   }
+  th.chart?.forEach((propertyValue, i) => f.add('ViewModelInstanceColor', { viewModelPropertyId: chartProps[i]!, propertyValue }));
 
   // Building blocks. A layout's style is the object right after it; a bind binds the object before it.
   let current = names[0]!;

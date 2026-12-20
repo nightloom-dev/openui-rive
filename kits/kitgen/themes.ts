@@ -1,6 +1,6 @@
 // Themes 2–4 (SPEC §6.4): the Editorial generator with other parameters, so a hot-swap changes colors, type,
 // corners, outlines, the focus ring, the enter and exit motion and the Tokens springs, not only the palette.
-// Fonts: Noto Sans; HUD also has JetBrains Mono for `code` (ADR-0016).
+// Fonts: Noto Sans; HUD also has JetBrains Mono for `code`; Atelier has Geist and JetBrains Mono (ADR-0016).
 import { clear, EDITORIAL, PILL, type Theme } from './editorial.ts';
 
 const type = (h1: number, h2: number, h3: number, body: number, caption: number, label: number, lead: number) => {
@@ -97,5 +97,46 @@ export const HUD: Theme = {
     grow: [[0, 0], [8, 1]], exit: 8, fadeOut: [[0, 1], [2, 0.3], [4, 0.8], [8, 0]], switchMs: 80, pulse: 40, countUp: 0.4 },
 };
 
+// Atelier (the flagship, the design system "Atelier Live": kits/kitgen/design/atelier): warm paper, ink and one accent
+// that stays on live data. Ink buttons, hairline cards, a 14 px card and 10 px controls, a solid accent focus ring 2 px
+// wide and 2 px off the control. A soft Surface spring (150/13), a moderate stagger. The point field, the light, the
+// pulses and the generation core are hero artboards (ADR-0014), not kitgen.
+// Mapping: `paper` is the card/control fill (token `surface`), the backdrop is the page and not a kit color.
+// Geist-Regular is the one weight (a .riv holds one text file); warning is not in the system: amber 5.7:1 on surface.
+const A_SURFACE = 0xfffcfbf8;
+const A_INSET = 0xffebe7dd;
+const A_INK = 0xff17160f;
+const A_ACCENT = 0xff2b4bf2;
+const A_LINE = 0x1417160f; // ink at 8 %
+const A_STRONG = 0x2917160f; // ink at 16 %
+export const ATELIER: Theme = {
+  font: { file: 'geist/Geist-Regular.ttf', name: 'Geist-Regular' },
+  mono: { file: 'jetbrains-mono/JetBrainsMono-Regular.ttf', name: 'JetBrainsMono-Regular' },
+  type: { h1: { size: 32, lineHeight: 36 }, h2: { size: 20, lineHeight: 26 }, h3: { size: 16, lineHeight: 22 },
+    body: { size: 14, lineHeight: 22 }, caption: { size: 12, lineHeight: 16 },
+    // `label` is the text of the controls: the brand book sets button text in text-body, so 14/20 and not 12/16.
+    label: { size: 14, lineHeight: 20 }, code: { size: 13, lineHeight: 20 } },
+  tokens: { space: 8, radius: 14, textScale: 1, springStiffness: 150, springDamping: 13, enterStagger: 40 },
+  chart: [A_ACCENT, 0xff0a2540, 0xff1a9a9a, 0xff5b2a9e, 0xffc4560e, 0xff8f8a7c],
+  ink: A_INK, paper: A_SURFACE, line: A_LINE, muted: 0xff5f5d55, shade: 0xff3c2d14,
+  tones: {
+    neutral: { mark: 0xff5f5d55, tint: A_INSET }, accent: { mark: A_ACCENT, tint: 0xffdfe2f7 },
+    positive: { mark: 0xff1b7049, tint: 0xffdde8df }, negative: { mark: 0xffb0351a, tint: 0xfff1dfd9 },
+    warning: { mark: 0xff8a5a00, tint: 0xfff0e6d0 },
+  },
+  surfaces: { card: { bg: A_SURFACE, border: 1 }, panel: { bg: 0xfff3f0e9, border: 0 }, inset: { bg: A_INSET, border: 0 },
+    modal: { bg: A_SURFACE, border: 1 }, header: { bg: 0xfff8f6f0, border: 0 }, clear: { bg: clear(A_SURFACE), border: 0 } },
+  buttons: { primary: { bg: A_INK, border: clear(A_INK), ink: A_SURFACE },
+    secondary: { bg: A_SURFACE, border: A_STRONG, ink: A_INK },
+    tertiary: { bg: clear(A_SURFACE), border: clear(A_SURFACE), ink: A_INK },
+    danger: { bg: 0xffb0351a, border: clear(A_SURFACE), ink: WHITE } },
+  veil: { hover: 0x0f17160f, pressed: 0x2117160f },
+  focus: { color: A_ACCENT, width: 2, gap: 4 },
+  border: 1, disabled: 0.4, buttonRadius: 10, barRadius: 2, toggles: EDITORIAL.toggles,
+  ghost: [0xffebe7dd, 0xfff3f0e9],
+  motion: { interpolation: 2, ease: [0.2, 0, 0, 1], enter: 24, fade: [[0, 0], [18, 1]], grow: [[0, 0], [24, 1]],
+    exit: 12, fadeOut: [[0, 1], [12, 0]], switchMs: 120, pulse: 90, countUp: 0.6 },
+};
+
 /** kits/<name>.riv → its theme. */
-export const THEMES: Record<string, Theme> = { arcade: ARCADE, blueprint: BLUEPRINT, hud: HUD };
+export const THEMES: Record<string, Theme> = { atelier: ATELIER, arcade: ARCADE, blueprint: BLUEPRINT, hud: HUD };

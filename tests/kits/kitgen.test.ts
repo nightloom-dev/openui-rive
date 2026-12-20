@@ -390,11 +390,13 @@ describe('kitgen output', () => {
     const contract = parseKitMd(readFileSync(new URL('../../kits/KIT.md', import.meta.url), 'utf8'));
     const font = readFileSync(FONT);
     const editorial = editorialKit(font);
-    expect(Object.keys(THEMES)).toEqual(['arcade', 'blueprint', 'hud']);
+    expect(Object.keys(THEMES)).toEqual(['atelier', 'arcade', 'blueprint', 'hud']);
     for (const [name, theme] of Object.entries(THEMES)) {
       const kit = themeKit(theme, font, theme.mono ? readFileSync(themeFont(theme.mono.file)) : undefined);
       expect(lintManifest(kit.manifest, contract, true), name).toEqual([]);
-      expect(kit.manifest, name).toEqual(editorial.manifest); // same names and props as the base kit
+      // same names and props as the base kit; a theme with `chart` adds the color fields chart1…chartN to Tokens
+      const chart = Object.fromEntries((theme.chart ?? []).map((_, i) => [`chart${i + 1}`, 'color']));
+      expect(kit.manifest, name).toEqual({ ...editorial.manifest, tokens: { ...editorial.manifest.tokens, ...chart } });
       expect(Object.keys(theme.tokens), name).toEqual(TOKEN_FIELDS);
       expect(theme.tokens, name).not.toEqual(EDITORIAL.tokens);
       // measure() reads the theme's own type scale: same styles as Editorial, other sizes.
