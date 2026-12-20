@@ -15,7 +15,7 @@ Draws Core scenes with Rive on one WebGL2 canvas (SPEC §6). Parts: `host/` (wit
 
 - `loadKit(rive, base, active?): Promise<LoadedKit>`: `{ riv, metrics }` sources. `LoadedKit`: `kit` (`Kit`:
   `tokens` active → base → defaults, `measure` from metrics), `files`, `artboards` (names),
-  `resolve(primitive)` (active → base → `Fallback` → null), `drawable(text)` (`kit/glyphs.ts`), `runWidth(style, text)` (one
+  `resolve(primitive)` (active → base → `Fallback` → null), `drawable(text, p)` (`kit/glyphs.ts`), `runWidth(style, text, p)` (one
   line, spaces counted), `dispose()` (once no host uses it). Not a .riv: throws.
 - `createHost(canvas, opts): Host`. `opts`: `rive` (runtime), `kit` (`LoadedKit`), `dpr` (default
   `window.devicePixelRatio`, read every frame), `exitMs` (default 300), `height` (at most viewport CSS px, or a function

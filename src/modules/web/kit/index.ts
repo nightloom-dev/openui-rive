@@ -1,6 +1,6 @@
 // Kit loader (SPEC §6.3): base + active kit, per-primitive artboard choice, Tokens, measure from metrics.json.
 import type { File, RiveCanvas } from '@rive-app/webgl2-advanced';
-import type { Kit, KitTokens, Primitive } from '../../../contracts';
+import { PRIMITIVES, type Kit, type KitTokens, type Primitive } from '../../../contracts';
 import { createDrawable } from './glyphs';
 import { createMeasure, createRunWidth, type KitMetrics } from './measure';
 import { pickArtboard, type Pick } from './select';
@@ -16,10 +16,11 @@ export interface LoadedKit {
   files: { base: File; active: File | null };
   /** Artboard names in each file (a user kit may carry names KIT.md does not know: they are never drawn). */
   artboards: { base: ReadonlySet<string>; active: ReadonlySet<string> };
-  /** A string prop as the kit's font can draw it (`glyphs.ts`); `kit.measure` measures the same string. */
-  drawable(text: string): string;
+  /** A string prop of `primitive` as the font that draws it can draw it (`glyphs.ts`): a primitive the user kit leaves
+   * to the base kit gets the base kit's coverage. `kit.measure` measures the same string. */
+  drawable(text: string, primitive: Primitive): string;
   /** Width in px of `text` on one line in a run style, spaces included (`measure.ts`): the Input caret's x. */
-  runWidth(style: string, text: string): number;
+  runWidth(style: string, text: string, primitive: Primitive): number;
   /** Where a primitive is drawn from, or null: skip the node. */
   resolve(primitive: Primitive): (Pick & { file: File }) | null;
   /** Releases both files; call once no host draws with it (destroyed, or `setKit` to another kit). */
@@ -75,12 +76,21 @@ export async function loadKit(rive: RiveCanvas, base: KitSource, active?: KitSou
     throw e;
   }
   const names = { base: artboardNames(baseFile), active: activeFile ? artboardNames(activeFile) : new Set<string>() };
+  // One metrics file per source: the user kit's for what it draws, the base kit's for what it leaves to the base.
+  const baseMetrics = base.metrics ?? metrics;
+  const per = (m: KitMetrics) => ({ drawable: createDrawable(m.advances), runWidth: createRunWidth(m), measure: createMeasure(m) });
+  const own = per(metrics);
+  const baseOwn = baseMetrics === metrics ? own : per(baseMetrics);
+  const via = (primitive: Primitive) => (pickArtboard(primitive, names.active, names.base)?.source === 'active' ? own : baseOwn);
+  // Core measures a primitive other than Text in a style named after it (measure.ts).
+  const measure: Kit['measure'] = (style, text, maxWidth) =>
+    ((PRIMITIVES as readonly string[]).includes(style) ? via(style as Primitive) : own).measure(style, text, maxWidth);
   return {
-    kit: { tokens: readTokens(activeFile, baseFile), measure: createMeasure(metrics) },
+    kit: { tokens: readTokens(activeFile, baseFile), measure },
     files: { base: baseFile, active: activeFile },
     artboards: names,
-    drawable: createDrawable(metrics.advances),
-    runWidth: createRunWidth(metrics),
+    drawable: (text, primitive) => via(primitive).drawable(text),
+    runWidth: (style, text, primitive) => via(primitive).runWidth(style, text),
     resolve(primitive) {
       const p = pickArtboard(primitive, names.active, names.base);
       return p && { ...p, file: p.source === 'active' ? activeFile! : baseFile };

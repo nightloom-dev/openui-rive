@@ -130,17 +130,17 @@ export function createHost(
     // (the kit keeps the caret on the first line anyway); exact needs glyph positions from the runtime.
     if (t.get('caretX') === 'number' && ('text' in props || 'caret' in props)) {
       const before = String(node.props.text ?? '').slice(0, Math.max(0, Number(node.props.caret) || 0));
-      vmi.number('caretX').value = kit.runWidth('Input', before.slice(before.lastIndexOf('\n') + 1));
+      vmi.number('caretX').value = kit.runWidth('Input', before.slice(before.lastIndexOf('\n') + 1), node.primitive);
     }
     // Input.caret counts characters of the string the kit draws: a replacement of another length must not shift it.
     if (t.get('caret') === 'number' && ('text' in props || 'caret' in props)) {
       const text = String(node.props.text ?? '');
-      vmi.number('caret').value = kit.drawable(text.slice(0, Math.max(0, Number(node.props.caret) || 0))).length;
+      vmi.number('caret').value = kit.drawable(text.slice(0, Math.max(0, Number(node.props.caret) || 0)), node.primitive).length;
     }
     for (const [k, v] of Object.entries(props)) {
       const type = t.get(k);
       if (k === 'caret' && type === 'number') continue;
-      if (typeof v === 'string' && type === 'string') vmi.string(k).value = kit.drawable(v);
+      if (typeof v === 'string' && type === 'string') vmi.string(k).value = kit.drawable(v, node.primitive);
       else if (typeof v === 'string' && type === 'enumType') vmi.enum(k).value = v;
       else if (typeof v === 'number' && type === 'number') vmi.number(k).value = v;
       else if (typeof v === 'boolean' && type === 'boolean') vmi.boolean(k).value = v;

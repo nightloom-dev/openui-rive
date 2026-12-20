@@ -351,7 +351,7 @@ function vmChecks(e: Env, scene: Scene, check: Check, when: string) {
     const bad: string[] = [];
     for (const [k, v] of Object.entries(n.props)) {
       const type = e.def.props.includes(k) ? TYPES.get(k) : undefined;
-      const want = typeof v === 'string' && (type === 'string') ? e.kit.drawable(v) : typeof v === 'string' && type === 'enumType' ? v : typeof v === 'number' && type === 'number' ? v : typeof v === 'boolean' && type === 'boolean' ? v : undefined;
+      const want = typeof v === 'string' && (type === 'string') ? e.kit.drawable(v, n.primitive) : typeof v === 'string' && type === 'enumType' ? v : typeof v === 'number' && type === 'number' ? v : typeof v === 'boolean' && type === 'boolean' ? v : undefined;
       if (ab.vm[k] !== want) bad.push(`${k}: ${JSON.stringify(ab.vm[k])} != ${JSON.stringify(want)}`);
     }
     check(`props узла записаны в VM (${when})`, bad.length === 0, () => `${n.key}: ${bad.join('; ')}`);
