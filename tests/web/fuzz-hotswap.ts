@@ -5,7 +5,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import type { File, RiveCanvas } from '@rive-app/webgl2-advanced';
 import { sceneProblems, type Core, type KitTokens, type Scene, type SceneNode } from '../../src/contracts';
 import { createCore } from '../../src/index';
-import { rng as prng, type Rng } from '../core/fuzz-scene';
+import { genProgram, rng as prng, type Rng } from '../core/fuzz-scene';
 import { createHost, loadKit, type Host, type KitMetrics, type LoadedKit } from '../../src/modules/web';
 import { isFlowPart } from '../core/ac4';
 
@@ -183,29 +183,8 @@ function apply(e: Env, op: Op): boolean {
 }
 
 // ---------- программы ----------
-const FORM_PARTS: (() => [string, string[]])[] = [
-  () => ['TextContent("Привет, мир ✔ 日本語")', []],
-  () => ['FormControl("Name", Input("name", "Ada", "text", null, $name))', ['$name = ""']],
-  () => ['FormControl("Notes", TextArea("notes", "Notes", 3))', []],
-  () => ['FormControl("Pick", Select("pick", [SelectItem("a", "A"), SelectItem("b", "B")], "Pick", null, $sel))', ['$sel = "a"']],
-  () => ['FormControl("Level", Slider("level", "continuous", 0, 100, 1, [40], "Level", null, $lvl))', ['$lvl = [40]']],
-  () => ['FormControl("Terms", CheckBoxGroup("terms", [CheckBoxItem("Terms", "Required", "tos"), CheckBoxItem("News", "Monthly", "news", true)], null, $agree))', ['$agree = {}']],
-  () => ['FormControl("Plan", RadioGroup("plan", [RadioItem("Monthly", "", "m"), RadioItem("Yearly", "", "y")], "y"))', []],
-];
-function genProgram(r: Rnd): string {
-  const parts = FORM_PARTS.map((f) => f()).filter(() => r() < 0.6);
-  parts.push(FORM_PARTS[1]!(), FORM_PARTS[4]!()); // в каждой форме есть поле и слайдер
-  const vars = [...new Set(parts.flatMap(([, v]) => v))];
-  const stmts = [
-    `root = Stack([${r() < 0.5 ? 'title, ' : ''}tabs, form])`,
-    'title = CardHeader("Заказ", "ünï")',
-    `tabs = Tabs([TabItem("a", "Alpha", [TextContent("one")]), TabItem("b", "Beta", [TextContent("two ✔")]), TabItem("c", "Gamma", [${parts[0]![0]}])])`,
-    `form = Form("f", Buttons([Button("Go", @ToAssistant("go", "f"), "primary"), Button("Clear", @Set($lvl, [10]), "secondary")]), [${parts.slice(1).map(([s]) => (s.startsWith('FormControl') ? s : `FormControl("x", ${s})`)).join(', ')}])`,
-  ];
-  for (let i = stmts.length - 1; i > 1; i--) { const j = 1 + int(r, i); [stmts[i], stmts[j]] = [stmts[j]!, stmts[i]!]; } // ссылки вперёд
-  const need = ['$name', '$sel', '$lvl', '$agree'].filter((v) => !vars.some((d) => d.startsWith(v)));
-  return [...vars, ...need.map((v) => `${v} = ""`), ...stmts].join('\n');
-}
+// порядок ключей state зависит от момента объявления переменной и не значим
+const sorted = (o: object) => JSON.stringify(Object.entries(o).sort(([a], [b]) => (a < b ? -1 : 1)));
 const lines = (jsonl: string) => jsonl.trim().split('\n').map((l) => (JSON.parse(l) as { chunk: string }).chunk).join('');
 /** Реплеи песочницы (кроме патча q4-revenue-weekly), gallery.oui и t1.oui. */
 export function fixedPrograms(): { name: string; text: string }[] {
@@ -236,7 +215,7 @@ export async function runOnce(seed: number, t: Totals, programs: { name: string;
     if (!ok) t.violations.push(`${name}: ${at(step)}: ${detail()}`);
   };
   const heavy = r() < 0.12;
-  const prog = heavy ? pick(r, programs) : { name: 'gen', text: genProgram(r) };
+  const prog = heavy ? pick(r, programs) : { name: 'gen', text: genProgram(r).text };
   const width = pick(r, [320, 400, 640]), ghosts = r() < 0.4;
   const pattern = pick(r, ['one', 'one', 'same', 'sameKit', 'back']);
   const a = int(r, KITS.length), b = (a + 1 + int(r, KITS.length - 1)) % KITS.length;
@@ -307,7 +286,7 @@ export async function runOnce(seed: number, t: Totals, programs: { name: string;
     check('сцена ок в конце', sceneProblems(main.scene).length === 0, () => sceneProblems(main.scene).join('; '));
     check('exiting пуст в конце', main.host.stats().exiting === 0, () => String(main.host.stats().exiting));
     // сравнение с двойником: тот же стрим и ввод без смены
-    check('финал: state', JSON.stringify(main.core.state()) === JSON.stringify(twin.core.state()), () => 'state различается');
+    check('финал: state', sorted(main.core.state()) === sorted(twin.core.state()), () => 'state различается');
     check('финал: focusedKey', main.core.focusedKey() === twin.core.focusedKey(), () => `${main.core.focusedKey()} != ${twin.core.focusedKey()}`);
     check('финал: число узлов', main.scene.nodes.length === twin.scene.nodes.length, () => `${main.scene.nodes.length} != ${twin.scene.nodes.length}`);
     const tw = new Map(twin.scene.nodes.map((n) => [n.key, n]));
