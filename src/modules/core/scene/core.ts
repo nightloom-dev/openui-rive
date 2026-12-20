@@ -316,7 +316,11 @@ export const createCore: CreateCore = (opts = {}) => {
     dispatch: (e) => {
       busy++;
       try {
-        if (e.type === 'dismiss') closeMenus('');
+        if (e.type === 'dismiss') {
+          closeMenus('');
+          const scrims = (cache?.scene.nodes ?? []).filter((n) => n.primitive === 'Scrim'); // Escape закрывает верхний Scrim (Modal, лайтбокс)
+          if (scrims.length) cache?.handlers.get(scrims[scrims.length - 1]!.key)?.click?.();
+        }
         else if (e.type === 'focus') { if (cache?.scene.nodes.some((n) => n.key === e.key)) { focused = e.key; closeMenus(e.key); } }
         else if (e.type === 'blur') { focused = focused === e.key ? null : focused; cache?.handlers.get(e.key)?.blur?.(); }
         else {
