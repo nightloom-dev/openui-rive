@@ -34,7 +34,9 @@ const recorded: Replay[] = Object.keys(streams)
 
 // UPGRADE_PLAN 4.6.1: the strongest scenarios on top (patch Bar -> Line, form with mutation), the rest as they come; fixtures (nodes-300) stay after the 8 recorded + probe (e2e ac-20).
 const TOP = ['q4-revenue', 'q4-revenue-weekly', 'settings', 'signup'];
-const rank = (r: Replay) => { const i = TOP.indexOf(r.name); return i < 0 ? TOP.length : i; };
+// .riv-component replays (b49.34) are recordings outside the 8 scenarios: after the fixtures, so the first 9 options stay the 8 + probe.
+const COMPONENTS = ['gauge-forecast', 'rating-feedback'];
+const rank = (r: Replay) => { const i = TOP.indexOf(r.name); return COMPONENTS.includes(r.name) ? TOP.length + 1 : i < 0 ? TOP.length : i; };
 
 const all: Replay[] = [
   ...recorded,
