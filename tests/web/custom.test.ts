@@ -11,11 +11,12 @@ import { riveNode } from '../kits/rive-node';
 const bytes = (p: string) => new Uint8Array(readFileSync(new URL(p, import.meta.url)));
 const metrics = JSON.parse(readFileSync(new URL('../../kits/editorial.metrics.json', import.meta.url), 'utf8'));
 
-async function setup(opts: { focused?: string } = {}, riv = 'Rating.riv', name = 'Rating', onEvent?: (host: ReturnType<typeof createHost>) => void) {
+async function setup(opts: { focused?: string; reducedMotion?: boolean } = {}, riv = 'Rating.riv', name = 'Rating', onEvent?: (host: ReturnType<typeof createHost>) => void) {
   const real = await riveNode();
   const events: HostEvent[] = [];
   const vmis: ViewModelInstance[] = [];
   const reported: { name: string; properties?: Record<string, number | string | boolean> }[] = [];
+  const queue: typeof reported = []; // events of the next advances, one per advance
   let draws = 0;
   // Only what cannot run in Node is replaced: the renderer, `draw`, and (to inject a Rive Event, the builder cannot make
   // one) the event list of a state machine; the .riv is loaded and run by the real runtime.
@@ -26,7 +27,9 @@ async function setup(opts: { focused?: string } = {}, riv = 'Rating.riv', name =
       if (k === 'cancelAnimationFrame') return () => {};
       if (k === 'StateMachineInstance') {
         return function (def: never, ab: never) {
-          return Object.assign(new t.StateMachineInstance(def, ab), { reportedEventCount: () => reported.length, reportedEventAt: (i: number) => reported[i] });
+          const sm = new t.StateMachineInstance(def, ab);
+          const advance = sm.advance.bind(sm); // like the runtime: events live until the next advance
+          return Object.assign(sm, { advance: (dt: number) => { reported.length = 0; reported.push(...queue.splice(0, 1)); return advance(dt); }, reportedEventCount: () => reported.length, reportedEventAt: (i: number) => reported[i] });
         };
       }
       return Reflect.get(t, k);
@@ -50,9 +53,9 @@ async function setup(opts: { focused?: string } = {}, riv = 'Rating.riv', name =
   registry.add(file, { name });
   const kit = await loadKit(rive, { riv: bytes('../../kits/editorial.riv'), metrics });
   const canvas = Object.assign(new EventTarget(), { width: 0, height: 0, style: {}, getBoundingClientRect: () => ({ left: 0, top: 0 }), setPointerCapture() {} });
-  const host: ReturnType<typeof createHost> = createHost(canvas as unknown as HTMLCanvasElement, { rive, kit, dpr: 1, custom: registry, core: { dispatch: (e) => { events.push(e); onEvent?.(host); }, focusedKey: () => opts.focused ?? null } });
+  const host: ReturnType<typeof createHost> = createHost(canvas as unknown as HTMLCanvasElement, { rive, kit, dpr: 1, custom: registry, reducedMotion: opts.reducedMotion, core: { dispatch: (e) => { events.push(e); onEvent?.(host); }, focusedKey: () => opts.focused ?? null } });
   const pointer = (type: string, x: number, y: number) => canvas.dispatchEvent(Object.assign(new Event(type), { clientX: x, clientY: y, pointerId: 1, button: 0 }));
-  return { host, events, vmis, reported, pointer, registry, file, draws: () => draws };
+  return { host, events, vmis, reported, emit: (e: (typeof reported)[number]) => queue.push(e), pointer, registry, file, draws: () => draws };
 }
 
 const custom = (rect = { x: 0, y: 0, w: 480, h: 96 }, props: SceneNode['props'] = { rating: 0, label: 'Q' }, component = 'Rating'): Scene =>
@@ -111,26 +114,34 @@ test('a value written from Core is not echoed back as vmChange, a later press st
 });
 
 test('a Rive Event of the state machine becomes vmEvent with its properties', async () => {
-  const { host, events, reported } = await setup();
+  const { host, events, emit } = await setup();
   host.setScene(custom());
   host.frame(0.016);
-  reported.push({ name: 'rated', properties: { stars: 3 } });
+  emit({ name: 'rated', properties: { stars: 3 } });
   host.frame(0.016);
-  reported.length = 0;
   host.frame(0.016);
   expect(events).toEqual([{ type: 'vmEvent', key: 'r', event: 'rated', payload: { stars: 3 } }]);
 });
 
 test('a synchronous Core reaction to vmEvent (setScene) cannot delete instances the frame is still drawing', async () => {
-  const { host, events, reported, draws } = await setup({}, 'Rating.riv', 'Rating', (h) => h.setScene({ width: 480, height: 96, nodes: [] }));
+  const { host, events, emit, draws } = await setup({}, 'Rating.riv', 'Rating', (h) => h.setScene({ width: 480, height: 96, nodes: [] }));
   const two = (): Scene => ({ width: 480, height: 96, nodes: ['r', 's'].map((key) => ({ ...custom().nodes[0]!, key })) });
   host.setScene(two());
   host.frame(0.016);
   const before = draws();
-  reported.push({ name: 'rated' });
+  emit({ name: 'rated' });
+  emit({ name: 'rated' }); // one per node
   expect(() => host.frame(0.016)).not.toThrow();
   expect(draws() - before).toBe(2); // both drawn before the first event reached Core
   expect(events.map((e) => e.type === 'vmEvent' && e.key)).toEqual(['r', 's']);
+});
+
+test('reducedMotion: a Rive Event in the first frame of a Custom is not lost to the enter advance', async () => {
+  const { host, events, emit } = await setup({ reducedMotion: true });
+  host.setScene(custom());
+  emit({ name: 'rated' });
+  host.frame(0.016);
+  expect(events).toEqual([{ type: 'vmEvent', key: 'r', event: 'rated' }]);
 });
 
 test('a view model trigger fired inside the file becomes vmEvent; the host itself fires none', async () => {
