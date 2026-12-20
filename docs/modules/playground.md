@@ -19,6 +19,13 @@ here is part of the npm package.
   page stays on the 2D renderer. `?debug` or the backtick key shows the overlay: fps, node count, kit swap time, time
   to the first ghost (`overlay.ts`). `window.sandbox`: a promise of `{ host(), core(), kit, swapped() }`, what the e2e
   specs and `bench --swap` drive.
+  - The dock under the canvas: row 1 is the request field with the mode menu (`mode-button`: Patch | New UI), the key popover
+    (`key-pop`, Anthropic only, in memory), Send (live only in New UI; a live patch waits for a patch mode in `llm`), the ready
+    patch (`patch-button`: a recorded patch whose base is the program on screen, applied to the same Core) with Undo
+    (`undo-button`, `Core.reset` to the program before) and `+ .riv Component` (`add-component`, opens the shelf row); row 2 is
+    Play, the tape (a cell per chunk, `chunk-count`) and Dev (`settings`: Watch local .riv, Speed, Jittery network, 2D Debug,
+    errors()). A `.riv` dropped on the window asks `drop-modal`: `drop-as-kit` or `drop-as-component`. No pause or seek yet:
+    `player.ts` has none.
   - `replays.ts`: the recorded streams of `playground/streams/*.jsonl` (the 8 scenarios, `q4-revenue` first, and
     `probe`) and hand-made fixtures (among them `nodes-300`); `player.ts` pushes chunks on a timer scaled by the
     speed. The sandbox's player has the host's pacing on (`createPacer`, ceiling 200 ms): chunks leave evenly, and

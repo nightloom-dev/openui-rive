@@ -3,10 +3,22 @@
 import type { Page } from '@playwright/test';
 import type { Rect, Role } from '../src/contracts';
 
-/** The settings popover (speed, 2D debug, strict, live key) is closed on load: open it (or close it) before touching them. */
+/** The Dev popover (speed, 2D debug, errors()) is closed on load: open it (or close it) before touching them. */
 export async function openSettings(page: Page, open = true) {
   const d = page.getByTestId('settings');
   if ((await d.evaluate((e: HTMLDetailsElement) => e.open)) !== open) await page.getByTestId('settings-toggle').click();
+}
+
+/** The key popover (Anthropic key for live requests) of the dock: open it (or close it) before touching `key-input`. */
+export async function openKey(page: Page, open = true) {
+  const d = page.getByTestId('key-pop');
+  if ((await d.evaluate((e: HTMLDetailsElement) => e.open)) !== open) await page.getByTestId('key-toggle').click();
+}
+
+/** The dock's mode menu: Send makes a live request only in «New UI» (Patch is the ready patches). */
+export async function useNewUi(page: Page) {
+  await page.getByTestId('mode-button').click();
+  await page.getByTestId('mode-option-new').click();
 }
 
 /** Pick a scenario in the top bar's menu. */

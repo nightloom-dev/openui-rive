@@ -58,18 +58,18 @@ const speedSel = select('speed-select', SPEEDS.map(String), '1');
 // Diagnostic (X-Ray): ghosts for unresolved references; off by default, `?ghosts=1` turns it on at load.
 const ghostsToggle = el('input', 'ghosts-toggle', (i) => { i.type = 'checkbox'; i.checked = new URLSearchParams(location.search).get('ghosts') === '1'; });
 const jitter = el('input', 'jitter-toggle', (i) => { i.type = 'checkbox'; });
-const playBtn = el('button', 'play-button', (b) => { b.className = 'btn pri'; b.textContent = 'Play'; });
+const playBtn = el('button', 'play-button', (b) => { b.className = 'btn pri'; b.textContent = 'Play'; b.title = 'Play the scenario again from the start'; });
 const threeUpBtn = el('button', 'threeup-button', (b) => { b.className = 'btn'; b.textContent = '3-up'; b.ariaPressed = 'false'; });
 const copyBtn = el('button', 'copy-link', (b) => { b.className = 'btn'; b.textContent = 'Copy share link'; });
 const duration = el('span', 'duration'); // a replay's length in ms, or what a live request waits for
 const nodeCount = el('span', 'node-count', (s) => { s.dataset.unit = 'nodes'; });
 // Live mode (AC-21): a request and the user's own key. The key lives in this field only, for the life of the page.
-const promptInput = el('input', 'prompt-input', (i) => { i.type = 'text'; i.placeholder = 'Describe an interface'; i.ariaLabel = 'Request'; i.size = 48; });
-const keyInput = el('input', 'key-input', (i) => { i.type = 'password'; i.placeholder = 'Your Anthropic API key (kept in this tab only)'; i.ariaLabel = 'API key'; i.autocomplete = 'off'; i.size = 36; });
-const liveBtn = el('button', 'live-button', (b) => { b.textContent = 'Send'; });
+const promptInput = el('input', 'prompt-input', (i) => { i.type = 'text'; i.ariaLabel = 'Request'; });
+const keyInput = el('input', 'key-input', (i) => { i.type = 'password'; i.placeholder = 'sk-ant-…'; i.ariaLabel = 'API key'; i.autocomplete = 'off'; });
+const liveBtn = el('button', 'live-button', (b) => { b.className = 'btn q'; b.textContent = 'Send'; });
 const source = el('pre', 'source', (p) => { p.className = 'source'; });
 const errors = el('ul', 'errors', (u) => { u.className = 'errors'; });
-const toast = el('div', 'toast', (d) => { d.hidden = true; d.className = 'toast'; });
+const toast = el('div', 'toast', (d) => { d.hidden = true; d.className = 'toast'; d.ariaLive = 'polite'; });
 
 // The shell (sandbox.css): the top bar of cells, the stage on a sheet in the kit's colour on the table, the inspector.
 const box = <K extends keyof HTMLElementTagNameMap>(tag: K, className: string, ...children: (Node | string)[]) => {
@@ -185,18 +185,24 @@ const swapNum = tele('tele-swap', 'ms');
 const teleOf: Record<string, HTMLElement> = { remounts: remountsNum, fps: fpsNum, swap: swapNum };
 const teleCell = box('div', 'cell tele', box('span', 'p', 'Remounts', remountsNum), box('span', 'p', fpsNum), box('span', 'p', 'Hot-Swap', swapNum), box('span', 'p', nodeCount), box('span', 'p', duration));
 const settings = el('details', 'settings', (d) => { d.className = 'settings'; });
-const toggle = el('summary', 'settings-toggle', (s) => { s.textContent = 'Settings'; });
-settings.append(toggle, box('div', 'popover', field('Speed', speedSel), field('2D Debug', rendererSel), jitterLabel, field('Live BYOK key', keyInput)));
+const toggle = el('summary', 'settings-toggle', (s) => { s.textContent = 'Dev'; });
 const xrayBtn = el('button', 'xray-button', (b) => { b.className = 'btn'; b.textContent = 'X-Ray'; b.title = 'Boxes, keys and primitives over the canvas, remounts, hot-swap time, chunks'; b.ariaPressed = 'false'; });
-const watchBtn = el('button', 'watch-button', (b) => { b.className = 'btn'; b.textContent = 'Watch .riv'; b.title = 'Pick a .riv exported from Rive Editor; saving it swaps the kit live'; });
+const watchBtn = el('button', 'watch-button', (b) => { b.className = 'btn'; b.textContent = 'Watch local .riv'; b.title = 'Pick a .riv exported from Rive Editor; saving it swaps the kit live'; });
+const errBtn = el('button', 'errors-run', (b) => { b.className = 'btn'; b.textContent = 'Run'; });
+const errOut = el('pre', 'errors-out', (p) => { p.className = 'snip'; p.hidden = true; });
+errBtn.onclick = () => { errOut.hidden = false; errOut.textContent = core?.errors().map((e) => `${e.code}: ${e.message}`).join('\n') || 'no errors'; };
+settings.append(toggle, box('div', 'popover', ...(canWatch() ? [watchBtn] : []), field('Speed', speedSel), jitterLabel, field('2D Debug', rendererSel),
+  field('Renderer', box('span', 'mute', 'Rive WebGL2 · Yoga 3')), field('errors()', errBtn), errOut));
+// The key lives in this field only, for the life of the page: Anthropic only (live.ts).
+const keyPop = el('details', 'key-pop', (d) => { d.className = 'settings keypop'; });
+keyPop.append(el('summary', 'key-toggle', (s) => { s.textContent = 'Key'; s.title = 'Bring your own Anthropic key: kept in this tab only, sent only to the provider'; }),
+  box('div', 'popover', box('span', 'mute', 'Anthropic key for live requests, kept in memory for this tab only.'), keyInput));
 const bar = box('header', 'top', brand, scnBox, box('div', 'cell kits', kitSeg),
-  box('div', 'cell view', threeUpBtn, xrayBtn, ...(canWatch() ? [watchBtn] : []), playBtn),
-  box('div', 'cell fill'), box('div', 'cell', settings), teleCell, testsBtn, box('div', 'cell cta-c', codeBtn));
+  box('div', 'cell view', threeUpBtn, xrayBtn), box('div', 'cell fill'), teleCell, testsBtn, box('div', 'cell cta-c', codeBtn));
 const sheet = box('div', 'sheet', stage, riveStage);
 const panelsBox = el('div', 'threeup', (d) => { d.className = 'threeup'; d.hidden = true; });
 const hint = box('p', 'hint', 'Replays feed recorded OpenUI Lang into the real Core, no key needed. Drop a .riv kit, optionally with ' +
   'its .metrics.json, anywhere on the page to swap the theme live. ', box('kbd', '', '`'), ' shows the debug overlay.');
-const liveBar = el('div', 'live-bar', (d) => { d.className = 'live'; d.append(promptInput, liveBtn); });
 const link = (text: string, href: string) => Object.assign(box('a', '', text), { href }); // relative: the site may sit in a sub-path
 const links = box('nav', 'links', link('Gallery', './playground/gallery/index.html'), link('Conformance report', './playground/report/index.html'));
 const xray = createXray(() => host, (id, v) => { if (teleOf[id]) teleOf[id].textContent = id === 'swap' ? v.replace(/ ms$/, '') : v; });
@@ -211,10 +217,40 @@ const shelf = createShelf(SHELF_SPECS, (spec) => {
   setReplay(name);
   play();
 }, (files) => void dropComponent(files));
+shelf.el.hidden = true;
 const table = box('div', 'canvas', sheet, panelsBox);
-const side = box('aside', 'side', box('div', 'head', box('h2', '', 'Live request'), links), liveBar, shelf.el, xray.panel, box('h2', '', 'Source'), source, errors, hint);
-document.body.prepend(bar, box('main', 'main', table, side));
-document.body.append(toast);
+const side = box('aside', 'side', box('div', 'head', box('h2', '', 'Inspector'), links), xray.panel, box('h2', '', 'Source'), source, errors, hint);
+
+// The dock under the canvas (docs/design/studio): row 1 asks Claude (Patch | New UI), steps ready patches, opens the shelf;
+// row 2 plays, shows the stream as a tape, holds Dev.
+type Mode = 'patch' | 'new';
+let mode: Mode = 'patch';
+const modeLabel = box('span', '', 'Patch');
+const modeBtn = el('button', 'mode-button', (b) => { b.className = 'mode'; b.ariaHasPopup = 'menu'; b.ariaExpanded = 'false'; b.append(modeLabel); b.insertAdjacentHTML('beforeend', CHEVRON); });
+const modeMenu = el('div', 'mode-menu', (d) => { d.className = 'menu mpop'; d.role = 'menu'; d.hidden = true; });
+const setMode = (m: Mode) => {
+  mode = m;
+  modeLabel.textContent = m === 'patch' ? 'Patch' : 'New UI';
+  promptInput.placeholder = m === 'patch' ? 'Ask Claude to patch this UI…' : 'Describe an interface…';
+  for (const o of modeMenu.children) o.ariaChecked = String((o as HTMLElement).dataset.mode === m);
+};
+for (const [m, name, hint2] of [['patch', 'Patch', 'Edit this scene in place: ready patches without a key'], ['new', 'New UI', 'Generate a new screen with your own key']] as const) {
+  modeMenu.append(el('button', `mode-option-${m}`, (b) => { b.role = 'menuitemradio'; b.dataset.mode = m; b.append(box('b', '', name), box('small', '', hint2)); b.onclick = () => { setMode(m); modeMenu.hidden = true; modeBtn.ariaExpanded = 'false'; }; }));
+}
+modeBtn.onclick = () => { modeMenu.hidden = !modeMenu.hidden; modeBtn.ariaExpanded = String(!modeMenu.hidden); };
+addEventListener('pointerdown', (e) => { if (!modeBtn.parentElement!.contains(e.target as Node)) { modeMenu.hidden = true; modeBtn.ariaExpanded = 'false'; } });
+setMode('patch');
+const patchBtn = el('button', 'patch-button', (b) => { b.className = 'btn pri'; });
+const undoBtn = el('button', 'undo-button', (b) => { b.className = 'btn q'; b.textContent = 'Undo'; b.title = 'Back to the program before the last patch'; b.hidden = true; });
+const addCount = box('em', '', String(SHELF_SPECS.length));
+const addBtn = el('button', 'add-component', (b) => { b.className = 'btn'; b.ariaExpanded = 'false'; b.append('+ .riv Component ', addCount); b.onclick = () => { shelf.el.hidden = !shelf.el.hidden; b.ariaExpanded = String(!shelf.el.hidden); }; });
+const tape = el('div', 'tape', (d) => { d.role = 'progressbar'; d.ariaLabel = 'Stream position'; });
+const chunkCount = el('span', 'chunk-count', (d) => { d.className = 'num'; d.textContent = '0 / 0 chunks'; });
+const dock = box('div', 'dock', shelf.el,
+  box('div', 'dk1', box('div', 'cell askw', modeBtn, promptInput, keyPop, liveBtn, modeMenu), box('div', 'cell', patchBtn), box('div', 'cell', undoBtn), box('div', 'cell', addBtn)),
+  box('div', 'dk2', box('div', 'cell c-play', playBtn), box('div', 'cell c-tape', tape), box('div', 'cell c-cnt', chunkCount), box('div', 'cell c-dev', settings)));
+document.body.prepend(bar, box('main', 'main', box('div', 'col', table, dock), side));
+document.body.append(toast, ...modals);
 
 // Rive and the base kit load once; without them (no WebGL2, no wasm) the sandbox stays on the 2D renderer.
 const bytes = async (url: string) => new Uint8Array(await (await fetch(url)).arrayBuffer());
@@ -253,7 +289,30 @@ let host: Host | undefined;
 xray.set(false);
 let scene: Scene | undefined;
 let unsub = () => {};
+// The tape under the canvas: a cell per chunk; `total` is known for a replay, not for a live answer (cells then grow).
+let delivered = 0;
+let total = 0;
+const paintTape = (rebuild = false) => {
+  const n = Math.max(total, delivered);
+  if (rebuild || tape.childElementCount !== n) tape.replaceChildren(...Array.from({ length: n }, (_, i) => Object.assign(document.createElement('i'), i < delivered ? { className: 'on' } : {})));
+  else if (delivered) tape.children[delivered - 1]!.className = 'on';
+  chunkCount.textContent = total ? `${delivered} / ${total} chunks` : `${delivered} chunks`;
+};
+const resetTape = (t: number) => { delivered = 0; total = t; paintTape(true); };
+// The program on screen as text: set when a whole stream ends; none after a patch (Core holds the merged text). A ready patch needs it as its base.
+let program: string | undefined;
+const undo: string[] = [];
+const PATCH_LABEL: Record<string, string> = { 'show-as-line': 'Show as line', 'q4-revenue-weekly': 'Weekly view' };
+const readyPatch = () => replays.find((r) => r.base !== undefined && r.base === program);
+const refreshDock = () => {
+  const r = readyPatch();
+  patchBtn.textContent = r ? `Patch: ${PATCH_LABEL[r.name] ?? r.name}` : 'No ready patch';
+  patchBtn.disabled = !r;
+  undoBtn.hidden = !undo.length;
+};
 const onChunk = (text: string) => {
+  delivered++;
+  paintTape();
   xray.chunk();
   const follow = source.scrollHeight - source.scrollTop - source.clientHeight < 24; // the reader has not scrolled up
   source.textContent += text;
@@ -261,6 +320,8 @@ const onChunk = (text: string) => {
 };
 const onEnd = () => {
   source.dataset.ended = '1';
+  if (base === undefined) program = source.textContent!;
+  refreshDock();
   errors.replaceChildren(...core!.errors().map((e) => Object.assign(document.createElement('li'), { textContent: `${e.code}: ${e.message}` })));
 };
 const player = createPlayer(onChunk, onEnd, { pacing: true });
@@ -318,7 +379,7 @@ async function setRenderer() {
   host = undefined;
   if (rt && kit && rendererSel.value === 'rive') {
     // The canvas is at most the window below the bar: a taller scene scrolls inside it (wheel, touch), not the page.
-    const height = () => Math.max(200, innerHeight - riveStage.offsetTop);
+    const height = () => Math.max(200, innerHeight - riveStage.offsetTop - dock.offsetHeight);
     try { host = createHost(riveStage, { rive: rt, kit, custom: customs, core: input, height, mirrorScope: mirrorBox, chartLayer }); } catch (e) { // no WebGL2
       console.warn('Rive host failed, 2D debug only', e);
       rendererSel.value = '2d';
@@ -352,6 +413,10 @@ function start(): Core {
   source.textContent = '';
   delete source.dataset.ended;
   errors.replaceChildren();
+  program = undefined;
+  undo.length = 0;
+  resetTape(0);
+  refreshDock();
   if (panels.length) wirePanels();
   return c;
 }
@@ -438,8 +503,43 @@ function play() {
   const c = start();
   duration.textContent = String(replayDuration(r, speed));
   duration.dataset.unit = 'ms';
+  resetTape(r.chunks.length);
   player.play(lazySink(c), r, speed, jitter.checked); // panels may open or close mid-run: read them per call
 }
+
+// Ready patch: the recorded patch goes into the Core on screen (no new Core, no remount); Undo resets it to the program before.
+function patch() {
+  const r = readyPatch();
+  if (!r || !core || program === undefined) return;
+  undo.push(program);
+  program = undefined;
+  base = r.base;
+  source.textContent = '';
+  delete source.dataset.ended;
+  errors.replaceChildren();
+  resetTape(r.chunks.length);
+  refreshDock();
+  const speed = Number(speedSel.value);
+  duration.textContent = String(replayDuration(r, speed));
+  duration.dataset.unit = 'ms';
+  const to = lazySink(core);
+  player.play({ ...to, reset: () => {} }, r, speed, jitter.checked); // Core already holds the base
+}
+undoBtn.onclick = () => {
+  const prev = undo.pop();
+  if (prev === undefined || !core) return;
+  player.stop();
+  base = undefined;
+  lazySink(core).reset(prev);
+  source.textContent = prev;
+  onEnd();
+};
+patchBtn.onclick = patch;
+// Send: New UI is a live request (AC-21). A live patch needs a patch mode in src/modules/llm (none yet): said, not faked.
+const send = () => {
+  if (mode === 'new') return void live();
+  say('Patch by Claude is not available yet: use a ready patch, or switch to New UI for a live request', 'ok');
+};
 
 // Copy link: scenario, kit and `$state` in the hash. A dropped kit is not in the link (its file is not reachable).
 const shared = parseShare(location.hash);
@@ -532,14 +632,12 @@ async function swap(name: string, dropped?: Promise<KitSource>) {
   markKit();
 }
 
-// Drag-and-drop on the whole window: a .riv kit, optionally with its .metrics.json (else the base kit measures text).
-addEventListener('dragover', (e) => e.preventDefault());
-addEventListener('drop', (e) => {
-  e.preventDefault();
-  const files = [...(e.dataTransfer?.files ?? [])];
-  const riv = files.find((f) => f.name.endsWith('.riv'));
-  const json = files.find((f) => f.name.endsWith('.metrics.json'));
-  if (!riv) return say(`${files.map((f) => f.name).join(', ') || 'nothing'}: drop a .riv kit (and its .metrics.json)`, 'error');
+// Drag-and-drop on the whole window: a .riv asks what it is: a kit (optionally with its .metrics.json, else the base kit
+// measures text) or an OpenUI component.
+let dropped: File[] = [];
+const dropKit = (files: File[]) => {
+  const riv = pick(files, '.riv')!;
+  const json = pick(files, '.metrics.json');
   void swapTo(riv.name, (async () => {
     const src: KitSource = { riv: new Uint8Array(await riv.arrayBuffer()) };
     if (!json) return src;
@@ -548,6 +646,19 @@ addEventListener('drop', (e) => {
     if (!Number.isFinite(w + h)) throw new Error(`${json.name} does not measure text`);
     return src;
   })());
+};
+const dropChoice = (testid: string, title: string, note: string, run: (files: File[]) => void) =>
+  el('button', testid, (b) => { b.className = 'btn dopt'; b.append(box('b', '', title), box('span', 'mute', note)); b.onclick = () => { dropModal.hidden = true; run(dropped); }; });
+const dropModal = modal('drop-modal', 'A .riv file', box('div', 'mrow',
+  dropChoice('drop-as-kit', 'Apply as Kit / Override', 'Swap the design kit live; missing artboards come from the base kit', dropKit),
+  dropChoice('drop-as-component', 'Add as OpenUI Component', 'Its view model becomes a component Claude can use', (f) => void dropComponent(f))));
+addEventListener('dragover', (e) => e.preventDefault());
+addEventListener('drop', (e) => {
+  e.preventDefault();
+  const files = [...(e.dataTransfer?.files ?? [])];
+  if (!pick(files, '.riv')) return say(`${files.map((f) => f.name).join(', ') || 'nothing'}: drop a .riv kit (and its .metrics.json)`, 'error');
+  dropped = files;
+  showModal(dropModal);
 });
 
 // Watch .riv (AC-32): every save of the picked file swaps the kit; core and host keep $state, text and scroll.
@@ -573,6 +684,7 @@ async function dropComponent(files: File[]) {
       if (i < 0) componentSpecs.push(s); else componentSpecs[i] = s;
       shelf.add(s);
     }
+    addCount.textContent = String(shelf.el.querySelectorAll('.card').length);
     core?.registerCustomComponents(specs); // the run on screen knows them too
     say(dropToast(specs, !!pick(files, '.metrics.json')), 'ok');
   } catch (e) {
@@ -590,8 +702,8 @@ import.meta.hot?.on('openui:kit', ({ name }: { name: string }) => {
 });
 
 playBtn.onclick = play;
-liveBtn.onclick = () => void live();
-promptInput.onkeydown = keyInput.onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing) void live(); };
+liveBtn.onclick = send;
+promptInput.onkeydown = keyInput.onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing) send(); };
 xrayBtn.onclick = () => { xray.set(!xray.on); xrayBtn.ariaPressed = String(xray.on); };
 rendererSel.onchange = () => void setRenderer();
 // A shared link: scenario and kit from the hash, values go into the new Core before the first chunk (Core.restoreState).

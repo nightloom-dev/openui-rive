@@ -14,6 +14,7 @@ const drop = (page: Page, files: { name: string; url?: string; text?: string }[]
     const dt = new DataTransfer();
     for (const f of files) dt.items.add(new File([f.url ? await (await fetch(f.url)).arrayBuffer() : f.text!], f.name));
     document.body.dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }));
+    document.querySelector<HTMLElement>('[data-testid="drop-as-kit"]')?.click(); // a .riv asks: kit or component
     await (await window.sandbox).swapped();
   }, files);
 

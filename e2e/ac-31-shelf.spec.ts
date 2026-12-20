@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 
-// AC-31 (shelf half): a click on Gauge.riv shows its view-model schema and its LibrarySpec line and plays the replay
+// AC-31 (shelf half): "+ .riv Component" opens the shelf; a click on Gauge.riv shows its view-model schema and its LibrarySpec line and plays the replay
 // into Core; a .riv dropped on "Drop any .riv" gives the "+1 component in LibrarySpec" toast.
 
 test('AC-31: a click on Gauge.riv shows the schema and signature and streams Gauge; a dropped .riv toasts', async ({ page }) => {
@@ -9,6 +9,9 @@ test('AC-31: a click on Gauge.riv shows the schema and signature and streams Gau
   await page.evaluate(() => window.sandbox);
 
   await expect(page.getByTestId('shelf-title')).toHaveText('.riv Components');
+  await expect(page.getByTestId('shelf')).toBeHidden();
+  await page.getByTestId('add-component').click(); // the shelf is a dock row
+  await expect(page.getByTestId('shelf')).toBeVisible();
   await expect(page.getByTestId('shelf-info')).toBeHidden();
   await page.getByTestId('shelf-card-Gauge').click();
   const info = page.getByTestId('shelf-info');
