@@ -949,3 +949,60 @@ test('Input.selW is never negative: a selection across a newline measures 0', as
   host.frame(0);
   expect(f.draws.at(-1)!.numbers.selW).toBe(0);
 });
+
+// Stream telemetry (UPGRADE_PLAN 4.2.1, KIT.md): global VM `Stream`, trigger `patched` per node.
+const streamScene = (phase: NonNullable<Scene['stream']>['phase'], nodes: SceneNode[] = []): Scene => ({ width: 100, height: 100, nodes, stream: { phase } });
+const lastOf = (log: Record<string, string | number>[], k: string) => log.findLast((e) => k in e)?.[k];
+
+test('Stream VM: a pause past the threshold is stalled and stalledMs counts; a new chunk is streaming again', async () => {
+  const { host, streamLog } = await setup({}, { name: 'base', artboards: ['Button'], stream: true });
+  host.setScene(streamScene('streaming'));
+  host.frame(0.5);
+  expect(lastOf(streamLog, 'phase')).toBe('streaming');
+  host.frame(0.6); // 1.1 s since the chunk
+  expect(lastOf(streamLog, 'phase')).toBe('stalled');
+  expect(lastOf(streamLog, 'stalledMs')).toBeGreaterThan(1000);
+  host.setScene(streamScene('streaming')); // a new scene = a new chunk
+  host.frame(0.016);
+  expect(lastOf(streamLog, 'phase')).toBe('streaming');
+  expect(lastOf(streamLog, 'stalledMs')).toBeLessThan(100);
+  host.setScene(streamScene('settled'));
+  host.frame(5);
+  expect(lastOf(streamLog, 'phase')).toBe('settled');
+  expect(lastOf(streamLog, 'stalledMs')).toBe(0);
+});
+
+test('Stream VM: tokenRate grows with the flow and fades without it, 0..1', async () => {
+  const { host, streamLog } = await setup({}, { name: 'base', artboards: ['Button'], stream: true });
+  const rates = [];
+  for (let k = 0; k < 20; k++) {
+    host.setScene(streamScene('streaming'));
+    host.frame(0.05); // 20 chunks/s
+    rates.push(lastOf(streamLog, 'tokenRate') as number);
+  }
+  expect(rates[19]).toBeGreaterThan(rates[0]!);
+  expect(rates[19]).toBeGreaterThan(0.7);
+  expect(Math.max(...rates)).toBeLessThanOrEqual(1);
+  host.frame(0.05);
+  host.frame(1);
+  expect(lastOf(streamLog, 'tokenRate') as number).toBeLessThan(0.05);
+});
+
+test('patched fires once on the front of justPatched; a kit without Stream or patched runs without errors', async () => {
+  const mk = (justPatched: boolean) => streamScene('streaming', [node('a', { x: 0, y: 0, w: 10, h: 10 }, { justPatched })]);
+  const { host, fired } = await setup({}, { name: 'base', artboards: ['Button'], patched: true, stream: true });
+  host.setScene(mk(false));
+  host.frame(0);
+  host.setScene(mk(true));
+  host.setScene(mk(true)); // the same node again: no second flash
+  host.frame(0);
+  expect(fired.filter((f) => f.startsWith('patched'))).toHaveLength(1);
+  host.setScene(mk(false));
+  host.setScene(mk(true));
+  expect(fired.filter((f) => f.startsWith('patched'))).toHaveLength(2);
+  const bare = await setup();
+  bare.host.setScene(mk(false));
+  bare.host.setScene(mk(true));
+  bare.host.frame(0.1);
+  expect(bare.fired.filter((f) => f.startsWith('patched'))).toHaveLength(0);
+});

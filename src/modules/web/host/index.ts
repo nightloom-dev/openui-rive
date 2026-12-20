@@ -109,6 +109,11 @@ const TEXT_ONLY: ReadonlySet<string> = new Set(['Text', 'Number']);
  *  (which is the width the runtime lays the line out at, kit/measure.ts). */
 const TEXT_SLACK = 0.01;
 
+/** Stream telemetry (KIT.md): no chunk for this long while streaming is `stalled`; `tokenRate` is 1 at this many chunks per second. */
+const STALL_S = 1;
+const FULL_RATE = 20;
+const RATE_TAU_S = 0.3; // EMA time constant
+
 const REDUCED_ENTER_S = 1; // longer than any kit's enter (KIT.md: a short fade+scale)
 
 export function createHost(
@@ -135,6 +140,26 @@ export function createHost(
   let viewH = 0;
   let dpr = fixedDpr ?? 1; // of the last frame: the hit test works on the scene as drawn
   let focus: string | null = null; // key whose VM `focused` is on
+  // Global VM `Stream` of the kit (active file, else base): the host writes it every frame; a kit without it is fine.
+  const openStream = (k: LoadedKit) => (k.files.active?.viewModelByName('Stream') ?? k.files.base.viewModelByName('Stream'))?.defaultInstance() ?? null;
+  let stream = openStream(kit);
+  let phase: NonNullable<Scene['stream']>['phase'] = 'idle';
+  let chunks = 0; // scenes with new content since the last frame
+  let lastChunk = 0; // host clock of the last one
+  let rate = 0;
+  // ponytail: the host sees scenes, not bytes: a chunk is a scene that arrives while streaming (Core emits one per push).
+  // Weigh by text growth if the rate must follow chunk size.
+  function writeStream(dt: number) {
+    if (phase === 'streaming' || phase === 'stalled') phase = clock - lastChunk > STALL_S ? 'stalled' : 'streaming';
+    if (dt > 0) rate += (Math.min(chunks / dt / FULL_RATE, 1) - rate) * (1 - Math.exp(-dt / RATE_TAU_S));
+    chunks = 0;
+    if (!stream) return;
+    const open = phase === 'streaming' || phase === 'stalled';
+    const e = stream.enum('phase'), r = stream.number('tokenRate'), ms = stream.number('stalledMs');
+    if (e) e.value = phase;
+    if (r) r.value = rate;
+    if (ms) ms.value = open ? Math.round((clock - lastChunk) * 1000) : 0;
+  }
   let entering = 0; // nodes spawned since the last frame: their stagger index
 
   // Draw order: z, then order in `nodes` (sort is stable); exiting instances keep their last z.
@@ -377,6 +402,7 @@ export function createHost(
 
   function frame(dt: number) {
     clock += dt;
+    writeStream(dt);
     entering = 0;
     syncFocus();
     if (exiting.some((e) => e.until <= clock)) {
@@ -665,6 +691,8 @@ export function createHost(
 
   return {
     setKit(next) {
+      stream?.unref();
+      stream = openStream(next);
       kit = next;
       tokens = next.kit.tokens;
       types.clear(); // property types are per kit
@@ -716,7 +744,18 @@ export function createHost(
         inst.node = node;
         writeProps(inst, props);
       }
+      for (const node of next.nodes) { // the front of `justPatched` (Core clears it with the next push), or a patch over a patched node
+        if (!node.justPatched) continue;
+        const was = nodes.get(node.key);
+        const inst = pool.get(node.key);
+        if (inst?.types.get('patched') === 'trigger' && (!was?.justPatched || d.update.some((u) => u.node === node))) inst.vmi!.trigger('patched').trigger();
+      }
       for (const node of d.enter) spawn(node);
+      if (next.stream) {
+        const grew = next.stream.phase === 'streaming' && next !== scene;
+        if (grew) { chunks++; lastChunk = clock; }
+        phase = next.stream.phase === 'streaming' && !grew && phase === 'stalled' ? 'stalled' : next.stream.phase;
+      }
       // A Select that opened (open false -> true): its menu is the MenuItems right after it (Core). Scrolled to in `frame`.
       next.nodes.forEach((n, k) => {
         if (n.primitive !== 'Select' || n.props.open !== true || nodes.get(n.key)?.props.open === true) return;
@@ -744,6 +783,7 @@ export function createHost(
       canvas.removeEventListener('touchmove', onTouchMove);
       for (const [type, f] of inputs) canvas.removeEventListener(type, f as EventListener);
       text?.destroy();
+      stream?.unref();
       for (const i of [...pool.values(), ...exiting.map((e) => e.inst)]) destroyInst(i);
       pool.clear();
       exiting = [];
