@@ -107,6 +107,7 @@ test('AC-17: focus leaving the field for the page blurs the Input in Core and hi
   await page.getByTestId('speed-select').focus();
   await expect.poll(() => page.evaluate(() => window.sandbox.then((s) => s.core()!.focusedKey()))).toBe(null);
   await expect(input).toBeHidden();
+  await openSettings(page, false); // the Dev popover opens over the canvas
   await page.mouse.click(...center(rect)); // and back
   await expect(input).toBeFocused();
   await expect(input).toBeVisible();

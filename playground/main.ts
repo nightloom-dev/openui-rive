@@ -101,7 +101,8 @@ const modal = (testid: string, title: string, ...body: Node[]) => {
   modals.push(m);
   return m;
 };
-const showModal = (m: HTMLElement) => { m.hidden = false; m.querySelector('button')!.focus(); };
+// `focus` off: a file dropped on the window must not take the focus off a text field (a blur ends the edit, AC-13).
+const showModal = (m: HTMLElement, focus = true) => { m.hidden = false; if (focus) m.querySelector('button')!.focus(); };
 addEventListener('keydown', (e) => { if (e.key === 'Escape') for (const m of modals) m.hidden = true; });
 
 // Facts (UPGRADE_PLAN 4.6.1): the numbers come from the conformance report; the button shows them and opens the report modal.
@@ -658,7 +659,7 @@ addEventListener('drop', (e) => {
   const files = [...(e.dataTransfer?.files ?? [])];
   if (!pick(files, '.riv')) return say(`${files.map((f) => f.name).join(', ') || 'nothing'}: drop a .riv kit (and its .metrics.json)`, 'error');
   dropped = files;
-  showModal(dropModal);
+  showModal(dropModal, false);
 });
 
 // Watch .riv (AC-32): every save of the picked file swaps the kit; core and host keep $state, text and scroll.
