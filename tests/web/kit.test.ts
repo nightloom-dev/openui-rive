@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import { RANGES } from '../../kits/kitgen/metrics';
 import { SUBSTITUTES } from '../../src/modules/web/kit/glyphs';
-import { createDrawable, createMeasure, createRunWidth, imageReady, pickArtboard, type KitMetrics } from '../../src/modules/web/kit';
+import { createDrawable, createMeasure, loadKit, createRunWidth, imageReady, pickArtboard, type KitMetrics } from '../../src/modules/web/kit';
 
 const metrics = JSON.parse(readFileSync('playground/probe/gen/button.metrics.json', 'utf8')) as KitMetrics;
 const measure = createMeasure(metrics);
@@ -150,4 +150,19 @@ test('fallback advance: a glyph outside the font takes metrics.fallback (runWidt
   expect(createMeasure(m)('body', '☃', 1000).w).toBeGreaterThan(createMeasure(m)('body', 'a', 1000).w);
   // notdef, when the metrics have it, replaces the fallback for the run width only
   expect(createRunWidth({ ...m, notdef: 400 })('body', '☃')).toBeCloseTo(px(400), 1);
+});
+
+test('loadKit: a primitive the user kit leaves to the base kit is drawn and measured with the base metrics', async () => {
+  const st = { body: { size: 10, lineHeight: 12, firstLine: 12 } };
+  const baseM: KitMetrics = { unitsPerEm: 1000, advances: { '-': 250, '>': 750, '+': 500 }, fallback: 500, styles: st };
+  const userM: KitMetrics = { unitsPerEm: 1000, advances: { '→': 900, '-': 250 }, fallback: 500, styles: st };
+  const names = (...n: string[]) => ({ artboardCount: () => n.length, artboardByIndex: (i: number) => ({ name: n[i], delete() {} }), viewModelByName: () => null, unref() {} });
+  const rive = { load: async (b: Uint8Array) => (b[0] === 1 ? names('Button') : names('Tag')) };
+  const kit = await loadKit(rive as never, { riv: new Uint8Array([1]), metrics: baseM }, { riv: new Uint8Array([2]), metrics: userM });
+  expect(kit.drawable('a → b', 'Tag')).toBe('a → b'); // the user font has the arrow
+  expect(kit.drawable('a → b', 'Button')).toBe('a -> b'); // Button is drawn by the base font, which lacks it
+  expect(kit.runWidth('Button', '→', 'Button')).toBeCloseTo(10, 9); // "->" in the base font: 2.5 + 7.5
+  expect(kit.runWidth('Tag', '→', 'Tag')).toBeCloseTo(9, 2);
+  expect(kit.kit.measure('Button', '→', 1e6).w).toBeCloseTo(10, 9);
+  expect(kit.kit.measure('body', '→', 1e6).w).toBeCloseTo(9, 2);
 });
