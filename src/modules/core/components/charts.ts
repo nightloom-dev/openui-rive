@@ -1,6 +1,6 @@
 import type { ComponentFn, El, VNode } from '../types';
 import { barMax, card, chartHeight, labelsOf, norm, num, stackedOf, toneOf, valuesOf, withAxes } from './data';
-import { asArray, column, divider, elsOf, keysOf, look, row, str, textLeaf } from './render';
+import { asArray, column, divider, elsOf, keysOf, look, row, textLeaf } from './render';
 
 const empty: ComponentFn = () => ({ id: '' });
 const fin = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
@@ -128,8 +128,7 @@ export const ScatterChart: ComponentFn = (el) => {
   const unit = (v: number, lo: number, hi: number) => (hi > lo ? (v - lo) / (hi - lo) : 0.5);
   const dots = sets.flatMap((pts, j) => pts.flatMap(([x, y, pk]) =>
     fin(x) && fin(y) ? [dot(`dot/${dkeys[j]}/${pk}`, j, [unit(x, x0, x1), 1 - unit(y, y0, y1)])] : []));
-  const names = dsets.map((s) => str(s.props.name));
-  return withAxes(el, [plot(dots), divider('axis'), legend(names)], []);
+  return withAxes(el, [plot(dots), divider('axis')], dsets);
 };
 export const ScatterSeries = empty;
 export const Point = empty;

@@ -209,7 +209,10 @@ describe('ScatterChart', () => {
     expect(d['sc/plot/dot/s0/p0']).toMatchObject({ at: [0, 1], props: { tone: 'accent' } });
     expect(d['sc/plot/dot/s0/p1']!.at).toEqual([1, 0.5]);
     expect(d['sc/plot/dot/s1/p0']).toMatchObject({ at: [0.5, 0], props: { tone: 'neutral' } });
-    expect(prims(n, 'Text').map((w) => w.node.props!.text)).toEqual(['s0', 's1']);
+    const leg = walk(n).filter((w) => w.path.includes('series/leg/') && w.node.primitive);
+    expect(leg.map((w) => [w.path, w.node.props!.tone ?? w.node.props!.text])).toEqual([
+      ['sc/series/leg/s0/m', 'accent'], ['sc/series/leg/s0/n', 'neutral'], ['sc/series/leg/s1/m', 'neutral'], ['sc/series/leg/s1/n', 'neutral']]);
+    expect(leg.filter((w) => w.node.primitive === 'Text').map((w) => w.node.props!.text)).toEqual(['s0', 's1']);
   });
   it('раскладка: Dot в ожидаемых местах', () => {
     const dots = lay(e([pt(0, 0), pt(10, 10)]))('Dot');
@@ -223,7 +226,7 @@ describe('ScatterChart', () => {
   });
   it('одна точка, одинаковые x, нечисловые и недописанные Point — без NaN, id по индексу', () => {
     const n = draw(e([pt(3, 3)], [pt(1, 1), pt(1, 1), pt('x', 2), el('Point', { x: 1 }), pt(NaN, 1), pt(Infinity, 1)]));
-    const dots = prims(n, 'Dot');
+    const dots = prims(n, 'Dot').filter((w) => w.path.startsWith('sc/plot/'));
     expect(dots.map((w) => w.path)).toEqual(['sc/plot/dot/s0/p0', 'sc/plot/dot/s1/p0', 'sc/plot/dot/s1/p1']);
     for (const w of dots) for (const v of w.node.at!) expect(Number.isFinite(v)).toBe(true);
     for (const datasets of [undefined, 5, [null], [el('ScatterSeries', {})]]) expect(draw(el('ScatterChart', { datasets })).primitive).not.toBe('Fallback');
