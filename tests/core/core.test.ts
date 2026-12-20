@@ -157,6 +157,20 @@ describe('createCore', () => {
     expect(calls).toBe(3);
   });
 
+  it('Input: selectionEnd из HostEvent input попадает в props; без него — как раньше', () => {
+    const c = createCore();
+    c.reset('root = Stack([Input("p", "P", "text", null, "hello world")])\n');
+    const key = input(c, 'P').key;
+    expect(input(c, 'P').props).not.toHaveProperty('selectionEnd');
+    c.dispatch({ type: 'input', key, value: 'hello world', caret: 2, selectionEnd: 5 });
+    expect(input(c, 'P').props).toMatchObject({ caret: 2, selectionEnd: 5 });
+    c.dispatch({ type: 'input', key, value: 'hello', caret: 2, selectionEnd: 50 });
+    expect(input(c, 'P').props.selectionEnd).toBe(5); // не длиннее текста
+    c.dispatch({ type: 'input', key, value: 'hello', caret: 3 });
+    expect(input(c, 'P').props).not.toHaveProperty('selectionEnd');
+    expect(input(c, 'P').props.caret).toBe(3);
+  });
+
   it('Ctx.local: ключ по componentId, переживает перерисовки и setKit, сбрасывается reset()', () => {
     const c = createCore();
     const prog = '$p = "init"\n$r = "init"\nroot = Stack([Input("p", "P", "text", null, $p), Input("r", "R", "text", null, $r)])\n';

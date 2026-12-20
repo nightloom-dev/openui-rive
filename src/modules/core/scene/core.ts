@@ -354,7 +354,7 @@ export const createCore: CreateCore = (opts = {}) => {
           if (e.type !== 'submit') closeMenus(e.key);
           const h = cache?.handlers.get(e.key);
           if (e.type === 'click') h?.click?.();
-          else if (e.type === 'input') h?.input?.(e.value, e.caret);
+          else if (e.type === 'input') h?.input?.(e.value, e.caret, e.selectionEnd);
           else if (e.type === 'change') h?.change?.(e.value);
           else if (e.type === 'submit') h?.submit?.();
           else if (e.type === 'vmChange') h?.vmChange?.(e.prop, e.value);
