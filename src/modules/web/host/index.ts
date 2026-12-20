@@ -133,7 +133,7 @@ export function createHost(
     if (!vmi) return;
     // Input.caretX (KIT.md): where the caret stands, in px from the start of the text. Core sends the index; the kit
     // cannot measure text, the host can.
-    // ponytail: advances only (no kerning), and in a multiline Input the x is right only on a line that did not wrap
+    // ponytail: kerning counts but not across a space, and in a multiline Input the x is right only on a line that did not wrap
     // (the kit keeps the caret on the first line anyway); exact needs glyph positions from the runtime.
     if (t.get('caretX') === 'number' && ('text' in props || 'caret' in props)) {
       const before = String(node.props.text ?? '').slice(0, Math.max(0, Number(node.props.caret) || 0));

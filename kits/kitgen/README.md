@@ -18,7 +18,7 @@ Each kit writes four files next to each other:
   dingbats the font has: a host replaces a fixed set of the ones it lacks, `src/modules/web/kit/glyphs.ts`; `fallback` = the widest), ascender/descender,
   and per text style (`h1`…`code`) and primitive text run: `size`, `lineHeight` and `firstLine`, all in px. Text of
   n lines is `firstLine + (n - 1) * lineHeight` high, as the runtime lays it out (formula and source in
-  `metrics.ts`). Kerning is not included.
+  `metrics.ts`), and `kerning`: the 'kern' pairs of the font (GPOS PairPos) packed into classes.
 
 `tests/kits/kitgen.test.ts` fails if a committed kit file differs from what the generator writes now.
 `RivFile.bytes()` refuses a file whose ids point at the wrong kind of object (a styleId naming a Fill, a VM value

@@ -192,7 +192,7 @@ base Editorial kit, so one redrawn `Button` is already a valid kit.
   - Content and cards: no icons (the name is printed), `size` is ignored on Tag/Button/ImageBlock, carousels render as
     a wrapped grid, ImageGallery has no lightbox, EditableTable is read-only, Accordion opens one item at a time, Carousel
     has no animation or swipe.
-  - Text measurement: the host does not account for kerning (widths run about 1-2% too wide); the Core stub wraps by a
+  - Text measurement: the host counts kerning (GPOS 'kern' PairPos), except pairs across a space and the contextual lookup; a user metrics file without `kerning` measures too wide; the Core stub wraps by a
     character-count estimate.
 - **Telemetry.** `@openuidev/lang-core` has a `postinstall` script that sends an install ping to PostHog (package and
   Node versions, OS, package manager, CI and Docker flags, a salted hash of the git remote URL, a random install id

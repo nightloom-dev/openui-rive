@@ -30,9 +30,9 @@ test('measure: one line is firstLine high, width is the sum of advances on the r
   expect(r.w).toBe(((grid('A') + grid('B')) * s.size) / 2048);
 });
 
-test('measure: width matches the formula by hand (advances rounded to 2048 units per em, no kerning)', () => {
+test('measure: width matches the formula by hand (advances rounded to 2048 units per em; these strings have no kerned pairs)', () => {
   // body = 16px, Noto Sans advances A=639, B=650, space=260 of 1000: 1309, 1331 and 532 of 2048 (1308.67, 1331.2,
-  // 532.48 rounded, as the runtime shapes). Real width is up to ~2% narrower (kerning).
+  // 532.48 rounded, as the runtime shapes). 'AB', 'A B' and 'Apr' have no kerning pairs, so the formula is exact.
   expect(measure('body', 'AB', 1000).w).toBe(((1309 + 1331) * 16) / 2048);
   expect(measure('body', 'A B', 1000).w).toBe(((1309 + 532 + 1331) * 16) / 2048);
   // The plain sum (639 + 615 + 413) * 12 / 1000 = 20.004 is narrower than the runtime's line: "Ap" / "r".
@@ -41,6 +41,22 @@ test('measure: width matches the formula by hand (advances rounded to 2048 units
   // The runtime's multiplier is truncated 16.16 fixed point: 698 * 2.048 = 1429.504 comes out as 1429 (Cyrillic Che).
   expect(editorial.advances['\u0427']).toBe(698);
   expect(createMeasure(editorial)('caption', '\u0427'.repeat(4), 1000).w).toBe((4 * 1429 * 12) / 2048);
+});
+
+test('measure and runWidth: kerned pairs are narrower by the font\'s GPOS value on the shaping grid, never across a space', () => {
+  const editorial = JSON.parse(readFileSync('kits/editorial.metrics.json', 'utf8')) as KitMetrics;
+  const plain = { ...editorial, kerning: undefined };
+  // Noto Sans: To = -70 and r. = -160 font units of 1000 -> -143 and -328 of 2048 (truncated 16.16 multiplier).
+  for (const [text, units] of [['To', -143], ['r.', -328]] as const) {
+    const size = editorial.styles.caption!.size;
+    const drop = (f: (m: KitMetrics) => number) => f(plain) - f(editorial);
+    const w = (m: KitMetrics) => createMeasure(m)('caption', text, 1e6).w;
+    expect(drop(w), text).toBeCloseTo((-units * size) / 2048, 9);
+    expect(drop((m) => createRunWidth(m)('caption', text)), text).toBeGreaterThan(0);
+  }
+  const w = (t: string) => createMeasure(editorial)('caption', t, 1e6).w;
+  const adv = (t: string) => createMeasure(plain)('caption', t, 1e6).w;
+  expect(adv('T o') - w('T o')).toBe(0);
 });
 
 test('measure: wraps greedily, adds lineHeight per line, respects newlines and long words', () => {
@@ -80,9 +96,10 @@ test('runWidth: one line as drawn, every space counted (measure drops the ones a
   for (const kit of ['editorial', 'arcade', 'blueprint', 'hud']) {
     const m = JSON.parse(readFileSync(`kits/${kit}.metrics.json`, 'utf8')) as KitMetrics;
     const px = (t: string) => ([...t].reduce((a, ch) => a + Math.round((m.advances[ch]! * 2048) / m.unitsPerEm), 0) * m.styles.Input!.size) / 2048; // none of these is a 698
-    const runWidth = createRunWidth(m);
+    const runWidth = createRunWidth({ ...m, kerning: undefined });
     expect(runWidth('Input', 'Hi  there '), kit).toBeCloseTo(px('Hi  there '), 9);
     expect(runWidth('Input', 'Hi  there ')).toBeGreaterThan(createMeasure(m)('Input', 'Hi  there ', 1e6).w);
+    expect(createRunWidth(m)('Input', 'Hi  there ')).toBeLessThan(runWidth('Input', 'Hi  there '));
     expect(runWidth('Input', '→')).toBeCloseTo(px('->'), 9);
     expect(runWidth('Input', '')).toBe(0);
     // A character outside the BMP is one glyph: one fallback advance, not one per UTF-16 unit.
