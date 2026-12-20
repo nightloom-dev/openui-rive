@@ -56,15 +56,20 @@ export const TagBlock: ComponentFn = (el) => ({
   children: asArray(el.props.tags).flatMap((t, i) => (typeof t === 'string' ? [tag(String(i), t, 'neutral')] : [])),
 });
 
-// ponytail: примитива иконки нет — пустое место 2×2 под будущую иконку, имя не печатается (было: текст в 2 единицах, перенос по буквам); upgrade — кит с иконками
-export const Icon: ComponentFn = () => ({ id: '', style: { w: 2, h: 2 } });
+const ICON_PX = 16; // кегль глифа; блок 2×2 единицы кита
+const icon = (id: string, name: string): VNode => ({ id, primitive: 'Icon', props: { name, tone: 'neutral', size: ICON_PX }, style: { w: 2, h: 2 } });
+export const Icon: ComponentFn = (el) => icon('', str(el.props.name));
 
+// Button — подложка с кликом; подпись — Text-ребёнок (measure у узла с детьми не работает), иконка — Icon-ребёнок.
 export const IconButton: ComponentFn = (el, ctx) => {
-  const label = str(el.props.name) || str(obj(obj(el.props.icon).props).name);
+  const text = str(el.props.name);
+  const iconName = str(obj(obj(el.props.icon).props).name);
+  const label = text || iconName;
   const click = ctx.action(el, 'action', label);
   return {
-    id: '', primitive: 'Button', props: { label, variant: look(BTN, el.props.variant) ?? 'secondary' }, role: 'button', label,
-    text: { style: 'Button', text: label }, style: { pad: [1, 2] }, ...(click && { on: { click } }),
+    id: '', primitive: 'Button', props: { label: '', variant: look(BTN, el.props.variant) ?? 'secondary' }, role: 'button', label,
+    style: { dir: 'row', gap: 1, align: 'center', pad: [1, 2] },
+    children: [icon('i', iconName), ...(text ? [textLeaf('t', 'label', text)] : [])], ...(click && { on: { click } }),
   };
 };
 
