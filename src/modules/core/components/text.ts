@@ -42,9 +42,15 @@ function heal(md: string): string {
   let s = line.slice(head.length).replace(head ? /(?<=^|\S\s+)(?:\*+|_+|`+)$/ : /(?<=\S\s+)(?:\*+|_+|`+)$/, ''); // одинокий открывающий маркер в конце (после маркера пункта — тоже): не показываем сырым
   const tail = /\[[^\]]*(?:\](?:\([^)]*)?)?$/.exec(s); // недописанная ссылка: пока адрес не начался, текст скрыт (иначе он перетекает в сегмент ссылки и узел пропадает)
   if (tail) s = /^\[[^\]]*\]\((?:https?:\/\/|mailto:)\S/.test(tail[0]) ? s + ')' : s.slice(0, tail.index);
-  const core = s.replace(/[*_]+$/, ''), marks = core.match(/\*+|(?<!\w)_+(?=\w)|(?<=\w)_+(?!\w)/g) ?? []; // `_` — только на границе слова: snake_case не трогаем
-  if (marks.length % 2) s = core + marks[marks.length - 1];
-  if ((s.match(/`/g) ?? []).length % 2) s += '`';
+  if ((s.match(/`/g) ?? []).length % 2) s += '`'; // сначала закрывается код: маркеры внутри него не считаются, а закрывающие `**` идут после него
+  s = s.replace(/[*_]+$/, ''); // «**a*» — недописанное закрытие: пересчитаем
+  const stack: string[] = []; // `_` — только на границе слова: snake_case не трогаем
+  for (const m of s.replace(/`[^`]*`/g, '').match(/\*+|(?<!\w)_+(?=\w)|(?<=\w)_+(?!\w)/g) ?? []) {
+    let r = m; // «***» закрывает и `*`, и `**`: снимаем открытые маркеры, пока хватает длины
+    while (r && stack.length && stack[stack.length - 1]![0] === r[0] && stack[stack.length - 1]!.length <= r.length) r = r.slice(stack.pop()!.length);
+    if (r) stack.push(r);
+  }
+  if (stack.length) s = s.trimEnd() + stack.reverse().join(''); // после пробела `**` не закрывает жирный
   return md.slice(0, i) + head + s + ws;
 }
 
