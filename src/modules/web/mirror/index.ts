@@ -41,10 +41,15 @@ export function createMirror(container: HTMLElement, { dispatch, focusedKey }: M
   // The memory goes after a moment: focus that comes later by other means (script, assistive tech) is not a Tab.
   // Until then it stays: Tab from an Input's text field first puts focus on the node's own mirror element (by
   // script) and only then moves on to the next one, and it is that second focus that scrolls the page.
-  let page: [number, number] | null = null;
+  // `seen`: the canvas was at least partly in the window at the keydown. Judged later it is always true: Chrome has
+  // by then scrolled the focused element into view.
+  let page: { x: number; y: number; seen: boolean } | null = null;
   let forget: ReturnType<typeof setTimeout> | undefined;
   const onTab = (e: KeyboardEvent) => {
-    page = e.key === 'Tab' ? [win.scrollX, win.scrollY] : null;
+    const r = container.getBoundingClientRect();
+    page = e.key === 'Tab'
+      ? { x: win.scrollX, y: win.scrollY, seen: r.bottom > 0 && r.top < win.innerHeight && r.right > 0 && r.left < win.innerWidth }
+      : null;
     clearTimeout(forget);
     forget = setTimeout(() => { page = null; }, 100);
   };
@@ -63,11 +68,9 @@ export function createMirror(container: HTMLElement, { dispatch, focusedKey }: M
     el.style.border = '0';
     el.tabIndex = 0;
     el.onfocus = () => {
-      // Keep the page still only while the canvas is at least partly in the window; else let it come into view.
-      const r = container.getBoundingClientRect();
-      const seen = r.bottom > 0 && r.top < win.innerHeight && r.right > 0 && r.left < win.innerWidth;
-      if (page && seen && (win.scrollX !== page[0] || win.scrollY !== page[1])) win.scrollTo(page[0], page[1]);
-      else if (page && !seen) container.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      // Keep the page still only while the canvas was at least partly in the window at the Tab; else let it come into view.
+      if (page?.seen && (win.scrollX !== page.x || win.scrollY !== page.y)) win.scrollTo(page.x, page.y);
+      else if (page && !page.seen) container.scrollIntoView({ block: 'nearest', inline: 'nearest' });
       if (focusedKey() !== el.dataset.key) dispatch({ type: 'focus', key: el.dataset.key! });
     };
     // Focus moving to another element of the same node (an Input's host text field has its `data-key`) is no blur.
