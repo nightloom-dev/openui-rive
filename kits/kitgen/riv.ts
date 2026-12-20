@@ -130,6 +130,38 @@ export const defs = {
   PointsPath: { type: 16, props: { ...node, isClosed: [32, 'bool'] }, id: slot, refs: { parentId: ['Shape'] } },
   StraightVertex: { type: 5, props: { ...component, x: [24, 'double'], y: [25, 'double'] }, id: slot,
     refs: { parentId: ['PointsPath'] } },
+  // Rectangle and Ellipse are parametric paths of a Shape: width and height, origin 0..1 (0.5 = centered on the Shape).
+  // Corner radii (Rectangle) apply per corner when linkCornerRadius is false (the TL value is for all when true).
+  Rectangle: { type: 7, props: { ...node, width: [20, 'double'], height: [21, 'double'], originX: [123, 'double'],
+    originY: [124, 'double'], linkCornerRadius: [164, 'bool'], cornerRadiusTL: [31, 'double'],
+    cornerRadiusTR: [161, 'double'], cornerRadiusBL: [162, 'double'], cornerRadiusBR: [163, 'double'] }, id: slot,
+    refs: { parentId: ['Shape'] } },
+  Ellipse: { type: 4, props: { ...node, width: [20, 'double'], height: [21, 'double'], originX: [123, 'double'],
+    originY: [124, 'double'] }, id: slot, refs: { parentId: ['Shape'] } },
+  // A gradient replaces the SolidColor of a Fill or Stroke; GradientStops follow it. Points are in the Shape's space;
+  // a RadialGradient is centered at start and reaches its edge at end.
+  LinearGradient: { type: 22, props: { ...component, startX: [42, 'double'], startY: [33, 'double'],
+    endX: [34, 'double'], endY: [35, 'double'], opacity: [46, 'double'] }, id: slot,
+    refs: { parentId: ['Fill', 'Stroke'] } },
+  RadialGradient: { type: 17, props: { ...component, startX: [42, 'double'], startY: [33, 'double'],
+    endX: [34, 'double'], endY: [35, 'double'], opacity: [46, 'double'] }, id: slot,
+    refs: { parentId: ['Fill', 'Stroke'] } },
+  GradientStop: { type: 19, props: { ...component, colorValue: [38, 'color'], position: [39, 'double'] }, id: slot,
+    refs: { parentId: ['LinearGradient', 'RadialGradient'] } },
+  // A blur of its Fill or Stroke (shadow, glow). strength: blur in px; offsetX and offsetY move the blurred copy;
+  // spaceValue 0 local, 1 world; inner (Fill only) blurs inside the shape instead of outside.
+  Feather: { type: 533, props: { ...component, spaceValue: [748, 'uint'], strength: [749, 'double'],
+    offsetX: [750, 'double'], offsetY: [751, 'double'], inner: [752, 'bool'] }, id: slot,
+    refs: { parentId: ['Fill', 'Stroke'] } },
+  // A dashed Stroke: the Dashes that follow (length, then gap, alternating) repeat along the path.
+  DashPath: { type: 506, props: { ...component, offset: [690, 'double'], offsetIsPercentage: [691, 'bool'] }, id: slot,
+    refs: { parentId: ['Stroke'] } },
+  Dash: { type: 507, props: { ...component, length: [692, 'double'], lengthIsPercentage: [693, 'bool'] }, id: slot,
+    refs: { parentId: ['DashPath'] } },
+  // Clips what its parent draws (its siblings and their children) to the Shape `sourceId`; fillRule 0 non-zero,
+  // 1 even-odd.
+  ClippingShape: { type: 42, props: { ...component, sourceId: [92, 'uint'], fillRule: [93, 'uint'],
+    isVisible: [94, 'bool'] }, id: slot, refs: { ...inLayout, sourceId: ['Shape'] } },
   // A stroke effect: draws only start..end (0..1) of its stroke's path; modeValue 1 sequential (trim_path.hpp).
   TrimPath: { type: 47, props: { ...component, start: [114, 'double'], end: [115, 'double'], offset: [116, 'double'],
     modeValue: [117, 'uint'] }, id: slot, refs: { parentId: ['Stroke'] } },

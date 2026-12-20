@@ -7,6 +7,8 @@ import { FONT, kitFiles, themeFont } from '../../kits/kitgen/build.ts';
 import { EDITORIAL, editorialKit, themeKit } from '../../kits/kitgen/editorial.ts';
 import { THEMES } from '../../kits/kitgen/themes.ts';
 import { checkDefs, readHeaders, type Class } from '../../kits/kitgen/check-keys.ts';
+import { clipped, ellipse, filled, glow, innerShadow, rectangle, shadow, stroked } from '../../kits/kitgen/effects.ts';
+import { riveNode } from './rive-node.ts';
 import { defs, encodeRiv, manifest, path, RivFile } from '../../kits/kitgen/riv.ts';
 
 // Byte layout of the runtime .riv format (rive-runtime runtime_header.hpp, runtime_object_reader.cpp).
@@ -344,6 +346,51 @@ describe('kitgen check-keys', () => {
       UserInput: { typeKey: 663, parent: 'Core', props: {}, claims: 'true' },
       SolidColor: { typeKey: 18, parent: 'Component', props: { colorValue: { key: 37, field: 'color' } } },
     });
+  });
+});
+
+describe('kitgen effects', () => {
+  // Every effect in one artboard: the runtime in Node loads it (nothing is drawn: no renderer) and keeps every object.
+  const effects = () => {
+    const f = new RivFile();
+    f.add('Backboard');
+    const ab = f.add('Artboard', { name: 'Effects', width: 200, height: 100 });
+    const box = rectangle(80, 40, [8, 8, 0, 0]);
+    shadow(f, ab, box, 0x80000000, { blur: 12, dy: 4 });
+    glow(f, ab, ellipse(40, 40), 0xff00ccff, 10);
+    filled(f, ab, box, { kind: 'linear', from: [0, 0], to: [0, 40], stops: [[0, 0xffffffff], [1, 0xff808080]] });
+    innerShadow(f, ab, box, 0x40000000, { blur: 6, dy: 2 });
+    filled(f, ab, ellipse(30, 30), { kind: 'radial', from: [15, 15], to: [30, 15], stops: [[0, 0xffff0000], [1, 0xff000000]] });
+    stroked(f, ab, rectangle(60, 30, 4), { kind: 'linear', from: [0, 0], to: [60, 0], stops: [[0, 0xffff0000], [1, 0xff0000ff]] }, 2,
+      { dash: [4, 3], dashOffset: 1 });
+    clipped(f, ab, ellipse(50, 50));
+    f.add('StateMachine', { name: 'SM' });
+    return f;
+  };
+
+  it('writes every effect kind and the runtime opens the file', async () => {
+    const f = effects();
+    const kinds = new Set(f.objects.map((o) => o.kind));
+    for (const k of ['LinearGradient', 'RadialGradient', 'GradientStop', 'Feather', 'DashPath', 'Dash', 'Rectangle', 'Ellipse',
+      'ClippingShape'] as const) expect(kinds.has(k), k).toBe(true);
+    const file = await (await riveNode()).load(new Uint8Array(f.bytes()));
+    const ab = file.artboardByName('Effects')!;
+    expect(ab.bounds.maxX).toBe(200);
+    expect(ab.advance(0.016)).toBeDefined();
+    ab.delete();
+    file.unref();
+  });
+
+  it('refuses a gradient stop outside a gradient and a clip whose source is not a Shape', () => {
+    const f = effects();
+    f.add('GradientStop', { parentId: 1, colorValue: 0, position: 0 });
+    f.add('ClippingShape', { parentId: 0, sourceId: 0 });
+    expect(f.check()).toEqual([expect.stringContaining('GradientStop: parentId 1'),
+      expect.stringContaining('ClippingShape: sourceId 0')]);
+  });
+
+  it('does not change the manifest: effects are not artboards, view models or tokens', () => {
+    expect(manifest(effects())).toEqual({ artboards: { Effects: { sm: 'SM' } } });
   });
 });
 
