@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { summarize, tally, type Report } from '../../playground/report/summary';
+import { benchBadges, summarize, tally, type Report } from '../../playground/report/summary';
 import real from '../conformance/report.json';
 
 const synthetic: Report = {
@@ -58,5 +58,13 @@ describe('summarize', () => {
     expect(s.failed).toEqual(['L1 zeta/002-x']);
     expect(s.groups).toEqual([{ name: 'alpha', pass: 3, total: 3 }, { name: 'zeta', pass: 1, total: 2 }]);
     expect(tally('L1', s.l1)).toBe('L1 4/5');
+  });
+});
+
+describe('benchBadges', () => {
+  it('no report: no badges; measured numbers only', () => {
+    expect(benchBadges(undefined)).toEqual([]);
+    expect(benchBadges({ fps: 59.6 })).toEqual([{ testid: 'badge-fps', text: '60 FPS', ok: true }]);
+    expect(benchBadges({ fps: 30, remounts: 2 }).map((b) => [b.text, b.ok])).toEqual([['30 FPS', false], ['2 remounts', false]]);
   });
 });
