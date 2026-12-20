@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { FONT } from '../../kits/kitgen/build.ts';
 import { componentFiles, GAUGE, RATING } from '../../kits/kitgen/components.ts';
@@ -31,6 +32,11 @@ describe('kitgen smoke on the real runtime in Node', () => {
 });
 
 describe('demo components', () => {
+  it('componentFiles keys are plain paths, not percent-encoded', () => {
+    const keys = [...componentFiles(new Uint8Array(readFileSync(FONT)), pathToFileURL('/tmp/a b/ä/')).keys()];
+    expect(keys).toEqual(['Rating.riv', 'Rating.openui.json', 'Gauge.riv', 'Gauge.openui.json'].map((n) => `/tmp/a b/ä/${n}`));
+  });
+
   it('Rating: view model, listeners, a press on dot i writes i', async () => {
     const rive = await riveNode();
     const o = await openArtboard(rive, bytes('Rating.riv'), 'Rating');
@@ -42,7 +48,8 @@ describe('demo components', () => {
       expect(o.vmi.number('rating').value).toBe(i);
     });
     press(o, [4, 4]);
-    press(o, [100, 24]); // between the label and the first dot
+    press(o, [100, 24]); // the gap between dot 1 and dot 2
+    press(o, [66, 24]); // between the label and dot 1
     expect(o.vmi.number('rating').value).toBe(5);
     o.dispose();
   });

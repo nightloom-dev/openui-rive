@@ -1,6 +1,7 @@
 // Demo components for the host's custom component path: one artboard each, self-contained (no kit tokens).
 // A press on a part writes a number into the view model through a listener (BindablePropertyNumber with a
 // to-source bind + ListenerViewModelChange), the look follows the view model through range converters.
+import { fileURLToPath } from 'node:url';
 import { path, RivFile, defs } from './riv.ts';
 
 const TO_SOURCE = 1;
@@ -18,7 +19,9 @@ const pad = (n: number) => Object.fromEntries(['Left', 'Right', 'Top', 'Bottom']
   [`padding${s}UnitsValue`, 1]]));
 const gap = (n: number) => ({ gapHorizontal: n, gapHorizontalUnitsValue: 1 });
 
-/** Artboard coordinates (x, y) of the center of each press target, in the order of the values they write. */
+/** Artboard coordinates (x, y) of the center of each press target, in the order of the values they write. Valid at the
+ * natural size only: at a wider Rating the dots stay put (left-aligned), at another height they move to y = h/2; the
+ * Gauge zones stretch with the width (400 px: centers 48 + 76k) and keep y 60..100 in height. */
 export const RATING = { width: 240, height: 48, values: [1, 2, 3, 4, 5],
   centers: [1, 2, 3, 4, 5].map((i) => [83 + 33 * (i - 1), 24] as const) };
 export const GAUGE = { width: 200, height: 120, values: [0, 25, 50, 75, 100],
@@ -160,8 +163,8 @@ function margin(n: number) {
 export function componentFiles(font: Uint8Array, dir: URL): Map<string, Uint8Array> {
   const files = new Map<string, Uint8Array>();
   for (const { riv, sidecar } of [rating(font), gauge(font)]) {
-    files.set(new URL(`${sidecar.name}.riv`, dir).pathname, riv);
-    files.set(new URL(`${sidecar.name}.openui.json`, dir).pathname,
+    files.set(fileURLToPath(new URL(`${sidecar.name}.riv`, dir)), riv);
+    files.set(fileURLToPath(new URL(`${sidecar.name}.openui.json`, dir)),
       new TextEncoder().encode(`${JSON.stringify(sidecar, null, 2)}\n`));
   }
   return files;

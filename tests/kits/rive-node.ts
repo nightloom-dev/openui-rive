@@ -6,7 +6,6 @@ import { createRequire } from 'node:module';
 import type { RiveCanvas } from '@rive-app/webgl2-advanced';
 
 type Rive = RiveCanvas;
-type Handle = { delete?: () => void };
 
 let runtime: Promise<Rive> | undefined;
 
@@ -40,7 +39,10 @@ export async function openArtboard(rive: Rive, bytes: Uint8Array, artboardName: 
   };
   step();
   const dispose = () => {
-    for (const h of [vmi, vm, sm, ab, file] as Handle[]) h.delete?.();
+    sm.delete();
+    vmi.unref();
+    ab.delete();
+    file.unref();
   };
   return { file, ab, sm, vm, vmi, step, dispose };
 }
