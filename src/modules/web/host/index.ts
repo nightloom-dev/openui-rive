@@ -27,6 +27,9 @@ export interface HostOptions {
   /** Where the DOM mirror of this host lives (its container). The text field hands Tab to the mirror element inside it
    *  and takes focus back from it there, so two hosts on one page do not mix up keys. Default: the whole document. */
   mirrorScope?: ParentNode;
+  /** Reduced motion: no enter stagger, no springs (a rect jumps to its target), VM `reveal` (if the kit has it) is 1.
+   *  Default: `matchMedia('(prefers-reduced-motion: reduce)')`, read at start. */
+  reducedMotion?: boolean;
 }
 
 export interface HostStats {
@@ -93,10 +96,13 @@ const TEXT_ONLY: ReadonlySet<string> = new Set(['Text', 'Number']);
  *  (which is the width the runtime lays the line out at, kit/measure.ts). */
 const TEXT_SLACK = 0.01;
 
+const REDUCED_ENTER_S = 1; // longer than any kit's enter (KIT.md: a short fade+scale)
+
 export function createHost(
   canvas: HTMLCanvasElement,
-  { rive, kit, dpr: fixedDpr, exitMs = 300, height, core, mirrorScope }: HostOptions,
+  { rive, kit, dpr: fixedDpr, exitMs = 300, height, core, mirrorScope, reducedMotion }: HostOptions,
 ): Host {
+  const reduced = reducedMotion ?? (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches);
   const renderer = rive.makeRenderer(canvas) as Renderer & ClipRect;
   const m = new rive.Mat2D();
   let { tokens } = kit.kit;
@@ -176,7 +182,7 @@ export function createHost(
       else ab.bindViewModelInstance(vmi);
     }
     if (!types.has(name)) types.set(name, new Map((vm?.getProperties() ?? []).map((p) => [p.name, String(p.type)])));
-    const enterAt = clock + (Math.min(entering++, STAGGER_STEPS) * tokens.enterStagger) / 1000;
+    const enterAt = clock + (Math.min(entering++, STAGGER_STEPS) * (reduced ? 0 : tokens.enterStagger)) / 1000;
     const inst: Inst = { node, ab, sm, vmi, types: types.get(name)!, rect: { ...node.rect }, v: { x: 0, y: 0, w: 0, h: 0 }, listens: !!sm && rive.hasListeners(sm), textOnly: TEXT_ONLY.has(name), enterAt };
     if (inst.types.get('reveal') === 'number') vmi!.number('reveal').value = 1; // a new instance reads 0 (KIT.md): shown until a driver writes it
     writeProps(inst, node.props);
@@ -262,10 +268,14 @@ export function createHost(
     drawn = 0;
     for (const inst of order) {
       const { ab, sm, node, rect, v } = inst;
-      stepSpring(rect, v, node.rect, dt, tokens);
+      if (reduced) {
+        Object.assign(rect, node.rect);
+        Object.assign(v, { x: 0, y: 0, w: 0, h: 0 });
+      } else stepSpring(rect, v, node.rect, dt, tokens);
       if (inst.enterAt !== null) {
         if (inst.enterAt - clock > 1e-9) continue; // waits for its stagger step: no frame before `enter`, no flash
         fire(inst, 'enter');
+        if (reduced) sm?.advance(REDUCED_ENTER_S); // the enter animation is over before the first draw
         inst.enterAt = null;
       }
       const { d, clip } = placed(inst, sy);

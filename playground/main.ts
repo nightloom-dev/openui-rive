@@ -4,7 +4,7 @@
 import { parseShare, shareHash } from './share';
 import { KIT_PRIMITIVES, type Core, type HostEvent, type Scene } from '../src/contracts';
 import { createCore } from '../src/index';
-import { createHost, createMeasure, createMirror, loadKit, type Host, type KitMetrics, type KitSource, type LoadedKit } from '../src/modules/web';
+import { createHost, createPacer, createMeasure, createMirror, loadKit, type Host, type KitMetrics, type KitSource, type LoadedKit } from '../src/modules/web';
 import { createPlayer, replayDuration, SPEEDS } from './player';
 import { getRive } from './probe/rive.ts';
 import { replays } from './replays';
@@ -49,6 +49,7 @@ const speedSel = select('speed-select', SPEEDS.map(String), '1');
 const themeSel = select('theme-select', Object.keys(BG));
 // Diagnostic (X-Ray): ghosts for unresolved references; off by default, `?ghosts=1` turns it on at load.
 const ghostsToggle = el('input', 'ghosts-toggle', (i) => { i.type = 'checkbox'; i.checked = new URLSearchParams(location.search).get('ghosts') === '1'; });
+const jitter = el('input', 'jitter-toggle', (i) => { i.type = 'checkbox'; });
 const playBtn = el('button', 'play-button', (b) => { b.textContent = 'Play'; });
 const threeUpBtn = el('button', 'threeup-button', (b) => { b.textContent = '3-up'; b.ariaPressed = 'false'; });
 const copyBtn = el('button', 'copy-link', (b) => { b.textContent = 'Copy link'; });
@@ -76,6 +77,11 @@ const ghostsLabel = el('label', 'ghosts-label', (l) => {
   l.title = 'Ghosts where a reference is not defined yet (applies to the next run)';
   l.append(ghostsToggle, 'Show unresolved slots (diagnostic)');
 });
+const jitterLabel = el('label', 'jitter-label', (l) => {
+  l.className = 'field';
+  l.title = 'Replay in bursts with pauses: pacing evens them out';
+  l.append(jitter, 'Jittery network');
+});
 // Facts badges (UPGRADE_PLAN 4.6.1): the numbers come from the conformance report the page links to; a click opens it.
 // FPS and remounts badges appear only when playground/bench/report.json (a saved `npm run bench` output) exists; no static claims.
 const bench = Object.values(import.meta.glob<BenchFacts>('./bench/report.json', { eager: true, import: 'default' }))[0];
@@ -87,7 +93,7 @@ const badges = box('nav', 'badges', badge('badge-l1', 'L1', sum.l1), badge('badg
 // Secondary settings sit in a popover so the first screen stays the brand, the facts and the main choices.
 const settings = el('details', 'settings', (d) => { d.className = 'settings'; });
 const toggle = el('summary', 'settings-toggle', (s) => { s.textContent = 'Settings'; });
-settings.append(toggle, box('div', 'popover', field('Speed', speedSel), field('2D Debug', rendererSel), ghostsLabel, field('Live BYOK key', keyInput)));
+settings.append(toggle, box('div', 'popover', field('Speed', speedSel), field('2D Debug', rendererSel), ghostsLabel, jitterLabel, field('Live BYOK key', keyInput)));
 const watchBtn = el('button', 'watch-button', (b) => { b.textContent = 'Watch .riv'; b.title = 'Pick a .riv exported from Rive Editor; saving it swaps the kit live'; });
 const bar = box('header', 'bar', brand, badges, field('Scenario', replaySel), field('Kit', themeSel), ...(canWatch() ? [watchBtn] : []), playBtn, threeUpBtn, copyBtn,
   box('div', 'stats', duration, nodeCount), settings);
@@ -138,7 +144,7 @@ const onEnd = () => {
   source.dataset.ended = '1';
   errors.replaceChildren(...core!.errors().map((e) => Object.assign(document.createElement('li'), { textContent: `${e.code}: ${e.message}` })));
 };
-const player = createPlayer(onChunk, onEnd);
+const player = createPlayer(onChunk, onEnd, { pacing: true });
 
 // Input into Core from the DOM mirror and the Rive host; `core` changes with every replay, so it is read at call time.
 const input = { dispatch: (e: HostEvent) => core?.dispatch(e), focusedKey: () => core?.focusedKey() ?? null };
@@ -298,7 +304,7 @@ function play() {
   const c = start();
   duration.textContent = String(replayDuration(r, speed));
   duration.dataset.unit = 'ms';
-  player.play(lazySink(c), r, speed); // panels may open or close mid-run: read them per call
+  player.play(lazySink(c), r, speed, jitter.checked); // panels may open or close mid-run: read them per call
 }
 
 // Copy link: scenario, kit and `$state` in the hash. A dropped kit is not in the link (its file is not reachable).
@@ -323,21 +329,22 @@ async function live() {
   delete duration.dataset.unit;
   duration.textContent = 'waiting for the model…';
   let chunks = 0;
+  const pacer = createPacer((t) => { if (core === c) { sink(c).push(t); onChunk(t); } }); // network chunks are the jittery ones
   try {
     const { liveStream } = await import('./live');
     if (core !== c) return; // taken over while the module loaded: no request goes out
     for await (const chunk of liveStream(key, prompt)) {
       if (core !== c) return;
       if (!chunks++) duration.textContent = 'live';
-      sink(c).push(chunk);
-      onChunk(chunk);
+      pacer.write(chunk);
     }
     if (core === c && !chunks) say('Live: the model returned nothing', 'error');
   } catch (e) {
     if (core === c) say(`Live: ${e instanceof Error ? e.message : String(e)}`.slice(0, 300), 'error');
   }
-  if (core !== c) return;
+  if (core !== c) return pacer.clear(); // перехватили: недоставленное выбросить
   duration.textContent = '';
+  pacer.flush(); // ответ оборвался с ошибкой — дошедшее остаётся на странице (AC-21)
   sink(c).end();
   onEnd();
 }

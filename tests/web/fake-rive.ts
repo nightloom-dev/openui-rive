@@ -82,6 +82,7 @@ export function fakeRive() {
     };
   };
   class Mat2D { xx = 1; xy = 0; yx = 0; yy = 1; tx = 0; ty = 0; delete() {} }
+  const advances: number[] = [];
   class StateMachineInstance {
     constructor(readonly def: { listens: boolean }, readonly ab: { label: string }) {}
     log(call: string, x: number, y: number) { if (call === 'down') downs.push(`${(this.ab as unknown as { width: number }).width} ${fired.includes(`enter ${this.ab.label}`)}`); pointers.push(`${call} ${this.ab.label} ${+x.toFixed(3)},${+y.toFixed(3)}`); }
@@ -90,7 +91,7 @@ export function fakeRive() {
     pointerUp(x: number, y: number) { this.log('up', x, y); }
     pointerExit(x: number, y: number) { this.log('exit', x, y); }
     bindViewModelInstance() {}
-    advance() {}
+    advance(dt: number) { advances.push(dt); }
     delete() {}
   }
   const rive = {
@@ -106,5 +107,5 @@ export function fakeRive() {
   };
   // The canvas sits at (100, 50) in the viewport.
   const canvas = Object.assign(new EventTarget(), { width: 0, height: 0, style: {}, getBoundingClientRect: () => ({ left: 100, top: 50 }), setPointerCapture() {} });
-  return { rive, riv, canvas, draws, pointers, downs, fired, deleted: () => deleted, sizeWrites: () => sizeWrites };
+  return { rive, riv, canvas, advances, draws, pointers, downs, fired, deleted: () => deleted, sizeWrites: () => sizeWrites };
 }

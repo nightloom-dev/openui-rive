@@ -1,5 +1,6 @@
 // Replay player: pushes chunks into Core on a timer scaled by speed.
 import type { Sink } from './threeup';
+import { createPacer } from '../src/modules/web';
 import type { Replay } from './replays';
 
 export const SPEEDS = [0.5, 1, 2, 4] as const;
@@ -8,20 +9,30 @@ const TAIL_MS = 100; // pause between the last chunk and end()
 export const replayDuration = (r: Replay, speed: number) =>
   ((r.chunks.at(-1)?.at ?? 0) + TAIL_MS) / speed;
 
-export function createPlayer(onChunk: (text: string) => void, onEnd: () => void) {
+const BURST = 6; // chunks held back and delivered together by «Jittery network»
+
+/** «Jittery network»: each run of BURST chunks arrives at once, when its last chunk was due: bursts with pauses between. */
+export const jittered = (chunks: Replay['chunks']): Replay['chunks'] =>
+  chunks.map((c, i) => ({ ...c, at: chunks[Math.min(i - (i % BURST) + BURST - 1, chunks.length - 1)]!.at }));
+
+/** `pacing`: chunks go through the host's pacing buffer (ends after the last one); off, they go straight in. */
+export function createPlayer(onChunk: (text: string) => void, onEnd: () => void, { pacing = false } = {}) {
   let timers: ReturnType<typeof setTimeout>[] = [];
-  const stop = () => { timers.forEach(clearTimeout); timers = []; };
+  let pacer: ReturnType<typeof createPacer> | undefined;
+  const stop = () => { timers.forEach(clearTimeout); timers = []; pacer?.clear(); };
   return {
     stop,
     /** `core` must already be fresh; starts a new run and cancels the previous one. */
-    play(core: Sink, r: Replay, speed: number) {
+    play(core: Sink, r: Replay, speed: number, jitter = false) {
       stop();
       if (r.base !== undefined) core.reset(r.base);
       const patch = r.base !== undefined;
-      for (const c of r.chunks) {
-        timers.push(setTimeout(() => { if (patch) core.applyPatch(c.text, false); else core.push(c.text); onChunk(c.text); }, c.at / speed));
+      const deliver = (text: string) => { if (patch) core.applyPatch(text, false); else core.push(text); onChunk(text); };
+      pacer = pacing ? createPacer(deliver) : undefined;
+      for (const c of jitter ? jittered(r.chunks) : r.chunks) {
+        timers.push(setTimeout(() => (pacer ? pacer.write(c.text) : deliver(c.text)), c.at / speed));
       }
-      timers.push(setTimeout(() => { if (patch) core.applyPatch('', true); else core.end(); onEnd(); }, replayDuration(r, speed)));
+      timers.push(setTimeout(() => { pacer?.flush(); if (patch) core.applyPatch('', true); else core.end(); onEnd(); }, replayDuration(r, speed)));
     },
   };
 }
