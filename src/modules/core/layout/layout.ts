@@ -103,13 +103,28 @@ export function layoutScene(root: VNode | null, width: number, kit: Kit): { scen
     return m;
   };
   // min-content (openui_rive-0et.64): ширина самого длинного слова текстового листа или колонки без padding из таких листов; undefined — не текст или своя ширина
+  const mcMemo = new Map<VNode, number | undefined>(); // рекурсия по глубоким деревьям без кеша квадратична
   const minContent = (v: VNode): number | undefined => {
-    if (v.style?.w !== undefined) return undefined; // своя ширина (Icon w 2, w 0 + grow): не текст на естественной ширине
+    if (mcMemo.has(v)) return mcMemo.get(v);
+    const r = minContentOf(v);
+    mcMemo.set(v, r);
+    return r;
+  };
+  const minContentOf = (v: VNode): number | undefined => {
+    if (v.style?.w === 0 && v.style.grow) return 0; // w 0 + grow: ширина целиком из роста (группа столбцов графика), своего минимума нет
+    if (v.style?.w !== undefined) return undefined; // своя ширина (Icon w 2): не текст на естественной ширине
     if (v.text && !v.children) return v.primitive === 'Text' ? Math.max(0, ...v.text.text.split(/[ \n]+/).map((w) => measure(v.text!.style, w, Infinity).width)) : undefined;
     if (!v.children) return 0;
-    if (v.primitive || v.style?.dir === 'row' || v.style?.pad !== undefined) return undefined;
-    const ms = v.children.filter((c) => !detached(c)).map(minContent);
-    return ms.includes(undefined) ? undefined : Math.max(0, ...(ms as number[]));
+    const row = v.style?.dir === 'row', wrapRow = row && !!v.style!.wrap && !v.primitive;
+    if (v.primitive !== undefined && v.primitive !== 'Surface') return undefined;
+    // b49.18: min-content колонки с графиком и рядом Tabs: padding + самый широкий ребёнок (ряд без wrap — gap); ребёнок wrap-ряда без min-content (Tab) переносится/обрезается measure, даёт 0
+    const ms = v.children.filter((c) => !detached(c)).map((c) => minContent(c) ?? (wrapRow ? 0 : undefined));
+    if (ms.includes(undefined)) return undefined;
+    const pad = v.style?.pad === undefined ? 0 : 2 * toPx(Array.isArray(v.style.pad) ? v.style.pad[1] : v.style.pad);
+    // ряд без wrap — только если все дети без минимума (столбцы графика): ряды из текста друг в друге закрепляли бы суммы минимумов каскадом (layout-zero-width)
+    if (row && !wrapRow && (ms as number[]).some((m) => m > 0)) return undefined;
+    const body = row && !wrapRow ? toPx(v.style!.gap ?? 0) * Math.max(0, ms.length - 1) : Math.max(0, ...(ms as number[]));
+    return pad + body;
   };
   // Image в ряду: 4 единицы (32 px при space 8) — минимальная читаемая миниатюра, при 6 (48 px) вылезали ряды, помещавшиеся на базе (Image 33 px на 320); без минимума Yoga сжимал до 0×0. Вне ряда минимума нет (0et.34).
   // ponytail: минимум фиксирован — 4 Image + текст на 240 вытесняют текст за край; апгрейд — минимум от доли ряда
@@ -118,6 +133,7 @@ export function layoutScene(root: VNode | null, width: number, kit: Kit): { scen
   // на нём (width, shrink 0), раскладка повторяется — остаток сжимают остальные. Закрепляется только то, что реально не вошло; итераций не больше, чем узлов с минимумом.
   // ponytail: поле и Image узнаются по значениям (w '100%' + minW 8 — forms.ts fieldBox; обёртка shrink 1 с одним Image — content.ts Image): неявная связь, апгрейд — признак в VStyle (types.ts, лид)
   // ponytail: потолок цикла — N+2 раскладок: первый проход, не больше N закреплений, проход soft (ряд из 50 текстов — 3 раскладки, 2.3–3.5 → 3.6–6.2 мс под нагрузкой)
+  const toPx = (l: Len) => { const t = toLen(l, kit.tokens.space); return typeof t === 'number' ? t : 0; };
   const mined: [YNode, number, boolean][] = [];
   const inner = (p: YNode) => p.getComputedWidth() - p.getComputedPadding(Edge.Left) - p.getComputedPadding(Edge.Right);
   const overflow = (p: YNode) => { const k = p.getChildCount(); if (!k) return false; const a = p.getChild(0), z = p.getChild(k - 1); return a.getComputedLeft() < p.getComputedPadding(Edge.Left) - 0.005 || z.getComputedLeft() + z.getComputedWidth() > p.getComputedWidth() - p.getComputedPadding(Edge.Right) + 0.005; };
