@@ -268,3 +268,87 @@ test('host: a Chart waits for its enter stagger step like an instance; with redu
   r.host.frame(0);
   expect(r.bars()).toBe(2);
 });
+
+async function morphHost(reducedMotion: boolean, tokens: Record<string, number> = {}) {
+  const r = recorder();
+  const f = fakeRive();
+  const kit = await loadKit(f.rive, { riv: f.riv({ name: 'base', artboards: ['Fallback'], tokens }), metrics: { unitsPerEm: 1000, advances: {}, fallback: 500, styles: {} } });
+  const layer = { width: 0, height: 0, style: {}, getContext: () => r.ctx } as unknown as HTMLCanvasElement;
+  const host = createHost(f.canvas as unknown as HTMLCanvasElement, { rive: f.rive, kit, dpr: 1, chartLayer: layer, reducedMotion });
+  const data = { labels: ['a', 'b', 'c'], series: [{ name: 's', values: [1, 3, 2] }] };
+  host.setScene(sceneWith([node('c', 'Chart', R, { chart: { kind: 'bar', variant: 'grouped', ...data } })]));
+  host.frame(1);
+  const patch = () => host.setScene(sceneWith([node('c', 'Chart', R, { chart: { kind: 'line', variant: 'natural', ...data } })]));
+  const frame = (dt: number) => { r.calls.length = 0; host.frame(dt); return r.calls; };
+  return { host, patch, frame };
+}
+
+test('host: bar → line on the same key morphs through in-between frames and ends as the line within 450 ms, same instance', async () => {
+  const { host, patch, frame } = await morphHost(false);
+  const created = host.stats().created;
+  patch();
+  const mid = frame(0.05);
+  expect(bars(mid).length).toBeGreaterThan(0); // bodies still there, narrowing
+  expect(mid.some((c) => c.op === 'stroke')).toBe(true); // line already fading in
+  const widths = bars(mid).map((c) => c.args[2]!);
+  expect(Math.max(...widths)).toBeLessThan(R.w / 3 * 0.7); // narrower than a full bar
+  let last = mid;
+  for (let t = 0.05; t < 0.5; t += 0.05) last = frame(0.05);
+  expect(bars(last)).toHaveLength(0);
+  expect(last.filter((c) => c.op === 'stroke')).toHaveLength(1);
+  expect(host.stats().created).toBe(created);
+});
+
+test('host: reducedMotion shows the final line at once', async () => {
+  const { patch, frame } = await morphHost(true);
+  patch();
+  const first = frame(0.016);
+  expect(bars(first)).toHaveLength(0);
+  expect(first.some((c) => c.op === 'stroke')).toBe(true);
+});
+
+test('host: new data of the same kind moves by the spring, not by a jump', async () => {
+  const { host, frame } = await morphHost(false);
+  host.setScene(sceneWith([node('c', 'Chart', R, { chart: { kind: 'bar', variant: 'grouped', labels: ['a', 'b', 'c'], series: [{ name: 's', values: [3, 1, 2] }] } })]));
+  const mid = bars(frame(0.03)).map((c) => c.args[3]!);
+  const end = bars((frame(0.5), frame(0.5))).map((c) => c.args[3]!);
+  expect(mid).not.toEqual(end);
+  expect(end[0]).toBeCloseTo(R.h); // 3 of max 3
+});
+
+test('host: the morph is cut off at 450 ms even when the spring is slow', async () => {
+  const { patch, frame } = await morphHost(false, { springStiffness: 5, springDamping: 4 });
+  patch();
+  let last = frame(0.05);
+  for (let t = 0.05; t < 0.46; t += 0.05) last = frame(0.05);
+  expect(bars(last)).toHaveLength(0);
+  expect(last.filter((c) => c.op === 'stroke')).toHaveLength(1);
+});
+
+test('host: a patch the morph cannot follow drops the running morph instead of throwing', async () => {
+  const { host, patch, frame } = await morphHost(false);
+  patch();
+  frame(0.05);
+  const one = { labels: ['a', 'b', 'c'], series: [{ name: 's', values: [1, 3, 2] }] };
+  const two = { labels: ['a', 'b', 'c'], series: [{ name: 's', values: [1, 3, 2] }, { name: 't', values: [2, 1, 3] }] };
+  host.setScene(sceneWith([node('c', 'Chart', R, { chart: { kind: 'bar', variant: 'grouped', ...two } })]));
+  frame(0.05);
+  host.setScene(sceneWith([node('c', 'Chart', R, { chart: { kind: 'line', variant: 'natural', ...two } })]));
+  frame(0.05);
+  host.setScene(sceneWith([node('c', 'Chart', R, { chart: { kind: 'line', variant: 'natural', ...one } })]));
+  expect(() => frame(0.05)).not.toThrow();
+});
+
+test('host: a morph started off screen ages there, so it is over when scrolled into view', async () => {
+  const { host, patch, frame } = await morphHost(false);
+  host.setScene(sceneWith([node('c', 'Chart', { ...R, y: 5000 }, { chart: { kind: 'bar', variant: 'grouped', labels: ['a', 'b', 'c'], series: [{ name: 's', values: [1, 3, 2] }] } })]));
+  for (let k = 0; k < 40; k++) host.frame(0.05);
+  host.setScene(sceneWith([node('c', 'Chart', { ...R, y: 5000 }, { chart: { kind: 'line', variant: 'natural', labels: ['a', 'b', 'c'], series: [{ name: 's', values: [1, 3, 2] }] } })]));
+  for (let k = 0; k < 20; k++) host.frame(0.05);
+  host.setScene(sceneWith([node('c', 'Chart', R, { chart: { kind: 'line', variant: 'natural', labels: ['a', 'b', 'c'], series: [{ name: 's', values: [1, 3, 2] }] } })]));
+  void patch;
+  let done = frame(0.05);
+  for (let k = 0; k < 100 && !done.some((c) => c.op === 'stroke' || c.op === 'fillRect'); k++) done = frame(0.016); // until it is on screen
+  expect(done.some((c) => c.op === 'stroke')).toBe(true);
+  expect(bars(done)).toHaveLength(0);
+});
