@@ -1,0 +1,25 @@
+# Shared-key proxy for the Studio on Pages (worker.ts). Once, from this folder:
+#   npx wrangler login
+#   npx wrangler deploy                         # prints https://openui-rive-proxy.<account>.workers.dev
+#   npx wrangler secret put ANTHROPIC_API_KEY   # paste the key: it stays in Cloudflare
+# then the Pages build learns the URL (deploy.yml reads the repo variable LLM_PROXY_URL):
+#   gh variable set LLM_PROXY_URL -R nightloom-dev/openui-rive --body https://openui-rive-proxy.<account>.workers.dev
+#   gh workflow run deploy -R nightloom-dev/openui-rive
+# Limits below: change them here and deploy again.
+name = "openui-rive-proxy"
+main = "worker.ts"
+compatibility_date = "2026-12-01"
+
+[vars]
+ALLOWED_ORIGINS = "https://nightloom-dev.github.io"
+MODEL = "claude-opus-5-5"
+PER_IP_HOUR = "15"
+DAILY_CAP = "300"
+
+[[durable_objects.bindings]]
+name = "LIMITER"
+class_name = "Limiter"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Limiter"]
