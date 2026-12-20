@@ -15,14 +15,15 @@ here is part of the npm package.
 - Sandbox, `/` (`playground/main.ts`): a replay or a live answer goes chunk by chunk into the real Core; the Rive host
   draws the scene with a kit and sends pointer and text input back to Core; the DOM mirror sits over the canvas.
   Controls: renderer (`rive`, or the draw-only 2D debug renderer), replay, speed (0.5, 1, 2, 4), theme (hot-swap
-  between the four kits), "Show unresolved slots (diagnostic)" (`ghosts-toggle`: Core with ghosts, off by default, `?ghosts=1`; the `stream-ghosts` replay turns it on), Play; a request field, a key field and Send for live mode. A
+  between the four kits), "Show unresolved slots (diagnostic)" (`ghosts-toggle`: Core with ghosts, off by default, `?ghosts=1`; the `stream-ghosts` replay turns it on), Play; "Jittery network" (`jitter-toggle`: the replay arrives in bursts of 6 chunks with pauses between; applies to the next run), a request field, a key field and Send for live mode. A
   `.riv` dropped on the page (with its `.metrics.json`, or without) becomes a theme. Without WebGL2 or the wasm the
   page stays on the 2D renderer. `?debug` or the backtick key shows the overlay: fps, node count, kit swap time, time
   to the first ghost (`overlay.ts`). `window.sandbox`: a promise of `{ host(), core(), kit, swapped() }`, what the e2e
   specs and `bench --swap` drive.
   - `replays.ts`: the recorded streams of `playground/streams/*.jsonl` (the 8 scenarios, `q4-revenue` first, and
     `probe`) and hand-made fixtures (among them `nodes-300`); `player.ts` pushes chunks on a timer scaled by the
-    speed.
+    speed. The sandbox's player has the host's pacing on (`createPacer`, ceiling 200 ms): chunks leave evenly, and
+    the end of the run flushes what is queued before `end`.
   - `live.ts` (AC-21): the user's own key, sent from the page straight to the provider; loaded on the first request.
     The key is read from its field when Send is pressed and kept nowhere else. An error, an empty answer or an
     answer that is not whole is shown in the toast; what was drawn stays.
