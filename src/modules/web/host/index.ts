@@ -111,6 +111,7 @@ export function createHost(
   let drawn = 0;
   let scrollY = 0;
   let maxScroll = 0;
+  let menuView: { top: number; bot: number } | null = null; // an opened Select's menu, to bring into view
   let viewH = 0;
   let dpr = fixedDpr ?? 1; // of the last frame: the hit test works on the scene as drawn
   let focus: string | null = null; // key whose VM `focused` is on
@@ -241,6 +242,12 @@ export function createHost(
     dpr = fixedDpr ?? window.devicePixelRatio;
     fit();
     scrollBy(0); // the scene may have shrunk
+    if (menuView) {
+      // Minimal scroll to show the opened menu whole, but never past the Select's own top (it stays visible).
+      const { top, bot } = menuView;
+      menuView = null;
+      if (bot > scrollY + viewH) scrollBy(Math.min(bot - viewH, top) - scrollY);
+    }
     const w = Math.round(scene.width * dpr);
     const h = Math.round(viewH * dpr);
     if (canvas.width !== w || canvas.height !== h) {
@@ -514,6 +521,13 @@ export function createHost(
         writeProps(inst, props);
       }
       for (const node of d.enter) spawn(node);
+      // A Select that opened (open false -> true): its menu is the MenuItems right after it (Core). Scrolled to in `frame`.
+      next.nodes.forEach((n, k) => {
+        if (n.primitive !== 'Select' || n.props.open !== true || nodes.get(n.key)?.props.open === true) return;
+        let bot = n.rect.y + n.rect.h;
+        for (let j = k + 1; next.nodes[j]?.primitive === 'MenuItem'; j++) bot = Math.max(bot, next.nodes[j]!.rect.y + next.nodes[j]!.rect.h);
+        menuView = { top: n.rect.y, bot };
+      });
       nodes = new Map(next.nodes.map((n) => [n.key, n]));
       scene = next;
       if (revealFor > 0 && focus !== null && nodes.has(focus)) { fit(); reveal(nodes.get(focus)!); }

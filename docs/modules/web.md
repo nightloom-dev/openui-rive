@@ -23,7 +23,7 @@ Draws Core scenes with Rive on one WebGL2 canvas (SPEC §6). Parts: `host/` (wit
   it the host only draws). From `kit.kit.tokens`: the rect spring, `enterStagger` (ms).
 - `Host.setScene(scene)`: diff by key. New key: artboard from `kit.resolve(primitive)` (null: no instance), SM `SM`, own
   VM instance, props; `enter` fires at `min(k, 12) × enterStagger` for the k-th new node of a frame (scene order),
-  undrawn and unhit until then (`Host.entered(key)`: false). Gone key: trigger `exit`, removed after `exitMs`, drawn at
+  undrawn and unhit until then (`entered(key)`: false). Gone key: trigger `exit`, removed after `exitMs`, drawn at
   its last z; gone at once without an `exit` trigger or before its `enter`. Kept key: only changed props are written,
   the rect springs.
 - `Host.setKit(kit)` (hot-swap, SPEC §6.3): every node of the current scene gets a new instance from `kit` (props
@@ -46,7 +46,8 @@ Draws Core scenes with Rive on one WebGL2 canvas (SPEC §6). Parts: `host/` (wit
 - Clip: `SceneNode.clip` in scene px, drawn through `saveClipRect`/`restoreClipRect` of `WebGL2Renderer` (runtime
   2.60.0 has them, its `.d.ts` does not). A node outside its clip or the viewport is skipped.
 - Scroll: wheel and touch move `scrollY` only while the scene can move that way; else the page scrolls on.
-  Snapped to device px: never changes a snapped size. Core focus moving to a node out of view scrolls it to the middle.
+  Snapped to device px. Core focus moving to a node out of view scrolls it to the middle.
+  Opened Select: minimal scroll to show its menu.
   No per-container scroll in contract v0: containers clip, the viewport scrolls.
 - Input (SPEC §6.2, `core` given): hit test on the scene as drawn (last frame's dpr and springing rect, rotation, clip,
   scroll), topmost first, only nodes with a `role` and without `props.disabled`; Scrim swallows: web-details.md. The hit node's SM gets
