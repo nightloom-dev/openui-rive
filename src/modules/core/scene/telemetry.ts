@@ -21,7 +21,7 @@ const kids = (node: ASTNode, f: (n: ASTNode) => void): void => {
  */
 export function dependencies(text: string, queries: string[], mutations: string[]): Map<string, Deps> {
   const out = new Map<string, Deps>(), q = new Set(queries), m = new Set(mutations);
-  const isComp = (n: ASTNode): n is Call => n.k === 'Comp' && !RESERVED.has(n.name); // как isComponentCall в lang-core: считает и неизвестные компоненты
+  const isComp = (n: ASTNode): n is Call => n.k === 'Comp' && !n.fn && !RESERVED.has(n.name); // как isComponentCall в lang-core: неизвестные компоненты считаются, вызовы @Fn(...) — нет
   const stmts = new Map<string, ASTNode>();
   for (const st of split(tokenize(text))) { try { stmts.set(st.id, parseExpression(st.tokens)); } catch { /* недописанный statement */ } }
   const scan = (node: ASTNode, into: Deps, seen: Set<string>, root: boolean): void => {

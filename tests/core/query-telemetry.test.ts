@@ -83,6 +83,18 @@ describe('телеметрия Query/Mutation в props узлов', () => {
     const b = await run('root = Stack([Foo("x"), TextContent(tickets.title), TextContent("z")])');
     expect(b.filter((n) => n.props.loading === true).map((n) => n.key)).toEqual(['root.1/0']);
   });
+  it('вызов @Fn(...) — не компонент: не сбивает нумерацию и не прерывает поиск Query внутри', async () => {
+    const run = async (root: string) => {
+      const core = createCore({ ghosts: false, tools: { get: () => new Promise(() => {}) } });
+      core.reset(`${root}\ntickets = Query("get", {}, {title: "x"})\n`);
+      await settle();
+      core.layout(360);
+      await settle();
+      return core.layout(360).nodes.filter((n) => n.props.loading === true).map((n) => n.key);
+    };
+    expect(await run('root = Stack([TextContent(@Nope("a")), TextContent(tickets.title), Button("B")])')).toEqual(['root.1/0']);
+    expect(await run('root = Stack([TextContent("t", @Nope(tickets.title))])')).toEqual(['root.0/0']); // @Nope → null в необязательном аргументе: узел жив
+  });
   it('без Query/Mutation props не меняются', () => {
     const core = createCore({ ghosts: false });
     core.reset('root = Stack([Button("Go")])');
