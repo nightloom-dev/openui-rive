@@ -35,7 +35,7 @@ const timing = async (page: Page) => {
 };
 
 // The page colour behind each theme (the sandbox's table): bare Text, Divider and Dot ink must stay visible on it.
-const PAGE: Record<string, string> = { editorial: 'rgb(255, 255, 255)', arcade: 'rgb(0, 0, 0)', blueprint: 'rgb(18, 63, 134)', hud: 'rgb(10, 42, 51)' };
+const PAGE: Record<string, string> = { editorial: 'rgb(255, 255, 255)', arcade: 'rgb(0, 0, 0)', blueprint: 'rgb(11, 47, 85)', hardware: 'rgb(14, 15, 16)', hud: 'rgb(10, 42, 51)' }; // BG in playground/main.ts
 
 /** Swap by `how`; check that nothing but the kit changed. Returns the state after and the swap times. */
 async function swapKeeps(page: Page, how: () => Promise<unknown>, name: string) {
