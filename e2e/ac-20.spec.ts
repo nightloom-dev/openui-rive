@@ -62,6 +62,8 @@ test('AC-20: the ghosts toggle (off by default) controls ghosts from the first f
     await page.getByTestId('replay-select').selectOption('stream-ghosts');
     await openSettings(page);
     await page.getByTestId('speed-select').selectOption('0.5');
+    await openSettings(page, false);
+    await page.getByTestId('xray-button').click(); // the toggle lives in the X-Ray panel
     await page.getByTestId('ghosts-toggle').setChecked(ghosts);
     await page.getByTestId('play-button').click();
     await expect(page.getByTestId('source')).not.toBeEmpty();
