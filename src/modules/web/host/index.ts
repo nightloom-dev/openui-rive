@@ -66,6 +66,12 @@ export interface Host {
    * old kit: the caller may dispose it.
    */
   setKit(kit: LoadedKit): void;
+  /**
+   * Call after `CustomRegistry.add`: every `Custom` node whose component now resolves to another file than its instance
+   * (a file added for a node that had none, or replaced under the same name) gets a new instance; the drawn rect and
+   * spring velocity carry over. Other nodes are untouched.
+   */
+  refreshCustom(): void;
   /** Advance all instances by `dt` seconds and draw. The host's own rAF loop calls it every frame. */
   frame(dt: number): void;
   /** True once the node of `key` has an instance that has played `enter`; until then it is neither drawn nor hit. */
@@ -93,7 +99,7 @@ interface Inst {
   /** Word reveal of a streaming `Text`: words shown so far; undefined: all of it. */
   shown?: number;
   /** A `Custom` node: the artboard's own size, the bindable properties to poll with the last value seen. */
-  entry?: object;
+  entry?: object; // the registry entry this instance was made from (`refreshCustom` compares it)
   custom?: { w: number; h: number; watch: Map<string, string>; triggers: string[]; last: Map<string, string | number | boolean> };
 }
 
@@ -757,6 +763,24 @@ export function createHost(
         const p = at(i, press.x, press.y);
         i.sm?.pointerDown(p.x, p.y, press.id);
         if (!i.listens) flag(i, 'pressed', true);
+      }
+      reorder();
+    },
+    refreshCustom() {
+      for (const node of scene?.nodes ?? []) {
+        if (node.primitive !== 'Custom') continue;
+        const entry = registry?.get(node.custom?.component ?? '');
+        const was = pool.get(node.key);
+        if (was?.entry === entry) continue;
+        if (was) {
+          pool.delete(node.key);
+          destroyInst(was);
+          if (over === was) over = null;
+          if (press?.i === was) press = null;
+        }
+        spawn(node);
+        const now = pool.get(node.key);
+        if (was && now) Object.assign(now, { rect: was.rect, v: was.v });
       }
       reorder();
     },
