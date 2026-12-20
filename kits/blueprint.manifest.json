@@ -286,7 +286,13 @@
     "textScale": "number",
     "springStiffness": "number",
     "springDamping": "number",
-    "enterStagger": "number"
+    "enterStagger": "number",
+    "chart1": "color",
+    "chart2": "color",
+    "chart3": "color",
+    "chart4": "color",
+    "chart5": "color",
+    "chart6": "color"
   },
   "stream": {
     "phase": "enum",
