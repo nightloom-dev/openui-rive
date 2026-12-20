@@ -27,6 +27,8 @@ export function diffScene(prev: ReadonlyMap<string, SceneNode>, next: Scene): Sc
     }
     const props: Props = {};
     for (const [k, v] of Object.entries(node.props)) if (old.props[k] !== v) props[k] = v;
+    // Core drops `selectionEnd` when the selection ends (-1 there): the host must hear it, a missing prop keeps its value.
+    if ('selectionEnd' in old.props && !('selectionEnd' in node.props)) props.selectionEnd = -1;
     const moved = !sameRect(old.rect, node.rect) || !sameRect(old.clip, node.clip) || old.z !== node.z || old.rotate !== node.rotate;
     if (moved || Object.keys(props).length) out.update.push({ node, props });
   }
