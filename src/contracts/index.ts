@@ -136,6 +136,8 @@ export interface Core {
   errors(): CoreError[];
   /** v0+: снимок `$state` (отладка, L2, проверка hot-swap). */
   state(): Record<string, unknown>;
+  /** v1 (ADR-0017): ставит значения `$state`; вход — то, что вернул `state()`, целиком или частью. Как ввод пользователя. */
+  restoreState(values: Record<string, unknown>): void;
   /**
    * v1 (ADR-0013): добавляет компоненты из .riv к библиотеке (поверх `CoreOptions.customComponents`, одноимённые
    * заменяются) и возвращает расширенную спеку — из неё собирают системный промпт. Текст и `$state` сохраняются.
