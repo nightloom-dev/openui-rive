@@ -9,6 +9,7 @@ import type { LoadedKit } from '../kit/index';
 import { drawChart, CHART_COLORS } from './chart';
 import { diffScene, nodeMatrix, overlaps, snap, toLocal, turnedBounds } from './diff';
 import { stepSpring } from './spring';
+import { revealWords, wordCount } from './reveal';
 
 export interface HostOptions {
   /** Rive runtime (`@rive-app/webgl2-advanced`, ADR-0004) and a kit loaded with it by `loadKit`: artboards come
@@ -89,6 +90,8 @@ interface Inst {
   textOnly: boolean;
   /** Host clock time its `enter` fires (stagger, SPEC §6.3); until then it is neither advanced nor drawn. null: fired. */
   enterAt: number | null;
+  /** Word reveal of a streaming `Text`: words shown so far; undefined: all of it. */
+  shown?: number;
   /** A `Custom` node: the artboard's own size, the bindable properties to poll with the last value seen. */
   entry?: object;
   custom?: { w: number; h: number; watch: Map<string, string>; triggers: string[]; last: Map<string, string | number | boolean> };
@@ -113,6 +116,9 @@ const TEXT_SLACK = 0.01;
 const STALL_S = 1;
 const FULL_RATE = 20;
 const RATE_TAU_S = 0.3; // EMA time constant
+
+/** Streaming `Text` shows this many words per second (word reveal, reveal.ts). */
+const REVEAL_WORDS_PER_S = 40;
 
 const REDUCED_ENTER_S = 1; // longer than any kit's enter (KIT.md: a short fade+scale)
 
@@ -165,6 +171,8 @@ export function createHost(
     if (r) r.value = rate;
     if (ms) ms.value = open ? Math.round((clock - lastChunk) * 1000) : 0;
   }
+  const streaming = () => !reduced && (phase === 'streaming' || phase === 'stalled');
+  const canReveal = (i: Inst) => i.node.primitive === 'Text' && i.types.get('text') === 'string';
   let entering = 0; // nodes spawned since the last frame: their stagger index
 
   // Draw order: z, then order in `nodes` (sort is stable); exiting instances keep their last z.
@@ -207,7 +215,10 @@ export function createHost(
       if (k === 'caret' && type === 'number') continue;
       // Icon.name holds the glyph, not the icon name (KIT.md): the icon font's glyph is not in the text metrics.
       if (node.primitive === 'Icon' && k === 'name' && typeof v === 'string' && type === 'string') vmi.string(k).value = kit.icon(v);
-      else if (typeof v === 'string' && type === 'string') vmi.string(k).value = inst.custom ? v : kit.drawable(v, node.primitive);
+      else if (typeof v === 'string' && type === 'string') {
+        const text = k === 'text' && inst.shown !== undefined ? revealWords(v, inst.shown / wordCount(v)) : v;
+        vmi.string(k).value = inst.custom ? text : kit.drawable(text, node.primitive);
+      }
       else if (typeof v === 'string' && type === 'enumType') vmi.enum(k).value = v;
       else if (typeof v === 'number' && type === 'number') vmi.number(k).value = v;
       else if (typeof v === 'boolean' && type === 'boolean') vmi.boolean(k).value = v;
@@ -258,7 +269,7 @@ export function createHost(
   };
 
   // A kit may lack a primitive (KIT.md): `resolve` picks active, base, then `Fallback`; null skips the node.
-  function spawn(node: SceneNode) {
+  function spawn(node: SceneNode, fresh = false) {
     const entry = node.primitive === 'Custom' ? registry?.get(node.custom?.component ?? '') : undefined;
     const pick = node.primitive === 'Custom' ? entry && { file: entry.file, artboard: entry.spec.artboard } : kit.resolve(node.primitive);
     if (node.primitive === 'Chart') { // no artboard: the chart layer draws it (ADR-0019), after its own stagger step like an instance
@@ -290,6 +301,7 @@ export function createHost(
       const triggers = entry.spec.props.filter((p) => p.type === 'trigger' && inst.types.get(p.name) === 'trigger').map((p) => p.name);
       inst.custom = { w: ab.width, h: ab.height, watch, triggers, last: new Map() };
     }
+    if (fresh && streaming() && canReveal(inst)) inst.shown = 0; // not a kit swap: what is shown stays
     writeProps(inst, node.props);
     if (inst.custom) remember(inst, [...inst.custom.watch.keys()]);
     if (node.key === focus) flag(inst, 'focused', true);
@@ -414,6 +426,15 @@ export function createHost(
     }
   }
 
+  // The text is whole once the stream is over or all words are shown (reveal 1: no more rewrites).
+  function stepReveal(inst: Inst, dt: number) {
+    const text = String(inst.node.props.text ?? ''), total = wordCount(text);
+    const next = streaming() ? Math.min(inst.shown! + REVEAL_WORDS_PER_S * dt, total) : total;
+    const before = Math.floor(inst.shown!);
+    inst.shown = next >= total ? undefined : next;
+    if (inst.shown === undefined || Math.floor(next) !== before) writeProps(inst, { text });
+  }
+
   function frame(dt: number) {
     clock += dt;
     writeStream(dt);
@@ -459,6 +480,7 @@ export function createHost(
         if (reduced && !inst.custom) sm?.advance(REDUCED_ENTER_S); // enter is over before the first draw; a Custom has no `enter`, and this advance would drop its Rive Events
         inst.enterAt = null;
       }
+      if (inst.shown !== undefined) stepReveal(inst, dt);
       const { d, clip } = placed(inst, sy);
       size(inst, d);
       sm?.advance(dt);
@@ -752,10 +774,20 @@ export function createHost(
         const now = pool.get(node.key);
         if (now) Object.assign(now, { rect: inst.rect, v: inst.v });
       }
+      if (next.stream) {
+        const grew = next.stream.phase === 'streaming' && next !== scene;
+        if (grew) { chunks++; lastChunk = clock; }
+        phase = next.stream.phase === 'streaming' && !grew && phase === 'stalled' ? 'stalled' : next.stream.phase;
+      }
       for (const { node, props } of d.update) {
         const inst = pool.get(node.key);
         if (!inst) continue;
+        const was = String(inst.node.props.text ?? '');
         inst.node = node;
+        if ('text' in props && streaming() && canReveal(inst)) { // grown text keeps what is shown; a rewrite starts over
+          const now = String(node.props.text ?? '');
+          inst.shown = now.startsWith(was) ? Math.min(inst.shown ?? wordCount(was), wordCount(now)) : 0;
+        }
         writeProps(inst, props);
       }
       for (const node of next.nodes) { // the front of `justPatched` (Core clears it with the next push), or a patch over a patched node
@@ -764,12 +796,7 @@ export function createHost(
         const inst = pool.get(node.key);
         if (inst?.types.get('patched') === 'trigger' && (!was?.justPatched || d.update.some((u) => u.node === node))) inst.vmi!.trigger('patched').trigger();
       }
-      for (const node of d.enter) spawn(node);
-      if (next.stream) {
-        const grew = next.stream.phase === 'streaming' && next !== scene;
-        if (grew) { chunks++; lastChunk = clock; }
-        phase = next.stream.phase === 'streaming' && !grew && phase === 'stalled' ? 'stalled' : next.stream.phase;
-      }
+      for (const node of d.enter) spawn(node, true);
       // A Select that opened (open false -> true): its menu is the MenuItems right after it (Core). Scrolled to in `frame`.
       next.nodes.forEach((n, k) => {
         if (n.primitive !== 'Select' || n.props.open !== true || nodes.get(n.key)?.props.open === true) return;

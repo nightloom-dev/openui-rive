@@ -39,6 +39,8 @@ Draws Core scenes with Rive on one WebGL2 canvas (SPEC §6). Parts: `host/` (wit
   bars (grouped, stacked, horizontal), lines and areas (natural, linear, step) on it each frame, with snap, scroll and
   clip as for artboards; nodes after the Chart in the scene that overlap it are erased from the layer. Colours:
   `KitTokens.chart` (`chart1…chart6` of `Tokens`, all six or none), else `CHART_COLORS`. No layer: no chart, no error.
+- Word reveal (`host/reveal.ts`): a new `Text` node (and text grown on one) while the stream is `streaming`/`stalled` shows
+  its first whole words, 40 words/s, rest hidden; grown text keeps what is shown. Off for `reducedMotion`, `settled`/`idle`, kit swap.
 - `Host.frame(dt)`: advance by `dt` seconds and draw (the rAF loop, tests).
 - `Host.stats()`: `instances`, `exiting`, `created`, `drawn` (last frame), `scrollY`.
 - `Host.destroy()`.
