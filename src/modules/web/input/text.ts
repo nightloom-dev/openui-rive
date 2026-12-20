@@ -10,8 +10,8 @@ export interface TextField {
   destroy(): void;
 }
 
-// ponytail: Core masks a password Input's text with bullets; a masked echo is matched by length. Goes with the
-// password task (the real value from Core).
+// ponytail: Core masks a password Input's text with bullets (forms.ts) and the scene has no secret flag, so a masked
+// echo is matched by length. Real value or flag from Core = contract change (a `decision`), not done.
 const echoes = (text: string, sent: string) => text === sent || (text.length === sent.length && /^•+$/.test(text));
 
 export function createTextField(doc: Document, dispatch: (e: HostEvent) => void, focusedKey: () => string | null, scope: ParentNode = doc): TextField {
@@ -132,7 +132,7 @@ export function createTextField(doc: Document, dispatch: (e: HostEvent) => void,
       key = node.key;
       el.dataset.key = key; // the node's element, like its DOM mirror element
       // ponytail: a password Input's scene text is bullets, so refocusing a typed password restarts from bullets;
-      // fix needs the real value from Core (contract).
+      // the fix needs the real value from Core (contract change, see the note on `echoes`).
       el.setAttribute('aria-label', node.label ?? String(node.props.label ?? node.props.placeholder ?? ''));
       el.hidden = false;
       composing = false;

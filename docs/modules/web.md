@@ -7,8 +7,7 @@
 
 ## Purpose
 
-Draws Core scenes with Rive on one WebGL2 canvas (SPEC §6). Done: the host (`host/`) with pointer and text input
-(`input/`), the kit loader (`kit/`), the DOM mirror (`mirror/`).
+Draws Core scenes with Rive on one WebGL2 canvas (SPEC §6). Parts: `host/` (with pointer and text input in `input/`), `kit/` loader, `mirror/`.
 
 ## Public API
 
@@ -41,7 +40,7 @@ Draws Core scenes with Rive on one WebGL2 canvas (SPEC §6). Done: the host (`ho
 
 - A prop missing from the next scene keeps its previous value in the VM: Core always sends the full prop set.
 - Geometry (`host/diff.ts`): both rect edges are rounded to device px (`snap`), the artboard is `(x1 − x0) / dpr` CSS px
-  wide (Fit.layout: artboard size = rect) and scaled by dpr. Neighbours share an edge: no seams. An
+  wide (Fit.layout: artboard size = rect) and scaled by dpr. Neighbours share an edge. An
   artboard of `Text` or `Number` is a little wider than its rect (no wrap).
 - Spring (`host/spring.ts`): damped spring per rect field, mass 1, substeps of 1/240 s; time comes only from `dt`.
 - Clip: `SceneNode.clip` in scene px, drawn through `saveClipRect`/`restoreClipRect` of `WebGL2Renderer` (runtime
@@ -63,6 +62,9 @@ Draws Core scenes with Rive on one WebGL2 canvas (SPEC §6). Done: the host (`ho
   `HostEvent.input` {value, caret}. While bound it owns value and caret (IME-safe): scenes that echo what it sent do
   not write it back; other text (Core's own change) does, except mid-composition. Unbound it is `hidden` (no Tab
   stop) and keeps its value. Leaving it for the page sends `blur`. Enter (no Shift, no IME) sends `submit`.
+  The field is `type=text` for a password Input too: Core sends bullets, so the echo is matched by length and a typed
+  password restarts from bullets on refocus. Echo matching assumes Core
+  stores input as is (no trim). The sandbox's 2D renderer is draw-only (`playground.md`).
   The host sets `Input.caretX` (KIT.md): `kit.runWidth` of the text before the caret.
 
 ## DOM mirror
@@ -84,9 +86,9 @@ Draws Core scenes with Rive on one WebGL2 canvas (SPEC §6). Done: the host (`ho
 - Text entry with the mirror: Tab onto an Input's element -> `focus` -> the host binds its field (which takes that
   `data-key`) and focuses it; Tab or Shift+Tab in the field focuses the mirror element of its key first, and the browser
   moves on from there. Each move is one `blur` and one `focus` (e2e AC-18).
-- Scroll: `mirror.setScroll(host.stats().scrollY)` (the sandbox calls it every frame and clips the container to the
-  canvas) moves the layer by `translateY(-y)`.
-- Not done: element rotation (a turned node keeps its rect), exit animations.
+- Scroll: `mirror.setScroll(host.stats().scrollY)` (called every frame, container clipped to the canvas) moves the
+  layer by `translateY(-y)`.
+- Not done: element rotation, exit animations.
 
 ## Depends on
 
@@ -94,8 +96,7 @@ Draws Core scenes with Rive on one WebGL2 canvas (SPEC §6). Done: the host (`ho
 
 ## Notes for workers
 
-- `playground/probe/stage.ts` (the probes' stage) has its own frozen lifecycle; new code builds on `createHost`.
-- Input tests: the stand-in runtime (pointer calls, HostEvents) and e2e AC-16/17 on the sandbox (`e2e/sandbox.ts`).
-- Unit tests run the host on a stand-in runtime with a kit from the real `loadKit` (`tests/web/host.test.ts`); pixels
-  are checked in e2e (`e2e/ac-9.spec.ts`, `ac-11`, `ac-19`) on the kitgen Button kit via `playground/host/`, and in
-  the sandbox (`e2e/ac-11-sandbox.spec.ts`, `playground/main.ts`).
+- `playground/probe/stage.ts` (probes) has a frozen lifecycle; build on `createHost`.
+- Input tests: stand-in runtime and e2e AC-16/17 (`e2e/sandbox.ts`).
+- Unit tests run the host on a stand-in runtime with a real `loadKit` kit (`tests/web/host.test.ts`); pixels are
+  checked in e2e (`ac-9`, `ac-11`, `ac-19`, `ac-11-sandbox`).
