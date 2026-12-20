@@ -24,7 +24,7 @@
   `Mounted` (`stream`, `feed`, `end`, `reset`, `applyPatch`, `setKit`, `core`, `host`, `destroy`) и веб-компонент
   `<openui-rive kit src wasm-url>`, регистрируется при импорте (`sideEffects: ["./dist-lib/web.js"]`). Rive —
   необязательный peer; `rive.wasm` по умолчанию с unpkg (`RIVE_VERSION` = версия devDependency, сверяет тест),
-  `wasmUrl` его заменяет. Кит по умолчанию (editorial) лежит base64 в ленивом чанке `kit-default` (`src/kit-default.ts`,
+  `wasmUrl` его заменяет. Кит по умолчанию (atelier) лежит base64 в ленивом чанке `kit-default` (`src/kit-default.ts`,
   `?inline`; `assetsInclude` в `vite.lib.config.ts`): путь `new URL(..., import.meta.url)` ломается при пре-бандлинге.
   Тест `tests/core/package.test.ts` следит, что `index.js` не тянет Rive и web.
 - npm-скрипты: `dev`, `build`, `build:lib`, `preview`, `lint`, `arch`, `test`, `e2e`, `conformance`, `bench`,
