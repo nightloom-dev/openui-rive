@@ -291,5 +291,14 @@
     "phase": "enum",
     "tokenRate": "number",
     "stalledMs": "number"
+  },
+  "streamEnums": {
+    "phase": [
+      "idle",
+      "streaming",
+      "stalled",
+      "settled",
+      "error"
+    ]
   }
 }

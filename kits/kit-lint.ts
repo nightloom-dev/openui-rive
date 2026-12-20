@@ -12,16 +12,20 @@ export interface Manifest {
   artboards: Record<string, { vm?: string; sm?: string; props?: Record<string, string> }>;
   tokens?: Record<string, string>;
   stream?: Record<string, string>;
+  /** Values of the enum fields of `Stream`: field → values in file order. */
+  streamEnums?: Record<string, string[]>;
 }
 
 /** The global view model `Stream` (KIT.md): required by the base kit, optional elsewhere. */
 export const STREAM_FIELDS: Record<string, string> = { phase: 'enum', tokenRate: 'number', stalledMs: 'number' };
+/** Values of `Stream.phase` the host writes; one missing in the kit makes the write fail silently. */
+export const STREAM_PHASES = ['idle', 'streaming', 'stalled', 'settled', 'error'];
 /** Stream telemetry props of artboards: optional (a kit without them is valid), but typed when present. */
 const TELEMETRY: Record<string, string> = { patched: 'trigger', reveal: 'number' };
 export const TOKEN_FIELDS = ['space', 'radius', 'textScale', 'springStiffness', 'springDamping', 'enterStagger'];
 const OPTIONAL_ARTBOARDS = ['Backdrop', 'Overlay'];
 
-// ponytail: enum values are not checked (only the type `enum`); value checks come after the S5 probe reads real .riv files.
+// ponytail: enum values of artboard props are not checked (only the type `enum`); only `Stream.phase` values are.
 const BASE_KIT = 'editorial.riv';
 const kitsDir = new URL('.', import.meta.url);
 
@@ -96,6 +100,10 @@ export function lintManifest(m: Manifest, contract: Contract, full: boolean, lib
   }
   for (const [f, found] of Object.entries(m.stream ?? {})) {
     if (STREAM_FIELDS[f] && STREAM_FIELDS[f] !== found) errors.push(`Stream: field ${f} must be ${STREAM_FIELDS[f]}, found ${found}`);
+  }
+  if (m.stream?.phase === 'enum' && m.streamEnums) {
+    const have = m.streamEnums.phase ?? [];
+    for (const v of STREAM_PHASES) if (!have.includes(v)) errors.push(`Stream: phase lacks value ${v}`);
   }
   if (full) {
     for (const [f, type] of Object.entries(STREAM_FIELDS)) {

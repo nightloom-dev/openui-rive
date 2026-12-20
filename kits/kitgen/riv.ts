@@ -441,9 +441,14 @@ export function manifest(file: RivFile): Manifest {
   const vms: { name: string; global: boolean; props: Record<string, string> }[] = [];
   const out: Manifest = { artboards: {} };
   let artboard: Manifest['artboards'][string] | undefined;
+  const enums: string[][] = [];
+  const streamEnumIds: Record<string, number> = {};
   for (const o of file.objects) {
     const def: Def = defs[o.kind];
     const p = o.props as Record<string, Value | undefined>;
+    if (o.kind === 'DataEnumCustom') enums.push([]);
+    else if (o.kind === 'DataEnumValue') enums.at(-1)!.push(String(p.key));
+    else if (o.kind === 'ViewModelPropertyEnumCustom' && vms.at(-1)?.name === 'Stream') streamEnumIds[String(p.name)] = Number(p.enumId);
     if (o.kind === 'ViewModel') vms.push({ name: String(p.name), global: p.viewModelType === 2, props: {} });
     else if (def.vmType) vms.at(-1)!.props[String(p.name)] = def.vmType;
     else if (o.kind === 'Artboard') {
@@ -455,5 +460,8 @@ export function manifest(file: RivFile): Manifest {
   if (tokens) out.tokens = tokens.props;
   const stream = vms.find((vm) => vm.global && vm.name === 'Stream');
   if (stream) out.stream = stream.props;
+  if (stream && Object.keys(streamEnumIds).length) {
+    out.streamEnums = Object.fromEntries(Object.entries(streamEnumIds).map(([k, id]) => [k, enums[id] ?? []]));
+  }
   return out;
 }

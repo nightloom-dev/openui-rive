@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { KIT_PRIMITIVES } from '../../src/contracts/index.ts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { isFullKit, lintManifest, parseKitMd, STREAM_FIELDS, TOKEN_FIELDS, type Manifest } from '../../kits/kit-lint.ts';
+import { isFullKit, lintManifest, parseKitMd, STREAM_FIELDS, STREAM_PHASES, TOKEN_FIELDS, type Manifest } from '../../kits/kit-lint.ts';
 
 const contract = parseKitMd(readFileSync(new URL('../../kits/KIT.md', import.meta.url), 'utf8'));
 const library = Object.keys((JSON.parse(readFileSync(new URL('../../spec/openui-library.json', import.meta.url), 'utf8')) as { components: object }).components);
@@ -43,6 +43,14 @@ describe('lintManifest', () => {
     n.stream!.phase = 'string';
     expect(lintManifest(n, contract, false, library)).toEqual([
       'artboard Text: property patched must be trigger, found boolean', 'Stream: field phase must be enum, found string']);
+  });
+
+  it('names a Stream.phase value the kit lacks', () => {
+    const m = fullManifest();
+    m.streamEnums = { phase: STREAM_PHASES.filter((v) => v !== 'stalled') };
+    expect(lintManifest(m, contract, true, library)).toEqual(['Stream: phase lacks value stalled']);
+    m.streamEnums = { phase: [...STREAM_PHASES] };
+    expect(lintManifest(m, contract, true, library)).toEqual([]);
   });
 
   it('accepts a complete kit', () => {
