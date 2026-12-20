@@ -147,7 +147,7 @@ test('AC-15 themes: the same props draw a visibly different frame in every kit',
     });
   }, [KITS, SCENE] as const);
   expect(errors).toEqual([]);
-  r.forEach((pairs, j) => pairs.forEach(([pair, share]) => expect(share, `${SCENE[j]![0]} ${pair}`).toBeGreaterThanOrEqual(0.25)));
+  expect(r.flatMap((pairs, j) => pairs.filter(([, share]) => share < 0.25).map(([pair, share]) => `${SCENE[j]![0]} ${pair} ${share.toFixed(3)}`))).toEqual([]);
 });
 
 // AC-30: Atelier is left out of the pairwise test above (its Surface is warm paper like Editorial's), so it is compared
