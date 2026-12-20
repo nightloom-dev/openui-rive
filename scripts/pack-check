@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# AC-24: build the npm package, check the tarball, install it into a copy of examples/vite-q4 (it draws with the real Rive
-# through openui-rive/web) and build that.
+# AC-24: build the npm package, check the tarball, install it into a copy of examples/vite-q4 and build that.
 # Usage: scripts/pack-check [workdir]   (default: .longhaul/tmp/pack-check). Prints the example's dist path last.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -15,12 +14,10 @@ TGZ=$(ls "$WORK"/tarball/*.tgz)
 echo "tarball: $TGZ ($(du -k "$TGZ" | cut -f1) KB)"
 
 LIST=$(tar -tzf "$TGZ")
-for f in package/dist-lib/index.js package/dist-lib/index.d.ts package/dist-lib/web.js package/dist-lib/web.d.ts package/LICENSE package/README.md package/package.json; do
+for f in package/dist-lib/index.js package/dist-lib/index.d.ts package/LICENSE package/README.md package/package.json; do
   grep -qx "$f" <<<"$LIST" || { echo "FAIL: $f missing from tarball" >&2; exit 1; }
 done
-# the built-in kit is inside a dist-lib chunk (inline), never a file of its own
-if grep -E '^package/(src|tests|kits)/|\.riv$' <<<"$LIST"; then echo "FAIL: tarball has sources, tests or kit files" >&2; exit 1; fi
-grep -qE '^package/dist-lib/kit-default-.*\.js$' <<<"$LIST" || { echo "FAIL: built-in kit chunk missing from tarball" >&2; exit 1; }
+if grep -E '^package/(src|tests|kits)/|\.riv$' <<<"$LIST"; then echo "FAIL: tarball has sources, tests or kits" >&2; exit 1; fi
 
 cp -r examples/vite-q4 "$WORK/app"
 cd "$WORK/app"
