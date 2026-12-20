@@ -3,7 +3,8 @@
 // the 2D debug renderer is a draw-only toggle. The kit segment and a .riv dropped on the page swap the kit live (U9).
 import { accentOf } from './accent';
 import { parseShare, shareHash } from './share';
-import { KIT_PRIMITIVES, type Core, type HostEvent, type Scene } from '../src/contracts';
+import type { Core, HostEvent, Scene } from '../src/contracts';
+import { swapNote } from './swap-note';
 import { createCore } from '../src/index';
 import { COMPONENT_SPECS, SHELF_SPECS, loadComponents } from './components';
 import { createShelf, dropToast, pick } from './shelf';
@@ -621,12 +622,7 @@ async function swap(name: string, dropped?: Promise<KitSource>) {
       sources.set(name, dropped);
       if (!kitSeg.querySelector(`[data-testid="kit-${kitName(name)}"]`)) kitSeg.append(kitButton(name));
     }
-    const names = next!.artboards[active ? 'active' : 'base'];
-    const missing = KIT_PRIMITIVES.filter((p) => !names.has(p));
-    const unknown = [...names].filter((n) => !(KIT_PRIMITIVES as readonly string[]).includes(n));
-    say([`${name}: ${KIT_PRIMITIVES.length - missing.length}/${KIT_PRIMITIVES.length} KIT.md artboards`,
-      missing.length ? `from ${BASE}: ${missing.join(', ')}` : '', unknown.length ? `skipped: ${unknown.join(', ')}` : '',
-      `swap ${ms.toFixed(0)} ms`].filter(Boolean).join(' · '), 'ok');
+    say(swapNote(name, BASE, next!.artboards[active ? 'active' : 'base'], ms), 'ok');
   } catch (e) {
     say(`${name}: not loaded (${e instanceof Error ? e.message : String(e)}); ${theme} stays`, 'error');
   }
