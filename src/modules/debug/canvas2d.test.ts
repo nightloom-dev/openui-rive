@@ -93,4 +93,11 @@ describe('drawScene', () => {
     draw(scene);
     expect(scene.nodes.map((n) => n.key)).toEqual(before);
   });
+
+  it('Icon: рамка с именем иконки', () => {
+    const icon = { key: 'i', primitive: 'Icon' as const, rect: { x: 0, y: 0, w: 20, h: 20 }, z: 0, props: { name: 'house' } };
+    const calls = draw({ width: 30, height: 30, nodes: [icon] });
+    expect(calls.filter((c) => c[0] === 'strokeRect')).toHaveLength(1);
+    expect(calls.filter((c) => c[0] === 'fillText').map((c) => c[1])).toContain('house');
+  });
 });

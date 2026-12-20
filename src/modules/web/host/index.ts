@@ -147,7 +147,9 @@ export function createHost(
     for (const [k, v] of Object.entries(props)) {
       const type = t.get(k);
       if (k === 'caret' && type === 'number') continue;
-      if (typeof v === 'string' && type === 'string') vmi.string(k).value = kit.drawable(v, node.primitive);
+      // Icon.name holds the glyph, not the icon name (KIT.md): the icon font's glyph is not in the text metrics.
+      if (node.primitive === 'Icon' && k === 'name' && typeof v === 'string' && type === 'string') vmi.string(k).value = kit.icon(v);
+      else if (typeof v === 'string' && type === 'string') vmi.string(k).value = kit.drawable(v, node.primitive);
       else if (typeof v === 'string' && type === 'enumType') vmi.enum(k).value = v;
       else if (typeof v === 'number' && type === 'number') vmi.number(k).value = v;
       else if (typeof v === 'boolean' && type === 'boolean') vmi.boolean(k).value = v;
