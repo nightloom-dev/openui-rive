@@ -146,3 +146,35 @@ test('Tab with the canvas wholly out of the window: the page is not held, the ca
   const inView = await page.evaluate(() => { const r = window.hbox.getBoundingClientRect(); return r.bottom > 0 && r.top < innerHeight; });
   expect(inView).toBe(true);
 });
+
+// A real Tab (Chrome scrolls the focused element into view before `focus` fires), canvas wholly below the window.
+const bounds = (page: Page) => page.evaluate(() => { const r = window.hbox.getBoundingClientRect(); return { inView: r.bottom > 0 && r.top < innerHeight, y: scrollY }; });
+
+test('a real Tab from a Button with the canvas wholly out of the window brings the canvas into view', async ({ page }) => {
+  await tall(page);
+  await page.evaluate(() => window.scrollTo({ top: 2000, behavior: 'instant' }));
+  await page.keyboard.press('Tab');
+  expect(await page.evaluate(() => document.activeElement?.getAttribute('data-key'))).toBe('a');
+  expect((await bounds(page)).inView).toBe(true);
+});
+
+test('a real Tab from an Input text field with the canvas wholly out of the window brings the canvas into view', async ({ page }) => {
+  await tall(page);
+  await page.evaluate(async (url) => {
+    const { createTextField } = await import(/* @vite-ignore */ url);
+    const f = createTextField(document, () => {}, () => null);
+    f.sync({ key: 'a', primitive: 'Input', role: 'input', rect: { x: 0, y: 0, w: 100, h: 20 }, z: 0, props: { text: '' } }, null);
+    document.querySelector<HTMLElement>('[data-testid="host-text-input"]')!.focus({ preventScroll: true });
+    window.scrollTo({ top: 2000, behavior: 'instant' });
+  }, TEXT);
+  await page.keyboard.press('Tab');
+  expect((await bounds(page)).inView).toBe(true);
+});
+
+test('a real Tab with the canvas partly in the window leaves the page where it is', async ({ page }) => {
+  await tall(page);
+  await page.evaluate(() => window.scrollTo({ top: 50, behavior: 'instant' }));
+  await page.keyboard.press('Tab');
+  expect(await page.evaluate(() => document.activeElement?.getAttribute('data-key'))).toBe('a');
+  expect((await bounds(page)).y).toBe(50);
+});
