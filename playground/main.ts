@@ -514,7 +514,7 @@ async function swap(name: string, dropped?: Promise<KitSource>) {
     xray.swapped(ms);
     if (dropped) {
       sources.set(name, dropped);
-      if (![...kitSeg.children].some((b) => (b as HTMLElement).dataset.kit === name)) kitSeg.append(kitButton(name));
+      if (!kitSeg.querySelector(`[data-testid="kit-${kitName(name)}"]`)) kitSeg.append(kitButton(name));
     }
     const names = next!.artboards[active ? 'active' : 'base'];
     const missing = KIT_PRIMITIVES.filter((p) => !names.has(p));
