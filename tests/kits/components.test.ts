@@ -135,8 +135,8 @@ describe('demo components', () => {
       expect(Array.isArray(side.props)).toBe(true);
       expect(side.props.map((p: { name: string }) => p.name).sort()).toEqual(Object.keys(types(o.vm)).sort());
       for (const p of side.props as { name: string; type: string; defaultValue: unknown; description: string }[]) {
-        expect(p.type, p.name).toBe(types(o.vm)[p.name]);
-        expect(typeof p.defaultValue, p.name).toBe(p.type);
+        expect(p.type === 'enum' ? 'enumType' : p.type, p.name).toBe(types(o.vm)[p.name]);
+        expect(typeof p.defaultValue, p.name).toBe(p.type === 'enum' ? 'string' : p.type);
         expect(p.description).not.toContain('\n');
       }
       o.dispose();
