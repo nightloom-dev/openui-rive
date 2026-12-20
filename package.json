@@ -30,6 +30,7 @@
     "lint": "eslint .",
     "arch": "depcruise src --config .dependency-cruiser.cjs",
     "test": "vitest run --passWithNoTests",
+    "fuzz": "FUZZ_N=100000 vitest run tests/core/fuzz-scene.test.ts",
     "e2e": "playwright test",
     "conformance": "REPORT=1 vitest run tests/conformance",
     "bench": "BENCH=1 vitest run bench && node playground/bench/run.ts",
