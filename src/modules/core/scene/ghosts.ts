@@ -131,7 +131,7 @@ export function childrenOf(plan: GhostPlan | undefined, el: El, prop: string, re
     else if (plan && e.ref) out.push(ghost(plan, e.ref, String(e.at), e.kind));
     // Inline-вызов выброшен lang-core (нет обязательного пропса: `Form("f", b4, [])`, b4 ещё не определён): его призраки встают на его место, а не в конец root (AC-4: порядок ключей)
     else if (plan && e.id?.includes('.') && !e.any)
-      for (const [k, es] of plan.slots) if (k.startsWith(`${e.id}:`)) for (const g of es) if (g.ref && !plan.live.has(g.ref)) out.push(ghost(plan, g.ref, `${e.at}.${out.length}`, g.kind)); // ponytail: только прямые слоты выброшенного вызова, вложенные — в конец root
+      for (const [, es] of [...plan.slots].filter(([k]) => k.startsWith(`${e.id}:`)).sort(([a], [b]) => +a.endsWith(':buttons') - +b.endsWith(':buttons'))) for (const g of es) if (g.ref && !plan.live.has(g.ref)) out.push(ghost(plan, g.ref, `${e.at}.${out.length}`, g.kind)); // ponytail: только прямые слоты выброшенного вызова, вложенные — в конец root
   }
   arr.forEach((a, i) => { if (!used.has(a)) out.push(real(a, String(entries.length + i))); }); // ponytail: не найденные в слотах (тернарники) — в конец
   return out;

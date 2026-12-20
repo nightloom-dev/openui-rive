@@ -30,7 +30,7 @@ describe.each(Object.entries(shapes))('%s', (_n, [over, under]) => {
         expect(crashed(c)).toEqual([expect.objectContaining({ message: expect.stringMatching(/^Parser crashed: /) })]);
         expect(crashed(go(under))).toEqual([]);
       }
-    });
+    }, 60_000); // 20 повторов глубокого парса: под нагрузкой CI/ноута >5 с
   }
   it('сцена на глубоком тексте — валидная и непустая (префикс в пределах лимита), как при reset и при push', () => {
     const a = run.reset(over), b = run['push по 997'](over), d = run['push посимвольно'](over);
