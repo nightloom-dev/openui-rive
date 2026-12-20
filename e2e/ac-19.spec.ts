@@ -145,4 +145,32 @@ test.describe('AC-19 scroll, DPR, clip', () => {
       expect(errors).toEqual([]);
     });
   });
+
+  test.describe('text at device pixel ratio 1', () => {
+    test.use({ deviceScaleFactor: 1 });
+    test('a text whose rect is its measure rounded to 0.01 px stays on one line', async ({ page }) => {
+      const errors = await open(page, '?kit=/kits/editorial.riv');
+      const text = (key: string, y: number, w: number): SceneNode =>
+        ({ key, primitive: 'Text', rect: { x: 10, y, w, h: 16 }, z: 0, props: { text: key, style: 'caption', tone: 'neutral' } });
+      await page.evaluate((s) => window.hostPage.then((p) => p.host.setScene(s)), { width: 120, height: 100, nodes: [text('Apr', 10, 20), text('Actual', 50, 35)] });
+      // Device px = CSS px. At dpr 1 a 1 px stem is partly covered: `shot().painted` needs alpha above 200, so count
+      // alpha above 0 here. Per text: the last letter on the first line (r from 15.05, l from 31.91 into the text),
+      // then the line below it.
+      const boxes = [{ x: 25, y: 10, w: 6, h: 16 }, { x: 0, y: 28, w: 120, h: 14 }, { x: 41, y: 50, w: 5, h: 16 }, { x: 0, y: 68, w: 120, h: 14 }];
+      const [r, underApr, l, underActual] = await page.evaluate((b) => window.hostPage.then((p) => {
+        for (let k = 0; k < 60; k++) p.host.frame(1 / 60);
+        const { width: w, height: h } = p.canvas;
+        const gl = p.canvas.getContext('webgl2')!;
+        const raw = new Uint8Array(w * h * 4);
+        gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, raw); // rows bottom-up
+        return b.map((q) => {
+          let n = 0;
+          for (let y = q.y; y < q.y + q.h; y++) for (let x = q.x; x < q.x + q.w; x++) if (raw[((h - 1 - y) * w + x) * 4 + 3]! > 0) n++;
+          return n;
+        });
+      }), boxes);
+      expect([r! > 0, underApr, l! > 0, underActual]).toEqual([true, 0, true, 0]);
+      expect(errors).toEqual([]);
+    });
+  });
 });
