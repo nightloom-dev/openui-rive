@@ -85,4 +85,28 @@ describe('stream telemetry in the real runtime', () => {
       expect({ kind: target.kind, name: target.props.name }, name).toEqual(owner);
     }
   });
+
+  // No opacity getter in the Node runtime: read the flash keys as the generator writes them. The dip must sit
+  // mid-flash on the artboard's own opacity (an artboard has no id of its own: the KeyedObject after 'patched').
+  it('patched dips the artboard opacity to FLASH_DIP in the middle of the flash and is back at 1 at its end', () => {
+    const OPACITY = 18; // WorldTransformComponent.opacity
+    const seen: { kind: string; props: Record<string, unknown> }[] = [];
+    const add = RivFile.prototype.add;
+    const spy = vi.spyOn(RivFile.prototype, 'add').mockImplementation(function (this: RivFile, kind, props) {
+      seen.push({ kind, props: (props ?? {}) as Record<string, unknown> });
+      return add.call(this, kind, props);
+    });
+    try { editorialKit(readFileSync(FONT)); } finally { spy.mockRestore(); }
+    const starts = seen.flatMap((o, i) => (o.kind === 'LinearAnimation' && o.props.name === 'patched' ? [i] : []));
+    expect(starts.length).toBeGreaterThan(0);
+    for (const at of starts) {
+      const dur = seen[at]!.props.duration as number;
+      const rest = seen.slice(at + 1);
+      const end = rest.findIndex((o) => o.kind === 'LinearAnimation');
+      const keys = rest.slice(0, end < 0 ? undefined : end);
+      expect(keys.find((o) => o.kind === 'KeyedProperty')!.props.propertyKey).toBe(OPACITY);
+      const frames = keys.filter((o) => o.kind === 'KeyFrameDouble').map((o) => [o.props.frame, o.props.value]);
+      expect(frames).toEqual([[0, 1], [dur / 2, 0.55], [dur, 1]]);
+    }
+  });
 });
