@@ -173,7 +173,8 @@ const kitButton = (name: string) => el('button', `kit-${kitName(name)}`, (b) => 
   b.onmousedown = (e) => e.preventDefault(); // a swap keeps the focus (AC-13)
   b.onclick = () => void swapTo(name);
 });
-const markKit = () => { for (const b of kitSeg.children) b.ariaChecked = String((b as HTMLElement).dataset.kit === kitName(theme)); };
+// A dropped kit's button keeps its file name (`button.riv`); a drop of `blueprint.riv` marks the built-in blueprint.
+const markKit = () => { for (const b of kitSeg.children) b.ariaChecked = String(kitName((b as HTMLElement).dataset.kit!) === kitName(theme)); };
 kitSeg.append(...Object.keys(rivUrls).map((f) => kitName(f)).sort((a, b) => Number(b === BASE) - Number(a === BASE) || a.localeCompare(b)).map(kitButton));
 
 // Telemetry: X-Ray's numbers, shown with X-Ray off too.
