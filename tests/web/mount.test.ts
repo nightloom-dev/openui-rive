@@ -63,6 +63,22 @@ test('a second stream cancels the first: its promise resolves, its source is can
   ui.destroy();
 });
 
+test('a second stream resolves the first even when its AsyncIterable source hangs, and return()s the iterator', async () => {
+  const { ui } = await setup();
+  let returned = false;
+  const hung: AsyncIterable<string> = {
+    [Symbol.asyncIterator]: () => ({
+      next: () => new Promise<IteratorResult<string>>(() => {}),
+      return: async () => { returned = true; return { done: true as const, value: undefined }; },
+    }),
+  };
+  const one = ui.stream(hung);
+  await ui.stream(new ReadableStream({ start: (c) => (c.enqueue(PROGRAM), c.close()) }));
+  await one; // hangs forever without the abort race
+  expect(returned).toBe(true);
+  ui.destroy();
+});
+
 test('destroy stops the host and frees the kit; later changes draw nothing', async () => {
   vi.useFakeTimers();
   const { ui, deleted } = await setup();
