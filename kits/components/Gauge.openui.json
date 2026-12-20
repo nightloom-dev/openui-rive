@@ -1,0 +1,17 @@
+{
+  "name": "Gauge",
+  "description": "Horizontal gauge with a caption, the value as text and a unit; pressing one of five zones sets 0, 25, 50, 75 or 100.",
+  "props": {
+    "value": {
+      "bindable": true,
+      "description": "Reading from 0 to 100; pressing a zone writes it back."
+    },
+    "label": {
+      "description": "Caption above the bar."
+    },
+    "unit": {
+      "description": "Unit printed after the value, for example %."
+    }
+  },
+  "events": []
+}

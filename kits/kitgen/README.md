@@ -53,6 +53,8 @@ silently draw nothing (`RivFile.check`, `refs` in `defs`).
   soft spring), `hud` (Tactical Sci-Fi HUD: cyan on teal, hairlines, a toned stripe on Surface, an amber focus ring,
   a flickering enter, a stiff damped spring). All 21 primitives each (kit-lint full mode in `tests/kits`), Noto Sans
   only; `textScale` stays 1, the type scale is in the styles and `metrics.json`. e2e `ac-15-themes`.
+- `components.ts`: the demo components `kits/components/Rating.riv` and `Gauge.riv` with their `.openui.json` sidecars
+  (not kits: one artboard each); exports the sizes and press centers the tests use.
 - `build.ts`: the kit list and the `kitgen` entry.
 - `check-keys.ts`: checks `defs` against rive-runtime's `include/rive/generated/**/*_base.hpp`, and which kinds take an
   artboard slot against the `claimsArtboardSlot` overrides in the other `include/rive` headers (Component,

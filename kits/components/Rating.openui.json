@@ -1,0 +1,14 @@
+{
+  "name": "Rating",
+  "description": "Row of five dots that light up to show a score from 0 to 5; pressing dot N sets the score to N.",
+  "props": {
+    "rating": {
+      "bindable": true,
+      "description": "Score from 0 to 5; pressing a dot writes it back."
+    },
+    "label": {
+      "description": "Caption shown to the left of the dots."
+    }
+  },
+  "events": []
+}
