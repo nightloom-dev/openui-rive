@@ -765,6 +765,7 @@ test('reveal repeats on the scene a focus change causes, for a few frames only',
   host.setScene(scene(228, 1500));
   expect(host.stats().scrollY).toBe(44);
   expect(events).toEqual([{ type: 'focus', key: 'f' }]);
+});
 
 test('reducedMotion: no enter stagger, no spring (the rect jumps), VM reveal is 1; off, all three as before', async () => {
   const run = async (reducedMotion: boolean) => {
