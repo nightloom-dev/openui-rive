@@ -3,6 +3,7 @@ import { expect, test } from 'vitest';
 import type { ChartPayload, Scene, SceneNode } from '../../src/contracts';
 import { drawScene } from '../../src/modules/debug';
 import { CHART_COLORS, createHost, drawChart, loadKit } from '../../src/modules/web';
+import { lum } from '../kits/color.ts';
 import { fakeRive } from './fake-rive';
 
 type Call = { op: string; args: number[]; fill: string; stroke: string };
@@ -93,7 +94,6 @@ test('negative values: the baseline sits inside the rect and bars hang from it',
 
 test('empty data draws nothing; default palette has 3:1 contrast on white and on black', () => {
   expect(draw(chart({ labels: [] }))).toEqual([]);
-  const lum = (c: number) => [16, 8, 0].map((s) => (c >> s) & 255).map((v) => (v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4).reduce((a, v, i) => a + v * [0.2126, 0.7152, 0.0722][i]!, 0);
   for (const c of CHART_COLORS) {
     expect((1.05) / (lum(c) + 0.05)).toBeGreaterThanOrEqual(3);
     expect((lum(c) + 0.05) / 0.05).toBeGreaterThanOrEqual(3);
