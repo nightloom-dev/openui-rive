@@ -36,3 +36,10 @@ export function summarize(r: Report) {
 }
 
 export const tally = (label: string, t: Tally | null) => (t ? `${label} ${t.pass}/${t.total}` : `${label} —`);
+
+/** Bench report (`npm run bench` output saved as playground/bench/report.json): `remounts` is optional. A badge exists only for a measured number. */
+export interface BenchFacts { fps?: number; remounts?: number }
+export const benchBadges = (b: BenchFacts | undefined) => [
+  ...(b?.fps === undefined ? [] : [{ testid: 'badge-fps', text: `${Math.round(b.fps)} FPS`, ok: b.fps >= 58 }]),
+  ...(b?.remounts === undefined ? [] : [{ testid: 'badge-remounts', text: `${b.remounts} remounts`, ok: b.remounts === 0 }]),
+];

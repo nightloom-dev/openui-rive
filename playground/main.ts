@@ -10,7 +10,7 @@ import { replays } from './replays';
 import { drawScene } from '../src/modules/debug';
 import { createOverlay } from './overlay';
 import report from '../tests/conformance/report.json';
-import { summarize, tally, type Report } from './report/summary';
+import { benchBadges, summarize, tally, type BenchFacts, type Report } from './report/summary';
 import { canWatch, pickAndWatch } from './watch';
 import './sandbox.css';
 
@@ -73,11 +73,13 @@ const ghostsLabel = el('label', 'ghosts-label', (l) => {
   l.append(ghostsToggle, 'Show unresolved slots (diagnostic)');
 });
 // Facts badges (UPGRADE_PLAN 4.6.1): the numbers come from the conformance report the page links to; a click opens it.
-// ponytail: FPS and remounts badges wait for a measured source (bench report); no static claims here.
+// FPS and remounts badges appear only when playground/bench/report.json (a saved `npm run bench` output) exists; no static claims.
+const bench = Object.values(import.meta.glob<BenchFacts>('./bench/report.json', { eager: true, import: 'default' }))[0];
 const sum = summarize(report as Report);
 const badge = (testid: string, label: string, t: { pass: number; total: number; clean: boolean } | null) =>
   el('a', testid, (a) => { a.className = 'badge'; a.href = './playground/report/index.html'; a.textContent = tally(label, t); a.dataset.ok = String(!!t?.clean); });
-const badges = box('nav', 'badges', badge('badge-l1', 'L1', sum.l1), badge('badge-l2', 'L2', sum.l2));
+const badges = box('nav', 'badges', badge('badge-l1', 'L1', sum.l1), badge('badge-l2', 'L2', sum.l2),
+  ...benchBadges(bench).map((b) => el('a', b.testid, (a) => { a.className = 'badge'; a.href = './playground/bench/index.html'; a.textContent = b.text; a.dataset.ok = String(b.ok); })));
 // Secondary settings sit in a popover so the first screen stays the brand, the facts and the main choices.
 const settings = el('details', 'settings', (d) => { d.className = 'settings'; });
 const toggle = el('summary', 'settings-toggle', (s) => { s.textContent = 'Settings'; });
