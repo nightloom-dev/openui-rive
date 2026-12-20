@@ -23,6 +23,11 @@ Source of truth for names. SPEC sections 4.2, 4.3, 6.4. `kits/kit-lint.ts` parse
   4.8:1 on the inset). The one font file is Geist-Regular; `label` (the text of controls) is 14/20 as the brand book sets
   button text in text-body, `caption` is 12/16. kitgen has one `Tokens.radius` (14), so `Surface` `inset`, `Input` and
   `Select` get 14 where the brand book has 10 (radius-md) for inset and buttons; only `Button` has its own 10.
+- Assumption (Blueprint, b49.124): the design system has no warning color; kitgen takes amber-orange `#d9822b` (5.1:1 on the
+  card, L* 62 against the accent's 78). kitgen has no dashed outline and no uppercase text: `inset` gets a solid `line` rim,
+  `label` and button text are set as typed. `paper` is the backdrop, the card is `surface-solid`. One font file,
+  JetBrains Mono, also for `code` (no separate mono). kitgen has one opacity curve for the whole kit, so the card still
+  fades in over 3 frames where the brand book asks for no appearance through transparency.
 - Stream telemetry (UPGRADE_PLAN 4.2.1). The file has one global view model `Stream`: `phase` (enum `idle`, `streaming`,
   `stalled`, `settled`, `error`), `tokenRate` (0..1, bind it to a 1D blend state), `stalledMs`. The base kit has it
   (kit-lint, full mode); the host writes it every frame when it is there. Artboard VMs may carry `patched` (trigger:

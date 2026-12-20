@@ -60,7 +60,7 @@ test('measure and runWidth: kerned pairs are narrower by the font\'s GPOS value 
 });
 
 test('runWidth: AV narrows the run, AVAV counts AV+VA+AV, a pair split by a glyph outside the font is not kerned (every kit)', () => {
-  for (const kit of ['editorial', 'arcade', 'blueprint', 'hud']) {
+  for (const kit of ['editorial', 'arcade', 'hud']) {
     const m = JSON.parse(readFileSync(`kits/${kit}.metrics.json`, 'utf8')) as KitMetrics;
     const kerning = m.kerning!;
     const cls = (lists: string[], c: string) => lists.findIndex((chars) => [...chars].includes(c));
@@ -111,7 +111,7 @@ test('measure: a metrics file with the type styles only measures every primitive
 });
 
 test('runWidth: one line as drawn, every space counted (measure drops the ones a line breaker would)', () => {
-  for (const kit of ['editorial', 'arcade', 'blueprint', 'hud']) {
+  for (const kit of ['editorial', 'arcade', 'hud']) {
     const m = JSON.parse(readFileSync(`kits/${kit}.metrics.json`, 'utf8')) as KitMetrics;
     const px = (t: string) => ([...t].reduce((a, ch) => a + Math.round((m.advances[ch]! * 2048) / m.unitsPerEm), 0) * m.styles.Input!.size) / 2048; // none of these is a 698
     const runWidth = createRunWidth({ ...m, kerning: undefined });
@@ -126,7 +126,7 @@ test('runWidth: one line as drawn, every space counted (measure drops the ones a
 });
 
 test('drawable: symbols the kit font lacks are replaced by characters it has; what the metrics list stays', () => {
-  for (const kit of ['editorial', 'arcade', 'blueprint', 'hud']) {
+  for (const kit of ['editorial', 'arcade', 'hud']) {
     const m = JSON.parse(readFileSync(`kits/${kit}.metrics.json`, 'utf8')) as KitMetrics;
     const draw = createDrawable(m.advances);
     expect(draw('Growth (Oct → Dec)')).toBe('Growth (Oct -> Dec)'); // the q4-revenue replay

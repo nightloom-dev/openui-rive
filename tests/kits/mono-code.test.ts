@@ -30,6 +30,6 @@ describe('Text style code in a mono theme (real runtime)', () => {
   });
 
   it('a theme without mono draws code in the text font: same height as label', async () => {
-    expect(await height('blueprint', 'code', text)).toBe(await height('blueprint', 'label', text));
+    expect(await height('arcade', 'code', text)).toBe(await height('arcade', 'label', text));
   });
 });

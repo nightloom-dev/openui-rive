@@ -1,6 +1,6 @@
 // Themes 2–4 (SPEC §6.4): the Editorial generator with other parameters, so a hot-swap changes colors, type,
 // corners, outlines, the focus ring, the enter and exit motion and the Tokens springs, not only the palette.
-// Fonts: Noto Sans; HUD also has JetBrains Mono for `code`; Atelier has Geist and JetBrains Mono (ADR-0016).
+// Fonts: Noto Sans; HUD also has JetBrains Mono for `code`; Atelier has Geist and JetBrains Mono, Blueprint JetBrains Mono (ADR-0016).
 import { clear, EDITORIAL, PILL, type Theme } from './editorial.ts';
 
 const type = (h1: number, h2: number, h3: number, body: number, caption: number, label: number, lead: number) => {
@@ -40,32 +40,42 @@ export const ARCADE: Theme = {
     countUp: 0.3 },
 };
 
-// Studio Blueprint: white lines on blueprint blue; card outlines draw themselves on enter, pill buttons (the
-// secondary one an outline), a thin focus ring with a wider gap, smaller technical type. Slow linear motion, a soft
-// spring, a long stagger.
-const BLUE = 0xff123f86;
-const CHALK = 0xfff2f6ff;
-const ICE = 0xff9be8ff;
-const SALMON = 0xffff8a7a;
+// Blueprint (the design system "Blueprint Live": kits/kitgen/design/blueprint): milk ink lines on Prussian blue, square
+// corners, 1 px lines, no shadows, glow or gradients. Cards are `surface-solid`, the amber accent stays on live data.
+// Outlines draw themselves on enter (no scale, a short fade); a stiff wire spring (520/42, no overshoot), a short stagger.
+// The grid, rulers, crosshair, pen, wet line, one-line digits and the pulse front are hero artboards (ADR-0014), not kitgen.
+// Mapping: `paper` is the backdrop (the canvas), the card is `surface-solid`. Not in kitgen: the dashed rim of `inset`
+// (a solid `line`), uppercase tracked `label` and button text (the text is as typed). One font file, JetBrains Mono (it is monospace: no separate `mono`).
+const BP_BACKDROP = 0xff0b2f55;
+const BP_CARD = 0xff09284a;
+const BP_INK = 0xfff1f4ee;
+const BP_ACCENT = 0xffffb224;
 export const BLUEPRINT: Theme = {
-  type: type(28, 22, 18, 15, 11, 13, 6),
-  tokens: { space: 10, radius: 4, textScale: 1, springStiffness: 90, springDamping: 20, enterStagger: 70 },
-  ink: CHALK, paper: BLUE, line: 0xff8fb0e6, muted: 0xffa9c0e8, shade: 0xff06173a,
+  font: { file: 'jetbrains-mono/JetBrainsMono-Regular.ttf', name: 'JetBrainsMono-Regular' },
+  type: { h1: { size: 28, lineHeight: 36 }, h2: { size: 18, lineHeight: 24 }, h3: { size: 15, lineHeight: 22 },
+    body: { size: 13, lineHeight: 22 }, caption: { size: 11, lineHeight: 16 }, label: { size: 11, lineHeight: 16 },
+    code: { size: 12, lineHeight: 20 } },
+  tokens: { space: 8, radius: 0, textScale: 1, springStiffness: 520, springDamping: 42, enterStagger: 20 },
+  // chart1 = accent; the rest apart by CIE L* (>= 8 pairwise), each >= 3:1 on the card
+  chart: [BP_ACCENT, BP_INK, 0xffa3e8d8, 0xffb79cf2, 0xffe06a8c, 0xff4678b8],
+  ink: BP_INK, paper: BP_BACKDROP, line: 0x80f1f4ee, muted: 0xff9bb2cb, shade: 0xff04162c,
   tones: {
-    neutral: { mark: 0xffa9c0e8, tint: 0xff1d4c96 }, accent: { mark: ICE, tint: 0xff215a9e },
-    positive: { mark: 0xff7dffc4, tint: 0xff1c5a7e }, negative: { mark: SALMON, tint: 0xff4a3c80 },
-    warning: { mark: 0xffffd479, tint: 0xff3f5080 },
+    neutral: { mark: 0xff9bb2cb, tint: 0xff061f3b }, accent: { mark: BP_ACCENT, tint: 0xff3a4442 },
+    positive: { mark: 0xff8ad4ff, tint: 0xff1e4467 }, negative: { mark: 0xffff7d6e, tint: 0xff303650 },
+    warning: { mark: 0xffd9822b, tint: 0xff2a3645 },
   },
-  surfaces: { card: { bg: BLUE, border: 1 }, panel: { bg: 0xff0f3778, border: 1 }, inset: { bg: 0xff0b2d66, border: 0 },
-    modal: { bg: BLUE, border: 1.5 }, header: { bg: 0xff17498f, border: 1 }, clear: { bg: clear(BLUE), border: 0 } },
-  buttons: { primary: { bg: CHALK, border: clear(CHALK), ink: BLUE }, secondary: { bg: clear(BLUE), border: CHALK, ink: CHALK },
-    tertiary: { bg: clear(BLUE), border: clear(BLUE), ink: ICE }, danger: { bg: SALMON, border: clear(SALMON), ink: BLUE } },
-  veil: { hover: 0x26ffffff, pressed: 0x4dffffff },
-  focus: { color: ICE, width: 1.5, gap: 4 },
-  border: 1, disabled: 0.45, buttonRadius: PILL, barRadius: 1, drawOutline: true, toggles: EDITORIAL.toggles,
-  ghost: [0xff1d4c96, 0xff2a5aa8],
-  motion: { interpolation: 1, ease: [0.4, 0, 0.2, 1], enter: 30, fade: [[0, 0], [30, 1]], grow: [[0, 0], [30, 1]],
-    exit: 18, fadeOut: [[0, 1], [18, 0]], switchMs: 250, pulse: 120, countUp: 0.6 },
+  surfaces: { card: { bg: BP_CARD, border: 1 }, panel: { bg: BP_CARD, border: 1 }, inset: { bg: 0xff061f3b, border: 1 },
+    modal: { bg: BP_CARD, border: 1 }, header: { bg: BP_CARD, border: 1 }, clear: { bg: clear(BP_CARD), border: 0 } },
+  buttons: { primary: { bg: BP_INK, border: clear(BP_INK), ink: BP_BACKDROP },
+    secondary: { bg: clear(BP_CARD), border: 0xc7f1f4ee, ink: BP_INK },
+    tertiary: { bg: clear(BP_CARD), border: clear(BP_CARD), ink: BP_INK },
+    danger: { bg: 0xffff7d6e, border: clear(BP_CARD), ink: BP_BACKDROP } },
+  veil: { hover: 0x14f1f4ee, pressed: 0x29f1f4ee },
+  focus: { color: BP_INK, width: 1.5, gap: 4 },
+  border: 1, disabled: 0.45, barRadius: 0, drawOutline: true, toggles: SQUARE_TOGGLES,
+  ghost: [0xff0b2f55, 0xff123f6e],
+  motion: { interpolation: 1, ease: [0.4, 0, 0.2, 1], enter: 24, fade: [[0, 0], [3, 1]], grow: [[0, 0], [24, 1]],
+    exit: 12, fadeOut: [[0, 1], [12, 0]], switchMs: 120, pulse: 90, countUp: 0.5 },
 };
 
 // Tactical Sci-Fi HUD: cyan on dark teal, square hairline outlines with a toned stripe on the left of Surface,
