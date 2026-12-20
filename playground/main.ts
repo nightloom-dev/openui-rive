@@ -4,7 +4,8 @@
 import { parseShare, shareHash } from './share';
 import { KIT_PRIMITIVES, type Core, type HostEvent, type Scene } from '../src/contracts';
 import { createCore } from '../src/index';
-import { COMPONENT_SPECS, loadComponents } from './components';
+import { COMPONENT_SPECS, SHELF_SPECS, loadComponents } from './components';
+import { createShelf, dropToast, pick } from './shelf';
 import { createHost, drawChart, createPacer, createMeasure, createMirror, loadKit, type CustomRegistry, type Host, type KitIcons, type KitMetrics, type KitSource, type LoadedKit } from '../src/modules/web';
 import { createPlayer, replayDuration, SPEEDS } from './player';
 import { getRive } from './probe/rive.ts';
@@ -114,7 +115,16 @@ const links = box('nav', 'links', link('Gallery', './playground/gallery/index.ht
 const xray = createXray(() => host);
 xray.slot.append(ghostsLabel);
 xray.bindSource(source);
-const side = box('aside', 'side', box('div', 'head', box('h2', '', 'Live request'), links), liveBar, xray.panel, box('h2', '', 'Source'), source, errors, hint);
+// The .riv Components shelf: a card shows the view model and the LibrarySpec signature and plays the component's replay.
+const componentSpecs = [...COMPONENT_SPECS]; // the replayed demo components, then every dropped .riv: what each new Core and a live request know
+const REPLAY_OF: Record<string, string> = { Gauge: 'gauge-forecast', Rating: 'rating-feedback' };
+const shelf = createShelf(SHELF_SPECS, (spec) => {
+  const name = REPLAY_OF[spec.name];
+  if (!name) return say(`${spec.name}: no replay yet; its schema and LibrarySpec line are above`, 'ok');
+  replaySel.value = name;
+  play();
+}, (files) => void dropComponent(files));
+const side = box('aside', 'side', box('div', 'head', box('h2', '', 'Live request'), links), liveBar, shelf.el, xray.panel, box('h2', '', 'Source'), source, errors, hint);
 document.body.prepend(bar, box('main', 'work', sheet, panelsBox, side));
 document.body.append(toast);
 
@@ -228,7 +238,7 @@ async function setRenderer() {
 /** A new run: a fresh Core wired to the page; the previous run's nodes leave, its source and errors are cleared. */
 function start(): Core {
   unsub();
-  core = createCore({ ghosts: ghostsToggle.checked, customComponents: COMPONENT_SPECS });
+  core = createCore({ ghosts: ghostsToggle.checked, customComponents: componentSpecs });
   const c = core;
   void ready.then(() => kit && c.setKit(kit.kit)); // text measure of the kit; before the first chunk once Rive is up
   // A new stream: keys of the old one leave (play `exit`), none is reused for a node of the new one.
@@ -267,7 +277,7 @@ function wirePanels() {
   const ended = source.dataset.ended === '1';
   for (const p of panels) {
     p.off();
-    p.core = createCore({ ghosts: ghostsToggle.checked, customComponents: COMPONENT_SPECS });
+    p.core = createCore({ ghosts: ghostsToggle.checked, customComponents: componentSpecs });
     p.core.setKit(p.kit.kit);
     let queued = false;
     p.off = p.core.onChange(() => { if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; drawPanel(p); }); } });
@@ -362,7 +372,7 @@ async function live() {
   try {
     const { liveStream } = await import('./live');
     if (core !== c) return; // taken over while the module loaded: no request goes out
-    for await (const chunk of liveStream(key, prompt)) {
+    for await (const chunk of liveStream(key, prompt, c.registerCustomComponents(componentSpecs))) {
       if (core !== c) return;
       if (!chunks++) duration.textContent = 'live';
       pacer.write(chunk);
@@ -452,6 +462,27 @@ watchBtn.onclick = () => void pickAndWatch((riv, name) => void swapTo(name, Prom
   watchBtn.textContent = `Watching ${name}`;
   say(`watching ${name}; using base metrics (drop its .metrics.json for a custom font)`, 'ok');
 }, () => {}); // a cancelled picker is not an error
+
+// A .riv dropped on the shelf's zone is a component, not a kit: its view model becomes a spec for Core and the host.
+// Its .metrics.json is not read: Custom keeps its aspectRatio, text is measured by the kit.
+async function dropComponent(files: File[]) {
+  const riv = pick(files, '.riv');
+  if (!riv) return say(`${files.map((f) => f.name).join(', ') || 'nothing'}: drop a .riv component`, 'error');
+  const rt = await ready;
+  if (!rt || !customs) return say(`${riv.name}: Rive is unavailable`, 'error');
+  try {
+    const specs = customs.add(await rt.load(new Uint8Array(await riv.arrayBuffer())));
+    for (const s of specs) {
+      const i = componentSpecs.findIndex((c) => c.name === s.name);
+      if (i < 0) componentSpecs.push(s); else componentSpecs[i] = s;
+      shelf.add(s);
+    }
+    core?.registerCustomComponents(specs); // the run on screen knows them too
+    say(dropToast(specs, !!pick(files, '.metrics.json')), 'ok');
+  } catch (e) {
+    say(`${riv.name}: not a component (${e instanceof Error ? e.message : String(e)})`, 'error');
+  }
+}
 
 // `npm run dev` (vite.config.ts kitReload): a saved kits/<name>.riv swaps that kit; its metrics stay. Absent in the build.
 import.meta.hot?.on('openui:kit', ({ name }: { name: string }) => {

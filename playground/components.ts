@@ -9,6 +9,9 @@ const rivs = import.meta.glob<string>('../kits/components/*.riv', { query: '?url
 
 export const COMPONENT_SPECS: CustomComponentSpec[] = COMPONENT_NAMES.map((n) => sidecars[`../kits/components/${n}.openui.json`]!);
 
+/** The shelf's cards: the replayed components, then StatusMascot (a .riv without a replay). */
+export const SHELF_SPECS: CustomComponentSpec[] = [...COMPONENT_SPECS, sidecars['../kits/components/StatusMascot.openui.json']!];
+
 /** A host registry with the .riv files of `COMPONENT_SPECS` loaded by `rt`. */
 export async function loadComponents(rt: RiveCanvas): Promise<CustomRegistry> {
   const registry = new CustomRegistry();

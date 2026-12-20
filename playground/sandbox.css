@@ -144,3 +144,11 @@ body { margin: 0; background: #0d0e11; }
 /* X-Ray two-way highlight: a source line and its boxes on the canvas. */
 .src-lit { background: rgba(255, 106, 61, .25); }
 .xray-box.xray-lit { background: rgba(255, 106, 61, .25); }
+
+/* .riv Components shelf (UPGRADE_PLAN 4.6.1) */
+.shelf { display: flex; flex-direction: column; gap: 8px; }
+.shelf h2 { margin: 0; }
+.shelf .cards { display: flex; flex-wrap: wrap; gap: 8px; }
+.shelf .drop { padding: 12px; font-size: 12px; color: var(--muted); text-align: center; border: 1px dashed var(--line); border-radius: 10px; }
+.shelf .info { margin: 0; padding: 8px 12px; font: 12px/1.5 var(--mono); white-space: pre-wrap; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
+.shelf [hidden] { display: none; }
