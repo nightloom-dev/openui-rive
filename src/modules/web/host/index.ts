@@ -86,6 +86,7 @@ interface Inst {
   /** Host clock time its `enter` fires (stagger, SPEC §6.3); until then it is neither advanced nor drawn. null: fired. */
   enterAt: number | null;
   /** A `Custom` node: the artboard's own size, the bindable properties to poll with the last value seen. */
+  entry?: object;
   custom?: { w: number; h: number; watch: Map<string, string>; triggers: string[]; last: Map<string, string | number | boolean> };
 }
 
@@ -115,6 +116,7 @@ export function createHost(
   const m = new rive.Mat2D();
   let { tokens } = kit.kit;
   const types = new Map<string, Map<string, string>>(); // per artboard name: one source per name in a kit (resolve)
+  const customTypes = new WeakMap<object, Map<string, string>>(); // per registry entry: a re-added file is a new entry
   const pool = new Map<string, Inst>();
   let exiting: { inst: Inst; until: number }[] = [];
   let nodes = new Map<string, SceneNode>();
@@ -235,9 +237,11 @@ export function createHost(
       if (sm) sm.bindViewModelInstance(vmi);
       else ab.bindViewModelInstance(vmi);
     }
-    if (!types.has(name)) types.set(name, new Map((vm?.getProperties() ?? []).map((p) => [p.name, String(p.type)])));
+    const cache = entry ? customTypes : types;
+    const id = entry ?? name;
+    if (!cache.has(id as never)) cache.set(id as never, new Map((vm?.getProperties() ?? []).map((p) => [p.name, String(p.type)])));
     const enterAt = clock + (Math.min(entering++, STAGGER_STEPS) * (reduced ? 0 : tokens.enterStagger)) / 1000;
-    const inst: Inst = { node, ab, sm, vmi, types: types.get(name)!, rect: { ...node.rect }, v: { x: 0, y: 0, w: 0, h: 0 }, listens: !!entry || (!!sm && rive.hasListeners(sm)), textOnly: TEXT_ONLY.has(name), enterAt };
+    const inst: Inst = { node, ab, sm, vmi, types: cache.get(id as never)!, entry, rect: { ...node.rect }, v: { x: 0, y: 0, w: 0, h: 0 }, listens: !!entry || (!!sm && rive.hasListeners(sm)), textOnly: TEXT_ONLY.has(name), enterAt };
     if (inst.types.get('reveal') === 'number') vmi!.number('reveal').value = 1; // a new instance reads 0 (KIT.md): shown until a driver writes it
     if (entry) {
       const watch = new Map(entry.spec.props.filter((p) => p.bindable && p.type !== 'trigger' && p.type !== 'image').map((p) => [p.name, inst.types.get(p.name) ?? ''] as const).filter(([, t]) => ['string', 'number', 'boolean', 'enumType'].includes(t)));
@@ -612,6 +616,17 @@ export function createHost(
     setScene(next) {
       const d = diffScene(nodes, next);
       for (const key of d.exit) retire(key);
+      for (const node of next.nodes) { // a Custom file re-added to the registry: new types, new instance (rect and velocity stay)
+        const inst = pool.get(node.key);
+        if (!inst?.entry || inst.entry === registry?.get(node.custom?.component ?? '')) continue;
+        pool.delete(node.key);
+        if (over === inst) over = null;
+        if (press?.i === inst) press = null;
+        destroyInst(inst);
+        spawn(node);
+        const now = pool.get(node.key);
+        if (now) Object.assign(now, { rect: inst.rect, v: inst.v });
+      }
       for (const { node, props } of d.update) {
         const inst = pool.get(node.key);
         if (!inst) continue;
