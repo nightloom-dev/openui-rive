@@ -60,7 +60,7 @@ Rive editor, and the four shipped kits, each with all 21 primitives: `editorial`
 
 ## Demo components
 
-`kits/components/`: `Rating.riv` and `Gauge.riv`, each with a sidecar `<Name>.openui.json` (name, description, props
+`kits/components/`: `Rating.riv` and `Gauge.riv`, each with a sidecar `<Name>.openui.json` (`Partial<CustomComponentSpec>`: name, artboard, description, aspectRatio, defaultHeight, props
 with `bindable`, events) for the LLM prompt. They are not kits: one artboard each, no tokens, the same embedded font.
 `kitgen/components.ts` writes them (`npm run kitgen`; `Rating` and `Gauge` export the artboard size and the centers of
 the press targets). A press runs a listener that writes a number into the view model (`rating` 1..5, `value`

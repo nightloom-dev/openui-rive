@@ -1,14 +1,23 @@
 {
   "name": "Rating",
+  "artboard": "Rating",
   "description": "Row of five dots that light up to show a score from 0 to 5; pressing dot N sets the score to N.",
-  "props": {
-    "rating": {
+  "aspectRatio": 5,
+  "defaultHeight": 48,
+  "props": [
+    {
+      "name": "rating",
+      "type": "number",
       "bindable": true,
+      "defaultValue": 0,
       "description": "Score from 0 to 5; pressing a dot writes it back."
     },
-    "label": {
+    {
+      "name": "label",
+      "type": "string",
+      "defaultValue": "Rating",
       "description": "Caption shown to the left of the dots."
     }
-  },
+  ],
   "events": []
 }
