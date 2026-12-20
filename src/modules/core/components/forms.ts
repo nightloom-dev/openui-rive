@@ -37,6 +37,7 @@ export const Input: ComponentFn = (el, ctx) => {
   const raw = field.value;
   const value = typeof raw === 'string' ? raw : typeof raw === 'number' ? String(raw) : '';
   const [caret, setCaret] = ctx.local(el, 'caret', value.length);
+  const [selEnd, setSelEnd] = ctx.local(el, 'selectionEnd', -1); // -1: выделения нет
   const placeholder = str(el.props.placeholder);
   const label = placeholder || name;
   const check = ctx.check?.(el, raw);
@@ -45,9 +46,10 @@ export const Input: ComponentFn = (el, ctx) => {
     props: {
       text: el.props.type === 'password' ? '•'.repeat(value.length) : value, placeholder,
       caret: Number.isFinite(caret) ? Math.min(Math.max(caret, 0), value.length) : value.length, invalid: !!check?.error, multiline: false,
+      ...(Number.isFinite(selEnd) && selEnd >= 0 && { selectionEnd: Math.min(selEnd, value.length) }),
     },
     // TextArea (asInput в forms2) — многострочный: Enter там перевод строки, submit не нужен
-    on: { input: (v, c) => { field.set(v); setCaret(c); }, blur: check?.touch, ...(ctx.submit && el.typeName !== 'TextArea' && { submit: ctx.submit }) },
+    on: { input: (v, c, e) => { field.set(v); setCaret(c); setSelEnd(e ?? -1); }, blur: check?.touch, ...(ctx.submit && el.typeName !== 'TextArea' && { submit: ctx.submit }) },
   };
 };
 

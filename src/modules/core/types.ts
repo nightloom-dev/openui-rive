@@ -24,7 +24,7 @@ export interface VStyle {
 
 export interface Handlers {
   click?(): void;
-  input?(value: string, caret: number): void;
+  input?(value: string, caret: number, selectionEnd?: number): void;
   change?(value: number | boolean | string): void;
   /** Enter в однострочном поле формы. */
   submit?(): void;
