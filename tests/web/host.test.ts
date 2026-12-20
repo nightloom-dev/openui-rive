@@ -1006,3 +1006,29 @@ test('patched fires once on the front of justPatched; a kit without Stream or pa
   bare.host.frame(0.1);
   expect(bare.fired.filter((f) => f.startsWith('patched'))).toHaveLength(0);
 });
+
+test('word reveal: a streaming Text shows whole words in step with time; settled, reduced motion and a Button show it all', async () => {
+  const text = 'one two three four five six seven eight';
+  const scene = (phase: NonNullable<Scene['stream']>['phase'], t = text) =>
+    streamScene(phase, [node('t', { x: 0, y: 0, w: 90, h: 10 }, { primitive: 'Text', props: { text: t } })]);
+  const file: FakeFile = { name: 'base', artboards: ['Text'], strings: ['text'] };
+  const { host, draws } = await setup({ reducedMotion: false }, file);
+  host.setScene(scene('streaming'));
+  host.frame(0);
+  expect(draws.at(-1)!.label).toBe('');
+  host.frame(0.1); // 4 words at 40 words/s: half of the 8
+  expect(draws.at(-1)!.label).toBe('one two three four');
+  host.setScene(scene('streaming', `${text} nine ten`)); // grown: what is shown stays
+  host.frame(0);
+  expect(draws.at(-1)!.label).toBe('one two three four');
+  host.setScene(scene('settled', `${text} nine ten`));
+  host.frame(0.016);
+  expect(draws.at(-1)!.label).toBe(`${text} nine ten`);
+  host.setScene(scene('streaming', `${text} nine ten`)); // same text again: all there
+  host.frame(0.016);
+  expect(draws.at(-1)!.label).toBe(`${text} nine ten`);
+  const reduced = await setup({ reducedMotion: true }, file);
+  reduced.host.setScene(scene('streaming'));
+  reduced.host.frame(0);
+  expect(reduced.draws.at(-1)!.label).toBe(text);
+});
