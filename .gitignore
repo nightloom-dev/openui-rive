@@ -22,3 +22,6 @@ __pycache__/
 !.env.example
 tests/conformance/report.json.lock
 .vitest/
+
+# Локальный замер bench (зависит от GPU): бейджи песочницы читают его, если файл есть
+playground/bench/report.json
