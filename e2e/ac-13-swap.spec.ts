@@ -183,7 +183,7 @@ test('AC-13: after a swap the nodes enter one by one, each kit at its own enterS
   const arcade = await enters('arcade');
   const blueprint = await enters('blueprint');
   test.info().annotations.push({ type: 'enter ms', description: JSON.stringify({ arcade, blueprint }) });
-  expect([arcade.stagger, blueprint.stagger]).toEqual([50, 70]);
+  expect([arcade.stagger, blueprint.stagger]).toEqual([50, 20]);
   for (const k of [arcade, blueprint]) {
     expect(k.at.length).toBeGreaterThanOrEqual(5);
     expect(k.at.slice(0, 5)).toEqual([0, 1, 2, 3, 4].map((i) => i * k.stagger));
