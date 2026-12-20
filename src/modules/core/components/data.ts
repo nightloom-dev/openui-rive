@@ -95,7 +95,7 @@ export const withAxes = (el: El, chart: VNode[], sers: El[]): VNode => {
   const keys = keysOf(sers);
   const legend: VNode[] = sers.length < 2 ? [] : [{
     id: 'series', style: { dir: 'row', wrap: true, gap: 2 },
-    children: sers.map((s, j) => row(`leg/${keys[j]}`, [{ id: 'm', primitive: 'Dot', props: { tone: toneOf(j) }, style: { w: 1, h: 1 } }, textLeaf('n', 'caption', str(s.props.category))]))
+    children: sers.map((s, j) => row(`leg/${keys[j]}`, [{ id: 'm', primitive: 'Dot', props: { tone: toneOf(j) }, style: { w: 1, h: 1 } }, textLeaf('n', 'caption', str(s.props.category) || str(s.props.name))]))
       .map((r) => ({ ...r, style: { ...r.style, align: 'center' as const } })),
   }];
   return card([
