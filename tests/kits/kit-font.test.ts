@@ -14,7 +14,7 @@ const FONT = { file: 'jetbrains-mono/JetBrainsMono-Regular.ttf', name: 'JetBrain
 const NOTO = { file: 'NotoSans-Regular.ttf', name: 'NotoSans-Regular' };
 const noto = readFileSync(new URL('../../kits/kitgen/fonts/NotoSans-Regular.ttf', import.meta.url));
 const mono: Theme = { ...BLUEPRINT, font: FONT };
-// Own font that passes checkCoverage: Noto under a theme font. JetBrains Mono lacks U+02C2..02C5 (the Select chevron).
+// Own font that passes checkCoverage: Noto under a theme font. JetBrains Mono lacks U+02C2..02C5, which the Select chevron no longer needs (a path).
 const own: Theme = { ...BLUEPRINT, font: NOTO };
 
 describe('kit font', () => {
@@ -26,12 +26,14 @@ describe('kit font', () => {
     expect(k.metrics.advances.W).toBe(editorialKit(noto).metrics.advances.W);
   });
 
-  it('JetBrains Mono: monospace metrics, but the kit refuses it (no chevron U+02C5)', () => {
+  it('JetBrains Mono: monospace metrics, and a kit accepts it without the arrowheads (the chevron is a path)', () => {
     const m = fontMetrics(readFileSync(themeFont(FONT.file)), FONT.name, BLUEPRINT.type);
     expect(m.unitsPerEm).toBe(1000);
     expect(new Set(['a', 'W', 'Ж', '.'].map((c) => m.advances[c]))).toEqual(new Set([600]));
-    expect(() => checkCoverage(m)).toThrow(/JetBrainsMono-Regular has no glyph U\+02C2 in required range U\+02C2\.\.U\+02C5/);
-    expect(() => themeKit(mono, readFileSync(themeFont(FONT.file)))).toThrow(/JetBrainsMono-Regular has no glyph/);
+    expect(m.advances['\u02c5']).toBeUndefined();
+    expect(() => checkCoverage(m)).not.toThrow();
+    expect(() => themeKit(mono, readFileSync(themeFont(FONT.file)))).not.toThrow();
+    expect(() => checkCoverage({ ...m, advances: Object.fromEntries(Object.entries(m.advances).filter(([c]) => c !== 'a')) })).toThrow(/no glyph U\+0061/);
   });
 
   it('monospace font: no kerning pairs, Noto Sans has them', () => {

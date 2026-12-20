@@ -39,7 +39,7 @@ const state = 'state' as const;
 const LAYOUTS = ['Artboard', 'LayoutComponent'];
 const inLayout = { parentId: LAYOUTS };
 const inText = { parentId: ['Text'] };
-const paint = { parentId: [...LAYOUTS, 'TextStylePaint'] };
+const paint = { parentId: [...LAYOUTS, 'TextStylePaint', 'Shape'] };
 const vmValueOf = (kind: string) => ({ viewModelPropertyId: [kind] });
 const INTERPOLATORS = ['CubicEaseInterpolator'];
 const eased = { interpolatorId: INTERPOLATORS };
@@ -119,7 +119,14 @@ export const defs = {
     cornerRadiusTR: [641, 'double'], cornerRadiusBL: [642, 'double'], cornerRadiusBR: [643, 'double'] }, id: slot,
     refs: inLayout },
   Fill: { type: 20, props: component, id: slot, refs: paint },
-  Stroke: { type: 24, props: { ...component, thickness: [47, 'double'] }, id: slot, refs: paint },
+  // cap and join: 0 butt/miter, 1 round (stroke_cap.hpp, stroke_join.hpp).
+  Stroke: { type: 24, props: { ...component, thickness: [47, 'double'], cap: [48, 'uint'], join: [49, 'uint'] },
+    id: slot, refs: paint },
+  // A drawn path: a Shape holds paints and PointsPaths, a PointsPath holds StraightVertexes (the Select chevron).
+  Shape: { type: 3, props: node, id: slot, refs: inLayout },
+  PointsPath: { type: 16, props: { ...node, isClosed: [32, 'bool'] }, id: slot, refs: { parentId: ['Shape'] } },
+  StraightVertex: { type: 5, props: { ...component, x: [24, 'double'], y: [25, 'double'] }, id: slot,
+    refs: { parentId: ['PointsPath'] } },
   // A stroke effect: draws only start..end (0..1) of its stroke's path; modeValue 1 sequential (trim_path.hpp).
   TrimPath: { type: 47, props: { ...component, start: [114, 'double'], end: [115, 'double'], offset: [116, 'double'],
     modeValue: [117, 'uint'] }, id: slot, refs: { parentId: ['Stroke'] } },

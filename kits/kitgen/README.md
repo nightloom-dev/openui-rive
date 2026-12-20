@@ -14,7 +14,7 @@ Each kit writes four files next to each other:
   objects, for `kits/kit-lint.ts`.
 - `<kit>.icons.json`: icon name → glyph for the optional artboard `Icon` (`icons.ts`, the font in `fonts/lucide/`).
 - `<kit>.metrics.json` (from the kit's own font when its theme sets `Theme.font`, else Noto Sans; `Theme.mono` adds a second FontAsset and takes `styles.code` and `code` (own advances, read by `Kit.measure` for style code) from the monospace font; an own font must have
-  `REQUIRED` of `metrics.ts`: Latin, Latin-1, Russian Cyrillic, running-text punctuation, the Select chevron U+02C2..02C5 and ‣ U+2023 (targets of the `glyphs.ts` substitution; the `code` monospace font is exempt from both), else kitgen fails with the font name and range; families live in `fonts/<family>/` with their OFL.txt, ADR-0016): font advances (Latin, Cyrillic, punctuation, and the arrows, math operators, shapes and
+  `REQUIRED` of `metrics.ts`: Latin, Latin-1, Russian Cyrillic, running-text punctuation (U+02C2..02C5 and ‣ U+2023 are optional: the Select chevron is a path), else kitgen fails with the font name and range; families live in `fonts/<family>/` with their OFL.txt, ADR-0016): font advances (Latin, Cyrillic, punctuation, and the arrows, math operators, shapes and
   dingbats the font has: a host replaces a fixed set of the ones it lacks, `src/modules/web/kit/glyphs.ts`; `fallback` = the widest), ascender/descender,
   and per text style (`h1`…`code`) and primitive text run: `size`, `lineHeight` and `firstLine`, all in px. Text of
   n lines is `firstLine + (n - 1) * lineHeight` high, as the runtime lays it out (formula and source in
