@@ -64,3 +64,6 @@ L2 и тест фокуса (0et.4).
   `errors()`, `state()`, `CoreOptions`, `sceneProblems`, JSON-сцены; ключ призрака `x/~ghost`.
 - ADR-0010 — `@anthropic-ai/sdk` за интерфейсом провайдера в `src/modules/llm/`.
 - ADR-0012 — киты генерирует `kits/kitgen/` (`.riv`, manifest, metrics), редактор Rive не нужен.
+- ADR-0014 — kitgen даёт 21 базовый примитив и демо-компоненты; из Rive Editor (человек) — override-киты и кастомные
+  `.riv` в `kits/sources/` с исходниками `.rev`.
+- ADR-0016 — шрифты китов (OFL) и шрифт иконок Lucide (ISC) в `kits/kitgen/fonts/`; иконка — артборд `Icon` кита.
