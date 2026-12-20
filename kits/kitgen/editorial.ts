@@ -14,8 +14,7 @@ export type Theme = {
    *  the shared Noto Sans. `build.ts` reads the file and passes its bytes to `themeKit`. */
   font?: { file: string; name: string };
   /** Monospace font of style `code` (ADR-0016), same shape as `font`; `themeKit` gets its bytes as `mono`. It is a
-   *  second FontAsset of the .riv and the source of `code` in metrics.json. ponytail: the Text artboard still draws
-   *  `code` in the text font until a switch of fontAssetId is proven in the runtime. */
+   *  second FontAsset of the .riv and the source of `code` in metrics.json; the Text artboard draws `code` in it. */
   mono?: { file: string; name: string };
   /** Text.style sizes; the Tag and Fallback runs use `caption`, Number `h1`, the controls `label`. */
   type: Record<string, TextStyle>;
@@ -192,9 +191,10 @@ export function themeKit(th: Theme, font: Uint8Array, mono?: Uint8Array): KitOut
   f.add('FileAssetContents', { bytes: readFileSync(ICON_FONT) });
   let metrics = fontMetrics(font, fontName, { ...th.type, ...RUN_STYLES });
   if (th.font) checkCoverage(metrics);
+  let monoId = fontId;
   if (th.mono) {
     if (!mono) fail('theme has a mono font but no bytes');
-    f.add('FontAsset', { name: th.mono.name.split('-')[0], assetId: 2 });
+    monoId = f.add('FontAsset', { name: th.mono.name.split('-')[0], assetId: 2 });
     f.add('FileAssetContents', { bytes: mono });
     metrics = withMono(metrics, mono, th.mono.name, th.type.code!);
   }
@@ -303,19 +303,19 @@ export function themeKit(th: Theme, font: Uint8Array, mono?: Uint8Array): KitOut
     return { stroke: id, color: f.add('SolidColor', { parentId: id, colorValue }) };
   };
   /** A run of `box` in its own style: bound to the VM string `prop`, or the fixed `value`. */
-  const run = (box: number, style: TextStyle, colorValue: number, prop?: string, value = DEFAULTS[current]?.[prop ?? '']) => {
+  const run = (box: number, style: TextStyle, colorValue: number, prop?: string, value = DEFAULTS[current]?.[prop ?? ''], font = fontId) => {
     const paint = f.add('TextStylePaint', { parentId: box, fontSize: style.size, lineHeight: style.lineHeight,
-      fontAssetId: fontId });
+      fontAssetId: font });
     const color = fill(paint, colorValue);
     f.add('TextValueRun', { parentId: box, styleId: paint, text: String(value ?? '') });
     if (prop) bindVm(K.text, prop);
     return { paint, color };
   };
   /** A text run bound to the VM string `prop`, in a text box that fills `parentId`. */
-  const text = (parentId: number, prop: string, style: TextStyle, colorValue: number, props = {}, reveal = false) => {
+  const text = (parentId: number, prop: string, style: TextStyle, colorValue: number, props = {}, reveal = false, font = fontId) => {
     const box = f.add('Text', { name: prop, parentId, ...props });
     if (reveal) bindVm(K.opacity, 'reveal'); // a bind belongs to the object before it
-    return { box, ...run(box, style, colorValue, prop) };
+    return { box, ...run(box, style, colorValue, prop, undefined, font) };
   };
   const centered = { alignValue: 2, verticalAlignValue: 2 };
   const middle = { verticalAlignValue: 2 };
@@ -413,11 +413,17 @@ export function themeKit(th: Theme, font: Uint8Array, mono?: Uint8Array): KitOut
       const ab = artboard('Text', ...SIZES.Text!, { flexDirectionValue: 0, intrinsicallySizedValue: true,
         layoutHeightScaleType: 2 });
       const box = layout('box', ab, { layoutWidthScaleType: 1, layoutHeightScaleType: 2, intrinsicallySizedValue: true });
-      const t = text(box, 'text', th.type.body!, INK, { sizingValue: 1, width: UNBOUNDED }, true);
+      const wrap = { layoutWidthScaleType: 1, layoutHeightScaleType: 2, intrinsicallySizedValue: true };
+      const body = layout('body', box, wrap);
+      const t = text(body, 'text', th.type.body!, INK, { sizingValue: 1, width: UNBOUNDED }, true);
+      // A FontAsset reference cannot be keyed, so a mono theme draws `code` in a second run of its own, and `style`
+      // swaps the two (display none), as Ghost does with its kinds.
+      const code = th.mono && layout('code', box, { ...wrap, displayValue: 1 });
+      const c = code ? text(code, 'text', th.type.code!, INK, { sizingValue: 1, width: UNBOUNDED }, true, monoId) : undefined;
       return { root: box, switches: {
-        style: (s) => [[t.paint, K.fontSize, 'double', th.type[s]!.size],
-          [t.paint, K.lineHeight, 'double', th.type[s]!.lineHeight]],
-        tone: (tn) => [[t.color, K.color, 'color', ink(tn)]],
+        style: (s) => [[t.paint, K.fontSize, 'double', th.type[s]!.size], [t.paint, K.lineHeight, 'double', th.type[s]!.lineHeight],
+          ...(code ? [[body + 1, K.display, 'uint', s === 'code' ? 1 : 0] as Key, [code + 1, K.display, 'uint', s === 'code' ? 0 : 1] as Key] : [])],
+        tone: (tn) => [[t.color, K.color, 'color', ink(tn)], ...(c ? [[c.color, K.color, 'color', ink(tn)] as Key] : [])],
       } };
     },
     Divider: () => toned('Divider', line),
