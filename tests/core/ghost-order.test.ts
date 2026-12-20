@@ -7,3 +7,10 @@ describe('ghosts: порядок ключей при forward-ссылке (b49.9
     expect(streamCheck(p, cut(p, 1), { ghosts: true }).viol).toEqual([]);
   });
 });
+
+describe('ghosts: битый statement ссылки (b49.15)', () => {
+  it('t9 =) TextCon: призрак t9 держится до end()', () => {
+    const p = 'root = Stack([t9, t8])\nt9 =) TextCon\nt8 = TextContent("a")\n';
+    expect(streamCheck(p, cut(p, 1), { ghosts: true }).viol).toEqual([]);
+  });
+});
