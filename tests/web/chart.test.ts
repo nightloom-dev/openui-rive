@@ -246,3 +246,25 @@ test('loadKit reads chart1…chart6 from Tokens; a kit without all six leaves th
   const part = await loadKit(f.rive, { riv: f.riv({ name: 'b', artboards: ['Fallback'], tokens: { chart: six.slice(0, 3) } }), metrics });
   expect(part.kit.tokens.chart).toBeUndefined();
 });
+
+async function staggered(reducedMotion: boolean) {
+  const r = recorder();
+  const f = fakeRive();
+  const kit = await loadKit(f.rive, { riv: f.riv({ name: 'base', artboards: ['Fallback', 'Button'], tokens: { enterStagger: 100 } }), metrics: { unitsPerEm: 1000, advances: {}, fallback: 500, styles: {} } });
+  const layer = { width: 0, height: 0, style: {}, getContext: () => r.ctx } as unknown as HTMLCanvasElement;
+  const host = createHost(f.canvas as unknown as HTMLCanvasElement, { rive: f.rive, kit, dpr: 1, chartLayer: layer, reducedMotion });
+  host.setScene(sceneWith([node('b', 'Button', { x: 150, y: 0, w: 20, h: 20 }), plot])); // the Chart is the 2nd new node: enterAt 100 ms
+  return { host, bars: () => bars(r.calls).length };
+}
+
+test('host: a Chart waits for its enter stagger step like an instance; with reducedMotion it is drawn at once', async () => {
+  const s = await staggered(false);
+  s.host.frame(0);
+  s.host.frame(0.05);
+  expect(s.bars()).toBe(0);
+  s.host.frame(0.06);
+  expect(s.bars()).toBe(2);
+  const r = await staggered(true);
+  r.host.frame(0);
+  expect(r.bars()).toBe(2);
+});
