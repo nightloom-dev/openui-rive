@@ -132,14 +132,15 @@ test.describe('AC-19 scroll, DPR, clip', () => {
   test.describe('text at device pixel ratio 2', () => {
     test.use({ deviceScaleFactor: 2 });
     test('a text whose rect is its measure rounded to 0.01 px stays on one line', async ({ page }) => {
-      const errors = await open(page, '?kit=/kits/arcade.riv');
-      // Caption (12 px, line 16): "Apr" measures 20.004 and "Actual" 35.004; Core rounds the rects to 20 and 35.
+      const errors = await open(page, '?kit=/kits/atelier.riv');
+      // Atelier caption (Geist 12 px, line 16): "Apr" measures 19.348 and "Actual" 35.227; the rects are 0.01 px
+      // narrower, 19.34 and 35.22 (Core rounds them to 0.01).
       const text = (key: string, y: number, w: number): SceneNode =>
         ({ key, primitive: 'Text', rect: { x: 10, y, w, h: 16 }, z: 0, props: { text: key, style: 'caption', tone: 'neutral' } });
-      await page.evaluate((s) => window.hostPage.then((p) => p.host.setScene(s)), { width: 120, height: 100, nodes: [text('Apr', 10, 20), text('Actual', 50, 35)] });
-      // Device px, per text: where its last letter stands on the first line (r from 15.05, l from 31.91 CSS px into
+      await page.evaluate((s) => window.hostPage.then((p) => p.host.setScene(s)), { width: 120, height: 100, nodes: [text('Apr', 10, 19.34), text('Actual', 50, 35.22)] });
+      // Device px, per text: where its last letter stands on the first line (r from 14.92, l from 32.14 CSS px into
       // the text), then the line below it.
-      const boxes = [{ x: 51, y: 20, w: 9, h: 32 }, { x: 0, y: 56, w: 240, h: 28 }, { x: 84, y: 100, w: 7, h: 32 }, { x: 0, y: 136, w: 240, h: 28 }];
+      const boxes = [{ x: 50, y: 20, w: 9, h: 32 }, { x: 0, y: 56, w: 240, h: 28 }, { x: 84, y: 100, w: 7, h: 32 }, { x: 0, y: 136, w: 240, h: 28 }];
       const [r, underApr, l, underActual] = await page.evaluate((b) => window.hostPage.then((p) => p.shot(b).map((q) => q.painted)), boxes);
       expect([r! > 0, underApr, l! > 0, underActual]).toEqual([true, 0, true, 0]);
       expect(errors).toEqual([]);
@@ -149,14 +150,14 @@ test.describe('AC-19 scroll, DPR, clip', () => {
   test.describe('text at device pixel ratio 1', () => {
     test.use({ deviceScaleFactor: 1 });
     test('a text whose rect is its measure rounded to 0.01 px stays on one line', async ({ page }) => {
-      const errors = await open(page, '?kit=/kits/arcade.riv');
+      const errors = await open(page, '?kit=/kits/atelier.riv');
       const text = (key: string, y: number, w: number): SceneNode =>
         ({ key, primitive: 'Text', rect: { x: 10, y, w, h: 16 }, z: 0, props: { text: key, style: 'caption', tone: 'neutral' } });
-      await page.evaluate((s) => window.hostPage.then((p) => p.host.setScene(s)), { width: 120, height: 100, nodes: [text('Apr', 10, 20), text('Actual', 50, 35)] });
+      await page.evaluate((s) => window.hostPage.then((p) => p.host.setScene(s)), { width: 120, height: 100, nodes: [text('Apr', 10, 19.34), text('Actual', 50, 35.22)] });
       // Device px = CSS px. At dpr 1 a 1 px stem is partly covered: `shot().painted` needs alpha above 200, so count
-      // alpha above 0 here. Per text: the last letter on the first line (r from 15.05, l from 31.91 into the text),
-      // then the line below it.
-      const boxes = [{ x: 25, y: 10, w: 6, h: 16 }, { x: 0, y: 28, w: 120, h: 14 }, { x: 41, y: 50, w: 5, h: 16 }, { x: 0, y: 68, w: 120, h: 14 }];
+      // alpha above 0 here. Per text: the last letter on the first line (r from 14.92, l from 32.14 into the text; the
+      // box starts past the stem of the a before it), then the line below it.
+      const boxes = [{ x: 25, y: 10, w: 6, h: 16 }, { x: 0, y: 28, w: 120, h: 14 }, { x: 42, y: 50, w: 5, h: 16 }, { x: 0, y: 68, w: 120, h: 14 }];
       const [r, underApr, l, underActual] = await page.evaluate((b) => window.hostPage.then((p) => {
         for (let k = 0; k < 60; k++) p.host.frame(1 / 60);
         const { width: w, height: h } = p.canvas;

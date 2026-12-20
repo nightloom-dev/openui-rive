@@ -23,10 +23,10 @@ import './sandbox.css';
 
 // Themes (SPEC §6.4): kits/<theme>.riv over the Blueprint base, fetched on first pick; their canvas background.
 // ponytail: background by a table: loadKit does not read Tokens.bg yet (only chart1…6), so no kit carries it; read it there, then drop the table.
-const BG: Record<string, string> = { atelier: '#f3f0e9', arcade: '#000000', blueprint: '#0b2f55', hardware: '#0e0f10', hud: '#0a2a33' }; // the backdrop: paper in kits/kitgen/themes.ts, Atelier's backdrop token (its paper is the card)
+const BG: Record<string, string> = { atelier: '#f3f0e9', blueprint: '#0b2f55', hardware: '#0e0f10' }; // the backdrop: paper in kits/kitgen/themes.ts, Atelier's backdrop token (its paper is the card)
 const BASE = 'blueprint';
 const kitName = (file: string) => file.replace(/^.*\//, '').replace(/\.riv$/, '');
-const bg = (name: string) => BG[kitName(name)] ?? BG[BASE]!; // a dropped hud.riv sits on hud's
+const bg = (name: string) => BG[kitName(name)] ?? BG[BASE]!; // a dropped hardware.riv sits on hardware's
 const rivUrls = import.meta.glob<string>('../kits/*.riv', { query: '?url', import: 'default', eager: true });
 const metricsOf = import.meta.glob<KitMetrics>('../kits/*.metrics.json', { import: 'default' });
 const iconsOf = import.meta.glob<KitIcons>('../kits/*.icons.json', { import: 'default' });
@@ -177,7 +177,7 @@ const kitButton = (name: string) => el('button', `kit-${kitName(name)}`, (b) => 
 });
 // A dropped kit's button keeps its file name (`button.riv`); a drop of `blueprint.riv` marks the built-in blueprint.
 const markKit = () => { for (const b of kitSeg.children) b.ariaChecked = String(kitName((b as HTMLElement).dataset.kit!) === kitName(theme)); };
-kitSeg.append(...Object.keys(rivUrls).map((f) => kitName(f)).sort((a, b) => Number(b === BASE) - Number(a === BASE) || a.localeCompare(b)).map(kitButton));
+kitSeg.append(...Object.keys(rivUrls).map((f) => kitName(f)).sort().map(kitButton)); // Atelier | Blueprint | Hardware
 
 // Telemetry: X-Ray's numbers, shown with X-Ray off too.
 const tele = (testid: string, unit?: string) => el('b', testid, (n) => { n.className = 'num'; n.textContent = '—'; if (unit) n.dataset.unit = unit; });
@@ -425,7 +425,7 @@ function start(): Core {
 
 // 3-up (UPGRADE_PLAN 4.6.3): three canvases, each with its own Core, kit and layout (its font, Tokens.space), on one
 // stream and one $state. The main Core stays in the sync group, so leaving 3-up keeps $state, and the stream goes on.
-const PANEL_KITS = ['atelier', 'blueprint', 'hud'];
+const PANEL_KITS = ['atelier', 'blueprint', 'hardware'];
 const PANEL_WIDTH = 440;
 interface Panel { name: string; canvas: HTMLCanvasElement; box: HTMLElement; kit: LoadedKit; core: Core; host: Host; off: () => void }
 let panels: Panel[] = [];

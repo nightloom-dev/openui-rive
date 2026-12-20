@@ -57,12 +57,12 @@ silently draw nothing (`RivFile.check`, `refs` in `defs`).
   the rect); a ring thicker than 256 px (a pie over 512 px across) misses its outer edge. `Ghost` switches its
   `kind` with Yoga `display: none` and pulses its colors in a looping layer. `Image` binds the VM image to an Image
   (fit cover) over a placeholder panel; the host sets it with `ViewModelInstanceAssetImage.value(decoded image)`.
-- `themes.ts`: themes 2–4 of SPEC §6.4, the same generator with other parameters, `kits/<name>.*`: `arcade` (Retro
-  Arcade / CRT: neon on black, square, 2 px outlines, enter in steps, snapping switches, a hard spring), `blueprint`
-  (Studio Blueprint: white lines on blue, card outlines draw themselves on enter, pill buttons, slow linear motion, a
-  soft spring), `hud` (Tactical Sci-Fi HUD: cyan on teal, hairlines, a toned stripe on Surface, an amber focus ring,
-  a flickering enter, a stiff damped spring). All 21 primitives each (kit-lint full mode in `tests/kits`), Noto Sans
-  only; `textScale` stays 1, the type scale is in the styles and `metrics.json`. e2e `ac-15-themes`.
+- `themes.ts`: the three kits (ADR-0020), the same generator with other parameters, `kits/<name>.*`: `blueprint`
+  (the base and default kit: milk lines on Prussian blue, card outlines draw themselves on enter, square corners, a
+  stiff wire spring; JetBrains Mono), `atelier` (warm paper, ink buttons, an eased enter, a soft spring; Geist, JetBrains
+  Mono for `code`), `hardware` (a dark tactile instrument, LED tones, a tight spring with a micro rebound; Martian
+  Mono). All 21 primitives each (kit-lint full mode in `tests/kits`); `textScale` stays 1, the type scale is in the
+  styles and `metrics.json`. e2e `ac-15-themes`.
 - `components.ts`: the demo components `kits/components/Rating.riv` and `Gauge.riv` with their `.openui.json` sidecars
   (not kits: one artboard each); exports the sizes and press centers the tests use.
 - `icons.ts`: the icon table. Every kit gets the optional artboard `Icon` (KIT.md, "Optional artboards"): one text run of

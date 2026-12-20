@@ -14,12 +14,12 @@ function serve() {
 describe('kitReload', () => {
   it('announces the saved kit by name', () => {
     const { watcher, sent } = serve();
-    watcher.emit('change', '/repo/kits/hud.riv');
-    expect(sent).toEqual([{ type: 'custom', event: 'openui:kit', data: { name: 'hud' } }]);
+    watcher.emit('change', '/repo/kits/hardware.riv');
+    expect(sent).toEqual([{ type: 'custom', event: 'openui:kit', data: { name: 'hardware' } }]);
   });
   it('ignores other files and other folders', () => {
     const { watcher, sent } = serve();
-    for (const f of ['/repo/kits/hud.metrics.json', '/repo/kits/components/x.riv', '/repo/playground/hud.riv']) watcher.emit('change', f);
+    for (const f of ['/repo/kits/hardware.metrics.json', '/repo/kits/components/x.riv', '/repo/playground/hardware.riv']) watcher.emit('change', f);
     expect(sent).toEqual([]);
   });
   it('is dev-only', () => expect(serve().plugin.apply).toBe('serve'));

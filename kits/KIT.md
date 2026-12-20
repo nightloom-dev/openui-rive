@@ -142,7 +142,7 @@ measures the text so. A symbol your font does draw must be in the `advances` of 
   artboards that are not primitives of the table above; each of these two parts shows only when its list is not empty.
   A file that does not load leaves the current kit, and the toast says why.
 - The theme select gains the file's name: switch between it and `blueprint` to compare the two on the same scene. The
-  canvas background follows the file name: a file named after a built-in theme (`arcade.riv`, `atelier.riv`, `hud.riv`, …) gets that theme's, any other name gets Blueprint's.
+  canvas background follows the file name: a file named after a built-in theme (`atelier.riv`, `blueprint.riv`, `hardware.riv`) gets that theme's, any other name gets Blueprint's.
 - Pick a replay that uses the primitive (`settings` has inputs, tabs and buttons; `q4-revenue` has cards, a chart and a
   table) and press Play: the old scene plays `exit`, the new one plays `enter`. Hover, press and type on the canvas to
   see the interactive states.

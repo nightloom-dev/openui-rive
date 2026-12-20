@@ -7,7 +7,7 @@ import { FONT, kitFiles, themeFont } from '../../kits/kitgen/build.ts';
 import { PRIMITIVES } from '../../kits/kitgen/draw.ts';
 import { DRAW } from '../../kits/kitgen/primitives.ts';
 import { themeKit } from '../../kits/kitgen/theme.ts';
-import { ARCADE, BLUEPRINT, THEMES } from '../../kits/kitgen/themes.ts';
+import { BLUEPRINT, THEMES } from '../../kits/kitgen/themes.ts';
 import { checkDefs, readHeaders, type Class } from '../../kits/kitgen/check-keys.ts';
 import { clipped, ellipse, filled, glow, innerShadow, rectangle, shadow, stroked } from '../../kits/kitgen/effects.ts';
 import { riveNode } from './rive-node.ts';
@@ -438,8 +438,9 @@ describe('kitgen output', () => {
   it('themes: all 21 primitives and Tokens pass kit-lint in full mode, Tokens and type of their own', () => {
     const contract = parseKitMd(readFileSync(new URL('../../kits/KIT.md', import.meta.url), 'utf8'));
     const font = readFileSync(FONT);
-    const base = themeKit(ARCADE, font); // Noto Sans, no chart colors
-    expect(Object.keys(THEMES)).toEqual(['arcade', 'blueprint', 'hud', 'atelier', 'hardware']);
+    const base = themeKit({ ...BLUEPRINT, chart: undefined }, font); // the base kit without chart colors
+    expect(Object.keys(THEMES)).toEqual(['blueprint', 'atelier', 'hardware']);
+    const own = { tokens: new Set<string>(), styles: new Set<string>() };
     for (const [name, theme] of Object.entries(THEMES)) {
       const kit = themeKit(theme, font, theme.mono ? readFileSync(themeFont(theme.mono.file)) : undefined);
       expect(lintManifest(kit.manifest, contract, true), name).toEqual([]);
@@ -448,11 +449,12 @@ describe('kitgen output', () => {
       expect(kit.manifest, name).toEqual({ ...base.manifest, tokens: { ...base.manifest.tokens, ...chart } });
       expect(Object.keys(theme.tokens), name).toEqual(TOKEN_FIELDS);
       expect(Object.keys(kit.metrics.styles), name).toEqual(Object.keys(base.metrics.styles));
-      if (theme === ARCADE) continue;
-      expect(theme.tokens, name).not.toEqual(ARCADE.tokens);
-      // measure() reads the theme's own type scale: same styles as Arcade, other sizes.
-      expect(kit.metrics.styles.body, name).not.toEqual(base.metrics.styles.body);
+      // measure() reads the theme's own type scale: same styles, other sizes.
+      expect(kit.metrics.styles.h1!.size, name).toBe(theme.type.h1!.size);
+      own.tokens.add(JSON.stringify(theme.tokens));
+      own.styles.add(JSON.stringify(kit.metrics.styles));
     }
+    expect([own.tokens.size, own.styles.size]).toEqual([3, 3]); // Tokens and type of their own: no two themes share them
   });
 
   it('metrics carry the font advances and the text styles the kit draws with', () => {

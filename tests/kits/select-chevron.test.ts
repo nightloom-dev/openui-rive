@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { openArtboard, riveNode } from './rive-node.ts';
 
-describe.each(['atelier', 'arcade', 'blueprint', 'hud'])('%s Select chevron', (kit) => {
+describe.each(['atelier', 'blueprint', 'hardware'])('%s Select chevron', (kit) => {
   it('a Shape centered in a 12x12 box that the row centers, at the right padding', async () => {
     const o = await openArtboard(await riveNode(), new Uint8Array(readFileSync(new URL(`../../kits/${kit}.riv`, import.meta.url))), 'Select');
     o.ab.width = 200;

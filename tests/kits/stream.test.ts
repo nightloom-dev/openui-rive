@@ -1,12 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import { themeKit } from '../../kits/kitgen/theme.ts';
-import { ARCADE } from '../../kits/kitgen/themes.ts';
+import { BLUEPRINT } from '../../kits/kitgen/themes.ts';
 import { FONT } from '../../kits/kitgen/build.ts';
 import { path, RivFile } from '../../kits/kitgen/riv.ts';
 import { openArtboard, riveNode } from './rive-node.ts';
 
-const kit = new Uint8Array(readFileSync(new URL('../../kits/arcade.riv', import.meta.url)));
+const kit = new Uint8Array(readFileSync(new URL('../../kits/blueprint.riv', import.meta.url)));
 
 describe('stream telemetry in the real runtime', () => {
   it('global Stream: phase enum, tokenRate and stalledMs', async () => {
@@ -63,7 +63,7 @@ describe('stream telemetry in the real runtime', () => {
   });
 
   // The runtime in Node has no opacity getter and no renderer, so the bind is read from what the generator writes:
-  // the objects of the Arcade kit, as RivFile.add receives them.
+  // the objects of the Blueprint kit, as RivFile.add receives them.
   it('reveal drives the opacity of the text box in Text and of the plate in Surface, not of the root', () => {
     const OPACITY = 18; // WorldTransformComponent.opacity
     const seen: { kind: string; props: Record<string, unknown>; id: number }[] = [];
@@ -73,7 +73,7 @@ describe('stream telemetry in the real runtime', () => {
       seen.push({ kind, props: (props ?? {}) as Record<string, unknown>, id });
       return id;
     });
-    try { themeKit(ARCADE, readFileSync(FONT)); } finally { spy.mockRestore(); }
+    try { themeKit(BLUEPRINT, readFileSync(FONT)); } finally { spy.mockRestore(); }
     const at = (kind: string, name: string) => seen.findIndex((o) => o.kind === kind && o.props.name === name);
     for (const [name, owner] of [['Text', { kind: 'Text', name: 'text' }], ['Surface', { kind: 'LayoutComponent', name: 'plate' }]] as const) {
       const vm = seen[at('ViewModel', `${name}VM`)]!;
@@ -97,7 +97,7 @@ describe('stream telemetry in the real runtime', () => {
       seen.push({ kind, props: (props ?? {}) as Record<string, unknown> });
       return add.call(this, kind, props);
     });
-    try { themeKit(ARCADE, readFileSync(FONT)); } finally { spy.mockRestore(); }
+    try { themeKit(BLUEPRINT, readFileSync(FONT)); } finally { spy.mockRestore(); }
     const starts = seen.flatMap((o, i) => (o.kind === 'LinearAnimation' && o.props.name === 'patched' ? [i] : []));
     expect(starts.length).toBeGreaterThan(0);
     for (const at of starts) {
@@ -154,7 +154,7 @@ describe('stream telemetry in the real runtime', () => {
       seen.push({ kind, props: (props ?? {}) as Record<string, unknown> });
       return add.call(this, kind, props);
     });
-    try { themeKit(ARCADE, readFileSync(FONT)); } finally { spy.mockRestore(); }
+    try { themeKit(BLUEPRINT, readFileSync(FONT)); } finally { spy.mockRestore(); }
     // opacity targets of each animation, per artboard
     const targets = new Map<string, Set<unknown>>();
     let anim = '';

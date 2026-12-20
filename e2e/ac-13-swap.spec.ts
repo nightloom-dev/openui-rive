@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { center, frameAt, inView, onScreen, playOnRive, pickReplay, pickKit } from './sandbox';
 
 // AC-13 hot-swap in the sandbox (/, playground/main.ts, host.setKit): a kit dropped mid-stream, then the theme select
-// through all kits (kits/atelier, arcade, blueprint, hud). Core, the DOM mirror and the hidden <input> are not
+// through all kits (kits/atelier, blueprint, hardware). Core, the DOM mirror and the hidden <input> are not
 // touched: $state, text and caret, slider, tab, Core focus and document.activeElement stay; the host re-creates every
 // node from the new kit, and the frame changes. The `settings` replay stands in for Q4: Q4 has no Input and no Tabs.
 // Time (R-18): 300 nodes, the whole swap to two frames later (`data-swap-ms`) under 450 ms headless (software GL), under
@@ -35,7 +35,7 @@ const timing = async (page: Page) => {
 };
 
 // The page colour behind each theme (the sandbox's table): bare Text, Divider and Dot ink must stay visible on it.
-const PAGE: Record<string, string> = { atelier: 'rgb(243, 240, 233)', arcade: 'rgb(0, 0, 0)', blueprint: 'rgb(11, 47, 85)', hardware: 'rgb(14, 15, 16)', hud: 'rgb(10, 42, 51)' }; // BG in playground/main.ts
+const PAGE: Record<string, string> = { atelier: 'rgb(243, 240, 233)', blueprint: 'rgb(11, 47, 85)', hardware: 'rgb(14, 15, 16)' }; // BG in playground/main.ts
 
 /** Swap by `how`; check that nothing but the kit changed. Returns the state after and the swap times. */
 async function swapKeeps(page: Page, how: () => Promise<unknown>, name: string) {
@@ -46,7 +46,7 @@ async function swapKeeps(page: Page, how: () => Promise<unknown>, name: string) 
   await page.evaluate(() => window.sandbox.then((s) => s.swapped()));
   await expect(page.getByTestId('toast')).toHaveAttribute('data-kind', 'ok');
   await expect(page.getByTestId('toast')).toContainText(`${name}: 21/21 KIT.md artboards`);
-  await expect(page.getByTestId('rive-stage')).toHaveCSS('background-color', PAGE[name.replace('.riv', '')]!); // a dropped arcade.riv too
+  await expect(page.getByTestId('rive-stage')).toHaveCSS('background-color', PAGE[name.replace('.riv', '')]!); // a dropped hardware.riv too
   const after = await snap(page);
   expect(after.state).toEqual(before.state);
   expect(after.focused).toBe(before.focused);
@@ -82,7 +82,7 @@ test('AC-13: kit dropped mid-stream, then every theme — $state, text and caret
   for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowLeft');
   await expect.poll(() => page.evaluate(() => window.sandbox.then((s) => s.core()!.state().$displayName))).toBe('Ada Lovelace');
 
-  const mid = await swapKeeps(page, () => dropKit(page, 'arcade'), 'arcade.riv');
+  const mid = await swapKeeps(page, () => dropKit(page, 'hardware'), 'hardware.riv');
   expect(mid.before.ended).toBe(false); // the swap came mid-stream
   expect(mid.after.active).toMatchObject({ key: field.key, value: 'Ada Lovelace', caret: 8 });
   expect(mid.after.focused).toBe(field.key);
@@ -105,7 +105,7 @@ test('AC-13: kit dropped mid-stream, then every theme — $state, text and caret
   await expect.poll(() => page.evaluate(() => window.sandbox.then((s) => (s.core()!.state().$volume as number[])[0]))).toBeGreaterThan(70);
   await expect.poll(() => page.evaluate(() => (document.activeElement as HTMLElement).dataset.key)).toBe(slider.key);
 
-  for (const theme of ['blueprint', 'hud', 'atelier', 'arcade']) {
+  for (const theme of ['blueprint', 'atelier', 'hardware']) {
     const s = await swapKeeps(page, () => pickKit(page, theme), theme);
     expect(s.after.focused).toBe(slider.key);
     expect(s.after.state.$displayName).toBe('Ada Love!lace');
@@ -113,7 +113,7 @@ test('AC-13: kit dropped mid-stream, then every theme — $state, text and caret
   expect(errors).toEqual([]);
 });
 
-test('AC-13: 300 nodes swap through all four kits in time; instances keep their keys', async ({ page }) => {
+test('AC-13: 300 nodes swap through all three kits in time; instances keep their keys', async ({ page }) => {
   test.setTimeout(300_000);
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(String(e)));
@@ -134,7 +134,7 @@ test('AC-13: 300 nodes swap through all four kits in time; instances keep their 
   await expect.poll(() => page.evaluate(() => window.sandbox.then((s) => s.host()!.stats().scrollY))).toBe(1000);
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
   const times = [];
-  for (const theme of ['arcade', 'blueprint', 'hud', 'atelier']) {
+  for (const theme of ['atelier', 'hardware', 'blueprint']) { // from the default Blueprint, each a real swap
     const created = await page.evaluate(() => window.sandbox.then((s) => s.host()!.stats().created));
     await pickKit(page, theme);
     await page.evaluate(() => window.sandbox.then((s) => s.swapped()));
@@ -157,7 +157,7 @@ test('AC-13: 300 nodes swap through all four kits in time; instances keep their 
   test.info().annotations.push({ type: 'full viewport frame', description: JSON.stringify(full) });
   const ms = times.map((t) => t.ms).sort((a, b) => a - b);
   if (process.env.BENCH) for (const t of times) expect(t.ms).toBeLessThan(150);
-  else expect((ms[1]! + ms[2]!) / 2).toBeLessThan(450); // the median: one swap slowed by a loaded machine does not fail it
+  else expect(ms[1]!).toBeLessThan(450); // the median: one swap slowed by a loaded machine does not fail it
   expect(await page.evaluate(() => window.sandbox.then((s) => s.host()!.stats().scrollY))).toBe(1000); // a swap keeps the scroll
   expect(errors).toEqual([]);
 });
@@ -181,11 +181,11 @@ test('AC-13: after a swap the nodes enter one by one, each kit at its own enterS
       return { stagger: s.kit!.kit.tokens.enterStagger, at };
     }));
   };
-  const arcade = await enters('arcade');
+  const hardware = await enters('hardware');
   const blueprint = await enters('blueprint');
-  test.info().annotations.push({ type: 'enter ms', description: JSON.stringify({ arcade, blueprint }) });
-  expect([arcade.stagger, blueprint.stagger]).toEqual([50, 20]);
-  for (const k of [arcade, blueprint]) {
+  test.info().annotations.push({ type: 'enter ms', description: JSON.stringify({ hardware, blueprint }) });
+  expect([hardware.stagger, blueprint.stagger]).toEqual([60, 20]);
+  for (const k of [hardware, blueprint]) {
     expect(k.at.length).toBeGreaterThanOrEqual(5);
     expect(k.at.slice(0, 5)).toEqual([0, 1, 2, 3, 4].map((i) => i * k.stagger));
   }

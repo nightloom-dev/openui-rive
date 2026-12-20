@@ -11,11 +11,10 @@ const CORNERS = ['cornerRadiusTL', 'cornerRadiusTR', 'cornerRadiusBR', 'cornerRa
 const BAND = 256;
 
 export const DRAW: Record<Primitive, Draw> = {
-  // Theme options: `drawOutline` trims the outline from 0 to 1 while entering; `edge` adds a toned stripe at the
-  // left (hidden with the rest by `clear`), the root clips it to the corners.
-  Surface: ({ th, f, artboard, layout, token, bindVm, fill, stroke, surface, line, mark }) => {
+  // Theme option: `drawOutline` trims the outline from 0 to 1 while entering.
+  Surface: ({ th, f, artboard, layout, token, bindVm, fill, stroke, surface, line }) => {
     const ab = artboard('Surface', ...SIZES.Surface!);
-    const root = layout('surface', ab, { ...FILL, cornerRadiusTL: th.tokens.radius }, th.edge ? { clip: true } : {});
+    const root = layout('surface', ab, { ...FILL, cornerRadiusTL: th.tokens.radius });
     token(K.radius, 'radius');
     // `plate` carries the look and fades with `reveal` (root's opacity belongs to enter, exit and patched).
     const plate = f.add('LayoutComponent', { name: 'plate', parentId: root, styleId: f.peek('slot') + 1 });
@@ -32,12 +31,6 @@ export const DRAW: Record<Primitive, Draw> = {
       const trim = f.add('TrimPath', { parentId: border.stroke, end: 1, modeValue: 1 });
       look.enter = [[[], [{ object: trim, key: defs.TrimPath.props.end[0], field: 'double',
         frames: [[0, 0], [th.motion.enter, 1]] }]]];
-    }
-    if (th.edge) {
-      const edge = layout('edge', plate, { layoutHeightScaleType: 1 }, { width: th.edge });
-      const c = fill(edge, mark('neutral'));
-      look.switches = { variant: (v) => [...variant(v), [edge, K.opacity, 'double', v === 'clear' ? 0 : 1]],
-        tone: (t) => [...tone(t), [c, K.color, 'color', mark(t)]] };
     }
     return look;
   },
