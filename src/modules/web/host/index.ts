@@ -498,7 +498,7 @@ export function createHost(
     const rel = x / dpr - n.rect.x;
     const value = String(n.props.text ?? '');
     let i = 0;
-    while (i < value.length && kit.runWidth('Input', value.slice(0, i + 1)) <= rel) i++;
+    while (i < value.length && kit.runWidth('Input', value.slice(0, i + 1), n.primitive) <= rel) i++;
     text!.selectWord(i);
   };
   const inputs = [['pointermove', onPointerMove], ['pointerdown', onPointerDown], ['pointerup', onPointerUp],
