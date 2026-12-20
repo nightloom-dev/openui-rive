@@ -45,6 +45,16 @@ describe('lintManifest', () => {
       'artboard Text: property patched must be trigger, found boolean', 'Stream: field phase must be enum, found string']);
   });
 
+  it('checks the Stream.phase values when the manifest lists them', () => {
+    const m = fullManifest();
+    expect(lintManifest(m, contract, true, library)).toEqual([]);
+    m.streamPhases = ['idle', 'streaming', 'stalled', 'settled', 'error'];
+    expect(lintManifest(m, contract, true, library)).toEqual([]);
+    m.streamPhases = ['idle', 'busy', 'settled', 'error'];
+    expect(lintManifest(m, contract, true, library)).toEqual([
+      'Stream: phase values must be idle, streaming, stalled, settled, error, found idle, busy, settled, error']);
+  });
+
   it('accepts a complete kit', () => {
     expect(lintManifest(fullManifest(), contract, true, library)).toEqual([]);
   });
