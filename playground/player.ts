@@ -1,5 +1,5 @@
 // Replay player: pushes chunks into Core on a timer scaled by speed.
-import type { Core } from '../src/contracts';
+import type { Sink } from './threeup';
 import type { Replay } from './replays';
 
 export const SPEEDS = [0.5, 1, 2, 4] as const;
@@ -14,7 +14,7 @@ export function createPlayer(onChunk: (text: string) => void, onEnd: () => void)
   return {
     stop,
     /** `core` must already be fresh; starts a new run and cancels the previous one. */
-    play(core: Core, r: Replay, speed: number) {
+    play(core: Sink, r: Replay, speed: number) {
       stop();
       if (r.base !== undefined) core.reset(r.base);
       const patch = r.base !== undefined;

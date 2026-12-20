@@ -9,6 +9,7 @@ import { getRive } from './probe/rive.ts';
 import { replays } from './replays';
 import { drawScene } from '../src/modules/debug';
 import { createOverlay } from './overlay';
+import { syncState, tee, type Sink } from './threeup';
 import report from '../tests/conformance/report.json';
 import { benchBadges, summarize, tally, type BenchFacts, type Report } from './report/summary';
 import { canWatch, pickAndWatch } from './watch';
@@ -48,6 +49,7 @@ const themeSel = select('theme-select', Object.keys(BG));
 // Diagnostic (X-Ray): ghosts for unresolved references; off by default, `?ghosts=1` turns it on at load.
 const ghostsToggle = el('input', 'ghosts-toggle', (i) => { i.type = 'checkbox'; i.checked = new URLSearchParams(location.search).get('ghosts') === '1'; });
 const playBtn = el('button', 'play-button', (b) => { b.textContent = 'Play'; });
+const threeUpBtn = el('button', 'threeup-button', (b) => { b.textContent = '3-up'; b.ariaPressed = 'false'; });
 const duration = el('span', 'duration'); // a replay's length in ms, or what a live request waits for
 const nodeCount = el('span', 'node-count', (s) => { s.dataset.unit = 'nodes'; });
 // Live mode (AC-21): a request and the user's own key. The key lives in this field only, for the life of the page.
@@ -85,16 +87,17 @@ const settings = el('details', 'settings', (d) => { d.className = 'settings'; })
 const toggle = el('summary', 'settings-toggle', (s) => { s.textContent = 'Settings'; });
 settings.append(toggle, box('div', 'popover', field('Speed', speedSel), field('2D Debug', rendererSel), ghostsLabel, field('Live BYOK key', keyInput)));
 const watchBtn = el('button', 'watch-button', (b) => { b.textContent = 'Watch .riv'; b.title = 'Pick a .riv exported from Rive Editor; saving it swaps the kit live'; });
-const bar = box('header', 'bar', brand, badges, field('Scenario', replaySel), field('Kit', themeSel), ...(canWatch() ? [watchBtn] : []), playBtn,
+const bar = box('header', 'bar', brand, badges, field('Scenario', replaySel), field('Kit', themeSel), ...(canWatch() ? [watchBtn] : []), playBtn, threeUpBtn,
   box('div', 'stats', duration, nodeCount), settings);
 const sheet = box('div', 'sheet', stage, riveStage);
+const panelsBox = el('div', 'threeup', (d) => { d.className = 'threeup'; d.hidden = true; });
 const hint = box('p', 'hint', 'Replays feed recorded OpenUI Lang into the real Core, no key needed. Drop a .riv kit, optionally with ' +
   'its .metrics.json, anywhere on the page to swap the theme live. ', box('kbd', '', '`'), ' shows the debug overlay.');
 const liveBar = el('div', 'live-bar', (d) => { d.className = 'live'; d.append(promptInput, liveBtn); });
 const link = (text: string, href: string) => Object.assign(box('a', '', text), { href }); // relative: the site may sit in a sub-path
 const links = box('nav', 'links', link('Gallery', './playground/gallery/index.html'), link('Conformance report', './playground/report/index.html'));
 const side = box('aside', 'side', box('div', 'head', box('h2', '', 'Live request'), links), liveBar, box('h2', '', 'Source'), source, errors, hint);
-document.body.prepend(bar, box('main', 'work', sheet, side));
+document.body.prepend(bar, box('main', 'work', sheet, panelsBox, side));
 document.body.append(toast);
 
 // Rive and the base kit load once; without them (no WebGL2, no wasm) the sandbox stays on the 2D renderer.
@@ -216,16 +219,84 @@ function start(): Core {
   source.textContent = '';
   delete source.dataset.ended;
   errors.replaceChildren();
+  if (panels.length) wirePanels();
   return c;
 }
 
+// 3-up (UPGRADE_PLAN 4.6.3): three canvases, each with its own Core, kit and layout (its font, Tokens.space), on one
+// stream and one $state. The main Core stays in the sync group, so leaving 3-up keeps $state, and the stream goes on.
+const PANEL_KITS = ['editorial', 'blueprint', 'hud'];
+const PANEL_WIDTH = 440;
+interface Panel { name: string; canvas: HTMLCanvasElement; box: HTMLElement; kit: LoadedKit; core: Core; host: Host; off: () => void }
+let panels: Panel[] = [];
+let base: string | undefined; // the run's patch base, if it is a patch replay (catch-up for panels opened mid-run)
+let unsync = () => {};
+const sink = (c: Core): Sink => tee([c, ...panels.map((p) => p.core)]);
+const drawPanel = (p: Panel) => p.host.setScene(p.core.layout(PANEL_WIDTH));
+/** Fresh Cores for the open panels, on the stream so far and the main Core's $state, all in one sync group. */
+function wirePanels() {
+  unsync();
+  const ended = source.dataset.ended === '1';
+  for (const p of panels) {
+    p.off();
+    p.core = createCore({ ghosts: ghostsToggle.checked });
+    p.core.setKit(p.kit.kit);
+    let queued = false;
+    p.off = p.core.onChange(() => { if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; drawPanel(p); }); } });
+    if (base !== undefined) { p.core.reset(base); p.core.applyPatch(source.textContent!, ended); } else { p.core.push(source.textContent!); if (ended) p.core.end(); }
+    p.core.restoreState(core!.state());
+  }
+  unsync = syncState([core!, ...panels.map((p) => p.core)]);
+}
+async function openThreeUp() {
+  const rt = await ready;
+  if (!rt || !core || panels.length) return say('3-up needs Rive (WebGL2)', 'error');
+  try {
+    const b = await kitFiles(BASE);
+    for (const name of PANEL_KITS) {
+      const k = await loadKit(rt, b, name === BASE ? undefined : await kitFiles(name));
+      const box = el('div', `threeup-${name}`, (d) => { d.className = 'panel'; d.style.background = bg(name); });
+      const canvas = el('canvas', `threeup-canvas-${name}`);
+      box.append(box.ownerDocument.createTextNode(name), canvas);
+      panelsBox.append(box);
+      const host = createHost(canvas, { rive: rt, kit: k, core: { dispatch: (e) => p.core.dispatch(e), focusedKey: () => p.core.focusedKey() }, height: () => Math.max(200, innerHeight - canvas.offsetTop - 16), mirrorScope: box });
+      const p: Panel = { name, canvas, box, kit: k, core: createCore(), host, off: () => {} }; // wirePanels gives it its run
+      panels.push(p);
+    }
+  } catch (e) { closeThreeUp(); return say(`3-up: ${e instanceof Error ? e.message : String(e)}`, 'error'); }
+  wirePanels();
+  panels.forEach(drawPanel);
+  sheet.hidden = true;
+  panelsBox.hidden = false;
+}
+function closeThreeUp() {
+  unsync();
+  for (const p of panels) { p.off(); p.host.destroy(); p.kit.dispose(); p.box.remove(); }
+  panels = [];
+  panelsBox.hidden = true;
+  sheet.hidden = false;
+}
+threeUpBtn.onclick = async () => {
+  if (panels.length) closeThreeUp(); else await openThreeUp();
+  threeUpBtn.ariaPressed = String(panels.length > 0);
+  draw();
+};
+
+const lazySink = (c: Core): Sink => ({
+  push: (t) => sink(c).push(t),
+  end: () => sink(c).end(),
+  reset: (t) => sink(c).reset(t),
+  applyPatch: (t, last) => sink(c).applyPatch(t, last),
+});
+
 function play() {
   const r = replays.find((x) => x.name === replaySel.value)!;
+  base = r.base;
   const speed = Number(speedSel.value);
   const c = start();
   duration.textContent = String(replayDuration(r, speed));
   duration.dataset.unit = 'ms';
-  player.play(c, r, speed);
+  player.play(lazySink(c), r, speed); // panels may open or close mid-run: read them per call
 }
 
 // Live: the provider's text deltas go into Core as replay chunks do. A run started meanwhile (Play, another Send)
@@ -237,6 +308,7 @@ async function live() {
   const prompt = promptInput.value.trim();
   if (!key || !prompt) return say('Live: enter a request and your API key', 'error');
   player.stop();
+  base = undefined;
   const c = start();
   delete duration.dataset.unit;
   duration.textContent = 'waiting for the model…';
@@ -247,7 +319,7 @@ async function live() {
     for await (const chunk of liveStream(key, prompt)) {
       if (core !== c) return;
       if (!chunks++) duration.textContent = 'live';
-      c.push(chunk);
+      sink(c).push(chunk);
       onChunk(chunk);
     }
     if (core === c && !chunks) say('Live: the model returned nothing', 'error');
@@ -256,7 +328,7 @@ async function live() {
   }
   if (core !== c) return;
   duration.textContent = '';
-  c.end();
+  sink(c).end();
   onEnd();
 }
 
@@ -350,8 +422,8 @@ themeSel.onchange = () => void swapTo(themeSel.value);
 rendererSel.onchange = () => void setRenderer();
 play();
 // e2e (AC-11 sandbox): resolves once the first renderer is set up; `kit` is the current one, `swapped` the last swap.
-window.sandbox = setRenderer().then(() => ({ host: () => host, core: () => core, get kit() { return kit; }, swapped: () => swaps }));
+window.sandbox = setRenderer().then(() => ({ host: () => host, core: () => core, panels: () => panels.map((p) => ({ name: p.name, host: p.host, core: p.core })), get kit() { return kit; }, swapped: () => swaps }));
 
 declare global {
-  interface Window { sandbox: Promise<{ host(): Host | undefined; core(): Core | undefined; kit: LoadedKit | undefined; swapped(): Promise<void> }> }
+  interface Window { sandbox: Promise<{ host(): Host | undefined; core(): Core | undefined; panels(): { name: string; host: Host; core: Core }[]; kit: LoadedKit | undefined; swapped(): Promise<void> }> }
 }
