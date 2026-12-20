@@ -223,8 +223,9 @@ const table = box('div', 'canvas', sheet, panelsBox);
 // The inspector (inspector.ts): Code (the run's lines; an edit resets the Core on screen), $state and its log, Spec & .riv.
 const mainEl = box('main', 'main');
 let runName = replayName; // the Code tab's file name
-const insp = createInspector({ main: mainEl, source, errors, xrayPanel: xray.panel, extra: [links, hint], core: () => core, file: () => `${runName}.oui`,
+const insp = createInspector({ main: mainEl, source, errors, xrayPanel: xray.panel, extra: [hint], core: () => core, file: () => `${runName}.oui`,
   kit: () => ({ name: kitName(theme), bg: bg(theme) }), specs: () => componentSpecs, onEdit: (t) => edit(t) });
+insp.el.append(links); // under every tab (AC-22: the sandbox links to the gallery and the report)
 xray.bindSource(source, source.parentElement!);
 
 // The dock under the canvas (docs/design/studio): row 1 asks Claude (Patch | New UI), steps ready patches, opens the shelf;

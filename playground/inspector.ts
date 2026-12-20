@@ -87,7 +87,7 @@ export interface InspectorOptions {
   source: HTMLElement; // `<pre data-testid=source>`: one `.L` per line, its text content is the shown program
   errors: HTMLElement;
   xrayPanel: HTMLElement;
-  extra: Node[]; // links and the hint, at the end of Spec & .riv
+  extra: Node[]; // the hint, at the end of Spec & .riv
   core(): Core | undefined;
   file(): string;
   kit(): { name: string; bg: string };

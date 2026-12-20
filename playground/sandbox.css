@@ -181,6 +181,7 @@ body{margin:0;background:var(--shell-seam)}
 .sec-b{padding:var(--space-4) var(--space-5) var(--space-5)}
 .extra{display:grid;gap:var(--space-5)}
 .links{display:flex;gap:var(--space-6)}
+.insp>.links{flex:none;align-items:center;min-height:var(--h-row);padding:var(--space-1) var(--space-5);background:var(--shell-panel);font-size:var(--fs-s)}
 .links a{color:var(--shell-text-2)}
 .links a:hover{color:var(--shell-text)}
 .hint{margin:0;font-size:var(--fs-s);line-height:var(--lh-s);color:var(--shell-text-2)}

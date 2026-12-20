@@ -40,7 +40,7 @@ here is part of the npm package.
     same Core (keys kept, no remount) and restores `$state`. $state: `state-<name>` fields (JSON, else text; `restoreState`)
     and the event log `state-log` (vmChange, @action, Mutation, Patch, Undo, $state; `log-clear`). Spec & .riv: `riv-list`,
     `prompt-fragment` (the system prompt's signature lines), the LibrarySpec groups `spec-list` with `spec-filter`, the
-    links and the hint. The left edge `insp-resize` sets the width (320 px to min(760 px, 60 %), double click resets);
+    hint; the Gallery and Conformance report links sit under every tab. The left edge `insp-resize` sets the width (320 px to min(760 px, 60 %), double click resets);
     from 961 px `insp-collapse` folds it into the 44 px rail `insp-rail`.
   - `sandbox.css`: the shell's tokens ("Монтажный стол", font Recursive), the top bar, the sheet under the canvas in the kit's colour on the table, the inspector, the modals. It
     styles the shell's own classes only: the DOM mirror and the host's text field sit in the body and keep the browser's defaults. From 961 px the inspector stands beside the stage, below that under it.
