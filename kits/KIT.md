@@ -69,6 +69,8 @@ Assumption: `Divider` and `Scrim` have only `tone` (SPEC 4.3).
 | Fallback | text:string | no |
 
 Notes: `Surface.variant` `clear` draws no background (OpenUI `Card` variant `clear`, A-12).
+Telemetry props (b49.23, optional VM properties; the host skips absent ones): a node of a component that reads a `Query` gets `loading:boolean`,
+`refetching:boolean`; a `Button` whose action runs a `Mutation` gets `mutationStatus:enum(idle,pending,success,error)`. Not in the table: no Query/Mutation, no props.
 `Bar.value` is carried by the rect (the host sizes the bar to it, SPEC §5.3); the kit does not draw it.
 `Slider.value`, `Progress.value`, `Bar.value`, `Arc.start`, `Arc.end`, `Arc.thickness` are 0..1. `Segment` length = rect width,
 angle = `SceneNode.rotate` (set by host, not a VM prop). `Number.value` is animated by the kit itself.

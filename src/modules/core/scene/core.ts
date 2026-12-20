@@ -7,8 +7,9 @@ import { customComponent } from '../components/custom';
 import { registryFor, renderElement } from '../components/index';
 import { layoutScene, stubKit } from '../layout/index';
 import { createRuntime, extendLibrarySpec, type Runtime } from '../runtime/index';
-import type { Ctx, El, Handlers } from '../types';
+import type { Ctx, El, Handlers, VNode } from '../types';
 import { childrenOf, finishPlan, ghostPlan, type GhostPlan } from './ghosts';
+import { dependencies, type Deps } from './telemetry';
 
 // Исключение подписчика — ошибка хоста: не мешает остальным и не попадает в ошибки программы.
 const safe = <A extends unknown[]>(cbs: Set<(...a: A) => void>, ...args: A) => {
@@ -109,6 +110,29 @@ export const createCore: CreateCore = (opts = {}) => {
     });
   };
 
+  // Телеметрия кадра (b49.23): зависимости компонентов от Query/Mutation и состояние запросов; нет Query/Mutation — нет props
+  let tele: { deps: Map<string, Deps>; view: RendererView } | undefined;
+  const MUT = { idle: 0, success: 1, error: 2, loading: 3 } as const; // несколько мутаций у кнопки: побеждает «громче»
+  const withTelemetry = (el: El, node: VNode): VNode => {
+    const d = el.componentId ? tele?.deps.get(el.componentId) : undefined;
+    if (!d) return node;
+    const snap = tele!.view.queryManager.getSnapshot();
+    const props: Record<string, string | number | boolean> = {};
+    if (d.q.size) {
+      props.loading = [...d.q].some((id) => snap.__openui_loading.includes(id));
+      props.refetching = [...d.q].some((id) => snap.__openui_refetching.includes(id));
+    }
+    if (d.m.size && node.primitive === 'Button') {
+      const st = [...d.m].map((id) => tele!.view.queryManager.getMutationResult(id)?.status ?? 'idle').reduce((a, b) => (MUT[b] > MUT[a] ? b : a), 'idle' as keyof typeof MUT);
+      props.mutationStatus = st === 'loading' ? 'pending' : st;
+    }
+    // у компонента без своего примитива (TextContent: обёртка + Text) props получают его собственные узлы; вложенные компоненты (owner) — нет
+    const put = (n: VNode, top: boolean): VNode => n.props ? { ...n, props: { ...n.props, ...props } }
+      : { ...n, children: n.children?.map((c) => (c.owner && !top ? c : put(c, false))) };
+    return Object.keys(props).length ? put(node, true) : node;
+  };
+  const draw = (c: El, ctx: Ctx) => withTelemetry(c, renderElement(c, ctx, components));
+
   let tail: string | undefined; // statement, который дописывается в этом кадре (Ctx.tail)
   const makeCtx = (view: RendererView, streaming: boolean, formName?: string, plan?: GhostPlan, submit?: () => void, bad?: { error?: string; touch(): void }[]): Ctx => {
     const ctx: Ctx = {
@@ -122,7 +146,7 @@ export const createCore: CreateCore = (opts = {}) => {
         const up = scope, p = `${up}/${c.componentId}`, n = (localSeen.get(p) ?? 0) + 1;
         localSeen.set(p, n);
         scope = n === 1 ? p : `${p}#${n}`;
-        try { return renderElement(c, ctx, components); } finally { scope = up; }
+        try { return draw(c, ctx); } finally { scope = up; }
       }),
       action: (el, prop, label) => {
         const plan = el.props[prop];
@@ -204,7 +228,10 @@ export const createCore: CreateCore = (opts = {}) => {
       tail = !ended && !src.endsWith('\n') ? /(?:^|\n)[ \t]*([$\w]+)[ \t]*=[^\n]*$/.exec(src)?.[1] : undefined;
       const { root, view } = rt.draw(src, !ended);
       const plan = ghosts && !ended ? ghostPlan(src, rt.parseResult()?.meta.unresolved ?? [], sticky, library.schema) : undefined;
-      const top = root && renderElement(root, makeCtx(view, !ended, undefined, plan), components);
+      const pr = rt.parseResult();
+      const qs = pr?.queryStatements.map((x) => x.statementId) ?? [], ms = pr?.mutationStatements.map((x) => x.statementId) ?? [];
+      tele = qs.length || ms.length ? { deps: dependencies(src, qs, ms, library.schema), view } : undefined;
+      const top = root && draw(root, makeCtx(view, !ended, undefined, plan));
       const extra = plan ? finishPlan(plan, root) : [];
       sticky = plan?.seen ?? new Set();
       const vnode = top && extra.length ? { ...top, children: [...(top.children ?? []), ...extra] } : top;
