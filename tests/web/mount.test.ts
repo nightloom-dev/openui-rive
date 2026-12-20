@@ -1,5 +1,6 @@
 // `mount` (openui-rive/web) on the stand-in Rive runtime: what reaches Core and the host, streams, hot-swap, destroy.
 import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { afterEach, expect, test, vi } from 'vitest';
 import { mount, RIVE_VERSION, type MountOptions } from '../../src/web';
 import { fakeRive, type FakeFile } from './fake-rive';
@@ -105,6 +106,6 @@ test('onAction gets the action of a clicked button', async () => {
 });
 
 test('the wasm URL constant is the version of the installed runtime', () => {
-  const pkg = JSON.parse(readFileSync('node_modules/@rive-app/webgl2-advanced/package.json', 'utf8')) as { version: string };
+  const pkg = JSON.parse(readFileSync(createRequire(import.meta.url).resolve('@rive-app/webgl2-advanced/package.json'), 'utf8')) as { version: string };
   expect(RIVE_VERSION).toBe(pkg.version);
 });
