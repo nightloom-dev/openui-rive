@@ -330,12 +330,11 @@ async function live() {
     }
     if (core === c && !chunks) say('Live: the model returned nothing', 'error');
   } catch (e) {
-    pacer.clear();
     if (core === c) say(`Live: ${e instanceof Error ? e.message : String(e)}`.slice(0, 300), 'error');
   }
-  if (core !== c) return;
+  if (core !== c) return pacer.clear(); // перехватили: недоставленное выбросить
   duration.textContent = '';
-  pacer.flush();
+  pacer.flush(); // ответ оборвался с ошибкой — дошедшее остаётся на странице (AC-21)
   sink(c).end();
   onEnd();
 }
