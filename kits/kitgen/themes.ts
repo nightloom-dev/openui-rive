@@ -139,4 +139,4 @@ export const ATELIER: Theme = {
 };
 
 /** kits/<name>.riv → its theme. */
-export const THEMES: Record<string, Theme> = { atelier: ATELIER, arcade: ARCADE, blueprint: BLUEPRINT, hud: HUD };
+export const THEMES: Record<string, Theme> = { arcade: ARCADE, blueprint: BLUEPRINT, hud: HUD, atelier: ATELIER };
