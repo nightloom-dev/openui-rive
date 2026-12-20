@@ -256,13 +256,13 @@ test('AC-15 kitgen: the focus ring shows its full width inside the artboard edge
   expect(r.gap.map((px) => px[3])).toEqual([0, 0]);
 });
 
-test('AC-15 kitgen: Kit.measure is the width the runtime needs for one line: a Text that wide stays on it, an unkerned one 0.004 px narrower wraps', async ({ page }) => {
+test('AC-15 kitgen: Kit.measure is the width the runtime needs for one line: a Text that wide stays on it, one 0.004 px narrower wraps', async ({ page }) => {
   const errors = await load(page);
   const measure = createMeasure(metrics);
-  // The first three sum to 20.004, 35.004 and 32.004 px by the font's own advances, which the runtime wraps; they
-  // have no kerned pair, so measure is exact for them. The runtime kerns the other two: measure errs wide, never narrow.
-  const cases = ([['caption', 'Apr', true], ['caption', 'Actual', true], ['label', 'Born', true], ['body', 'Revenue by region', false], ['h1', 'Q4 Revenue Breakdown', false]] as const)
-    .map(([style, text, exact]) => ({ style, text, exact, w: measure(style, text, 1e6).w }));
+  // The first three sum to 20.004, 35.004 and 32.004 px by the font's own advances, which the runtime wraps. The last
+  // two have kerned pairs; measure applies the kerning too, so it is exact for them as well (checked against the runtime).
+  const cases = ([['caption', 'Apr'], ['caption', 'Actual'], ['label', 'Born'], ['body', 'Revenue by region'], ['h1', 'Q4 Revenue Breakdown']] as const)
+    .map(([style, text]) => ({ style, text, w: measure(style, text, 1e6).w }));
   const r = await page.evaluate(async (cases) => {
     const k = await window.kit;
     // Height of what is painted in a Text artboard `width` px wide: one line or two.
@@ -274,10 +274,10 @@ test('AC-15 kitgen: Kit.measure is the width the runtime needs for one line: a T
     return cases.map(({ style, text, w }) => [height(style, text, w + 0.001), height(style, text, w - 0.004)]);
   }, cases);
   expect(errors).toEqual([]);
-  cases.forEach(({ style, text, exact }, i) => {
+  cases.forEach(({ style, text }, i) => {
     const line = metrics.styles[style]!.lineHeight;
     expect(r[i]![0], `${text}: fits`).toBeLessThan(line);
-    if (exact) expect(r[i]![1], `${text}: wraps`).toBeGreaterThan(line);
+    expect(r[i]![1], `${text}: wraps`).toBeGreaterThan(line);
   });
 });
 
