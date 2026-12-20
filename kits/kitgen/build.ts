@@ -10,11 +10,14 @@ import { THEMES } from './themes.ts';
 
 export const FONT = new URL('./fonts/NotoSans-Regular.ttf', import.meta.url);
 
+/** `Theme.font.file` → its URL under fonts/. */
+export const themeFont = (file: string) => new URL(`./fonts/${file}`, import.meta.url);
+
 export const KITS: { out: URL; build: (font: Uint8Array) => KitOutput }[] = [
   { out: new URL('../../playground/probe/gen/button', import.meta.url), build: buttonKit },
   { out: new URL('../editorial', import.meta.url), build: editorialKit },
   ...Object.entries(THEMES).map(([name, theme]) => ({ out: new URL(`../${name}`, import.meta.url),
-    build: (font: Uint8Array) => themeKit(theme, font) })),
+    build: (font: Uint8Array) => themeKit(theme, theme.font ? readFileSync(themeFont(theme.font.file)) : font) })),
 ];
 
 /** Path → bytes of everything the kits write. */
