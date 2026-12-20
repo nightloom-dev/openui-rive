@@ -210,7 +210,7 @@ describe('applyPatch: дашборд, патч «по неделям»', () => {
     expect(now.length).toBeGreaterThan(old.length);
     const same = old.filter((o) => now.some((n) => n.key === o.key));
     expect(same.length).toBeGreaterThan(0);
-    expect(same.some((o) => JSON.stringify(o.props) !== JSON.stringify(now.find((n) => n.key === o.key)!.props))).toBe(true);
+    expect(same.some((o) => JSON.stringify([o.props, o.chart]) !== JSON.stringify((({ props, chart }) => [props, chart])(now.find((n) => n.key === o.key)!)))).toBe(true);
     expect(c.state().$q).toBe('a@b.c');
     // вкладка и ввод сохранены, поэтому целиком со свежим ядром не сравниваем: график совпадает
     const plain = (ns: Scene['nodes']) => JSON.stringify(ns.map((n) => ({ ...n, justPatched: undefined })));

@@ -1,3 +1,4 @@
+import type { ChartPayload } from '../../../contracts/index';
 import type { ComponentFn, El, Len, VNode } from '../types';
 import { asArray, cell, column, divider, elsOf, isEl, keysOf, row, str, textLeaf } from './render';
 
@@ -110,28 +111,22 @@ export const barMax = (series: number[][], stacked: boolean) =>
     ? Array.from({ length: Math.max(0, ...series.map((v) => v.length)) }, (_, i) => series.reduce((a, v) => a + (v[i] ?? 0), 0))
     : series.flat()));
 
-export const BarChart: ComponentFn = (el) => {
+const fin = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+const VARIANTS: Record<ChartPayload['kind'], readonly string[]> = { bar: ['grouped', 'stacked'], line: ['natural', 'linear', 'step'], area: ['natural', 'linear', 'step'] };
+/**
+ * Один узел `Chart` (ADR-0013): ключ — statementId, при патче вида меняется только `chart.kind`. Оси, подписи и легенда — узлы
+ * `withAxes`/`axisAndLabels`; `null` в values — разрыв линии (у столбцов — нет столбца), отрицательные остаются.
+ */
+export const chartCard = (el: El, kind: ChartPayload['kind']): VNode => {
   const labels = labelsOf(el.props.labels);
   const sers = elsOf(el.props.series, 'Series');
-  const keys = keysOf(sers);
-  const series = sers.map(valuesOf);
-  const stacked = stackedOf(el);
-  // ponytail: отрицательные значения → 0, столбцы вниз не рисуем
-  const max = barMax(series, stacked);
-  const h = chartHeight(el.props.height);
-  const groups = labels.map((_, i) => ({
-    id: String(i), style: stacked ? { grow: 1, w: 0, h: '100%' } : { dir: 'row', gap: 0.5, grow: 1, w: 0, align: 'end', h: '100%' },
-    children: series.map((vals, j): VNode => {
-      const value = norm(vals[i] ?? 0, max);
-      // stacked: сегмент прижат к низу на сумму предыдущих серий (порядок детей и ключи те же, что у grouped); нулевое значение — нулевая высота
-      const below = series.slice(0, j).reduce((a, v) => a + norm(v[i] ?? 0, max), 0);
-      return {
-        id: keys[j]!, primitive: 'Bar',
-        // ponytail: tone оставлен по позиции в текущем списке: цвет по первому появлению в стриме дал бы финал, отличный от batch; при ссылке вперёд цвет в стриме может сдвинуться
-        props: { value, tone: toneOf(j), horizontal: false },
-        style: stacked ? { absolute: { left: 0, right: 0, bottom: `${below * 100}%` }, h: `${value * 100}%` } : { grow: 1, h: `${value * 100}%`, minH: 0.25 }, // minH: нулевое значение не даёт узлу нулевой размер
-      };
-    }),
-  } satisfies VNode));
-  return withAxes(el, [{ id: 'bar', style: { dir: 'row', gap: 1, h }, children: groups }, ...axisAndLabels(labels)], sers);
+  const variant = VARIANTS[kind].find((v) => v === el.props.variant) ?? VARIANTS[kind][0]!;
+  const chart: ChartPayload = {
+    kind, variant: variant as ChartPayload['variant'], labels,
+    series: sers.map((s) => ({ name: str(s.props.category) || str(s.props.name), values: asArray(s.props.values).map((v) => (v === null ? null : fin(v) ? v : 0)) })),
+    ...(str(el.props.xLabel) && { xLabel: str(el.props.xLabel) }),
+    ...(str(el.props.yLabel) && { yLabel: str(el.props.yLabel) }),
+  };
+  return withAxes(el, [{ id: 'chart', primitive: 'Chart', props: {}, chart, style: { h: chartHeight(el.props.height) } }, ...axisAndLabels(labels)], sers);
 };
+export const BarChart: ComponentFn = (el) => chartCard(el, 'bar');

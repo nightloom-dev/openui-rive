@@ -120,7 +120,7 @@ async function makeEnv(def: KitDef, width: number, ghosts: boolean): Promise<Env
 /** layout -> host.setScene -> кадр; следит, какой фейковый артборд чей (по порядку создания: новые ключи в порядке сцены). */
 function show(e: Env): Scene {
   const scene = e.core.layout(e.width);
-  const fresh = scene.nodes.filter((n) => !e.keys.has(n.key) && e.kit.resolve(n.primitive));
+  const fresh = scene.nodes.filter((n) => !e.keys.has(n.key) && n.primitive !== 'Chart' && e.kit.resolve(n.primitive));
   const before = e.rive.abs.length;
   e.host.setScene(scene);
   const made = e.rive.abs.slice(before);
@@ -251,7 +251,7 @@ export async function runOnce(seed: number, t: Totals, programs: { name: string;
       const sceneAt = main.scene;
       main.host.setKit(next); // как в песочнице: хост, затем Core, затем перерисовка
       const made = main.rive.abs.slice(oldGen);
-      const want = sceneAt.nodes.filter((n) => next.resolve(n.primitive));
+      const want = sceneAt.nodes.filter((n) => n.primitive !== 'Chart' && next.resolve(n.primitive));
       const st = main.host.stats();
       check('created вырос на число живых узлов с артбордом', st.created - created === want.length, () => `+${st.created - created}, ждали +${want.length}`);
       check('instances = узлов с артбордом', st.instances === want.length, () => `${st.instances} != ${want.length}`);
@@ -328,7 +328,7 @@ function vmChecks(e: Env, scene: Scene, check: Check, when: string) {
   if (e.broken) return;
   for (const n of scene.nodes) {
     const ab = e.byKey.get(n.key);
-    if (!e.kit.resolve(n.primitive)) { check('узел без артборда не рисуется', !ab, () => `${n.key} ${n.primitive}`); continue; }
+    if (n.primitive === 'Chart' || !e.kit.resolve(n.primitive)) { check('узел без артборда не рисуется', !ab, () => `${n.key} ${n.primitive}`); continue; }
     if (!ab) { check('у узла есть инстанс', false, () => `${n.key} ${n.primitive}`); continue; }
     const bad: string[] = [];
     for (const [k, v] of Object.entries(n.props)) {

@@ -42,58 +42,31 @@ describe('реестр', () => {
 });
 
 describe('LineChart / AreaChart', () => {
-  const e = (name = 'LineChart') => el(name, { labels: labels5, series: [ser(1, 2, 3, 4, 5), ser(5, 4, 3, 2, 1)] }, 'lc');
-  it('2 серии × 5 точек: 8 Segment, 10 Dot, tone серии, y инвертирован и нормирован на максимум', () => {
-    for (const name of ['LineChart', 'AreaChart']) {
+  const e = (name = 'LineChart', extra = {}) => el(name, { labels: labels5, series: [ser(1, 2, 3, 4, 5), ser(5, 4, 3, 2, 1)], ...extra }, 'lc');
+  const chartOf = (n: VNode) => prims(n, 'Chart').map((w) => w.node.chart!);
+  it('один узел Chart с payload: kind по компоненту, серии, подписи, variant по умолчанию natural', () => {
+    for (const [name, kind] of [['LineChart', 'line'], ['AreaChart', 'area']] as const) {
       const n = draw(e(name));
-      expect(prims(n, 'Segment')).toHaveLength(8);
-      expect(prims(n, 'Dot')).toHaveLength(10);
+      expect(prims(n, 'Segment')).toHaveLength(0);
+      expect(chartOf(n)).toEqual([{ kind, variant: 'natural', labels: labels5, series: [{ name: '', values: [1, 2, 3, 4, 5] }, { name: '', values: [5, 4, 3, 2, 1] }] }]);
+      expect(prims(n, 'Text').map((w) => w.node.text!.text)).toEqual(labels5);
     }
-    const n = draw(e());
-    const by = Object.fromEntries(walk(n).map((w) => [w.path, w.node]));
-    expect(by['lc/plot/dot/s1_2_3_4_5/0']).toMatchObject({ at: [0, 0.8], props: { tone: 'accent' } });
-    expect(by['lc/plot/dot/s1_2_3_4_5/4']!.at).toEqual([1, 0]);
-    expect(by['lc/plot/dot/s5_4_3_2_1/0']).toMatchObject({ at: [0, 0], props: { tone: 'neutral' } });
-    expect(by['lc/plot/seg/s5_4_3_2_1/3']).toMatchObject({ line: [0.75, 0.6, 1, 0.8], props: { tone: 'neutral' } });
-    expect(prims(n, 'Divider')).toHaveLength(1);
-    expect(prims(n, 'Text').map((w) => w.node.text!.text)).toEqual(labels5);
+    expect(chartOf(draw(e('LineChart', { variant: 'step' })))[0]!.variant).toBe('step');
+    expect(chartOf(draw(e('LineChart', { variant: 'grouped' })))[0]!.variant).toBe('natural'); // чужое значение — по умолчанию
   });
-  it('значения около ±1e308: hi − lo не переполняется — точки на нижнем крае, середине и верхнем, без NaN', () => {
-    const e = el('LineChart', { labels: ['a', 'b', 'c'], series: [ser(-1e308, 0, 1e308)] }, 'lc');
-    lay(e); // sceneProblems пуст
-    expect(walk(draw(e)).filter((w) => w.node.at && w.node.primitive === 'Dot').map((w) => w.node.at![1])).toEqual([1, 0.5, 0]);
+  it('значения не искажаются: ±1e308 как есть, null — разрыв, мусор → 0, отрицательные остаются', () => {
+    const c = (...values: unknown[]) => chartOf(draw(el('LineChart', { labels: ['a', 'b', 'c', 'd'], series: [el('Series', { values }, 's')] }, 'lc')))[0]!.series[0]!.values;
+    expect(c(-1e308, 0, 1e308)).toEqual([-1e308, 0, 1e308]);
+    expect(c(-4, null, 'x', NaN)).toEqual([-4, null, 0, 0]);
+    lay(e()); // sceneProblems пуст
   });
-  it('отрицательные значения: базовая линия min(0, min), точки внутри области, порядок по высоте, нулевая линия между ними', () => {
-    const get = lay(el('LineChart', { labels: ['a', 'b', 'c', 'd'], series: [ser(-4, 0, 2, 4)] }, 'lc'));
-    const dots = get('Dot');
-    const y = dots.map((d) => cx(d)[1]!);
-    expect(y[0]! > y[1]! && y[1]! > y[2]! && y[2]! > y[3]!).toBe(true); // выше значение — выше точка (меньше y)
-    const by = Object.fromEntries(walk(draw(el('LineChart', { labels: ['a', 'b', 'c', 'd'], series: [ser(-4, 0, 2, 4)] }, 'lc'))).map((w) => [w.path, w.node]));
-    expect(by['lc/plot/dot/s-4_0_2_4/0']!.at![1]).toBe(1); // минимум — на нижнем краю, не прижат к 0
-    expect(by['lc/plot/dot/s-4_0_2_4/1']!.at![1]).toBe(0.5); // нулевая линия — между отрицательным и положительным
-    expect(by['lc/plot/dot/s-4_0_2_4/3']!.at![1]).toBe(0);
-    // только положительные — как раньше (минимум 0 внизу)
-    const pos = Object.fromEntries(walk(draw(el('LineChart', { labels: ['a', 'b'], series: [ser(0, 5)] }, 'lc'))).map((w) => [w.path, w.node]));
-    expect([pos['lc/plot/dot/s0_5/0']!.at![1], pos['lc/plot/dot/s0_5/1']!.at![1]]).toEqual([1, 0]);
-  });
-  it('раскладка: конец отрезка i = центр Dot i+1, Dot внутри области графика', () => {
-    const get = lay(e());
-    const segs = get('Segment'), dots = get('Dot');
-    expect(segs).toHaveLength(8);
-    for (const s of segs) {
-      const [, sk, si] = /seg\/(.+)\/(\d+)$/.exec(s.key)!;
-      const a = s.rotate ?? 0, half = s.rect.w / 2, [mx, my] = cx(s) as [number, number];
-      const end = [mx + Math.cos(a) * half, my + Math.sin(a) * half];
-      const d = dots.find((n) => n.key.endsWith(`dot/${sk}/${Number(si) + 1}`))!;
-      expect(Math.abs(end[0]! - cx(d)[0]!)).toBeLessThan(0.5);
-      expect(Math.abs(end[1]! - cx(d)[1]!)).toBeLessThan(0.5);
-    }
-    // область графика = Surface минус pad 2 (16 px), высота 25 единиц
+  it('раскладка: Chart — один узел на всю ширину карточки, высота 25 единиц', () => {
     const s = lay(e())('Surface')[0]!.rect;
-    for (const d of dots) {
-      expect(d.rect.x).toBeGreaterThanOrEqual(s.x + 16); expect(d.rect.x + d.rect.w).toBeLessThanOrEqual(s.x + s.w - 16);
-      expect(d.rect.y).toBeGreaterThanOrEqual(s.y + 16); expect(d.rect.y + d.rect.h).toBeLessThanOrEqual(s.y + 16 + 200);
-    }
+    const [c, ...rest] = lay(e())('Chart');
+    expect(rest).toEqual([]);
+    expect(c!.chart!.kind).toBe('line');
+    expect(c!.rect.w).toBe(s.w - 32);
+    expect(c!.rect.h).toBe(200);
   });
   it('мусор не бросает; одна точка и нули — без NaN/Infinity', () => {
     for (const series of [undefined, 5, [null, 1, {}], [ser()], [ser(1)], [ser(0, 0)], [el('Series', { values: [NaN, -1, 'x', null, Infinity] })]])
@@ -101,13 +74,19 @@ describe('LineChart / AreaChart', () => {
         const n = draw(el('LineChart', { labels, series, height: NaN }));
         expect(n.primitive).not.toBe('Fallback');
         for (const { node } of walk(n)) {
-          for (const v of [...(node.line ?? []), ...(node.at ?? [])]) expect(Number.isFinite(v)).toBe(true);
+          for (const v of node.chart?.series.flatMap((s) => s.values) ?? []) expect(v === null || Number.isFinite(v)).toBe(true);
           for (const v of Object.values(node.props ?? {})) expect(v !== undefined && !Number.isNaN(v)).toBe(true);
         }
         lay(el('LineChart', { labels, series }));
       }
   });
-  it('id стабильны при добавлении точки и серии; Segment только прибавляются', () => {
+  it('патч LineChart → AreaChart → BarChart того же statement: ключ и примитив те же, меняется chart.kind', () => {
+    const keyed = (name: string) => lay(e(name))('Chart').map((n) => [n.key, n.primitive, n.chart!.kind]);
+    expect(keyed('LineChart')).toEqual([['lc/chart', 'Chart', 'line']]);
+    expect(keyed('AreaChart')).toEqual([['lc/chart', 'Chart', 'area']]);
+    expect(keyed('BarChart')).toEqual([['lc/chart', 'Chart', 'bar']]);
+  });
+  it('id стабильны при добавлении точки и серии', () => {
     const a = prims(draw(el('LineChart', { labels: ['a', 'b'], series: [ser(1, 2)] })));
     const b = prims(draw(el('LineChart', { labels: ['a', 'b', 'c'], series: [el('Series', { values: [1, 2, 3] }, 's1_2'), ser(1)] })));
     const pb = new Map(b.map((w) => [w.path, w.node.primitive]));
@@ -275,24 +254,21 @@ describe('стрим', () => {
 });
 
 describe('графики после раскладки', () => {
-  it('LineChart: подписи под точками (n = 6 и n = 2, ширина 600), число точек по меткам, height', () => {
+  it('LineChart: подписи под точками Chart (n = 6 и n = 2, ширина 600), height', () => {
     for (const labels of [['a', 'b', 'c', 'd', 'e', 'f'], ['a', 'b']]) {
       const get = lay(el('LineChart', { labels, series: [ser(...labels.map((_, i) => i + 1))] }, 'lc'), 600);
-      const [texts, dots] = [get('Text'), get('Dot')];
+      const [texts, [chart]] = [get('Text'), get('Chart')];
       expect(texts).toHaveLength(labels.length);
-      texts.forEach((x, i) => expect(Math.abs(cx(x)[0]! - cx(dots[i]!)[0]!)).toBeLessThan(0.5));
+      // Chart.drawChart ставит точку i в (i + 0.5) / n ширины узла — подпись стоит под ней
+      texts.forEach((x, i) => expect(Math.abs(cx(x)[0]! - (chart!.rect.x + ((i + 0.5) / labels.length) * chart!.rect.w))).toBeLessThan(0.5));
     }
-    const d = lay(el('LineChart', { labels: ['a', 'b', 'c', 'd', 'e', 'f'], series: [ser(1, 2)] }, 'lc'), 600)('Dot');
-    expect(d).toHaveLength(2);
-    expect(cx(d[1]!)[0]! - cx(d[0]!)[0]!).toBeCloseTo((600 - 32 - 16) / 5);
     const h = (height?: number) => lay(el('LineChart', { labels: ['a'], series: [ser(1)], height }))('Surface')[0]!.rect.h;
     expect(h(240) - h(80)).toBe(160); // height — px (0et.50)
     expect(h() - h(80)).toBe(120);
   });
-  it('LineChart: null — разрыв (нет Dot и примыкающих Segment), остальные узлы на местах', () => {
+  it('LineChart: null — разрыв в payload, остальные значения на местах', () => {
     const n = draw(el('LineChart', { labels: ['a', 'b', 'c', 'd'], series: [ser(1, null, 3, 4)] }, 'lc'));
-    expect(prims(n, 'Dot').map((w) => w.path.slice(-1))).toEqual(['0', '2', '3']);
-    expect(prims(n, 'Segment').map((w) => w.path.slice(-1))).toEqual(['2']);
+    expect(prims(n, 'Chart')[0]!.node.chart!.series[0]!.values).toEqual([1, null, 3, 4]);
   });
   it('RadarChart: квадратная область, равные углы и радиусы, замыкающий Segment кончается в Dot 0', () => {
     const get = lay(el('RadarChart', { labels: ['a', 'b', 'c', 'd', 'e'], series: [ser(3, 3, 3, 3, 3)] }, 'r'), 600);
@@ -344,7 +320,7 @@ describe('графики после раскладки', () => {
   it('повтор серии/набора: суффикс по счёту появлений, ссылка вперёд перед повтором не меняет путь второго', () => {
     const [a, x] = [ser(1, 2), ser(7, 8)];
     const keys = (name: string, props: object) => (primitive: string) => prims(draw(el(name, { labels: ['p', 'q'], ...props }, 'c')), primitive).map((w) => w.path);
-    for (const [name, primitive] of [['LineChart', 'Dot'], ['RadarChart', 'Dot'], ['HorizontalBarChart', 'Bar']] as const) {
+    for (const [name, primitive] of [['RadarChart', 'Dot'], ['HorizontalBarChart', 'Bar']] as const) {
       const [before, after] = [keys(name, { series: [a, a] })(primitive), keys(name, { series: [x, a, a] })(primitive)];
       expect(before.some((p) => p.includes('~2')), name).toBe(true);
       for (const p of before) expect(after, `${name} ${p}`).toContain(p);
@@ -556,30 +532,25 @@ describe('stacked, подписи осей, легенда', () => {
   const prog = (name: string, variant: string) => `root = ${name}(["a","b","c"], [s1, s2], "${variant}", "Month", "Revenue")\ns1 = Series("X", [10, 20, 30])\ns2 = Series("Y", [5, 10, 15])\n`;
   const scene = (p: string, w = 400) => { const c = createCore(); c.reset(p); const s = c.layout(w); expect(sceneProblems(s)).toEqual([]); return s; };
   const bars = (p: string, w?: number) => scene(p, w).nodes.filter((n) => n.primitive === 'Bar');
-  it('BarChart stacked: серии категории в одном столбце, высота — сумма, шкала по максимальной сумме', () => {
-    const b = bars(prog('BarChart', 'stacked'));
-    const [s1, s2] = [b.filter((n) => n.key.endsWith('s1')), b.filter((n) => n.key.endsWith('s2'))];
-    for (let i = 0; i < 3; i++) {
-      expect(s1[i]!.rect.x).toBeCloseTo(s2[i]!.rect.x, 1);
-      expect(s2[i]!.rect.y + s2[i]!.rect.h).toBeCloseTo(s1[i]!.rect.y, 0); // s2 лежит на s1 без зазора, s1 — у базовой линии
-    }
-    const base = s1[0]!.rect.y + s1[0]!.rect.h;
-    for (let i = 1; i < 3; i++) expect(s1[i]!.rect.y + s1[i]!.rect.h).toBeCloseTo(base, 0);
-    // высшая стопка (45) занимает всю высоту области (25 единиц = 200 px), сегмент = значение / максимум суммы × область
-    expect(base - s2[2]!.rect.y).toBeCloseTo(200, 0);
-    expect(s1[2]!.rect.h).toBeCloseTo((30 / 45) * 200, 0);
-    expect(s2[0]!.rect.h).toBeCloseTo((5 / 45) * 200, 0);
-    const tot = (i: number) => s1[i]!.rect.h + s2[i]!.rect.h;
-    expect(tot(0) / tot(2)).toBeCloseTo(15 / 45, 2);
-    expect(tot(1) / tot(2)).toBeCloseTo(30 / 45, 2);
-    expect(s1[2]!.rect.h / s2[2]!.rect.h).toBeCloseTo(2, 1);
+  const chart = (p: string) => scene(p).nodes.filter((n) => n.primitive === 'Chart');
+  it('BarChart stacked: один узел Chart, variant stacked, серии и подписи в payload, оси — Text', () => {
+    const [c, ...rest] = chart(prog('BarChart', 'stacked'));
+    expect(rest).toEqual([]);
+    expect(bars(prog('BarChart', 'stacked'))).toEqual([]);
+    expect(c!.chart).toEqual({
+      kind: 'bar', variant: 'stacked', labels: ['a', 'b', 'c'], xLabel: 'Month', yLabel: 'Revenue',
+      series: [{ name: 'X', values: [10, 20, 30] }, { name: 'Y', values: [5, 10, 15] }],
+    });
   });
-  it('BarChart grouped: столбцы рядом, шкала по максимуму значения', () => {
-    const b = bars(prog('BarChart', 'grouped'));
-    const [s1, s2] = [b.filter((n) => n.key.endsWith('s1')), b.filter((n) => n.key.endsWith('s2'))];
-    expect(s2[2]!.rect.x).toBeGreaterThan(s1[2]!.rect.x + s1[2]!.rect.w - 0.5);
-    expect(s1[2]!.rect.y).toBeCloseTo(s2[2]!.rect.y - (s1[2]!.rect.h - s2[2]!.rect.h), 0);
-    expect(s2[2]!.rect.h / s1[2]!.rect.h).toBeCloseTo(0.5, 2);
+  it('BarChart grouped — variant по умолчанию; чужое значение variant не ломает', () => {
+    expect(chart(prog('BarChart', 'grouped'))[0]!.chart!.variant).toBe('grouped');
+    expect(chart(prog('BarChart', 'natural'))[0]!.chart!.variant).toBe('grouped');
+  });
+  it('патч BarChart → LineChart того же statement: ключ и примитив те же, меняется chart.kind', () => {
+    const [bar, line] = [chart(prog('BarChart', 'stacked'))[0]!, chart(prog('LineChart', 'step'))[0]!];
+    expect([line.key, line.primitive]).toEqual([bar.key, bar.primitive]);
+    expect([bar.chart!.kind, line.chart!.kind, line.chart!.variant]).toEqual(['bar', 'line', 'step']);
+    expect(chart(prog('AreaChart', 'linear'))[0]!.chart!.kind).toBe('area');
   });
   it('HorizontalBarChart stacked: сегменты в одной строке, длина — сумма', () => {
     const b = bars(prog('HorizontalBarChart', 'stacked'));
@@ -587,9 +558,9 @@ describe('stacked, подписи осей, легенда', () => {
     for (let i = 0; i < 3; i++) { expect(s1[i]!.rect.y).toBeCloseTo(s2[i]!.rect.y, 1); expect(s1[i]!.rect.x + s1[i]!.rect.w).toBeCloseTo(s2[i]!.rect.x, 0); }
     expect((s1[0]!.rect.w + s2[0]!.rect.w) / (s1[2]!.rect.w + s2[2]!.rect.w)).toBeCloseTo(15 / 45, 2);
   });
-  it('stacked: нулевое значение — сегмент нулевой высоты, узел на месте', () => {
-    const b = bars('root = BarChart(["a","b"], [s1, s2], "stacked")\ns1 = Series("X", [10, 0])\ns2 = Series("Y", [0, 10])\n');
-    expect(b.map((n) => n.rect.h > 1)).toEqual([true, false, false, true]);
+  it('stacked: нулевое значение остаётся в payload', () => {
+    const c = chart('root = BarChart(["a","b"], [s1, s2], "stacked")\ns1 = Series("X", [10, 0])\ns2 = Series("Y", [0, 10])\n')[0]!;
+    expect(c.chart!.series.map((x) => x.values)).toEqual([[10, 0], [0, 10]]);
   });
   it('HorizontalBarChart stacked: сегмент на всю высоту ряда, нулевое значение — нулевая ширина', () => {
     const b = bars('root = HorizontalBarChart(["a","b"], [s1, s2], "stacked")\ns1 = Series("X", [10, 0])\ns2 = Series("Y", [0, 10])\n');
@@ -604,9 +575,10 @@ describe('stacked, подписи осей, легенда', () => {
     const p = 'root = BarChart(["a","b","c"], [Series("X", [1, 2, 3]), Series("Y", [3, 2, 1])], "stacked", "x", "y")\n';
     for (const ghosts of [true, false]) expect(streamCheck(p, cut(p, 1), { ghosts }).viol).toEqual([]);
   });
-  it('ключи столбцов одни и те же в grouped и stacked', () => {
-    const k = (v: string) => bars(prog('BarChart', v)).map((n) => n.key);
+  it('ключ Chart один и тот же в grouped и stacked', () => {
+    const k = (v: string) => chart(prog('BarChart', v)).map((n) => n.key);
     expect(k('stacked')).toEqual(k('grouped'));
+    expect(k('stacked')).toHaveLength(1);
   });
   for (const name of ['BarChart', 'HorizontalBarChart', 'LineChart'])
     for (const w of [320, 720, 1280]) it(`${name} @${w}: подписи осей и легенда на месте, внутри сцены`, () => {
@@ -615,7 +587,7 @@ describe('stacked, подписи осей, легенда', () => {
       const [x, y] = [text('Month'), text('Revenue')];
       expect(x && y).toBeTruthy();
       expect(Math.abs(x.rect.x + x.rect.w / 2 - w / 2)).toBeLessThan(2);
-      const plot = Math.min(...s.nodes.filter((n) => n.primitive === 'Bar' || n.primitive === 'Dot' && !n.key.includes('series/')).map((n) => n.rect.y));
+      const plot = Math.min(...s.nodes.filter((n) => n.primitive === 'Chart' || n.primitive === 'Bar').map((n) => n.rect.y));
       expect(y.rect.y + y.rect.h).toBeLessThanOrEqual(plot);
       const leg = s.nodes.filter((n) => n.key.includes('series/'));
       expect(leg.filter((n) => n.primitive === 'Dot').map((n) => n.props.tone)).toEqual(['accent', 'neutral']);

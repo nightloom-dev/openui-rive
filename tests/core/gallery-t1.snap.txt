@@ -13,12 +13,7 @@ tabs/tabs/tSales → Tab
 tabs/tabs/tOrders → Tab
 tSales.0 → Surface
 tSales.0/ylabel → Text
-tSales.0/bar/0/tSales.1 → Bar
-tSales.0/bar/0/tSales.2 → Bar
-tSales.0/bar/1/tSales.1 → Bar
-tSales.0/bar/1/tSales.2 → Bar
-tSales.0/bar/2/tSales.1 → Bar
-tSales.0/bar/2/tSales.2 → Bar
+tSales.0/chart → Chart
 tSales.0/axis → Divider
 tSales.0/labels/0 → Text
 tSales.0/labels/1 → Text

@@ -19,7 +19,7 @@ const count = (n: VNode, primitive: string) => prims(n).filter((w) => w.node.pri
 const tone = (name: string) => el('Series', { category: name, values: [1] });
 const chart = (props: object) => el('BarChart', { labels: ['a', 'b'], series: [el('Series', { values: [1, 2] })], ...props });
 
-const bars = (n: VNode) => prims(n).filter((w) => w.node.primitive === 'Bar');
+const chartOf = (n: VNode) => prims(n).find((w) => w.node.primitive === 'Chart')!.node.chart!;
 
 describe('Tabs / TabItem', () => {
   const item = (value: string, text: string, id: string) =>
@@ -72,7 +72,7 @@ describe('Tabs / TabItem', () => {
     const alien = el('Stack', { children: [] }, 'x');
     expect(kids(byId(renderElement(el('Tabs', { items: [alien, item('a', 'AA', 'i1')] }), ctx), 'tabs'))).toHaveLength(1);
     expect(kids(byId(renderElement(el('Table', { columns: [alien] }), ctx), 'head'))).toHaveLength(0);
-    expect(bars(renderElement(chart({ series: [alien, tone('s')] }), ctx))).toHaveLength(2);
+    expect(chartOf(renderElement(chart({ series: [alien, tone('s')] }), ctx)).series).toHaveLength(1);
   });
   it('TabItem отдельно: column с содержимым', () => {
     const n = renderElement(item('a', 'AA', 'i1'), fakeCtx().ctx);
@@ -154,17 +154,12 @@ describe('Table / Col', () => {
 
 describe('BarChart / Series', () => {
   const s = (values: unknown, category = 's', id = category) => el('Series', { category, values }, id);
-  it('Bar на метку × серию, нормировка на максимум, высота — доля, id bar/<метка>/<серия>', () => {
+  it('один узел Chart: payload — метки и серии как есть, значения не нормируются; подписи и ось — узлы', () => {
     const n = renderElement(el('BarChart', { labels: ['a', 'b', 'c'], series: [s([2, 4, 1], 'p'), s([1, 8], 'q')] }), fakeCtx().ctx);
     expect(n).toMatchObject({ primitive: 'Surface', props: { variant: 'card', tone: 'neutral' } });
-    expect(bars(n).map((b) => [b.path, b.node.props!.value, b.node.style!.h])).toEqual([
-      ['bar/0/p', 0.25, '25%'], ['bar/0/q', 0.125, '12.5%'],
-      ['bar/1/p', 0.5, '50%'], ['bar/1/q', 1, '100%'],
-      ['bar/2/p', 0.125, '12.5%'], ['bar/2/q', 0, '0%'],
-    ]);
-    expect(bars(n).every((b) => b.node.props!.horizontal === false)).toBe(true);
-    expect(kids(byId(n, 'bar'))).toHaveLength(3);
-    expect(byId(n, 'bar').style!.h).toBe(25);
+    expect(prims(n).filter((w) => w.node.primitive === 'Bar')).toEqual([]);
+    expect(prims(n).filter((w) => w.node.primitive === 'Chart').map((w) => w.path)).toEqual(['chart']);
+    expect(chartOf(n)).toEqual({ kind: 'bar', variant: 'grouped', labels: ['a', 'b', 'c'], series: [{ name: 'p', values: [2, 4, 1] }, { name: 'q', values: [1, 8] }] });
     expect(kids(byId(n, 'labels')).map((c) => c.props)).toEqual(['a', 'b', 'c'].map((text) => ({ text, style: 'caption', tone: 'neutral' })));
     expect(byId(n, 'axis')).toMatchObject({ primitive: 'Divider', props: { tone: 'neutral' }, style: { h: '1px' } });
   });
@@ -172,32 +167,28 @@ describe('BarChart / Series', () => {
     const n = renderElement(chart({ labels: [2021, 2022, null] }), fakeCtx().ctx);
     expect(kids(byId(n, 'labels')).map((c) => c.props!.text)).toEqual(['2021', '2022', '']);
   });
-  it('раскладка: подпись метки i стоит под группой bar/i, столбцы растут от общего низа', () => {
+  it('раскладка: подпись метки i стоит под слотом i узла Chart (центр (i + 0.5) / n)', () => {
     const n = renderElement(el('BarChart', { labels: ['a', 'bbbbbbbbbbbb', 'c'], series: [s([3, 1, 2], 'p'), s([1, 5, 0], 'q')] }), fakeCtx().ctx);
     const rect = Object.fromEntries(layoutScene(n, 600, stubKit()).scene.nodes.map((x) => [x.key, x.rect]));
-    const lab = [0, 1, 2].map((i) => rect[`barchart/labels/${i}`]!);
-    // at-подписи (0et.32): центр подписи — центр группы с точностью до половины gap (4 px)
-    lab.forEach((r, i) => {
-      const x0 = rect[`barchart/bar/${i}/p`]!.x, x1 = rect[`barchart/bar/${i}/q`]!.x + rect[`barchart/bar/${i}/q`]!.w;
-      expect(Math.abs(r.x + r.w / 2 - (x0 + x1) / 2)).toBeLessThanOrEqual(4.01);
+    const c = rect['barchart/chart']!;
+    [0, 1, 2].forEach((i) => {
+      const r = rect[`barchart/labels/${i}`]!;
+      expect(Math.abs(r.x + r.w / 2 - (c.x + ((i + 0.5) / 3) * c.w))).toBeLessThanOrEqual(4.01);
     });
-    const bottoms = Object.keys(rect).filter((k) => k.includes('/bar/')).map((k) => rect[k]!.y + rect[k]!.h);
-    expect(new Set(bottoms).size).toBe(1);
-    expect(bottoms[0]! + 8).toBe(rect['barchart/axis']!.y);
+    expect(c.y + c.h + 8).toBe(rect['barchart/axis']!.y);
   });
-  it('tone серий по кругу', () => {
-    const n = renderElement(el('BarChart', { labels: ['a'], series: Array.from({ length: 7 }, (_, i) => tone(`s${i}`)) }), fakeCtx().ctx);
-    expect(bars(n).map((b) => b.node.props!.tone)).toEqual(['accent', 'neutral', 'positive', 'warning', 'negative', 'accent', 'neutral']);
+  it('серии: имя — category, затем name; цвет по номеру серии выбирает хост', () => {
+    const n = renderElement(el('BarChart', { labels: ['a'], series: [tone('s0'), el('Series', { name: 'n1', values: [1] }), el('Series', { values: [1] })] }), fakeCtx().ctx);
+    expect(chartOf(n).series.map((x) => x.name)).toEqual(['s0', 'n1', '']);
   });
   it('height — px (зажим 80…800), мусор → 25 единиц', () => {
-    const h = (height: unknown) => byId(renderElement(chart({ height }), fakeCtx().ctx), 'bar').style!.h;
+    const h = (height: unknown) => byId(renderElement(chart({ height }), fakeCtx().ctx), 'chart').style!.h;
     expect([h(240), h(10), h(5000), h(0), h('9'), h(NaN), h(-1), h(undefined)]).toEqual(['240px', '80px', '800px', 25, 25, 25, 25, 25]);
   });
-  it('пустые, отрицательные и нечисловые значения → 0, Bar остаётся', () => {
+  it('пустые и нечисловые значения → 0, null — пропуск, отрицательные остаются; узел Chart на месте', () => {
     const n = renderElement(el('BarChart', { labels: ['a', 'b', 'c', 'd', 'e'], series: [s([-5, '7', null, NaN, 3])] }), fakeCtx().ctx);
-    expect(bars(n).map((b) => b.node.props!.value)).toEqual([0, 0, 0, 0, 1]);
-    const zero = renderElement(el('BarChart', { labels: ['a'], series: [s([0])] }), fakeCtx().ctx);
-    expect(bars(zero).map((b) => [b.node.props!.value, b.node.style!.h])).toEqual([[0, '0%']]);
+    expect(chartOf(n).series[0]!.values).toEqual([-5, 0, null, 0, 3]);
+    expect(chartOf(renderElement(el('BarChart', { labels: ['a'], series: [s([])] }), fakeCtx().ctx)).series[0]!.values).toEqual([]);
   });
   it('кривые данные не роняют рендер и не дают undefined/NaN', () => {
     const junk = [undefined, null, 5, 'x', {}, [], [null, 1, 'z'], [s('x'), s(undefined), s([1]), 3, null]];
@@ -232,8 +223,7 @@ describe('BarChart / Series', () => {
       for (const [p, prim] of now) seen.set(p, prim);
     }
     // ключ не зависит от дописанных значений: Bar с нулём уже есть
-    const early = bars(renderElement(el('BarChart', { labels: ['a'], series: [s([])] }), ctx)).map((b) => b.path);
-    expect(early).toEqual(['bar/0/s']);
+    expect(prims(renderElement(el('BarChart', { labels: ['a'], series: [s([])] }), ctx)).map((w) => w.path)).toContain('chart');
   });
 });
 
@@ -318,8 +308,6 @@ describe('стрим: ссылки вперёд и обратный порядо
     grows((items) => el('Tabs', { items }, 't'), tab('x'), tab('a'), 'tabs/a~2');
     const col = (id: string) => () => el('Col', { label: id, data: ['1', '2'] }, id);
     grows((columns) => el('Table', { columns }, 't'), col('x'), col('a'), 'head/a~2');
-    const ser = (id: string) => () => el('Series', { values: [1, 2] }, id);
-    grows((series) => el('BarChart', { labels: ['p', 'q'], series }, 't'), ser('x'), ser('a'), 'bar/0/a~2');
   });
   it('ключ узла держится за componentId, а не за позицию: ссылка вперёд не двигает вкладки, колонки и столбцы', () => {
     const snap = (e: ReturnType<typeof el>) => new Map(prims(renderElement(e, fakeCtx().ctx)).map((w) => [w.path, w.node.props!.label ?? w.node.props!.text ?? w.node.props!.value]));
