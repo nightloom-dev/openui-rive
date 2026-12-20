@@ -197,7 +197,7 @@ function defineElement() {
     ui?: Promise<Mounted>;
     #fail = (e: unknown) => void this.dispatchEvent(new CustomEvent('error', { detail: e }));
     connectedCallback() {
-      this.style.display ||= 'block'; // an inline element has clientWidth 0: the scene would stay at the canvas default 300 px
+      if (getComputedStyle(this).display === 'inline') this.style.display = 'block'; // inline has clientWidth 0 (scene stuck at canvas 300 px); the user's CSS display wins
       const canvas = this.ownerDocument.createElement('canvas');
       this.append(canvas);
       const ui = (this.ui = mount(canvas, {
