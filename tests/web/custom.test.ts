@@ -52,7 +52,7 @@ async function setup(riv = 'Rating.riv', name = 'Rating') {
   const canvas = Object.assign(new EventTarget(), { width: 0, height: 0, style: {}, getBoundingClientRect: () => ({ left: 0, top: 0 }), setPointerCapture() {} });
   const host = createHost(canvas as unknown as HTMLCanvasElement, { rive, kit, dpr: 1, custom: registry, core: { dispatch: (e) => events.push(e), focusedKey: () => null } });
   const pointer = (type: string, x: number, y: number) => canvas.dispatchEvent(Object.assign(new Event(type), { clientX: x, clientY: y, pointerId: 1, button: 0 }));
-  return { host, events, vmis, reported, pointer, draws: () => draws };
+  return { host, events, vmis, reported, pointer, registry, file, draws: () => draws };
 }
 
 const custom = (rect = { x: 0, y: 0, w: 480, h: 96 }, props: SceneNode['props'] = { rating: 0, label: 'Q' }, component = 'Rating'): Scene =>
@@ -132,4 +132,19 @@ test('a Custom node whose component has no file in the registry: nothing drawn, 
   host.frame(0.016);
   expect(host.stats()).toMatchObject({ instances: 0, drawn: 0 });
   expect(draws()).toBe(0);
+});
+
+test('a file re-added under the same name: the node gets a new instance and the types of the new entry', async () => {
+  const { host, registry, file, vmis } = await setup();
+  host.setScene(custom());
+  host.frame(0.016);
+  const before = vmis.length;
+  const created = host.stats().created;
+  host.setScene(custom());
+  expect(host.stats().created).toBe(created); // same entry: kept
+  registry.add(file, { name: 'Rating' });
+  host.setScene(custom());
+  expect(host.stats().created).toBe(created + 1);
+  expect(host.stats().instances).toBe(1);
+  expect(vmis.length).toBe(before + 1);
 });
