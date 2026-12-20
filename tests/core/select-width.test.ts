@@ -92,7 +92,9 @@ describe('Select: ширина по подписи', () => {
 
   it('посимвольный стрим q4-revenue: AC-4 без нарушений', () => {
     const program = q4.join('');
-    const r = streamCheck(program, cut(program, 1), { width: 375 });
-    expect(r.viol).toEqual([]);
+    for (const ghosts of [true, false]) {
+    const r = streamCheck(program, cut(program, 1), { width: 375, ghosts });
+    expect(r.viol, `ghosts ${ghosts}`).toEqual([]);
+    }
   }, 120_000);
 });

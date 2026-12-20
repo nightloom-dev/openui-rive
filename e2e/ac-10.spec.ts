@@ -6,7 +6,7 @@ test('AC-10 first ghost on the Q4 replay', async ({ page }) => {
   test.setTimeout(60_000);
   const errors: string[] = [];
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
-  await page.goto('/index.html?debug');
+  await page.goto('/index.html?debug&ghosts=1');
   await page.evaluate(() => window.sandbox); // Rive and the host are up; the first run raced their startup
   await page.getByTestId('play-button').click(); // q4-revenue is the first replay
   const overlay = page.locator('[data-testid="overlay"]');

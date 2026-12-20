@@ -38,7 +38,8 @@ export interface StreamOpts {
  */
 export function streamCheck(program: string, chunks: string[], opts: StreamOpts = {}) {
   const { width = 400 } = opts;
-  const c = createCore({ library: opts.library, ghosts: opts.ghosts, customComponents: opts.customComponents });
+  const ghosts = opts.ghosts ?? true; // без опции — режим «с призраками» (ядро по умолчанию без них)
+  const c = createCore({ library: opts.library, ghosts, customComponents: opts.customComponents });
   const viol: string[] = [];
   let seen = new Map<string, string>();
   let prev: Scene | undefined, text = '', sawGhost = false, maxUp = 0;
@@ -65,7 +66,7 @@ export function streamCheck(program: string, chunks: string[], opts: StreamOpts 
       for (const n of scene.nodes) {
         if (n.primitive !== 'Ghost') continue;
         sawGhost = true;
-        if (opts.ghosts === false) { viol.push(`Ghost при ghosts:false ${n.key} @${at}`); continue; } // строгий режим: любой Ghost, и Image без src тоже (0et.60)
+        if (!ghosts) { viol.push(`Ghost при ghosts:false ${n.key} @${at}`); continue; } // строгий режим: любой Ghost, и Image без src тоже (0et.60)
         if (/\/ghost$/.test(n.key)) { compGhosts.add(n.key); continue; } // позже должна смениться на P/image (проверка в конце)
         if (opts.elements && hasPrefix({ ...scene, nodes: scene.nodes.filter((x) => x !== n) }, n.key.replace(/\/~ghost.*$/, ''))) viol.push(`${n.key} остался рядом с узлом @${at}`);
       }
@@ -87,7 +88,7 @@ export function streamCheck(program: string, chunks: string[], opts: StreamOpts 
   for (const k of compGhosts) { // заглушка Image обязана смениться картинкой к концу программы
     if (final.nodes.some((n) => n.key === k) && !final.nodes.some((n) => n.key === k.replace(/ghost$/, 'image'))) viol.push(`${k}: заглушка без картинки в финале`);
   }
-  const ref = createCore({ library: opts.library, ghosts: opts.ghosts, customComponents: opts.customComponents });
+  const ref = createCore({ library: opts.library, ghosts, customComponents: opts.customComponents });
   ref.reset(chunks.join(''));
   return { viol, core: c, final, ref: ref.layout(width), sawGhost, maxUp };
 }

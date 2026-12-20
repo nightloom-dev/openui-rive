@@ -33,23 +33,23 @@ describe('0et.11: оборванный хвостовой оператор', () 
     ['"/" внутри строк', 'root = Stack([t, u])\nt = TextContent("http://x")\nu = TextContent("a/b")\n'],
   ])('%s', (_, p) => clean(p));
   it('законное "a / b" и "//" внутри строки не срезаются', () => {
-    const c = createCore();
+    const c = createCore({ ghosts: true });
     c.push('root = Stack([TextContent("a/');
     expect(texts(c)).toEqual(['a/']);
     c.push('b"), TextContent("http://x")])');
     expect(texts(c)).toEqual(['a/b', 'http://x']);
-    const d = createCore();
+    const d = createCore({ ghosts: true });
     d.push('$a = 6\nroot = Stack([TextContent("" + $a / 3)])\n');
     expect(texts(d)).toEqual(['2']);
   });
   it('хвостовой "/" не меняет сцену', () => {
-    const a = createCore(), b = createCore();
+    const a = createCore({ ghosts: true }), b = createCore({ ghosts: true });
     a.push('root = Stack([TextContent("x")]) /');
     b.push('root = Stack([TextContent("x")])');
     expect(a.layout(400)).toEqual(b.layout(400));
   });
   it('после end() ничего не срезается: ошибка языка остаётся ошибкой', () => {
-    const c = createCore();
+    const c = createCore({ ghosts: true });
     c.push('root = Stack([TextContent("x")]) /');
     c.end();
     expect(texts(c)).toEqual([]);
@@ -58,9 +58,9 @@ describe('0et.11: оборванный хвостовой оператор', () 
 
 describe('0et.16: незавершённое переопределение держит прежнее', () => {
   it('фикстура evaluation/004-duplicate-later-wins', () => clean(fixture('evaluation', '004'), FIX_LIB));
-  const at = (...parts: string[]) => { const c = createCore(); const out: string[][] = []; for (const p of parts) { c.push(p); out.push(texts(c) as string[]); } return out; };
+  const at = (...parts: string[]) => { const c = createCore({ ghosts: true }); const out: string[][] = []; for (const p of parts) { c.push(p); out.push(texts(c) as string[]); } return out; };
   it('t = T / t = TextContent("новый текст: прежний, после перевода строки — новый, ключ тот же', () => {
-    const c = createCore(), keys: string[][] = [];
+    const c = createCore({ ghosts: true }), keys: string[][] = [];
     for (const p of ['root = Stack([t])\nt = TextContent("first")\n', 't = T', 'extContent("new', ' text")', '\n']) { c.push(p); keys.push(c.layout(400).nodes.map((n) => n.key)); }
     expect(keys[1]).toEqual(keys[0]);
     expect(keys[2]).toEqual(keys[0]);
@@ -69,7 +69,7 @@ describe('0et.16: незавершённое переопределение де
     expect(at('root = Stack([t])\nt = TextContent("first")\n', 't = TextContent("new', ' text")', '\n')).toEqual([['first'], ['first'], ['first'], ['new text']]);
   });
   it('end() применяет последнее определение без перевода строки', () => {
-    const c = createCore();
+    const c = createCore({ ghosts: true });
     c.push('root = Stack([t])\nt = TextContent("first")\nt = TextContent("last")');
     expect(texts(c)).toEqual(['first']);
     c.end();
@@ -96,12 +96,12 @@ describe('0et.12: призраки только в рисуемом поддер
   };
   for (const [name, p] of Object.entries(cases)) it(name, () => { clean(p); });
   it('Tabs без призраков в корне, пока вкладка неактивна', () => {
-    const c = createCore();
+    const c = createCore({ ghosts: true });
     c.push(cases['неактивная вкладка Tabs']!.split('bs = ')[0]!);
     expect(c.layout(400).nodes.filter((n) => n.primitive === 'Ghost')).toEqual([]);
   });
   it('видимая ссылка получает призрака, сменяемого содержимым', () => {
-    const c = createCore();
+    const c = createCore({ ghosts: true });
     c.push('root = Stack([Tabs([TabItem("a","A",[f])])])\nf = Stack([bs])\n');
     expect(c.layout(400).nodes.some((n) => n.key === 'bs/~ghost')).toBe(true);
     c.push('bs = TextContent("go")\n');
@@ -109,7 +109,7 @@ describe('0et.12: призраки только в рисуемом поддер
   });
   it('после переключения вкладки ссылки новой вкладки ведут себя как обычно', () => {
     const prog = cases['неактивная вкладка Tabs']!, cut = prog.indexOf('bs = ');
-    const c = createCore();
+    const c = createCore({ ghosts: true });
     c.push(prog.slice(0, cut));
     const label = c.layout(400).nodes.find((n) => n.primitive === 'Tab' && n.props.label === 'B')!;
     c.dispatch({ type: 'click', key: label.key });
@@ -122,10 +122,10 @@ describe('0et.12: призраки только в рисуемом поддер
 });
 
 describe('ревью 0et.11: хвосты и призраки', () => {
-  const ghostsAt = (prog: string) => { const c = createCore(); c.push(prog); return c.layout(400).nodes.filter((n) => n.primitive === 'Ghost').map((n) => n.key); };
+  const ghostsAt = (prog: string) => { const c = createCore({ ghosts: true }); c.push(prog); return c.layout(400).nodes.filter((n) => n.primitive === 'Ghost').map((n) => n.key); };
   it('grammar/004 с инлайн-ребёнком перед ссылками', () => clean('root = Stack([CardHeader("H"), t, u, v]) // the page\n# a note line\nt = TextContent("a // x")\nu = TextContent("b")\nv = TextContent("c")\n'));
   it.each(['/', '+', '-', '*', '%', '?', '&', '|', '&&', '||', '.', '<', '>', '==', '!=', '<=', '!', '=', ':', ' ?'])('хвост «%s» не меняет сцену Stack([t, TextContent, u])', (op) => {
-    const base = 'root = Stack([t, TextContent("x"), u])', a = createCore(), b = createCore();
+    const base = 'root = Stack([t, TextContent("x"), u])', a = createCore({ ghosts: true }), b = createCore({ ghosts: true });
     a.push(base + op);
     b.push(base);
     expect(a.layout(400)).toEqual(b.layout(400));
@@ -141,7 +141,7 @@ describe('ревью 0et.11: хвосты и призраки', () => {
   });
   it('переопределение другим компонентом: старое до перевода строки, потом Callout, финал = reset', () => {
     const keys = (c: ReturnType<typeof createCore>) => c.layout(400).nodes.map((n) => n.key);
-    const c = createCore();
+    const c = createCore({ ghosts: true });
     c.push('root = Stack([t])\nt = TextContent("first")\n');
     const k0 = keys(c);
     c.push('t = Callout("info", "T", "second")');
@@ -151,18 +151,18 @@ describe('ревью 0et.11: хвосты и призраки', () => {
     expect(c.layout(400).nodes.some((n) => JSON.stringify(n.props).includes('second'))).toBe(true);
     expect(texts(c)).not.toContain('first');
     c.end();
-    const ref = createCore();
+    const ref = createCore({ ghosts: true });
     ref.reset('root = Stack([t])\nt = TextContent("first")\nt = Callout("info", "T", "second")\n');
     expect(c.layout(400)).toEqual(ref.layout(400));
   });
   const ML = '$c = true\nroot = Stack([t])\nt = TextContent("first")\nt = $c\n  ? TextContent("yes")\n  : TextContent("no")\n';
   it('многострочное переопределение: первое определение рисуется, финал = reset', () => {
-    const c = createCore();
+    const c = createCore({ ghosts: true });
     c.push(ML.split('t = $c')[0]!);
     expect(texts(c)).toEqual(['first']);
     c.push(ML.split('first")\n')[1]!);
     c.end();
-    const ref = createCore();
+    const ref = createCore({ ghosts: true });
     ref.reset(ML);
     expect(c.layout(400)).toEqual(ref.layout(400));
   });
@@ -180,7 +180,7 @@ describe('ревью 0et.11: хвосты и призраки', () => {
     ['CRLF, $state и следующий statement', ('$s = 0\nroot = Stack([TextContent($s)])\n$s = true\n  ? 2\n  : 3\nu = TextContent("u")\n').replace(/\n/g, '\r\n')],
   ])('0et.28: %s', (_, p) => clean(p));
   it('0et.28: удержание снимается на end(), первое определение не задерживается', () => {
-    const c = createCore();
+    const c = createCore({ ghosts: true });
     c.push('root = Stack([t])\nt = TextContent("first")\nt = $c\n  ? TextContent("yes")');
     expect(texts(c)).toEqual(['first']);
     c.end();

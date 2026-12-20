@@ -25,7 +25,7 @@ const toHost = (e: ActionEvent): { action: string; args: unknown[]; event: Actio
 });
 
 export const createCore: CreateCore = (opts = {}) => {
-  const ghosts = opts.ghosts !== false; // CoreOptions.ghosts: по умолчанию true
+  const ghosts = opts.ghosts === true; // CoreOptions.ghosts: по умолчанию false (диагностика)
   const baseLib = opts.library ?? spec;
   const baseComponents = registryFor(baseLib);
   // компоненты из .riv: бросает на невалидной спеке до любых изменений

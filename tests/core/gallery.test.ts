@@ -211,9 +211,11 @@ describe('стрим галереи (AC-4)', () => {
   // программы фикстур написаны под library.json фикстур (Metric, Tag...); с openuiLibrary сцена пустая или урезанная
   for (const id of cases) it(`фикстура ${id}: посимвольный стрим на библиотеке фикстур, 0 нарушений AC-4`, () => {
     const program = read(path.join(FIXTURES, id, 'input.oui'));
-    const r = streamCheck(program, cut(program, 1), { library: FIX_LIB });
+    for (const ghosts of [true, false]) {
+    const r = streamCheck(program, cut(program, 1), { library: FIX_LIB, ghosts });
     if (KNOWN[id]) expect(r.viol, KNOWN[id]).not.toEqual([]);
-    else expect(r.viol).toEqual([]);
+    else expect(r.viol, `ghosts ${ghosts}`).toEqual([]);
+    }
   }, 30_000);
 
   describe('негативный контроль чекера: заведомо плохие стримы ловятся', () => {

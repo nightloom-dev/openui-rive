@@ -7,6 +7,7 @@ import { stubKit } from '../../src/modules/core/layout/index';
 import { createRuntime } from '../../src/modules/core/runtime/index';
 import { isComponentName, unresolvedSlots } from '../../src/modules/core/scene/ghosts';
 import spec from '../../spec/openui-library.json';
+import { replays } from '../../playground/replays';
 import { cut, hasPrefix, streamCheck } from './ac4';
 
 // Посимвольный стрим всех программ под нагрузкой (verify рядом с воркерами) не укладывается в 5 с; порогов времени здесь нет.
@@ -117,7 +118,7 @@ const fixtures = fs.readdirSync(STREAMING, { withFileTypes: true }).filter((d) =
 describe('призраки: позиции', () => {
   const textOf = (s: Scene, t: string) => s.nodes.findIndex((n) => n.props.text === t);
   it('Stack([a, title, b]): Ghost на местах 0 и 2, после определения a узлы a на том же месте', () => {
-    const c = createCore();
+    const c = createCore({ ghosts: true });
     c.push('root = Stack([a, TextContent("title"), b])\n');
     const s1 = c.layout(400);
     const ia = s1.nodes.findIndex((n) => n.key === 'a/~ghost'), ib = s1.nodes.findIndex((n) => n.key === 'b/~ghost'), it_ = textOf(s1, 'title');
@@ -141,7 +142,7 @@ describe('призраки: позиции', () => {
   });
 
   it('kind: chart по имени, line в Buttons; одна ссылка в двух слотах — #2', () => {
-    const c = createCore();
+    const c = createCore({ ghosts: true });
     c.push('root = Stack([salesChart, Buttons([go, go])])\n');
     const g = ghosts(c.layout(400));
     expect(g.map((n) => [n.key, n.props.kind])).toEqual([['salesChart/~ghost', 'chart'], ['go/~ghost', 'line'], ['go/~ghost#2', 'line']]);
@@ -150,7 +151,7 @@ describe('призраки: позиции', () => {
   });
 
   it('ссылка разрешилась в не-элемент: призрак пропадает без ошибки', () => {
-    const c = createCore();
+    const c = createCore({ ghosts: true });
     c.push('root = Stack([a, TextContent("t")])\n');
     expect(ghosts(c.layout(400))).toHaveLength(1);
     c.push('a = "plain"\n');
@@ -158,7 +159,7 @@ describe('призраки: позиции', () => {
   });
 
   it('после end() призраков нет', () => {
-    const c = createCore();
+    const c = createCore({ ghosts: true });
     c.push('root = Stack([a, TextContent("t")])\n');
     c.end();
     expect(ghosts(c.layout(400))).toHaveLength(0);
@@ -167,7 +168,7 @@ describe('призраки: позиции', () => {
 
 describe('недописанный идентификатор', () => {
   it('посимвольно: ghost hea не появляется, header/~ghost не меняет имя', () => {
-    const c = createCore();
+    const c = createCore({ ghosts: true });
     const full = 'root = Stack([header, TextContent("x")])\n';
     const keys: string[] = [];
     for (const ch of full) { c.push(ch); keys.push(...ghosts(c.layout(400)).map((n) => n.key)); }
@@ -205,14 +206,14 @@ describe('AC-4 на стримах', () => {
 
 describe('сбой переразбора и бюджет', () => {
   it('исключение переразбора: один Ghost block в конце root, без исключения', () => {
-    const c = createCore();
+    const c = createCore({ ghosts: true });
     c.push('root = Stack([a, TextContent("t")])\n');
     vi.mocked(lang.tokenize).mockImplementation(() => { throw new Error('boom'); });
     const s = c.layout(400);
     expect(sceneProblems(s)).toEqual([]);
     expect(ghosts(s).map((n) => [n.key, n.props.kind])).toEqual([['a/~ghost', 'block']]);
     expect(s.nodes.at(-1)!.key).toBe('a/~ghost');
-    const d = createCore(); // недописанный хвост и при сбое не даёт призрака
+    const d = createCore({ ghosts: true }); // недописанный хвост и при сбое не даёт призрака
     d.push('root = Stack([a, TextContent("t"), hea');
     expect(ghosts(d.layout(400)).map((n) => n.key)).toEqual(['a/~ghost']);
   });
@@ -224,14 +225,14 @@ describe('сбой переразбора и бюджет', () => {
   ].join('\n');
 
   it('без неразрешённых ссылок переразбор не вызывается (300 узлов)', () => {
-    const c = createCore();
+    const c = createCore({ ghosts: true });
     c.push(big(0));
     expect(c.layout(400).nodes.length).toBeGreaterThanOrEqual(300);
     expect(lang.tokenize).not.toHaveBeenCalled();
   });
 
   it('20 неразрешённых: призраки есть, переразбор — один statement и один tokenize на кадр', () => {
-    const c = createCore();
+    const c = createCore({ ghosts: true });
     c.push(big(20));
     expect(ghosts(c.layout(400))).toHaveLength(20);
     expect(lang.tokenize).toHaveBeenCalledTimes(1);
@@ -240,7 +241,7 @@ describe('сбой переразбора и бюджет', () => {
 });
 
 describe('нумерация componentId, слоты и размещение', () => {
-  const c0 = (text: string) => { const c = createCore(); c.push(text); return c.layout(400); };
+  const c0 = (text: string) => { const c = createCore({ ghosts: true }); c.push(text); return c.layout(400); };
   const rect = (s: Scene, key: string) => s.nodes.find((n) => n.key === key)!.rect;
   const inside = (o: { x: number; y: number; w: number; h: number }, i: { x: number; y: number; w: number; h: number }) => i.y >= o.y && i.y + i.h <= o.y + o.h;
 
@@ -306,7 +307,7 @@ describe('нумерация componentId, слоты и размещение', (
     expect(r.viol).toEqual([]);
   });
   it('ссылка в слоте компонента-корня (Table, BarChart): призрак, хотя корень не в holders', () => {
-    const ghostsAt = (text: string) => { const c = createCore(); c.push(text); return c.layout(400).nodes.map((n) => n.key).filter((k) => k.endsWith('/~ghost')); };
+    const ghostsAt = (text: string) => { const c = createCore({ ghosts: true }); c.push(text); return c.layout(400).nodes.map((n) => n.key).filter((k) => k.endsWith('/~ghost')); };
     expect(ghostsAt('root = Table([c1])\nc1 = Col("Name", names)\n')).toContain('names/~ghost');
     expect(ghostsAt('root = BarChart(["a"], [s1])\ns1 = Series("x", vals)\n')).toContain('vals/~ghost');
   });
@@ -321,7 +322,7 @@ describe('нумерация componentId, слоты и размещение', (
   });
   it('запасной выбор: Nope(...) и литерал в слоте не забирают ребёнка тернарника (кадры: ca ещё нет, ca пришёл, al пришёл)', () => {
     for (const first of ['Nope("x")', '"lit"']) {
-      const c = createCore(), steps = [`$f = true\nroot = Stack([${first}, TextContent("t"), $f ? ca : cb, al])\ncb = TextContent("CB")\n`, 'ca = TextContent("CA")\n', 'al = TextContent("AL")\n'];
+      const c = createCore({ ghosts: true }), steps = [`$f = true\nroot = Stack([${first}, TextContent("t"), $f ? ca : cb, al])\ncb = TextContent("CB")\n`, 'ca = TextContent("CA")\n', 'al = TextContent("AL")\n'];
       for (const step of steps) {
         c.push(step);
         const s = c.layout(400), at = (k: string) => s.nodes.findIndex((n) => n.key === k || n.key.startsWith(`${k}/`)), t = s.nodes.findIndex((n) => n.props.text === 't');
@@ -349,7 +350,7 @@ describe('нумерация componentId, слоты и размещение', (
   });
 
   it('алиас x = y и самоссылка: призрак x уходит, когда значение определено', () => {
-    const c = createCore();
+    const c = createCore({ ghosts: true });
     c.push('root = Stack([x, TextContent("t")])\n');
     expect(ghosts(c.layout(400)).map((n) => n.key)).toEqual(['x/~ghost']);
     c.push('x = y\n');
@@ -359,7 +360,7 @@ describe('нумерация componentId, слоты и размещение', (
     expect(ghosts(s)).toHaveLength(0);
     expect(hasPrefix(s, 'y')).toBe(true);
 
-    const d = createCore();
+    const d = createCore({ ghosts: true });
     d.push('root = Stack([x, TextContent("t")])\n');
     d.layout(400);
     d.push('x = Stack([x, TextContent("in")])\n');
@@ -367,7 +368,7 @@ describe('нумерация componentId, слоты и размещение', (
     expect(ghosts(t)).toHaveLength(0);
     expect(t.nodes.some((n) => n.props.text === 'in')).toBe(true);
 
-    const e = createCore(); // цикл через алиас: x = y, y = Stack([x, …])
+    const e = createCore({ ghosts: true }); // цикл через алиас: x = y, y = Stack([x, …])
     e.push('root = Stack([x, TextContent("t")])\n');
     e.layout(400);
     e.push('x = y\ny = Stack([x, TextContent("in")])\n');
@@ -378,7 +379,7 @@ describe('нумерация componentId, слоты и размещение', (
     const row = c0('root = Stack([a, b], "row")\n');
     expect(ghosts(row).map((n) => n.rect.w > 0)).toEqual([true, true]);
     expect(ghosts(row).map((n) => [n.props.kind, n.rect.h])).toEqual([['block', 6 * stubKit().tokens.space], ['block', 6 * stubKit().tokens.space]]);
-    const c = createCore();
+    const c = createCore({ ghosts: true });
     c.push('root = Stack([x, Stack([y])])\n');
     c.layout(400);
     c.push('x = Stack([');
@@ -397,13 +398,13 @@ describe('предикат встроенных вызовов и порядок
   });
 
   it('kind по имени ссылки: title — line, body — block (соседей-текстов нет)', () => {
-    const c = createCore();
+    const c = createCore({ ghosts: true });
     c.push('root = Stack([title, body])\n');
     expect(ghosts(c.layout(400)).map((n) => [n.key, n.props.kind])).toEqual([['title/~ghost', 'line'], ['body/~ghost', 'block']]);
   });
 
   it('скрытая вкладка: призрака c2 нет ни на месте, ни в конце root', () => {
-    const c = createCore();
+    const c = createCore({ ghosts: true });
     c.push('root = Stack([Tabs([TabItem("a", "A", [TextContent("x")]), TabItem("b", "B", [c2])]), TextContent("t")])\n');
     expect(ghosts(c.layout(400))).toHaveLength(0);
   });
@@ -425,7 +426,7 @@ describe('K2: прыжки вверх на стриме', () => {
 describe('egl.31: Carousel по слайдам', () => {
   const CAR = 'root = Stack([Carousel([[a, TextContent("x"), b], [c]])])\na = TextContent("A")\nb = TextContent("B")\nc = TextContent("C")\n';
   it('Carousel: призраки на видимом слайде есть, на скрытом нет', () => {
-    const c = createCore();
+    const c = createCore({ ghosts: true });
     c.push(CAR.split('a = ')[0]!);
     expect(ghosts(c.layout(400)).map((n) => n.key)).toEqual(['a/~ghost', 'b/~ghost']);
   });
@@ -434,7 +435,7 @@ describe('egl.31: Carousel по слайдам', () => {
   });
   const CAR2 = 'root = Stack([Carousel([[a, TextContent("x"), b], [c]])])\n';
   it('next: на втором слайде призрак c, a и b нет', () => {
-    const c = createCore();
+    const c = createCore({ ghosts: true });
     c.push(CAR2);
     c.dispatch({ type: 'click', key: c.layout(400).nodes.find((n) => n.key.endsWith('/bar/next'))!.key });
     expect(ghosts(c.layout(400)).map((n) => n.key)).toEqual(['c/~ghost']);
@@ -443,7 +444,7 @@ describe('egl.31: Carousel по слайдам', () => {
     for (const [t, g] of [
       ['root = Stack([Carousel([[fc, TextContent("x")], [TextContent("y")]])])\nfc = FormControl("L", inp)\n', ['inp/~ghost']],
       ['root = Stack([Carousel([[TextContent("x")], [fc]])])\nfc = FormControl("L", inp)\n', []],
-    ] as const) { const c = createCore(); c.push(t); expect(ghosts(c.layout(400)).map((n) => n.key), t).toEqual(g); }
+    ] as const) { const c = createCore({ ghosts: true }); c.push(t); expect(ghosts(c.layout(400)).map((n) => n.key), t).toEqual(g); }
   });
   it('Carousel в @Each, список после шаблона: AC-4', () => {
     const p = 'root = Stack(@Each(rows, "r", Carousel([[TextContent(r), a], [b]])))\nrows = ["p", "q"]\na = TextContent("A")\nb = TextContent("B")\n';
@@ -479,4 +480,31 @@ describe('egl.32: недописанный родитель в слоте Modal'
     const P = '$o = true\nf = Form("f", bs, [fc])\nroot = Stack([Modal("m", $o, [f])])\nbs = Buttons([Button("Go")])\nfc = FormControl("E", Input("e"))\n';
     for (const n of [1, 7]) expect(streamCheck(P, cut(P, n), {}).viol, `чанки по ${n}`).toEqual([]);
   });
+});
+
+describe('ghosts: умолчание — без призраков', () => {
+  const P = 'root = Stack([header, kpis])\nheader = TextContent("Q4")\n'; // kpis определён позже: ссылка вперёд
+  const ghostsIn = (opts?: { ghosts?: boolean }) => {
+    const c = createCore(opts);
+    let n = 0;
+    for (const ch of cut(P, 3)) { c.push(ch); n += c.layout(400).nodes.filter((x) => x.primitive === 'Ghost').length; }
+    return n;
+  };
+  it('createCore() без опций не даёт Ghost на стриме с ссылкой вперёд, createCore({ ghosts: true }) — даёт', () => {
+    expect(ghostsIn()).toBe(0);
+    expect(ghostsIn({ ghosts: true })).toBeGreaterThan(0);
+  });
+});
+
+describe('все записанные реплеи: AC-4 в обоих режимах', () => {
+  for (const r of replays.filter((x) => !x.base)) for (const ghosts of [false, true]) {
+    // settings + ghosts:true: известный баг порядка/исчезновения призраков (openui_rive-b49.9, b49.13, b49.15)
+    const known = ghosts && r.name === 'settings';
+    (known ? it.skip : it)(`${r.name}, ghosts ${ghosts}: чанки как записано, 0 нарушений, финал = reset`, () => {
+      const chunks = r.chunks.map((x) => x.text);
+      const res = streamCheck(chunks.join(''), chunks, { ghosts, width: 600 });
+      expect(res.viol).toEqual([]);
+      expect(res.final).toEqual(res.ref);
+    }, 60_000);
+  }
 });

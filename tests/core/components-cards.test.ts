@@ -317,7 +317,7 @@ describe('через настоящий Core', () => {
     }
   });
   it('ссылка вперёд в body Composite даёт призрак на своём месте, а при определении — настоящий узел', () => {
-    const c = createCore();
+    const c = createCore({ ghosts: true });
     c.push('root = Stack([cp])\ncp = CompositeCardBlock([k1, k2])\nk1 = CompositeCardItem("k1", IconText(Icon("a"), "neutral", "m", "H"), [Text("text", "a"), later])\nk2 = CompositeCardItem("k2")\n');
     const keys = () => c.layout(600).nodes.map((n) => n.key);
     expect(keys().some((k) => k.startsWith('later/~ghost'))).toBe(true);

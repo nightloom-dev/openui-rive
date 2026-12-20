@@ -7,8 +7,8 @@ A renderer for [OpenUI Lang](https://www.openui.com) 1.0 that draws the UI on a 
 DOM elements. The DOM holds only an invisible mirror for accessibility (`src/modules/web/mirror`) and a hidden
 `<input>` for text entry. Built for the Renderer track of the Burn The Chat hackathon.
 
-What sets it apart: it streams in arbitrary chunks with stable node keys, shows "ghosts" where a reference is not
-defined yet, and keeps state in Core, so changing the kit (theme) re-lays out the same scene without resetting it.
+What sets it apart: it streams in arbitrary chunks with stable node keys, renders strictly by the spec (OpenUI Lang section 4, rule 5: no placeholders; an optional X-Ray layer shows "ghosts" where a reference is not
+defined yet), and keeps state in Core, so changing the kit (theme) re-lays out the same scene without resetting it.
 
 ## Quick start
 
@@ -101,7 +101,7 @@ if (button) core.dispatch({ type: 'click', key: button.key });
 API (`src/contracts/index.ts`):
 
 - `createCore(opts?: { library?, ghosts?, tools?, functions? })`. `library` is a library spec (default: the 82-component
-  `openuiLibrary`), `ghosts` defaults to `true` (see below), `tools` maps names to async functions for
+  `openuiLibrary`), `ghosts` defaults to `false`: the diagnostic X-Ray layer is opt-in (see below), `tools` maps names to async functions for
   `Query`/`Mutation`, `functions` maps names to sync functions callable as `@Name(args)`.
 - `push(chunk)`, `end()`, `reset(program?)`, `applyPatch(chunk, done)` (incremental edit of the program).
 - `layout(width): Scene`, `setKit(kit)` (`Kit` = `{ tokens, measure(style, text, maxWidth) }`), `focusedKey()`,
@@ -149,9 +149,10 @@ base Editorial kit, so one redrawn `Button` is already a valid kit.
 
 - **Ghosts vs "no placeholders".** OpenUI Lang section 4, rule 5
   ([language.md](docs/spec/sources/research/openui/language.md)) says an unresolved array element is "left out ... not
-  shown as a hole or skeleton". We draw a pulsing `Ghost` node (key `x/~ghost`) in the place of a reference that is not
-  defined yet; it disappears when the reference resolves. Ghosts are only a layer of the scene: the parse tree and
-  conformance never see them. `createCore({ ghosts: false })` is the strict mode (see `docs/spec/CONFLICTS.md`, R-6).
+  shown as a hole or skeleton". By default Core renders strictly by the spec, with no placeholders. Ghosts are a diagnostic layer (X-Ray), off by
+  default: with `createCore({ ghosts: true })` a pulsing `Ghost` node (key `x/~ghost`) is drawn in the place of a reference
+  that is not defined yet, and disappears when the reference resolves. They are only a layer of the scene: the parse tree and
+  conformance never see them (see `docs/spec/CONFLICTS.md`, R-6).
 - **Truncated escapes while streaming.** Until `end()`, Core drops a dangling escape sequence (a trailing `\` or partial
   `\uXXXX`) from the end of the text before handing it to lang-core, so the intermediate frame lags by 1-5 characters.
   The final result is unaffected (`docs/spec/ASSUMPTIONS.md`, A-13).
@@ -188,7 +189,7 @@ base Editorial kit, so one redrawn `Button` is already a valid kit.
 
 `npm run dev` serves `index.html` (the sandbox, `playground/main.ts`) at the printed address. The bar on top has: a renderer
 select (`rive`, or `2d`: a Canvas2D box drawing of the scene, `drawScene` from `src/modules/debug`), a replay select, a speed select
-(0.5, 1, 2, 4), a theme select, a `strict` checkbox (`ghosts: false`), Play, the replay duration and the node count.
+(0.5, 1, 2, 4), a theme select, a "Show unresolved slots (diagnostic)" checkbox (`ghosts: true`, off by default; `?ghosts=1` turns it on, the `stream-ghosts` replay turns it on), Play, the replay duration and the node count.
 Below it are the Rive canvas, the source text as it arrives and the error list (shown after the stream ends). Replays
 feed the real Core; no key is needed. There is no pause button: Play restarts the replay. The sandbox falls back to the
 2D renderer when WebGL2 or Rive is unavailable. The DOM mirror for accessibility sits over the canvas. `?debug` (or the
