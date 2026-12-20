@@ -11,6 +11,7 @@ import { replays } from './replays';
 import { drawScene } from '../src/modules/debug';
 import { createOverlay } from './overlay';
 import { syncState, tee, type Sink } from './threeup';
+import { createXray } from './xray';
 import report from '../tests/conformance/report.json';
 import { benchBadges, summarize, tally, type BenchFacts, type Report } from './report/summary';
 import { canWatch, pickAndWatch } from './watch';
@@ -94,9 +95,10 @@ const badges = box('nav', 'badges', badge('badge-l1', 'L1', sum.l1), badge('badg
 // Secondary settings sit in a popover so the first screen stays the brand, the facts and the main choices.
 const settings = el('details', 'settings', (d) => { d.className = 'settings'; });
 const toggle = el('summary', 'settings-toggle', (s) => { s.textContent = 'Settings'; });
-settings.append(toggle, box('div', 'popover', field('Speed', speedSel), field('2D Debug', rendererSel), ghostsLabel, jitterLabel, field('Live BYOK key', keyInput)));
+settings.append(toggle, box('div', 'popover', field('Speed', speedSel), field('2D Debug', rendererSel), jitterLabel, field('Live BYOK key', keyInput)));
+const xrayBtn = el('button', 'xray-button', (b) => { b.textContent = 'X-Ray'; b.title = 'Boxes, keys and primitives over the canvas, remounts, hot-swap time, chunks'; b.ariaPressed = 'false'; });
 const watchBtn = el('button', 'watch-button', (b) => { b.textContent = 'Watch .riv'; b.title = 'Pick a .riv exported from Rive Editor; saving it swaps the kit live'; });
-const bar = box('header', 'bar', brand, badges, field('Scenario', replaySel), field('Kit', themeSel), ...(canWatch() ? [watchBtn] : []), playBtn, threeUpBtn, copyBtn,
+const bar = box('header', 'bar', brand, badges, field('Scenario', replaySel), field('Kit', themeSel), ...(canWatch() ? [watchBtn] : []), xrayBtn, playBtn, threeUpBtn, copyBtn,
   box('div', 'stats', duration, nodeCount), settings);
 const sheet = box('div', 'sheet', stage, riveStage);
 const panelsBox = el('div', 'threeup', (d) => { d.className = 'threeup'; d.hidden = true; });
@@ -105,7 +107,9 @@ const hint = box('p', 'hint', 'Replays feed recorded OpenUI Lang into the real C
 const liveBar = el('div', 'live-bar', (d) => { d.className = 'live'; d.append(promptInput, liveBtn); });
 const link = (text: string, href: string) => Object.assign(box('a', '', text), { href }); // relative: the site may sit in a sub-path
 const links = box('nav', 'links', link('Gallery', './playground/gallery/index.html'), link('Conformance report', './playground/report/index.html'));
-const side = box('aside', 'side', box('div', 'head', box('h2', '', 'Live request'), links), liveBar, box('h2', '', 'Source'), source, errors, hint);
+const xray = createXray(() => host);
+xray.slot.append(ghostsLabel);
+const side = box('aside', 'side', box('div', 'head', box('h2', '', 'Live request'), links), liveBar, xray.panel, box('h2', '', 'Source'), source, errors, hint);
 document.body.prepend(bar, box('main', 'work', sheet, panelsBox, side));
 document.body.append(toast);
 
@@ -134,9 +138,11 @@ const ready = (async () => {
 
 let core: Core | undefined;
 let host: Host | undefined;
+xray.set(false);
 let scene: Scene | undefined;
 let unsub = () => {};
 const onChunk = (text: string) => {
+  xray.chunk();
   const follow = source.scrollHeight - source.scrollTop - source.clientHeight < 24; // the reader has not scrolled up
   source.textContent += text;
   if (follow) source.scrollTop = source.scrollHeight;
@@ -151,7 +157,7 @@ const player = createPlayer(onChunk, onEnd, { pacing: true });
 const input = { dispatch: (e: HostEvent) => core?.dispatch(e), focusedKey: () => core?.focusedKey() ?? null };
 // DOM mirror (AC-18): sits over whichever canvas is shown, clipped to it (nodes scrolled out add no page height).
 const mirrorBox = el('div', 'mirror-box', (d) => { Object.assign(d.style, { position: 'absolute', overflow: 'clip', pointerEvents: 'none' }); });
-document.body.append(mirrorBox);
+document.body.append(mirrorBox, xray.layer);
 const mirror = createMirror(mirrorBox, input);
 
 const followScroll = () => {
@@ -159,6 +165,7 @@ const followScroll = () => {
   const { width, height } = shown.style;
   // Every frame: the layout can move the stage (the bar wraps, the window is resized).
   Object.assign(mirrorBox.style, { left: `${shown.offsetLeft}px`, top: `${shown.offsetTop}px`, width, height });
+  xray.place({ left: `${shown.offsetLeft}px`, top: `${shown.offsetTop}px`, width, height });
   mirror.setScroll(host?.stats().scrollY ?? 0);
   requestAnimationFrame(followScroll);
 };
@@ -185,6 +192,7 @@ const draw = () => {
   nodeCount.textContent = String(scene.nodes.length);
   if (host) host.setScene(scene);
   else draw2d(scene);
+  xray.scene(scene);
 };
 
 addEventListener('resize', () => draw()); // a narrow window: the scene is laid out again at its width
@@ -202,6 +210,7 @@ async function setRenderer() {
       rendererSel.value = '2d';
     }
   }
+  xray.rebase();
   riveStage.hidden = !host;
   stage.hidden = !!host;
   draw();
@@ -219,6 +228,7 @@ function start(): Core {
   // Core's onChange is synchronous: coalesce into one layout per frame.
   let queued = false;
   overlay.reset();
+  xray.reset();
   unsub = c.onChange(() => {
     overlay.chunk();
     if (queued) return;
@@ -384,11 +394,13 @@ async function swap(name: string, dropped?: Promise<KitSource>) {
       kit = next;
       theme = name;
       riveStage.style.background = sheet.style.background = bg(name);
+      xray.swapping();
       host?.setKit(next); // after this no instance refers to the old kit's files
       core?.setKit(next.kit); // new measure and tokens: a new layout, the rects spring to it
       draw();
       old.dispose();
     });
+    xray.swapped(ms);
     if (dropped) {
       sources.set(name, dropped);
       if (![...themeSel.options].some((o) => o.value === name)) themeSel.add(new Option(name, name));
@@ -445,6 +457,7 @@ replaySel.onchange = () => { if (replaySel.value === 'stream-ghosts') ghostsTogg
 playBtn.onclick = play;
 liveBtn.onclick = () => void live();
 promptInput.onkeydown = keyInput.onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing) void live(); };
+xrayBtn.onclick = () => { xray.set(!xray.on); xrayBtn.ariaPressed = String(xray.on); };
 themeSel.onchange = () => void swapTo(themeSel.value);
 rendererSel.onchange = () => void setRenderer();
 // A shared link: scenario and kit from the hash, values go into the new Core before the first chunk (Core.restoreState).
