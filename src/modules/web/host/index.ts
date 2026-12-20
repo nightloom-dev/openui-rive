@@ -154,11 +154,14 @@ export function createHost(
       const caret = at(node.props.caret);
       const end = node.props.selectionEnd === undefined ? caret : at(node.props.selectionEnd);
       const [lo, hi] = [Math.min(caret, end), Math.max(caret, end)];
+      // A selection across a newline: the bar covers its first line only.
+      const eol = text.indexOf('\n', lo);
+      const selEnd = eol < 0 ? hi : Math.min(hi, eol);
       const line = (s: string) => s.slice(s.lastIndexOf('\n') + 1);
       const px = (s: string) => kit.runWidth('Input', line(s), node.primitive);
       if (t.get('caretX') === 'number') vmi.number('caretX').value = lo === hi ? px(text.slice(0, caret)) : 0;
       if (t.get('selX') === 'number') vmi.number('selX').value = lo === hi ? 0 : px(text.slice(0, lo));
-      if (t.get('selW') === 'number') vmi.number('selW').value = lo === hi ? 0 : Math.max(0, px(text.slice(0, hi)) - px(text.slice(0, lo))); // across a newline: 0
+      if (t.get('selW') === 'number') vmi.number('selW').value = lo === hi ? 0 : Math.max(0, px(text.slice(0, selEnd)) - px(text.slice(0, lo)));
     }
     // Input.caret counts characters of the string the kit draws: a replacement of another length must not shift it.
     if (t.get('caret') === 'number' && ('text' in props || 'caret' in props)) {
@@ -565,17 +568,23 @@ export function createHost(
     const fk = core!.focusedKey();
     const n = fk === null ? undefined : nodes.get(fk);
     if (n?.role !== 'input' || n.props.disabled === true) return;
-    const [x] = point(e as PointerEvent);
+    const [x, y] = point(e as PointerEvent);
     const value = String(n.props.text ?? '');
-    const w = (s: string) => kit.runWidth('Input', s, n.primitive);
     const pad = tokens.space;
     const at = (v: unknown) => Math.min(Math.max(Number(v) || 0, 0), value.length);
     const end = n.props.selectionEnd === undefined ? at(n.props.caret) : Math.max(at(n.props.caret), at(n.props.selectionEnd));
-    const scrolled = n.props.multiline === true || value.includes('\n') ? 0 : Math.max(0, w(value.slice(0, end)) - (n.rect.w - 2 * pad));
+    const scrolled = n.props.multiline === true || value.includes('\n') ? 0 : Math.max(0, kit.runWidth('Input', value.slice(0, end), n.primitive) - (n.rect.w - 2 * pad));
     const rel = x / dpr - n.rect.x - pad + scrolled;
+    // The line under the pointer: the kit's line height is what two lines measure more than one.
+    // ponytail: no top padding of the Input and no wrapped lines (as caretX); exact needs glyph positions from the runtime.
+    const lh = kit.kit.measure('Input', 'a\nb', 1e9).h - kit.kit.measure('Input', 'a', 1e9).h;
+    const lines = value.split('\n');
+    const row = lh > 0 ? Math.min(Math.max(Math.floor((y / dpr + scrollY - n.rect.y) / lh), 0), lines.length - 1) : 0;
+    const start = lines.slice(0, row).reduce((a, l) => a + l.length + 1, 0);
+    const lineText = lines[row]!;
     let i = 0;
-    while (i < value.length && w(value.slice(0, i + 1)) <= rel) i++;
-    text!.selectWord(i);
+    while (i < lineText.length && kit.runWidth('Input', lineText.slice(0, i + 1), n.primitive) <= rel) i++;
+    text!.selectWord(start + i);
   };
   const inputs = [['pointermove', onPointerMove], ['pointerdown', onPointerDown], ['pointerup', onPointerUp],
     ['pointerleave', onLeave], ['pointercancel', onLeave], ['mousedown', keepFocus], ['dblclick', onDblClick]] as const;
