@@ -86,9 +86,8 @@ Draws Core scenes with Rive on one WebGL2 canvas (SPEC §6). Parts: `host/` (wit
 - Text entry with the mirror: Tab onto an Input's element -> `focus` -> the host binds its field (which takes that
   `data-key`) and focuses it; Tab or Shift+Tab in the field focuses the mirror element of its key first, and the browser
   moves on from there. Each move is one `blur` and one `focus` (e2e AC-18).
-- Modal trap (Scrim with a `role` in the scene): only nodes above it keep a Tab stop; Tab wraps among them. A press a Scrim swallows sends `blur`.
-- Scroll: `mirror.setScroll(host.stats().scrollY)` (called every frame, container clipped to the canvas) moves the
-  layer by `translateY(-y)`.
+- Modal trap (Scrim with a `role`): only nodes above it keep a Tab stop, Tab wraps. A press a Scrim swallows sends `blur`.
+- Scroll: `mirror.setScroll(host.stats().scrollY)` (every frame; container clipped to the canvas): `translateY(-y)`.
 - Not done: element rotation, exit animations.
 
 ## Depends on
@@ -97,7 +96,6 @@ Draws Core scenes with Rive on one WebGL2 canvas (SPEC §6). Parts: `host/` (wit
 
 ## Notes for workers
 
-- `playground/probe/stage.ts` (probes) has a frozen lifecycle; build on `createHost`.
+- `playground/probe/stage.ts` is frozen; build on `createHost`.
 - Input tests: stand-in runtime and e2e AC-16/17 (`e2e/sandbox.ts`).
-- Unit tests run the host on a stand-in runtime with a real `loadKit` kit (`tests/web/host.test.ts`); pixels are
-  checked in e2e (`ac-9`, `ac-11`, `ac-19`, `ac-11-sandbox`).
+- Unit tests: stand-in runtime, real `loadKit` (`tests/web/host.test.ts`); pixels: e2e `ac-9`, `ac-11`, `ac-19`, `ac-11-sandbox`.
