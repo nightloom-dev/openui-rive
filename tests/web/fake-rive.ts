@@ -92,7 +92,7 @@ export function fakeRive() {
       }),
       viewModelCount: () => (stream ? 1 : 0),
       viewModelByIndex: () => streamVm,
-      viewModelByName: (n: string) => n === 'Stream' && stream ? streamVm : (n === 'Tokens' ? { defaultInstance: () => ({ number: (k: string) => (k in t ? { value: t[k] } : null), color: (k: string) => { const v = tokens.chart?.[Number(k.slice(5)) - 1]; return v === undefined ? null : { value: v }; }, unref() {} }) } : null),
+      viewModelByName: (n: string) => n === 'Stream' && stream ? streamVm : (n === 'Tokens' ? { defaultInstance: () => ({ number: (k: string) => (k in t ? { value: t[k] } : null), color: (k: string) => { const v = tokens.chart?.[Number(k.slice(5)) - 1]; return v === undefined ? null : { value: v }; }, string: (k: string) => { const v = (tokens as Record<string, unknown>)[k]; return typeof v === 'string' ? { value: v } : null; }, unref() {} }) } : null),
       unref() {},
     };
   };

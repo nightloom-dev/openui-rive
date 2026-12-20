@@ -35,10 +35,13 @@ Draws Core scenes with Rive on one WebGL2 canvas (SPEC §6). Parts: `host/` (wit
   its VM, pointer to its SM. Per frame a bindable VM change not made by Core is `vmChange`; a VM trigger or Rive Event
   is `vmEvent`. Unknown component: no instance.
 - `HostOptions.chartLayer` (ADR-0019): a 2D canvas over the Rive canvas (same CSS box, `pointer-events: none`). `Chart`
-  nodes get no artboard; `host/chart.ts` (`drawChart(ctx, chart, rect, colors?)`, also exported with `CHART_COLORS`) draws
+  nodes get no artboard; `host/chart.ts` (`drawChart(ctx, chart, rect, colors?, style?)`, also exported with `CHART_COLORS`) draws
   bars (grouped, stacked, horizontal), lines and areas (natural, linear, step) on it each frame, with snap, scroll and
   clip as for artboards; nodes after the Chart in the scene that overlap it are erased from the layer. Colours:
-  `KitTokens.chart` (`chart1…chart6` of `Tokens`, all six or none), else `CHART_COLORS`. No layer: no chart, no error.
+  `KitTokens.chart` (`chart1…chart6` of `Tokens`, all six or none), else `CHART_COLORS`. Style (ADR-0021 п.4):
+  `KitTokens.chartArea` fills under a line (gradient to nothing, or a 45° hatch), `chartGrid` draws four dashed or dotted
+  lines across the value axis, and with either the last value of each line gets a dot. No layer: no chart, no error;
+  `destroy()` clears the layer.
 - Word reveal (`host/reveal.ts`): a new `Text` node (and text grown on one) while the stream is `streaming`/`stalled` shows
   its first whole words, 40 words/s, rest hidden; grown text keeps what is shown. Off for `reducedMotion`, `settled`/`idle`, kit swap.
 - `Host.refreshCustom()`: call after `CustomRegistry.add`; a `Custom` node whose registry entry differs from its

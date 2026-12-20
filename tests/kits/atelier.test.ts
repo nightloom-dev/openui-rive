@@ -13,6 +13,9 @@ describe('Atelier kit', () => {
     const file = await rive.load(new Uint8Array(readFileSync(kit('atelier.riv'))));
     const inst = file.viewModelByName('Tokens')!.defaultInstance();
     const read = [1, 2, 3, 4, 5, 6].map((i) => inst.color(`chart${i}`)!.value >>> 0);
+    // ADR-0021 п.4 (b49.157): the chart style as string fields
+    expect([inst.string('chartArea')?.value, inst.string('chartGrid')?.value]).toEqual([ATELIER.chartArea, ATELIER.chartGrid]);
+    expect(ATELIER.chartArea && ATELIER.chartGrid).toBeTruthy();
     expect(read).toEqual(ATELIER.chart);
     expect(read[0]).toBe(ATELIER.tones.accent!.mark);
     expect(inst.number('springStiffness')!.value).toBe(150);

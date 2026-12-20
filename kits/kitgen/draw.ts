@@ -20,6 +20,10 @@ export type Theme = {
   /** Colors of the chart series (ADR-0019): written as `chart1…chartN` colors of `Tokens`. Absent: none, the host
    *  draws its own palette. */
   chart?: number[];
+  /** Style of the Chart plot (ADR-0021 п.4, `KitTokens.chartArea`/`chartGrid`): written as string fields of `Tokens`. Absent:
+   *  none, the host draws the plain look of ADR-0019. */
+  chartArea?: 'gradient' | 'hatch';
+  chartGrid?: 'dashed' | 'dotted';
   /** Text.style sizes; the Tag and Fallback runs use `caption`, Number `h1`, the controls `label`. */
   type: Record<string, TextStyle>;
   /** Default values of the global `Tokens` view model. */

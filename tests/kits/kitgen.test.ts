@@ -430,7 +430,7 @@ describe('kitgen output', () => {
     // Full mode: every artboard, hover/pressed/focused/disabled on the interactive ones, Image.src an image, Tokens.
     expect(lintManifest(kit.manifest, contract, true)).toEqual([]);
     expect(interactive.filter((name) => contract[name]?.interactive)).toEqual(interactive);
-    expect(Object.keys(kit.manifest.tokens ?? {}).filter((k) => !/^chart\d+$/.test(k))).toEqual(TOKEN_FIELDS); // chart1…chartN: ADR-0019
+    expect(Object.keys(kit.manifest.tokens ?? {}).filter((k) => !/^chart(\d+|Area|Grid)$/.test(k))).toEqual(TOKEN_FIELDS); // chart1…chartN: ADR-0019, chartArea/chartGrid: ADR-0021
     expect(Object.keys(kit.metrics.styles)).toEqual(['h1', 'h2', 'h3', 'body', 'caption', 'label', 'code', 'Tag',
       'Fallback', 'Number', ...interactive]);
   });
@@ -444,9 +444,11 @@ describe('kitgen output', () => {
     for (const [name, theme] of Object.entries(THEMES)) {
       const kit = themeKit(theme, font, theme.mono ? readFileSync(themeFont(theme.mono.file)) : undefined);
       expect(lintManifest(kit.manifest, contract, true), name).toEqual([]);
-      // same names and props as the base kit; a theme with `chart` adds the color fields chart1…chartN to Tokens
+      // same names and props as the base kit; a theme with `chart` adds the color fields chart1…chartN to Tokens, one with a
+      // chart style the string fields chartArea/chartGrid (ADR-0021 п.4)
       const chart = Object.fromEntries((theme.chart ?? []).map((_, i) => [`chart${i + 1}`, 'color']));
-      expect(kit.manifest, name).toEqual({ ...base.manifest, tokens: { ...base.manifest.tokens, ...chart } });
+      const style = Object.fromEntries((['chartArea', 'chartGrid'] as const).filter((k) => theme[k]).map((k) => [k, 'string']));
+      expect(kit.manifest, name).toEqual({ ...base.manifest, tokens: { ...base.manifest.tokens, ...chart, ...style } });
       expect(Object.keys(theme.tokens), name).toEqual(TOKEN_FIELDS);
       expect(Object.keys(kit.metrics.styles), name).toEqual(Object.keys(base.metrics.styles));
       // measure() reads the theme's own type scale: same styles, other sizes.

@@ -1,6 +1,6 @@
 // `Chart` (ADR-0013, ADR-0019): bars, lines and areas drawn with Canvas 2D into the rect of the node. Axes, labels and the
 // legend are ordinary nodes; this draws only the plot. The host layer and the debug renderer both call `drawChart`.
-import type { ChartPayload, Rect } from '../../../contracts';
+import type { ChartPayload, KitTokens, Rect } from '../../../contracts';
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -9,6 +9,14 @@ export const CHART_COLORS: readonly number[] = [0xff2f6fed, 0xffd9480f, 0xff2b8a
 
 const AREA_ALPHA = 0.28;
 const LINE_WIDTH = 2;
+// Kit style (ADR-0021 п.4). ponytail: one neutral grid ink and fixed sizes for every kit; kit tokens for them if a kit needs its own.
+const LINE_FILL = 0.16; // the kit's fill under a `line`: lighter than the body of an `area`
+const HATCH_BOOST = 1.5; // a 1 px hatch line every HATCH_STEP px covers a sixth of the fill: stronger alpha than a flat fill
+const HATCH_STEP = 6;
+const GRID_INK = 'rgba(128,128,128,0.45)'; // mid grey: reads on light and dark cards
+const GRID_LINES = 4; // at a quarter, half, three quarters and the top of the value range
+const DASH: Record<NonNullable<KitTokens['chartGrid']>, number[]> = { dashed: [2, 4], dotted: [1, 5] };
+const DOT_R = 3.5; // the mark on the last value of a series
 const GROUP_FILL = 0.7; // share of a category slot the bars of its group take
 
 export const argb = (c: number, alpha = 1) => `rgba(${(c >> 16) & 255},${(c >> 8) & 255},${c & 255},${(((c >>> 24) & 255) / 255) * alpha})`;
@@ -43,6 +51,79 @@ function trace(ctx: Ctx, pts: readonly (readonly [number, number])[], shape: 'na
   }
 }
 
+/** The kit's look of the plot (ADR-0021 п.4): fill under the lines, grid; a kit with either also marks the last value of
+ * each line. Absent fields: the plain look of ADR-0019. */
+export type ChartStyle = Pick<KitTokens, 'chartArea' | 'chartGrid'>;
+
+/** Fill from a run down (or up) to the baseline `base` at `alpha`: flat, a gradient from the far end of the run to nothing,
+ * or a 45° hatch anchored to `rect`. */
+function fillUnder(ctx: Ctx, run: readonly (readonly [number, number])[], shape: 'natural' | 'linear' | 'step', base: number, c: number, alpha: number, rect: Rect, area?: ChartStyle['chartArea']) {
+  ctx.beginPath();
+  trace(ctx, run, shape);
+  ctx.lineTo(run.at(-1)![0], base);
+  ctx.lineTo(run[0]![0], base);
+  ctx.closePath();
+  if (area === 'hatch') {
+    const ys = [base, ...run.map((p) => p[1])], top = Math.min(...ys), bottom = Math.max(...ys);
+    const x0 = run[0]![0], x1 = run.at(-1)![0], step = HATCH_STEP * Math.SQRT2, o = rect.x + rect.y;
+    ctx.save();
+    ctx.clip();
+    ctx.strokeStyle = argb(c, Math.min(1, alpha * HATCH_BOOST));
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    // lines x + y = k, rising to the right, k on a grid from the rect's corner: the hatch moves with the chart
+    for (let k = o + Math.floor((x0 + top - o) / step) * step; k <= x1 + bottom; k += step) {
+      ctx.moveTo(k - bottom, bottom);
+      ctx.lineTo(k - top, top);
+    }
+    ctx.stroke();
+    ctx.restore();
+    return;
+  }
+  if (area === 'gradient') {
+    const far = run.reduce((f, p) => (Math.abs(p[1] - base) > Math.abs(f - base) ? p[1] : f), base);
+    const g = ctx.createLinearGradient(0, far, 0, base);
+    g.addColorStop(0, argb(c, alpha));
+    g.addColorStop(1, argb(c, 0));
+    ctx.fillStyle = g;
+  } else ctx.fillStyle = argb(c, alpha);
+  ctx.fill();
+}
+
+/** The kit's grid: GRID_LINES lines across the value axis, evenly in `rect` (the baseline edge has the axis). */
+function grid(ctx: Ctx, rect: Rect, horizontal: boolean, kind?: ChartStyle['chartGrid']) {
+  if (!kind) return;
+  ctx.save();
+  ctx.strokeStyle = GRID_INK;
+  ctx.lineWidth = 1;
+  ctx.lineCap = 'butt';
+  ctx.setLineDash(DASH[kind]);
+  ctx.beginPath();
+  for (let k = 1; k <= GRID_LINES; k++) {
+    if (horizontal) {
+      const x = rect.x + (rect.w * k) / GRID_LINES;
+      ctx.moveTo(x, rect.y);
+      ctx.lineTo(x, rect.y + rect.h);
+    } else {
+      const y = rect.y + rect.h - (rect.h * k) / GRID_LINES;
+      ctx.moveTo(rect.x, y);
+      ctx.lineTo(rect.x + rect.w, y);
+    }
+  }
+  ctx.stroke();
+  ctx.restore();
+}
+
+const marked = (style: ChartStyle) => !!(style.chartArea || style.chartGrid);
+
+/** The mark on the last value of a series. */
+function dot(ctx: Ctx, [x, y]: readonly [number, number], c: number, alpha = 1) {
+  ctx.fillStyle = argb(c, alpha);
+  ctx.beginPath();
+  ctx.arc(x, y, DOT_R, 0, 2 * Math.PI);
+  ctx.fill();
+}
+
 /** Value range (always holding 0, the baseline) and the maps of categories and values onto `rect`. */
 function scales(chart: ChartPayload, rect: Rect) {
   const n = chart.labels.length;
@@ -68,8 +149,8 @@ function scales(chart: ChartPayload, rect: Rect) {
   return { n, series, stacked, horizontal, at, cat, val };
 }
 
-/** Draws `chart` in `rect` (units of the context). `colors`: series `i` takes `colors[i mod n]`. */
-export function drawChart(ctx: Ctx, chart: ChartPayload, rect: Rect, colors: readonly number[] = CHART_COLORS): void {
+/** Draws `chart` in `rect` (units of the context). `colors`: series `i` takes `colors[i mod n]`; `style`: the kit's look. */
+export function drawChart(ctx: Ctx, chart: ChartPayload, rect: Rect, colors: readonly number[] = CHART_COLORS, style: ChartStyle = {}): void {
   if (!chart.labels.length || !chart.series.length || !colors.length) return;
   const { n, series, stacked, horizontal, at, cat, val } = scales(chart, rect);
   const box = (c0: number, c1: number, v0: number, v1: number): [number, number, number, number] => {
@@ -79,6 +160,7 @@ export function drawChart(ctx: Ctx, chart: ChartPayload, rect: Rect, colors: rea
   const colour = (s: number) => colors[s % colors.length]!;
 
   ctx.save();
+  grid(ctx, rect, horizontal, style.chartGrid);
   if (chart.kind === 'bar') {
     const slot = (1 - GROUP_FILL) / 2;
     const per = stacked ? 1 : series.length;
@@ -99,6 +181,7 @@ export function drawChart(ctx: Ctx, chart: ChartPayload, rect: Rect, colors: rea
   } else {
     const shape = chart.variant === 'linear' || chart.variant === 'step' ? chart.variant : 'natural';
     const base = val(0);
+    const fill = chart.kind === 'area' ? AREA_ALPHA : style.chartArea ? LINE_FILL : 0;
     series.forEach((_, s) => {
       // A null value splits the series into runs.
       const runs: [number, number][][] = [[]];
@@ -109,15 +192,7 @@ export function drawChart(ctx: Ctx, chart: ChartPayload, rect: Rect, colors: rea
       }
       for (const run of runs) {
         if (!run.length) continue;
-        if (chart.kind === 'area') {
-          ctx.fillStyle = argb(colour(s), AREA_ALPHA);
-          ctx.beginPath();
-          trace(ctx, run, shape);
-          ctx.lineTo(run.at(-1)![0], base);
-          ctx.lineTo(run[0]![0], base);
-          ctx.closePath();
-          ctx.fill();
-        }
+        if (fill) fillUnder(ctx, run, shape, base, colour(s), fill, rect, style.chartArea);
         ctx.strokeStyle = argb(colour(s));
         ctx.lineWidth = LINE_WIDTH;
         ctx.lineJoin = ctx.lineCap = 'round';
@@ -125,6 +200,8 @@ export function drawChart(ctx: Ctx, chart: ChartPayload, rect: Rect, colors: rea
         trace(ctx, run, shape);
         ctx.stroke();
       }
+      const last = runs.findLast((r) => r.length)?.at(-1);
+      if (last && marked(style)) dot(ctx, last, colour(s));
     });
   }
   ctx.restore();
@@ -162,17 +239,19 @@ function dots(chart: ChartPayload, rect: Rect): Dot[][] {
  * Each point goes from the bar top to the curve vertex; the bar body narrows to nothing for `line` and `area` and fades
  * into the fill of `area`; the line fades in over bars. The curve shape is that of the target (the source if the target is a bar).
  */
-export function drawChartMorph(ctx: Ctx, from: ChartPayload, to: ChartPayload, t: number, rect: Rect, colors: readonly number[] = CHART_COLORS): void {
+export function drawChartMorph(ctx: Ctx, from: ChartPayload, to: ChartPayload, t: number, rect: Rect, colors: readonly number[] = CHART_COLORS, style: ChartStyle = {}): void {
   if (!colors.length) return;
   const a = dots(from, rect), b = dots(to, rect);
   const mix = (x: number, y: number) => x + (y - x) * t;
   const unit = (x: number) => Math.min(1, Math.max(0, x));
-  const alpha = (k: ChartPayload['kind'], what: 'bar' | 'fill' | 'line') => (what === 'bar' ? +(k === 'bar') : what === 'fill' ? +(k === 'area') * AREA_ALPHA : +(k !== 'bar'));
+  const fill = (k: ChartPayload['kind']) => (k === 'area' ? AREA_ALPHA : k === 'line' && style.chartArea ? LINE_FILL : 0);
+  const alpha = (k: ChartPayload['kind'], what: 'bar' | 'fill' | 'line') => (what === 'bar' ? +(k === 'bar') : what === 'fill' ? fill(k) : +(k !== 'bar'));
   const lerp = (what: 'bar' | 'fill' | 'line') => unit(mix(alpha(from.kind, what), alpha(to.kind, what)));
   const shapeOf = (c: ChartPayload) => (c.variant === 'linear' || c.variant === 'step' ? c.variant : 'natural');
   const shape = to.kind === 'bar' ? shapeOf(from) : shapeOf(to);
   const base = mix(scales(from, rect).val(0), scales(to, rect).val(0));
   ctx.save();
+  grid(ctx, rect, false, style.chartGrid);
   a.forEach((row, s) => {
     const pts = row.map((d, i) => {
       const e = b[s]![i]!;
@@ -186,15 +265,7 @@ export function drawChartMorph(ctx: Ctx, from: ChartPayload, to: ChartPayload, t
       ctx.fill();
     }
     const line: [number, number][] = pts.map((p) => [p.x, p.top]);
-    if (lerp('fill') > 0) {
-      ctx.fillStyle = argb(c, lerp('fill'));
-      ctx.beginPath();
-      trace(ctx, line, shape);
-      ctx.lineTo(line.at(-1)![0], base);
-      ctx.lineTo(line[0]![0], base);
-      ctx.closePath();
-      ctx.fill();
-    }
+    if (lerp('fill') > 0) fillUnder(ctx, line, shape, base, c, lerp('fill'), rect, style.chartArea);
     if (lerp('line') > 0) {
       ctx.strokeStyle = argb(c, lerp('line'));
       ctx.lineWidth = LINE_WIDTH;
@@ -202,6 +273,7 @@ export function drawChartMorph(ctx: Ctx, from: ChartPayload, to: ChartPayload, t
       ctx.beginPath();
       trace(ctx, line, shape);
       ctx.stroke();
+      if (marked(style)) dot(ctx, line.at(-1)!, c, lerp('line'));
     }
   });
   ctx.restore();

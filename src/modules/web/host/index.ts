@@ -437,8 +437,8 @@ export function createHost(
       }
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       const into = { x: d.x / dpr, y: d.y / dpr, w: d.w / dpr, h: d.h / dpr }, colors = tokens.chart ?? CHART_COLORS;
-      if (c.morph) drawChartMorph(ctx, c.morph.from, c.node.chart!, c.morph.p.x, into, colors);
-      else drawChart(ctx, c.node.chart!, into, colors);
+      if (c.morph) drawChartMorph(ctx, c.morph.from, c.node.chart!, c.morph.p.x, into, colors, tokens);
+      else drawChart(ctx, c.node.chart!, into, colors, tokens);
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.restore();
       ctx.save();
@@ -875,6 +875,8 @@ export function createHost(
       order = [];
       m.delete();
       renderer.delete();
+      // the last frame would stay over whatever the page shows next (another host, a scene without a Chart)
+      if (layerDirty) chartLayer!.getContext('2d')?.clearRect(0, 0, chartLayer!.width, chartLayer!.height);
     },
   };
 }

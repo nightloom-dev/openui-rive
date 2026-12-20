@@ -370,7 +370,7 @@ const followScroll = () => {
   Object.assign(mirrorBox.style, { left: `${shown.offsetLeft}px`, top: `${shown.offsetTop}px`, width, height });
   xray.place({ left: `${shown.offsetLeft}px`, top: `${shown.offsetTop}px`, width, height });
   mirror.setScroll(host?.stats().scrollY ?? 0);
-  chartLayer.hidden = !host;
+  chartLayer.hidden = !host || !riveStage.offsetParent; // 3-up hides the sheet: the stage's offset is then 0, 0
   Object.assign(chartLayer.style, { left: `${riveStage.offsetLeft}px`, top: `${riveStage.offsetTop}px` });
   requestAnimationFrame(followScroll);
 };
