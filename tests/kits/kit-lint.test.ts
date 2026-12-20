@@ -33,6 +33,18 @@ describe('KIT.md', () => {
 });
 
 describe('lintManifest', () => {
+  it('chart1…chart6 in Tokens: colors, all six or none', () => {
+    const m = fullManifest();
+    expect(lintManifest(m, contract, true, library)).toEqual([]);
+    for (let i = 1; i <= 6; i++) m.tokens![`chart${i}`] = 'color';
+    expect(lintManifest(m, contract, true, library)).toEqual([]);
+    m.tokens!.chart1 = 'number';
+    expect(lintManifest(m, contract, true, library)).toEqual(['Tokens: chart1 must be color, found number']);
+    m.tokens!.chart1 = 'color';
+    delete m.tokens!.chart6;
+    expect(lintManifest(m, contract, true, library)).toEqual(['Tokens: chart colors must be all of chart1…chart6 or none']);
+  });
+
   it('requires Stream in full mode, types the telemetry props where present', () => {
     const m = fullManifest();
     delete m.stream!.tokenRate;

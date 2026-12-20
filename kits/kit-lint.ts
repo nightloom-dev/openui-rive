@@ -98,6 +98,12 @@ export function lintManifest(m: Manifest, contract: Contract, full: boolean, lib
       if (m.tokens?.[f] !== 'number') errors.push(`Tokens: missing number field ${f}`);
     }
   }
+  // ADR-0019: chart1…chart6 are colors, all six or none (the host takes the palette only when it is complete).
+  const chartFields = Object.keys(m.tokens ?? {}).filter((f) => /^chart\d+$/.test(f));
+  for (const f of chartFields) if (m.tokens?.[f] !== 'color') errors.push(`Tokens: ${f} must be color, found ${m.tokens?.[f]}`);
+  if (chartFields.length > 0 && !([1, 2, 3, 4, 5, 6].every((i) => `chart${i}` in (m.tokens ?? {})) && chartFields.length === 6)) {
+    errors.push('Tokens: chart colors must be all of chart1…chart6 or none');
+  }
   for (const [f, found] of Object.entries(m.stream ?? {})) {
     if (STREAM_FIELDS[f] && STREAM_FIELDS[f] !== found) errors.push(`Stream: field ${f} must be ${STREAM_FIELDS[f]}, found ${found}`);
   }

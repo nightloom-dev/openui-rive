@@ -117,7 +117,7 @@ export const ATELIER: Theme = {
     // `label` is the text of the controls: the brand book sets button text in text-body, so 14/20 and not 12/16.
     label: { size: 14, lineHeight: 20 }, code: { size: 13, lineHeight: 20 } },
   tokens: { space: 8, radius: 14, textScale: 1, springStiffness: 150, springDamping: 13, enterStagger: 40 },
-  chart: [A_ACCENT, 0xff0a2540, 0xff1a9a9a, 0xff5b2a9e, 0xffc4560e, 0xff8f8a7c],
+  chart: [A_ACCENT, 0xff081c34, 0xff20a2a2, 0xff5b2a9e, 0xffc4560e, 0xff353535],
   ink: A_INK, paper: A_SURFACE, line: A_LINE, muted: 0xff5f5d55, shade: 0xff3c2d14,
   tones: {
     neutral: { mark: 0xff5f5d55, tint: A_INSET }, accent: { mark: A_ACCENT, tint: 0xffdfe2f7 },

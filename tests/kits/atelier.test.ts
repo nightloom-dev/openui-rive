@@ -9,6 +9,10 @@ const lum = (argb: number) => {
   const c = [16, 8, 0].map((s) => ((argb >>> s) & 255) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
   return 0.2126 * c[0]! + 0.7152 * c[1]! + 0.0722 * c[2]!;
 };
+const lstar = (argb: number) => {
+  const y = lum(argb);
+  return y > 216 / 24389 ? 116 * Math.cbrt(y) - 16 : (y * 24389) / 27;
+};
 const contrast = (a: number, b: number) => (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lum(b)) + 0.05);
 
 describe('Atelier kit', () => {
@@ -28,7 +32,9 @@ describe('Atelier kit', () => {
     const card = ATELIER.surfaces.card!.bg;
     for (const c of ATELIER.chart!) expect(contrast(c, card)).toBeGreaterThanOrEqual(3);
     expect(new Set(ATELIER.chart).size).toBe(6);
-    expect(new Set(ATELIER.chart!.map((c) => lum(c).toFixed(2))).size).toBeGreaterThanOrEqual(5);
+    // distinguishable in grayscale: pairwise CIE L* difference >= 8
+    const Ls = ATELIER.chart!.map(lstar);
+    for (let i = 0; i < 6; i++) for (let j = i + 1; j < 6; j++) expect(Math.abs(Ls[i]! - Ls[j]!), `chart${i + 1} vs chart${j + 1}`).toBeGreaterThanOrEqual(8);
     for (const bg of [card, ATELIER.surfaces.inset!.bg]) expect(contrast(ATELIER.tones.warning!.mark, bg)).toBeGreaterThanOrEqual(4.5);
   });
 

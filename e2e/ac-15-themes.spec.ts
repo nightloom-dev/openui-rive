@@ -115,7 +115,7 @@ for (const name of Object.keys(THEMES)) {
 test('AC-15 themes: the same props draw a visibly different frame in every kit', async ({ page }) => {
   const errors = await load(page);
   const r = await page.evaluate(async ([kits, scene]) => {
-    // Atelier is warm paper like Editorial (the Surface differs by under 24 per channel): its look is checked in tests/kits/atelier.test.ts.
+    // Atelier is warm paper like Editorial (the Surface differs by under 24 per channel): it is left out of this pairwise comparison. The e2e on Atelier differing from the other kits is a follow-up (AC-30).
     const loaded = await Promise.all(kits.filter((name) => name !== 'atelier').map((name) => window.loadKit(name)));
     return scene.map(([artboard, w, h, props]) => {
       const px = loaded.map((k) => {
