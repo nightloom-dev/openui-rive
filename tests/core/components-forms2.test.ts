@@ -74,7 +74,7 @@ describe('Slider', () => {
     expect(renderElement(sl({}), ctx)).toMatchObject({ label: 's', props: { label: '' } });
     expect(renderElement(sl({ label: 'L' }), ctx).label).toBe('L');
     renderElement(sl({ max: 1 }), ctx).on!.change!(1 / 3);
-    expect(fields.get('/s')).toEqual([0.3333333333]); // без toFixed(10) — 0.3333333333333333
+    expect(fields.get('/s')).toEqual([0.3]); // без округления — 0.3333333333333333
   });
   it('discrete — по step, continuous — без привязки к step', () => {
     const { ctx, fields } = fakeCtx();
@@ -85,7 +85,7 @@ describe('Slider', () => {
     renderElement(sl({ variant: 'discrete', max: 10, step: 4 }), ctx).on!.change!(1);
     expect(fields.get('/s')).toEqual([10]); // округление вверх не выходит за max
     renderElement(sl({ max: 10, step: 3 }), ctx).on!.change!(0.55);
-    expect(fields.get('/s')).toEqual([5.5]);
+    expect(fields.get('/s')).toEqual([6]); // continuous: привязки к шагу нет, но знаков — как у step (0)
     renderElement(sl({ max: 1 }), ctx).on!.change!(0.3);
     expect(fields.get('/s')).toEqual([0.3]);
   });
@@ -115,6 +115,15 @@ describe('Slider', () => {
     expect(renderElement(sl({ value: 50 }), ctx).props).toEqual(renderElement(sl({ value: [50] }), ctx).props);
     renderElement(sl({ value: [50, 150] }), ctx).on!.change!(0.5);
     expect(fields.get('/s')).toEqual([100, 150]);
+  });
+  it('непрерывный слайдер пишет значение по знакам step (без step — 1 знак), а не сырое', () => {
+    const { ctx, fields } = fakeCtx();
+    renderElement(sl({ max: 10 }), ctx).on!.change!(0.424547200831);
+    expect(fields.get('/s')).toEqual([4.2]);
+    renderElement(sl({ max: 10, step: 0.25 }), ctx).on!.change!(0.424547200831);
+    expect(fields.get('/s')).toEqual([4.25]);
+    renderElement(sl({ max: 10, step: 1 }), ctx).on!.change!(0.424547200831);
+    expect(fields.get('/s')).toEqual([4]);
   });
   it('без name обработчика нет', () => {
     expect(renderElement(el('Slider', { min: 0, max: 1 }), fakeCtx().ctx).on).toBeUndefined();
