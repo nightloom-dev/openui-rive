@@ -549,18 +549,24 @@ export function createHost(
   const keepFocus = (e: MouseEvent) => {
     if ((canvas.ownerDocument?.activeElement as HTMLElement | null)?.dataset?.key !== undefined) e.preventDefault();
   };
-  // Double click on the focused Input selects the word under the pointer. ponytail: the text is taken to start at the
-  // rect's left edge (the kit's padding is unknown to the host) and unscrolled (a one-line text longer than the field is
-  // scrolled by the kit to the caret, kitgen/editorial.ts), so the word may be off by a character, or far from the pointer.
+  // Double click on the focused Input selects the word under the pointer. The text starts `KitTokens.space` inside the
+  // rect; a focused one-line text wider than the field is scrolled by the kit so its caret (the right end of a
+  // selection) stands at the field's right edge (kitgen/editorial.ts). ponytail: the kit's padding is taken to be
+  // `space` on both sides; a kit with another padding is off by the difference.
   const onDblClick = (e: MouseEvent) => {
     const fk = core!.focusedKey();
     const n = fk === null ? undefined : nodes.get(fk);
     if (n?.role !== 'input' || n.props.disabled === true) return;
     const [x] = point(e as PointerEvent);
-    const rel = x / dpr - n.rect.x;
     const value = String(n.props.text ?? '');
+    const w = (s: string) => kit.runWidth('Input', s, n.primitive);
+    const pad = tokens.space;
+    const at = (v: unknown) => Math.min(Math.max(Number(v) || 0, 0), value.length);
+    const end = n.props.selectionEnd === undefined ? at(n.props.caret) : Math.max(at(n.props.caret), at(n.props.selectionEnd));
+    const scrolled = n.props.multiline === true || value.includes('\n') ? 0 : Math.max(0, w(value.slice(0, end)) - (n.rect.w - 2 * pad));
+    const rel = x / dpr - n.rect.x - pad + scrolled;
     let i = 0;
-    while (i < value.length && kit.runWidth('Input', value.slice(0, i + 1), n.primitive) <= rel) i++;
+    while (i < value.length && w(value.slice(0, i + 1)) <= rel) i++;
     text!.selectWord(i);
   };
   const inputs = [['pointermove', onPointerMove], ['pointerdown', onPointerDown], ['pointerup', onPointerUp],
