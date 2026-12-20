@@ -65,6 +65,7 @@ const dropKit = (page: Page, name: string) => page.evaluate(async (name) => {
   const dt = new DataTransfer();
   for (const f of [`${name}.riv`, `${name}.metrics.json`]) dt.items.add(new File([await (await fetch(`/kits/${f}`)).arrayBuffer()], f));
   document.body.dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }));
+  document.querySelector<HTMLElement>('[data-testid="drop-as-kit"]')!.click(); // a .riv asks: kit or component
 }, name);
 
 test('AC-13: kit dropped mid-stream, then every theme — $state, text and caret, slider, tab, focus kept; the frame changes', async ({ page }) => {

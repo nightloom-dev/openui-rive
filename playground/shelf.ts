@@ -43,7 +43,7 @@ export function createShelf(specs: CustomComponentSpec[], onPick: (spec: CustomC
   const h = mk('h2', 'shelf-title', '', '.riv Components');
   el.append(h, cards, zone, info);
   const add = (spec: CustomComponentSpec) => {
-    const b = mk('button', `shelf-card-${spec.name}`, 'card', `${spec.name}.riv`);
+    const b = mk('button', `shelf-card-${spec.name}`, 'btn card', `${spec.name}.riv`);
     b.title = spec.description ?? '';
     b.onclick = () => {
       info.hidden = false;
