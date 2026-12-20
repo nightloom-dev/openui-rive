@@ -901,6 +901,45 @@ test('double click on the focused Input selects the word under the pointer: Host
   expect(events).toEqual([{ type: 'input', key: 'in', value: 'hello big world', caret: 10, selectionEnd: 15 }]);
 });
 
+test('Input.selW across a newline: the bar covers the first line of the selection', async () => {
+  const metrics = { unitsPerEm: 1000, advances: {}, fallback: 500, styles: { label: { size: 10, lineHeight: 12, firstLine: 12 } } };
+  const f = fakeRive();
+  const kit = await loadKit(f.rive, { riv: f.riv({ name: 'base', artboards: ['Input'], numbers: ['caretX', 'selX', 'selW'] }), metrics });
+  const host = createHost(f.canvas as unknown as HTMLCanvasElement, { rive: f.rive, kit, dpr: 1 });
+  host.setScene({ width: 200, height: 40, nodes: [node('in', { x: 0, y: 0, w: 200, h: 40 }, { primitive: 'Input', props: { text: 'abc\ncd', caret: 1, selectionEnd: 6 } })] });
+  host.frame(0);
+  expect(f.draws.at(-1)!.numbers).toMatchObject({ selX: 5, selW: 10 });
+});
+
+test('double click on the second line of a multiline Input selects the word on that line', async () => {
+  const metrics = { unitsPerEm: 1000, advances: {}, fallback: 500, styles: { label: { size: 10, lineHeight: 12, firstLine: 12 } } };
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const doc: Record<string, any> = { activeElement: null, addEventListener() {}, removeEventListener() {}, body: { append() {} } };
+  doc.createElement = () => {
+    const el: Record<string, unknown> = {
+      localName: 'input', dataset: {}, style: {}, value: '', selectionStart: 0, selectionEnd: 0,
+      addEventListener() {}, setAttribute() {}, remove() {}, blur() {}, append() {},
+      focus() { doc.activeElement = el; },
+      setSelectionRange(a: number, b: number) { el.selectionStart = a; el.selectionEnd = b; },
+    };
+    return el;
+  };
+  const f = fakeRive();
+  Object.assign(f.canvas, { ownerDocument: doc });
+  const kit = await loadKit(f.rive, { riv: f.riv({ name: 'base', artboards: ['Input'], numbers: ['caretX', 'selX', 'selW'] }), metrics });
+  const { events, core } = fakeCore();
+  const host = createHost(f.canvas as unknown as HTMLCanvasElement, { rive: f.rive, kit, dpr: 1, core });
+  const text = 'hello world\nfoo bar';
+  host.setScene({ width: 300, height: 60, nodes: [node('in', { x: 10, y: 0, w: 200, h: 40 }, { primitive: 'Input', role: 'input', props: { text, caret: 0 } })] });
+  host.frame(0);
+  core.dispatch({ type: 'focus', key: 'in' });
+  host.frame(0);
+  events.length = 0;
+  // second line (y 12..24), x 22 px: char 4 of "foo bar" -> the word "bar" (chars 4..7 of the line)
+  f.canvas.dispatchEvent(Object.assign(new Event('dblclick'), { clientX: 100 + 10 + 22, clientY: 50 + 18, pointerId: 1, button: 0 }));
+  expect(events).toEqual([{ type: 'input', key: 'in', value: text, caret: 16, selectionEnd: 19 }]);
+});
+
 test('Input.selW is never negative: a selection across a newline measures 0', async () => {
   const metrics = { unitsPerEm: 1000, advances: {}, fallback: 500, styles: { label: { size: 10, lineHeight: 12, firstLine: 12 } } };
   const f = fakeRive();
