@@ -17,7 +17,7 @@ test('AC-11 sandbox: q4-revenue plays on Rive, instances only for new keys, canv
   await page.goto('/');
   await page.evaluate(() => window.sandbox);
   await expect(page.getByTestId('renderer-select')).toHaveValue('rive');
-  await expect(page.getByTestId('replay-select')).toHaveValue('q4-revenue');
+  await expect(page.getByTestId('replay-select')).toHaveAttribute('data-value', 'q4-revenue');
   await expect(page.getByTestId('rive-stage')).toBeVisible();
   // x1, not x4: Editorial frames are heavier than the Button kit's, and a loaded machine drew too few scenes at x4.
   await openSettings(page);

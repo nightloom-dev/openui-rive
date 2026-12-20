@@ -9,11 +9,23 @@ export async function openSettings(page: Page, open = true) {
   if ((await d.evaluate((e: HTMLDetailsElement) => e.open)) !== open) await page.getByTestId('settings-toggle').click();
 }
 
+/** Pick a scenario in the top bar's menu. */
+export async function pickReplay(page: Page, name: string) {
+  await page.getByTestId('replay-select').click();
+  await page.locator(`[data-testid="replay-option"][data-name="${name}"]`).click();
+}
+
+/** Pick a kit in the top bar's segment. */
+export const pickKit = (page: Page, name: string) => page.getByTestId(`kit-${name}`).click();
+
+/** Scenario names of the menu, in its order. */
+export const replayNames = (page: Page) => page.locator('[data-testid="replay-option"]').evaluateAll((os) => os.map((o) => (o as HTMLElement).dataset.name!));
+
 /** Open the sandbox on the Rive host (kits/editorial.riv) and play `replay` at `speed` from the start. */
 export async function playOnRive(page: Page, replay: string, speed = 1) {
   await page.goto('/');
   await page.evaluate(() => window.sandbox);
-  await page.getByTestId('replay-select').selectOption(replay);
+  await pickReplay(page, replay);
   await openSettings(page);
   await page.getByTestId('speed-select').selectOption(String(speed));
   await openSettings(page, false);

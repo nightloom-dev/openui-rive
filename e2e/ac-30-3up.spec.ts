@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { openSettings } from './sandbox';
+import { openSettings, pickReplay } from './sandbox';
 
 // AC-30 (3-up half): the 3-up button opens three canvases; typing in one panel's Input reaches the other two and the
 // main Core's $state; leaving 3-up keeps that $state.
@@ -17,7 +17,7 @@ const state = (page: import('@playwright/test').Page) => page.evaluate(() => win
 test('AC-30: 3-up shows three canvases; typing in one is seen in the other two; leaving keeps $state', async ({ page }) => {
   await page.goto('/');
   await page.evaluate(() => window.sandbox);
-  await page.getByTestId('replay-select').selectOption('signup');
+  await pickReplay(page, 'signup');
   await openSettings(page);
   await page.getByTestId('speed-select').selectOption('4');
   await openSettings(page, false);

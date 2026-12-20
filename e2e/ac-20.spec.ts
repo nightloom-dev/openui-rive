@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { openSettings } from './sandbox';
+import { openSettings, pickReplay, replayNames } from './sandbox';
 import { SCENARIOS } from '../src/modules/llm/scenario-list';
 
 // AC-20: sandbox works without a key. Runs real Core on OpenUI Lang replays (recorded streams and fixtures).
@@ -8,10 +8,10 @@ const duration = (page: import('@playwright/test').Page) =>
 
 test('AC-20: every replay plays and streams source', async ({ page }) => {
   await page.goto('/');
-  const options = await page.getByTestId('replay-select').locator('option').allTextContents();
+  const options = await replayNames(page);
   expect(options.length).toBeGreaterThan(0);
   for (const name of options) {
-    await page.getByTestId('replay-select').selectOption(name);
+    await pickReplay(page, name);
     await page.getByTestId('play-button').click();
     await expect(page.getByTestId('source')).not.toBeEmpty();
   }
@@ -19,7 +19,7 @@ test('AC-20: every replay plays and streams source', async ({ page }) => {
 
 test('AC-20: speed scales duration', async ({ page }) => {
   await page.goto('/');
-  await page.getByTestId('replay-select').selectOption('with-errors');
+  await pickReplay(page, 'with-errors');
   await openSettings(page);
   await page.getByTestId('speed-select').selectOption('1');
   await page.getByTestId('play-button').click();
@@ -31,7 +31,7 @@ test('AC-20: speed scales duration', async ({ page }) => {
 
 test('AC-20: errors appear only after the end', async ({ page }) => {
   await page.goto('/');
-  await page.getByTestId('replay-select').selectOption('with-errors');
+  await pickReplay(page, 'with-errors');
   await openSettings(page);
   await page.getByTestId('speed-select').selectOption('0.5');
   await page.getByTestId('play-button').click();
@@ -43,7 +43,7 @@ test('AC-20: errors appear only after the end', async ({ page }) => {
 
 test('AC-20: at least two themes', async ({ page }) => {
   await page.goto('/');
-  expect(await page.getByTestId('theme-select').locator('option').count()).toBeGreaterThanOrEqual(2);
+  expect(await page.getByTestId('theme-select').getByRole('radio').count()).toBeGreaterThanOrEqual(2);
 });
 
 test('AC-20: no requests to LLM providers', async ({ page }) => {
@@ -59,7 +59,7 @@ test('AC-20: no requests to LLM providers', async ({ page }) => {
 test('AC-20: the ghosts toggle (off by default) controls ghosts from the first frame', async ({ page }) => {
   const firstFrameGhosts = async (ghosts: boolean) => {
     await page.goto('/');
-    await page.getByTestId('replay-select').selectOption('stream-ghosts');
+    await pickReplay(page, 'stream-ghosts');
     await openSettings(page);
     await page.getByTestId('speed-select').selectOption('0.5');
     await openSettings(page, false);
@@ -76,7 +76,7 @@ test('AC-20: the ghosts toggle (off by default) controls ghosts from the first f
 
 test('AC-20: exactly 8 recorded replays (probe is extra), fixtures after them', async ({ page }) => {
   await page.goto('/');
-  const options = await page.getByTestId('replay-select').locator('option').allTextContents();
+  const options = await replayNames(page);
   const recorded = SCENARIOS.map((s) => s.name);
   expect(options.filter((o) => recorded.includes(o))).toHaveLength(8);
   expect(options.slice(0, 9).sort()).toEqual([...recorded, 'probe'].sort());
@@ -85,7 +85,7 @@ test('AC-20: exactly 8 recorded replays (probe is extra), fixtures after them', 
 
 test('AC-20: nodes-300 draws 300 items', async ({ page }) => {
   await page.goto('/');
-  await page.getByTestId('replay-select').selectOption('nodes-300');
+  await pickReplay(page, 'nodes-300');
   await page.getByTestId('play-button').click();
   await expect(page.getByTestId('source')).toHaveAttribute('data-ended', '1');
   await expect.poll(async () => Number(await page.getByTestId('node-count').innerText())).toBeGreaterThanOrEqual(300);

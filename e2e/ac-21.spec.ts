@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Request } from '@playwright/test';
-import { openSettings } from './sandbox';
+import { openSettings, pickReplay } from './sandbox';
 
 // AC-21 Live BYOK: the user's key and request go from the page straight to the provider. The provider is replaced by
 // `page.route` with the AC-0.7 fixture stream, so no key is needed and nothing leaves the machine.
@@ -146,7 +146,7 @@ test('AC-21: without a key or a request nothing is sent; a provider error and an
   }
 
   // Replays still play.
-  await page.getByTestId('replay-select').selectOption('form');
+  await pickReplay(page, 'form');
   await page.getByTestId('play-button').click();
   await expect(page.getByTestId('source')).toHaveAttribute('data-ended', '1');
   await expect.poll(async () => Number(await page.getByTestId('node-count').textContent())).toBeGreaterThan(3);
