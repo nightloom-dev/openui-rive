@@ -59,6 +59,24 @@ test('measure and runWidth: kerned pairs are narrower by the font\'s GPOS value 
   expect(adv('T o') - w('T o')).toBe(0);
 });
 
+test('runWidth: AV narrows the run, AVAV counts AV+VA+AV, a pair split by a glyph outside the font is not kerned (every kit)', () => {
+  for (const kit of ['editorial', 'arcade', 'blueprint', 'hud']) {
+    const m = JSON.parse(readFileSync(`kits/${kit}.metrics.json`, 'utf8')) as KitMetrics;
+    const kerning = m.kerning!;
+    const cls = (lists: string[], c: string) => lists.findIndex((chars) => [...chars].includes(c));
+    const pair = (a: string, b: string) => kerning.values[`${cls(kerning.left, a)},${cls(kerning.right, b)}`] ?? 0;
+    const shaped = (a: string, b: string) => (Math.round((pair(a, b) * 2048) / m.unitsPerEm) * m.styles.Input!.size) / 2048;
+    const plain = createRunWidth({ ...m, kerning: undefined });
+    const kerned = createRunWidth(m);
+    const drop = (t: string) => kerned('Input', t) - plain('Input', t);
+    expect(pair('A', 'V'), kit).toBeLessThan(0);
+    expect(pair('V', 'A'), kit).toBeLessThan(0);
+    expect(drop('AV'), kit).toBeCloseTo(shaped('A', 'V'), 9);
+    expect(drop('AVAV'), kit).toBeCloseTo(2 * shaped('A', 'V') + shaped('V', 'A'), 9);
+    expect(drop('A\u2603V'), kit).toBe(0);
+  }
+});
+
 test('measure: wraps greedily, adds lineHeight per line, respects newlines and long words', () => {
   const s = metrics.styles.body!;
   const one = measure('body', 'hello', 1000);
