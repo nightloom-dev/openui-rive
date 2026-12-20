@@ -103,8 +103,16 @@ describe('demo components', () => {
       const side = JSON.parse(readFileSync(new URL(`${name}.openui.json`, DIR), 'utf8'));
       const o = await openArtboard(rive, bytes(`${name}.riv`), name);
       expect(side.name).toBe(name);
-      expect(Object.keys(side.props).sort()).toEqual(Object.keys(types(o.vm)).sort());
-      for (const p of Object.values<{ description: string }>(side.props)) expect(p.description).not.toContain('\n');
+      expect(side.artboard).toBe(name);
+      expect(side.aspectRatio).toBeGreaterThan(0);
+      expect(side.defaultHeight).toBeGreaterThan(0);
+      expect(Array.isArray(side.props)).toBe(true);
+      expect(side.props.map((p: { name: string }) => p.name).sort()).toEqual(Object.keys(types(o.vm)).sort());
+      for (const p of side.props as { name: string; type: string; defaultValue: unknown; description: string }[]) {
+        expect(p.type, p.name).toBe(types(o.vm)[p.name]);
+        expect(typeof p.defaultValue, p.name).toBe(p.type);
+        expect(p.description).not.toContain('\n');
+      }
       o.dispose();
     }
   });

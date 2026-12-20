@@ -27,8 +27,10 @@ export const RATING = { width: 240, height: 48, values: [1, 2, 3, 4, 5],
 export const GAUGE = { width: 200, height: 120, values: [0, 25, 50, 75, 100],
   centers: [0, 1, 2, 3, 4].map((i) => [28 + 36 * i, 80] as const) };
 
-type Sidecar = { name: string; description: string; props: Record<string, { bindable?: true; description: string }>;
-  events?: string[] };
+/** The shape of `Partial<CustomComponentSpec>` (src/contracts): the host merges it into what it reads from the .riv. */
+type Sidecar = { name: string; artboard: string; description: string; aspectRatio: number; defaultHeight: number;
+  props: { name: string; type: 'number' | 'string'; bindable?: true; defaultValue: number | string; description: string }[];
+  events: string[] };
 export type Component = { riv: Uint8Array; sidecar: Sidecar };
 
 /** Shared by both: a file with the font, one view model `name` with the given props and its default instance. */
@@ -108,10 +110,12 @@ function rating(font: Uint8Array): Component {
   });
   f.add('StateMachine', { name: 'SM' });
   dots.forEach((dot, k) => writes(c, dot, 'rating', RATING.values[k]!));
-  return { riv: f.bytes(), sidecar: { name: 'Rating',
+  return { riv: f.bytes(), sidecar: { name: 'Rating', artboard: 'Rating',
     description: 'Row of five dots that light up to show a score from 0 to 5; pressing dot N sets the score to N.',
-    props: { rating: { bindable: true, description: 'Score from 0 to 5; pressing a dot writes it back.' },
-      label: { description: 'Caption shown to the left of the dots.' } }, events: [] } };
+    aspectRatio: RATING.width / RATING.height, defaultHeight: RATING.height,
+    props: [{ name: 'rating', type: 'number', bindable: true, defaultValue: 0, description: 'Score from 0 to 5; pressing a dot writes it back.' },
+      { name: 'label', type: 'string', defaultValue: 'Rating', description: 'Caption shown to the left of the dots.' }],
+    events: [] } };
 }
 
 function gauge(font: Uint8Array): Component {
@@ -148,10 +152,12 @@ function gauge(font: Uint8Array): Component {
   });
   f.add('StateMachine', { name: 'SM' });
   hit.forEach((zone, k) => writes(c, zone, 'value', GAUGE.values[k]!));
-  return { riv: f.bytes(), sidecar: { name: 'Gauge',
+  return { riv: f.bytes(), sidecar: { name: 'Gauge', artboard: 'Gauge',
     description: 'Horizontal gauge with a caption, the value as text and a unit; pressing one of five zones sets 0, 25, 50, 75 or 100.',
-    props: { value: { bindable: true, description: 'Reading from 0 to 100; pressing a zone writes it back.' },
-      label: { description: 'Caption above the bar.' }, unit: { description: 'Unit printed after the value, for example %.' } },
+    aspectRatio: GAUGE.width / GAUGE.height, defaultHeight: GAUGE.height,
+    props: [{ name: 'value', type: 'number', bindable: true, defaultValue: 0, description: 'Reading from 0 to 100; pressing a zone writes it back.' },
+      { name: 'label', type: 'string', defaultValue: 'Gauge', description: 'Caption above the bar.' },
+      { name: 'unit', type: 'string', defaultValue: '%', description: 'Unit printed after the value, for example %.' }],
     events: [] } };
 }
 

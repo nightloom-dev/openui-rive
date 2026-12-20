@@ -1,17 +1,29 @@
 {
   "name": "Gauge",
+  "artboard": "Gauge",
   "description": "Horizontal gauge with a caption, the value as text and a unit; pressing one of five zones sets 0, 25, 50, 75 or 100.",
-  "props": {
-    "value": {
+  "aspectRatio": 1.6666666666666667,
+  "defaultHeight": 120,
+  "props": [
+    {
+      "name": "value",
+      "type": "number",
       "bindable": true,
+      "defaultValue": 0,
       "description": "Reading from 0 to 100; pressing a zone writes it back."
     },
-    "label": {
+    {
+      "name": "label",
+      "type": "string",
+      "defaultValue": "Gauge",
       "description": "Caption above the bar."
     },
-    "unit": {
+    {
+      "name": "unit",
+      "type": "string",
+      "defaultValue": "%",
       "description": "Unit printed after the value, for example %."
     }
-  },
+  ],
   "events": []
 }
