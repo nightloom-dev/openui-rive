@@ -115,11 +115,14 @@ export async function mount(canvas: HTMLCanvasElement, options: MountOptions = {
   const unsub = core.onChange(schedule); // Core calls it synchronously: one layout per frame
   const ro = options.width === undefined && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(schedule) : undefined;
   ro?.observe(canvas.parentElement ?? canvas);
+  let placed = '';
   const follow = () => { // the mirror sits where the canvas is, scrolled with the scene
     if (dead || !box) return;
-    Object.assign(box.style, { left: `${canvas.offsetLeft}px`, top: `${canvas.offsetTop}px`, width: canvas.style.width, height: canvas.style.height });
+    const at = { left: `${canvas.offsetLeft}px`, top: `${canvas.offsetTop}px`, width: canvas.style.width, height: canvas.style.height };
+    const key = JSON.stringify(at);
+    if (key !== placed) { placed = key; Object.assign(box.style, at); }
     mirror!.setScroll(host.stats().scrollY);
-    requestAnimationFrame(follow);
+    raf(follow);
   };
   follow();
 
@@ -129,7 +132,10 @@ export async function mount(canvas: HTMLCanvasElement, options: MountOptions = {
       run?.abort();
       const mine = (run = new AbortController());
       core.reset();
-      for await (const t of texts(src, mine.signal)) core.push(t);
+      for await (const t of texts(src, mine.signal)) {
+        if (mine.signal.aborted) return;
+        core.push(t);
+      }
       if (mine.signal.aborted) return;
       core.end();
       draw();

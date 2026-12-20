@@ -1,6 +1,6 @@
 // `mount` (openui-rive/web) on the stand-in Rive runtime: what reaches Core and the host, streams, hot-swap, destroy.
 import { readFileSync } from 'node:fs';
-import { expect, test, vi } from 'vitest';
+import { afterEach, expect, test, vi } from 'vitest';
 import { mount, RIVE_VERSION, type MountOptions } from '../../src/web';
 import { fakeRive, type FakeFile } from './fake-rive';
 
@@ -46,12 +46,15 @@ test('stream takes an AsyncIterable of strings, and a Response', async () => {
   ui.destroy();
 });
 
+afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
+
 test('a second stream cancels the first: its promise resolves, its source is cancelled, its text is dropped', async () => {
+  vi.useFakeTimers();
   const { ui } = await setup();
   let cancelled = false;
   let first!: ReadableStreamDefaultController<string>;
   const one = ui.stream(new ReadableStream<string>({ start: (c) => { first = c; c.enqueue('root = Stack([x])\n'); }, cancel: () => { cancelled = true; } }));
-  await new Promise((r) => setTimeout(r, 5));
+  await vi.advanceTimersByTimeAsync(0); // let the first stream read its chunk
   await ui.stream(new ReadableStream({ start: (c) => (c.enqueue(PROGRAM), c.close()) }));
   await one;
   expect(cancelled).toBe(true);
@@ -61,6 +64,7 @@ test('a second stream cancels the first: its promise resolves, its source is can
 });
 
 test('destroy stops the host and frees the kit; later changes draw nothing', async () => {
+  vi.useFakeTimers();
   const { ui, deleted } = await setup();
   await ui.stream(new Response(bytes));
   const before = deleted();
@@ -68,7 +72,7 @@ test('destroy stops the host and frees the kit; later changes draw nothing', asy
   expect(deleted()).toBeGreaterThan(before); // artboards of the instances
   const created = ui.host.stats().created;
   ui.feed('c = TextContent("late")');
-  await new Promise((r) => setTimeout(r, 30));
+  await vi.advanceTimersByTimeAsync(100); // a frame would have run by now
   expect(ui.host.stats().created).toBe(created);
   ui.destroy(); // twice is fine
 });
@@ -82,6 +86,11 @@ test('setKit swaps the kit and keeps the scene', async () => {
   await ui.setKit({ riv: f.riv({ ...kitFile, name: 'k2' }), metrics });
   expect(texts(ui)).toBe(before);
   expect(ui.host.stats().instances).toBe(instances);
+  vi.stubGlobal('window', { devicePixelRatio: 1 });
+  f.draws.splice(0);
+  ui.host.frame(0);
+  expect(f.draws.length).toBeGreaterThan(0);
+  expect(f.draws.every((d) => d.from.startsWith('k2/'))).toBe(true);
   ui.destroy();
 });
 
