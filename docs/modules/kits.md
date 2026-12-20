@@ -20,7 +20,7 @@ Rive editor, and the four shipped kits, each with all 21 primitives: `editorial`
   artboards, view models, props, triggers or fixed sizes needs the approve of the naezo lead before it lands
   (PHASE0 §3).
 - Kit files, four per kit, next to each other: `<kit>.riv` (the kit, the font embedded), `<kit>.manifest.json`
-  (artboards, view models, state machines, `Tokens`: what the linter reads), `<kit>.icons.json` (icon name → glyph, for the optional artboard `Icon`), `<kit>.metrics.json` (font advances and
+  (artboards, view models, state machines, `Tokens`: what the linter reads), `<kit>.icons.json` (icon name → glyph, for the optional artboard `Icon`), `<kit>.metrics.json` (font advances, kerning and
   text styles: what `Kit.measure` in the host reads). A user kit needs only the `.riv`; without its metrics the base
   kit measures the text.
 - `npm run kit-lint` (`kits/kit-lint.ts [--full] [kit.riv | manifest.json]...`, no arguments: every `kits/*.riv`):
@@ -51,7 +51,7 @@ Rive editor, and the four shipped kits, each with all 21 primitives: `editorial`
   on `playground/probe/gen/index.html`.
 - `RivFile.bytes()` refuses a file with a reference to the wrong kind of object: the runtime would load such a file
   and draw nothing, without an error.
-- Text: the runtime shapes at 2048 units per em and applies kerning; the metrics hold advances only
+- Text: the runtime shapes at 2048 units per em and applies kerning; the metrics hold advances and the GPOS 'kern' pair classes
   (`kitgen/metrics.ts`, `src/modules/web/kit/measure.ts`).
 - Known limits of the drawn primitives are listed in `kits/kitgen/README.md` (the Input caret, an Arc over 512 px).
 - Not done (SPEC §6.4 extras): pixel and mono fonts (another font needs an ADR), the Arcade scanlines, the Blueprint

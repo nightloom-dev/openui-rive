@@ -30,9 +30,9 @@ test('measure: one line is firstLine high, width is the sum of advances on the r
   expect(r.w).toBe(((grid('A') + grid('B')) * s.size) / 2048);
 });
 
-test('measure: width matches the formula by hand (advances rounded to 2048 units per em, no kerning)', () => {
+test('measure: width matches the formula by hand (advances rounded to 2048 units per em; these strings have no kerned pairs)', () => {
   // body = 16px, Noto Sans advances A=639, B=650, space=260 of 1000: 1309, 1331 and 532 of 2048 (1308.67, 1331.2,
-  // 532.48 rounded, as the runtime shapes). Real width is up to ~2% narrower (kerning).
+  // 532.48 rounded, as the runtime shapes). 'AB', 'A B' and 'Apr' have no kerning pairs, so the formula is exact.
   expect(measure('body', 'AB', 1000).w).toBe(((1309 + 1331) * 16) / 2048);
   expect(measure('body', 'A B', 1000).w).toBe(((1309 + 532 + 1331) * 16) / 2048);
   // The plain sum (639 + 615 + 413) * 12 / 1000 = 20.004 is narrower than the runtime's line: "Ap" / "r".

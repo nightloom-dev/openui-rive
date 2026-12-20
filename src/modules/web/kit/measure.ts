@@ -1,7 +1,8 @@
 // Kit.measure without Rive: greedy word wrap over `<kit>.metrics.json` advances (kits/kitgen/metrics.ts has the formula).
 // Kerning (`kerning` of the metrics file, kits/kitgen/metrics.ts) is counted inside a word and a run; not across a
 // space. textScale is not applied. Runs of spaces collapse to one and leading/trailing spaces are dropped (the runtime
-// keeps them). A metrics file without `kerning` (a user kit) measures wide by the sum of the kerning.
+// keeps them). A word wider than the box is cut by advances without kerning (the cut may be one character off the
+// runtime's). A metrics file without `kerning` (a user kit) measures wide by the sum of the kerning.
 import type { Kit } from '../../../contracts';
 import { createDrawable } from './glyphs';
 
