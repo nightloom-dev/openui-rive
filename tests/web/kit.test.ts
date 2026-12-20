@@ -133,9 +133,9 @@ test('image src loads only when stable or after end', () => {
 
 test('runWidth: a box uses metrics.notdef; U+FE0F and ZWJ after a box add nothing', () => {
   const m = JSON.parse(readFileSync('kits/editorial.metrics.json', 'utf8')) as KitMetrics;
-  const w = createRunWidth({ ...m, notdef: 600 });
+  const w = createRunWidth({ ...m, notdef: 500 });
   const box = w('Input', '☃');
-  expect(box).toBeCloseTo((Math.floor((600 * Math.trunc((2048 * 65536) / m.unitsPerEm) + 32768) / 65536) * m.styles.Input!.size) / 2048, 9);
+  expect(box).toBeCloseTo((Math.floor((500 * Math.trunc((2048 * 65536) / m.unitsPerEm) + 32768) / 65536) * m.styles.Input!.size) / 2048, 9);
   expect(box).toBeLessThan(createRunWidth(m)('Input', '☃'));
   expect(w('Input', '☃️‍☃')).toBeCloseTo(2 * box, 9);
   expect(w('Input', 'a️')).toBeGreaterThan(w('Input', 'a'));

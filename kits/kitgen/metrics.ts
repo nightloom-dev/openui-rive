@@ -23,6 +23,8 @@ export type Metrics = {
   advances: Record<string, number>;
   /** Advance for characters not listed: the widest one, so measure errs wide. */
   fallback: number;
+  /** Advance of glyph 0 (.notdef), the box the runtime draws for a character the font lacks. */
+  notdef: number;
   /** Text.style values (h1…code) and primitives with text runs (Button, …). */
   styles: Record<string, StyleMetrics>;
 };
@@ -70,6 +72,7 @@ export function fontMetrics(font: Uint8Array, name: string, styles: Record<strin
     descender,
     advances,
     fallback: Math.max(...Object.values(advances)),
+    notdef: advance(0),
     styles: Object.fromEntries(Object.entries(styles).map(([k, s]) => [k,
       { ...s, firstLine: round((s.size * ascender) / unitsPerEm + s.lineHeight * below) }])),
   };
