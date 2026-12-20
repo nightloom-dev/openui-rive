@@ -1,6 +1,9 @@
 // Themes (SPEC §6.4): the generator in theme.ts with other parameters, so a hot-swap changes colors, type,
 // corners, outlines, the focus ring, the enter and exit motion and the Tokens springs, not only the palette.
 // Fonts: Noto Sans; HUD also has JetBrains Mono for `code`; Atelier has Geist and JetBrains Mono, Blueprint JetBrains Mono, Hardware Martian Mono (ADR-0016).
+import { atelier } from './kits/atelier/index.ts';
+import { blueprint } from './kits/blueprint/index.ts';
+import { hardware } from './kits/hardware/index.ts';
 import { clear, PILL, TOGGLES, type Theme } from './theme.ts';
 
 const type = (h1: number, h2: number, h3: number, body: number, caption: number, label: number, lead: number) => {
@@ -51,6 +54,7 @@ const BP_CARD = 0xff09284a;
 const BP_INK = 0xfff1f4ee;
 const BP_ACCENT = 0xffffb224;
 export const BLUEPRINT: Theme = {
+  draw: blueprint,
   font: { file: 'jetbrains-mono/JetBrainsMono-Regular.ttf', name: 'JetBrainsMono-Regular' },
   type: { h1: { size: 28, lineHeight: 36 }, h2: { size: 18, lineHeight: 24 }, h3: { size: 15, lineHeight: 22 },
     body: { size: 13, lineHeight: 22 }, caption: { size: 11, lineHeight: 16 }, label: { size: 11, lineHeight: 16 },
@@ -120,6 +124,7 @@ const A_ACCENT = 0xff2b4bf2;
 const A_LINE = 0x1417160f; // ink at 8 %
 const A_STRONG = 0x2917160f; // ink at 16 %
 export const ATELIER: Theme = {
+  draw: atelier,
   font: { file: 'geist/Geist-Regular.ttf', name: 'Geist-Regular' },
   mono: { file: 'jetbrains-mono/JetBrainsMono-Regular.ttf', name: 'JetBrainsMono-Regular' },
   type: { h1: { size: 32, lineHeight: 36 }, h2: { size: 20, lineHeight: 26 }, h3: { size: 16, lineHeight: 22 },
@@ -167,6 +172,7 @@ const HW_ON_INK = 0xff131415;
 const HW_ACCENT = 0xffff7a1a;
 const HW_NEGATIVE = 0xffff2e4d;
 export const HARDWARE: Theme = {
+  draw: hardware,
   font: { file: 'martian-mono/MartianMono-NrMd.ttf', name: 'MartianMono-NrMd' },
   type: { h1: { size: 28, lineHeight: 34 }, h2: { size: 16, lineHeight: 24 }, h3: { size: 14, lineHeight: 22 },
     body: { size: 14, lineHeight: 22 }, caption: { size: 11, lineHeight: 16 }, label: { size: 11, lineHeight: 16 },
