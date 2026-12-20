@@ -72,6 +72,8 @@ interface Inst {
   v: Rect;
   /** The SM has pointer listeners (KIT.md main path for hover/pressed); without them the host writes those VM booleans. */
   listens: boolean;
+  /** The artboard drawn (not the primitive) is only its text: a base kit without Text draws `Fallback`, which has a body. */
+  textOnly: boolean;
   /** Host clock time its `enter` fires (stagger, SPEC §6.3); until then it is neither advanced nor drawn. null: fired. */
   enterAt: number | null;
 }
@@ -85,7 +87,7 @@ interface ClipRect {
   restoreClipRect(): void;
 }
 
-/** Primitives that draw their text and nothing else. */
+/** Artboards that draw their text and nothing else. */
 const TEXT_ONLY: ReadonlySet<string> = new Set(['Text', 'Number']);
 /** CSS px over the rect of such a primitive: Core rounds a rect to 0.01, so it can be 0.005 narrower than Kit.measure
  *  (which is the width the runtime lays the line out at, kit/measure.ts). */
@@ -174,7 +176,7 @@ export function createHost(
     }
     if (!types.has(name)) types.set(name, new Map((vm?.getProperties() ?? []).map((p) => [p.name, String(p.type)])));
     const enterAt = clock + (Math.min(entering++, STAGGER_STEPS) * tokens.enterStagger) / 1000;
-    const inst: Inst = { node, ab, sm, vmi, types: types.get(name)!, rect: { ...node.rect }, v: { x: 0, y: 0, w: 0, h: 0 }, listens: !!sm && rive.hasListeners(sm), enterAt };
+    const inst: Inst = { node, ab, sm, vmi, types: types.get(name)!, rect: { ...node.rect }, v: { x: 0, y: 0, w: 0, h: 0 }, listens: !!sm && rive.hasListeners(sm), textOnly: TEXT_ONLY.has(name), enterAt };
     writeProps(inst, node.props);
     if (node.key === focus) flag(inst, 'focused', true);
     pool.set(node.key, inst);
@@ -212,11 +214,12 @@ export function createHost(
   // shows nowhere; a primitive with a body keeps the snapped size (neighbours share an edge).
   // ponytail: the shipped kits leave a label inside a body (Button, Tag, Tab) 8 px or more of room, so those are not
   // widened; a user kit whose label box is exactly the measure can still wrap it.
-  const size = ({ ab, rect, node }: Inst, d: Rect) => {
-    const w = TEXT_ONLY.has(node.primitive) ? Math.max(d.w, Math.ceil(rect.w * dpr)) / dpr + TEXT_SLACK : d.w / dpr;
-    // Assign only on change: a write re-lays-out the artboard.
+  const size = ({ ab, rect, textOnly }: Inst, d: Rect) => {
+    const w = Math.fround(textOnly ? Math.max(d.w, Math.ceil(rect.w * dpr)) / dpr + TEXT_SLACK : d.w / dpr);
+    const h = Math.fround(d.h / dpr);
+    // Assign only on change: a write re-lays-out the artboard. Artboard sizes read back as float32: compare as such.
     if (ab.width !== w) ab.width = w;
-    if (ab.height !== d.h / dpr) ab.height = d.h / dpr;
+    if (ab.height !== h) ab.height = h;
   };
 
   const fit = () => {

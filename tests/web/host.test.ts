@@ -24,6 +24,7 @@ function fakeRive() {
   /** VM triggers fired: `<trigger> <artboard label>`. */
   const fired: string[] = [];
   let deleted = 0;
+  let sizeWrites = 0;
   const state = { tx: 0, ty: 0, clip: null as number[] | null };
   const renderer = {
     clear: () => draws.splice(0),
@@ -44,8 +45,15 @@ function fakeRive() {
       ...numbers.map((name) => ({ name, type: 'number' })),
     ];
     const artboard = (name: string) => {
+      let w = 0;
+      let h = 0;
       const ab = {
-        name, width: 0, height: 0, label: '', flags: {} as Record<string, boolean>, numbers: {} as Record<string, number>,
+        name, label: '', flags: {} as Record<string, boolean>, numbers: {} as Record<string, number>,
+        // Like the runtime: reads back as float32; `sizeWrites` counts the writes.
+        get width() { return w; },
+        set width(v: number) { w = Math.fround(v); sizeWrites++; },
+        get height() { return h; },
+        set height(v: number) { h = Math.fround(v); sizeWrites++; },
         stateMachineCount: () => (sm ? 1 : 0),
         stateMachineByIndex: () => ({ name: 'SM', listens: sm === 'listeners' }),
         advance() {},
@@ -103,7 +111,7 @@ function fakeRive() {
   };
   // The canvas sits at (100, 50) in the viewport.
   const canvas = Object.assign(new EventTarget(), { width: 0, height: 0, style: {}, getBoundingClientRect: () => ({ left: 100, top: 50 }), setPointerCapture() {} });
-  return { rive, riv, canvas, draws, pointers, downs, fired, deleted: () => deleted };
+  return { rive, riv, canvas, draws, pointers, downs, fired, deleted: () => deleted, sizeWrites: () => sizeWrites };
 }
 
 const metrics = { unitsPerEm: 1000, advances: { '-': 250, '>': 750, '+': 500 }, fallback: 500, styles: {} };
@@ -195,11 +203,11 @@ test('rect spring with the kit tokens, time only through frame(dt); artboard siz
   };
   const kit = await at({ springStiffness: 170, springDamping: 26 });
   // enters at its rect, no glide; both edges snapped: x0 = round(15.45) = 15, x1 = round(45.6) = 46
-  expect(kit.first).toMatchObject({ tx: 15, w: 31 / 1.5 });
+  expect(kit.first).toMatchObject({ tx: 15, w: Math.fround(31 / 1.5) });
   expect(kit.path[0]).toBeGreaterThan(15);
   expect(kit.path[0]).toBeLessThan(15 + 30); // glides, does not jump the 300 device px
   expect(kit.path.every(Number.isInteger)).toBe(true);
-  expect(kit.last).toMatchObject({ tx: 315, w: 31 / 1.5 });
+  expect(kit.last).toMatchObject({ tx: 315, w: Math.fround(31 / 1.5) });
   const stiff = await at({ springStiffness: 600, springDamping: 49 }); // read from the kit's Tokens by loadKit
   expect(stiff.path[5]).toBeGreaterThan(kit.path[5]! + 20);
 });
@@ -211,15 +219,29 @@ test('a text-only artboard is wider than its rect: neither snapping nor the 0.01
   host.setScene({ width: 100, height: 100, nodes: (['Text', 'Number', 'Button', 'Bar'] as const).map((primitive, i) => node(primitive, { ...at, y: i * 20 }, { primitive })) });
   host.frame(0);
   // Drawn where it was; a primitive with a body keeps the snapped size, so neighbours still share an edge.
-  expect(draws.map((d) => [d.label, d.tx, d.w])).toEqual([['Text', 1, 23 + 0.01], ['Number', 1, 23 + 0.01], ['Button', 1, 22], ['Bar', 1, 22]]);
+  expect(draws.map((d) => [d.label, d.tx, d.w])).toEqual([['Text', 1, Math.fround(23 + 0.01)], ['Number', 1, Math.fround(23 + 0.01)], ['Button', 1, 22], ['Bar', 1, 22]]);
   // A rect of a whole number of device px: Core rounded it to 0.01 ("Apr" measures 20.004), so it still gets the slack.
   host.setScene({ width: 100, height: 100, nodes: [node('Text', { x: 0, y: 0, w: 20, h: 16 }, { primitive: 'Text' })] });
   for (let i = 0; i < 240; i++) host.frame(1 / 60);
-  expect(draws.map((d) => [d.tx, d.w])).toEqual([[0, 20 + 0.01]]);
+  expect(draws.map((d) => [d.tx, d.w])).toEqual([[0, Math.fround(20 + 0.01)]]);
   const hi = await setup({ dpr: 2 }, { name: 'base', artboards: ['Text'] });
   hi.host.setScene({ width: 100, height: 100, nodes: [node('Text', { x: 0.26, y: 0, w: 22.476, h: 16 }, { primitive: 'Text' })] });
   hi.host.frame(0);
-  expect(hi.draws.map((d) => [d.tx, d.w])).toEqual([[1, 22.5 + 0.01]]); // edges 1 and 45: 44 device px, the rect needs 44.952
+  expect(hi.draws.map((d) => [d.tx, d.w])).toEqual([[1, Math.fround(22.5 + 0.01)]]); // edges 1 and 45: 44 device px, the rect needs 44.952
+});
+
+test('a fractional artboard width is written once, not every frame; a Fallback body is not widened', async () => {
+  const { host, sizeWrites } = await setup({}, { name: 'base', artboards: ['Text'] });
+  host.setScene({ width: 100, height: 100, nodes: [node('t', { x: 0.6, y: 0, w: 22.476, h: 16 }, { primitive: 'Text' })] });
+  host.frame(0);
+  const once = sizeWrites();
+  for (let i = 0; i < 5; i++) host.frame(1 / 60);
+  expect(sizeWrites()).toBe(once);
+  // A base kit without Text draws Fallback (a body): snapped size, no slack.
+  const fb = await setup({}, { name: 'base', artboards: ['Fallback'] });
+  fb.host.setScene({ width: 100, height: 100, nodes: [node('b', { x: 0.6, y: 0, w: 22.476, h: 16 }, { primitive: 'Text' })] });
+  fb.host.frame(0);
+  expect(fb.draws.map((d) => [d.from, d.w])).toEqual([['base/Fallback', 22]]);
 });
 
 const column = (n: number, clip?: SceneNode['clip']): Scene => ({
