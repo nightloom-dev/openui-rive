@@ -280,12 +280,14 @@ export function themeKit(th: Theme, font: Uint8Array, mono?: Uint8Array): KitOut
 
   // Building blocks. A layout's style is the object right after it; a bind binds the object before it.
   let current = names[0]!;
+  let abId = 0;
   let vm = vms.get(current)!;
   const artboard = (name: string, width: number, height: number, style = {}) => {
     current = name;
     vm = vms.get(name)!;
     const ab = f.add('Artboard', { name, width, height, styleId: 1, viewModelId: vm.id });
     f.add('LayoutComponentStyle', { parentId: ab, ...style });
+    abId = ab;
     return ab;
   };
   const layout = (name: string, parentId: number, style = {}, props = {}) => {
@@ -725,7 +727,7 @@ export function themeKit(th: Theme, font: Uint8Array, mono?: Uint8Array): KitOut
   for (const name of names) {
     const look = looks[name]!();
     const ease = f.add('CubicEaseInterpolator', { x1, y1, x2, y2 });
-    stateMachine(f, vm, look, ease, spec(name).enums, th.motion);
+    stateMachine(f, abId, vm, look, ease, spec(name).enums, th.motion);
   }
 
   return { riv: f.bytes(), manifest: manifest(f), metrics };
@@ -752,7 +754,7 @@ function fail(msg: string): never {
  * `exit`, along the theme's curves; `loop` plays the look's loop; one layer per switch prop jumps to the state of the
  * prop's current value (any-state transitions).
  */
-function stateMachine(f: RivFile, vm: { id: number; P: Record<string, number>; types: Record<string, string> },
+function stateMachine(f: RivFile, ab: number, vm: { id: number; P: Record<string, number>; types: Record<string, string> },
   look: Look, ease: number, enums: Record<string, string[]>, m: Theme['motion']) {
   const between = m.interpolation === 2 ? { interpolationType: 2, interpolatorId: ease } : { interpolationType: m.interpolation };
   const animation = (name: string, frames: number, tracks: Track[], loop = false) => {
@@ -779,9 +781,12 @@ function stateMachine(f: RivFile, vm: { id: number; P: Record<string, number>; t
     when: [{ prop: 'enter', is: 'fired' }, ...when], then: 0 }));
   life.push({ anim: animation('exit', m.exit, [opacity(...m.fadeOut)]), when: [{ prop: 'exit', is: 'fired' }] });
   layers.push(['life', life]);
-  // `patched`: a short dip of the root's opacity (nothing is keyed while idle, so enter and exit keep the opacity).
+  // `patched`: a short dip of the artboard's opacity, not the root's: `life` owns the root's opacity, so a flash
+  // there would cover an enter and bring an exiting node back.
+  const dip: Track = { object: ab, key: K.opacity, field: 'double',
+    frames: [[0, 1], [FLASH / 2, FLASH_DIP], [FLASH, 1]] };
   layers.push(['patch', [{ anim: animation('idle', 1, []) },
-    { anim: animation('patched', FLASH, [opacity([0, 1], [FLASH / 2, FLASH_DIP], [FLASH, 1])]),
+    { anim: animation('patched', FLASH, [dip]),
       when: [{ prop: 'patched', is: 'fired' }], then: 0 }]]);
   if (look.loop) {
     const frames = Math.max(...look.loop.flatMap((t) => t.frames.map(([frame]) => frame)));
