@@ -347,7 +347,7 @@ describe('графики после раскладки', () => {
 
 // openui_rive-0et.32: подпись оси не уже своего текста, не выходит за сцену, не пересекается с соседней (видимой)
 describe('подписи осей: ширина, сцена, прореживание', () => {
-  const blueprint = { tokens: { ...stubKit().tokens }, measure: createMeasure(JSON.parse(fs.readFileSync('kits/blueprint.metrics.json', 'utf8')) as KitMetrics) };
+  const blueprint = { tokens: { ...stubKit().tokens }, measure: createMeasure(JSON.parse(fs.readFileSync('kits/atelier.metrics.json', 'utf8')) as KitMetrics) };
   const kitsUnderTest = { blueprint, stub: stubKit() };
   const labs = { short: (i: number) => `P${i}`, mid: (i: number) => `Mon ${i + 1}`, long: (i: number) => `Category ${i + 1} long` };
   const progs: Record<string, (l: string, v: string) => string> = {
@@ -404,7 +404,7 @@ describe('подписи осей: ширина, сцена, прорежива�
 
 describe('HorizontalBarChart: общая колонка подписей, полосы честные', () => {
   const bars = (src: string, w: number, kit = stubKit()) => { const c = createCore(); c.setKit(kit); c.reset(src); return c.layout(w).nodes.filter((n) => n.primitive === 'Bar'); };
-  const ed = { tokens: { ...stubKit().tokens }, measure: createMeasure(JSON.parse(fs.readFileSync('kits/blueprint.metrics.json', 'utf8')) as KitMetrics) };
+  const ed = { tokens: { ...stubKit().tokens }, measure: createMeasure(JSON.parse(fs.readFileSync('kits/atelier.metrics.json', 'utf8')) as KitMetrics) };
   it('длинная подпись: все полосы с общего x, большее значение не короче', () => {
     for (const kit of [stubKit(), ed]) {
       const b = bars('root = HorizontalBarChart(["Customer support escalations", "Sales"], [Series("Tickets", [100, 60])])', 320, kit);
@@ -423,7 +423,7 @@ describe('HorizontalBarChart: общая колонка подписей, пол
 
 describe('BarChart: подписи — at-подписи полосой', () => {
   const sc = (src: string, w: number, kit = stubKit()) => { const c = createCore(); c.setKit(kit); c.reset(src); return c.layout(w); };
-  const ed = { tokens: { ...stubKit().tokens }, measure: createMeasure(JSON.parse(fs.readFileSync('kits/blueprint.metrics.json', 'utf8')) as KitMetrics) };
+  const ed = { tokens: { ...stubKit().tokens }, measure: createMeasure(JSON.parse(fs.readFileSync('kits/atelier.metrics.json', 'utf8')) as KitMetrics) };
   const check = (src: string, w: number, kit: ReturnType<typeof stubKit>) => {
     const s = sc(src, w, kit);
     const ls = s.nodes.filter((n) => /\/labels\/\d+$/.test(n.key));
@@ -496,7 +496,7 @@ describe('прореживание подписей: равномерный ша
 
 // openui_rive-0et.66: полоса подписей Line и Area — те же at-подписи, что у BarChart (прореживание в layout, 0et.32)
 describe('LineChart/AreaChart: плотные подписи недель', () => {
-  const ed = { tokens: { ...stubKit().tokens }, measure: createMeasure(JSON.parse(fs.readFileSync('kits/blueprint.metrics.json', 'utf8')) as KitMetrics) };
+  const ed = { tokens: { ...stubKit().tokens }, measure: createMeasure(JSON.parse(fs.readFileSync('kits/atelier.metrics.json', 'utf8')) as KitMetrics) };
   const weeks = (n: number) => Array.from({ length: n }, (_, i) => `W${((39 + i) % 52) + 1}`); // W40…W52, W1…W13 при n = 26
   const prog = (name: string, n: number) => `root = ${name}(${JSON.stringify(weeks(n))}, [Series("s", [${Array.from({ length: n }, (_, i) => i)}])])`;
   const labels = (name: string, n: number, w: number, kit: ReturnType<typeof stubKit>) => {
