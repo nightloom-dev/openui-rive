@@ -135,9 +135,19 @@ export function createHost(
     // cannot measure text, the host can.
     // ponytail: kerning counts but not across a space, and in a multiline Input the x is right only on a line that did not wrap
     // (the kit keeps the caret on the first line anyway); exact needs glyph positions from the runtime.
-    if (t.get('caretX') === 'number' && ('text' in props || 'caret' in props)) {
-      const before = String(node.props.text ?? '').slice(0, Math.max(0, Number(node.props.caret) || 0));
-      vmi.number('caretX').value = kit.runWidth('Input', before.slice(before.lastIndexOf('\n') + 1), node.primitive);
+    // With a selection (`selectionEnd`, KIT.md) the bar is selX/selW and the caret stands at its right end: caretX 0.
+    const wantsX = 'text' in props || 'caret' in props || 'selectionEnd' in props;
+    if ((t.get('caretX') === 'number' || t.get('selX') === 'number') && wantsX) {
+      const text = String(node.props.text ?? '');
+      const at = (v: unknown) => Math.min(Math.max(Number(v) || 0, 0), text.length);
+      const caret = at(node.props.caret);
+      const end = node.props.selectionEnd === undefined ? caret : at(node.props.selectionEnd);
+      const [lo, hi] = [Math.min(caret, end), Math.max(caret, end)];
+      const line = (s: string) => s.slice(s.lastIndexOf('\n') + 1);
+      const px = (s: string) => kit.runWidth('Input', line(s), node.primitive);
+      if (t.get('caretX') === 'number') vmi.number('caretX').value = lo === hi ? px(text.slice(0, caret)) : 0;
+      if (t.get('selX') === 'number') vmi.number('selX').value = lo === hi ? 0 : px(text.slice(0, lo));
+      if (t.get('selW') === 'number') vmi.number('selW').value = lo === hi ? 0 : px(text.slice(0, hi)) - px(text.slice(0, lo));
     }
     // Input.caret counts characters of the string the kit draws: a replacement of another length must not shift it.
     if (t.get('caret') === 'number' && ('text' in props || 'caret' in props)) {
@@ -477,8 +487,21 @@ export function createHost(
   const keepFocus = (e: MouseEvent) => {
     if ((canvas.ownerDocument?.activeElement as HTMLElement | null)?.dataset?.key !== undefined) e.preventDefault();
   };
+  // Double click on the focused Input selects the word under the pointer. ponytail: the text is taken to start at the
+  // rect's left edge (the kit's padding is unknown to the host), so the word may be off by a character near the ends.
+  const onDblClick = (e: MouseEvent) => {
+    const fk = core!.focusedKey();
+    const n = fk === null ? undefined : nodes.get(fk);
+    if (n?.role !== 'input' || n.props.disabled === true) return;
+    const [x] = point(e as PointerEvent);
+    const rel = x / dpr - n.rect.x;
+    const value = String(n.props.text ?? '');
+    let i = 0;
+    while (i < value.length && kit.runWidth('Input', value.slice(0, i + 1)) <= rel) i++;
+    text!.selectWord(i);
+  };
   const inputs = [['pointermove', onPointerMove], ['pointerdown', onPointerDown], ['pointerup', onPointerUp],
-    ['pointerleave', onLeave], ['pointercancel', onLeave], ['mousedown', keepFocus]] as const;
+    ['pointerleave', onLeave], ['pointercancel', onLeave], ['mousedown', keepFocus], ['dblclick', onDblClick]] as const;
   if (core) for (const [type, f] of inputs) canvas.addEventListener(type, f as EventListener);
 
   let last = 0;

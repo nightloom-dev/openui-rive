@@ -847,3 +847,18 @@ test('Icon: the artboard gets the glyph of the icon name from the kit table; a k
   expect(g.host.stats().instances).toBe(0);
   expect(g.draws).toEqual([]);
 });
+
+test('Input.selX/selW: the host measures the selection bar like caretX; a selection sends caretX 0; clearing it zeroes the bar', async () => {
+  const metrics = { unitsPerEm: 1000, advances: {}, fallback: 500, styles: { label: { size: 10, lineHeight: 12, firstLine: 12 } } };
+  const f = fakeRive();
+  const kit = await loadKit(f.rive, { riv: f.riv({ name: 'base', artboards: ['Input'], numbers: ['caretX', 'selX', 'selW'] }), metrics });
+  const host = createHost(f.canvas as unknown as HTMLCanvasElement, { rive: f.rive, kit, dpr: 1 });
+  const show = (props: Record<string, string | number>) => {
+    host.setScene({ width: 200, height: 40, nodes: [node('in', { x: 0, y: 0, w: 200, h: 40 }, { primitive: 'Input', props })] });
+    host.frame(0);
+    return f.draws.at(-1)!.numbers;
+  };
+  expect(show({ text: 'hello world', caret: 0, selectionEnd: 11 })).toEqual({ caretX: 0, selX: 0, selW: 55 }); // Ctrl+A
+  expect(show({ text: 'hello world', caret: 6, selectionEnd: 11 })).toEqual({ caretX: 0, selX: 30, selW: 25 });
+  expect(show({ text: 'hello world', caret: 6 })).toEqual({ caretX: 30, selX: 0, selW: 0 }); // selection gone
+});

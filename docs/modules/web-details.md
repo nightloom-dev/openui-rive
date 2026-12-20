@@ -6,13 +6,13 @@
 - `dismiss` шлётся при нажатии мимо узлов, проглоченном нажатии и по Escape (DOM-зеркало, скрытое поле); не на blur и не на клик по интерактивному узлу.
 - Text (`input/text.ts`): one hidden `<input>` (`data-testid="host-text-input"`, fixed over the focused Input, `opacity: 0`, no
   pointer, 16px) binds to the Input that has Core's focus; `input` and `selectionchange` send
-  `HostEvent.input` {value, caret}. While bound it owns value and caret (IME-safe): scenes that echo what it sent do
+  `HostEvent.input` {value, caret, selectionEnd} (selection kept when Core echoes it; Ctrl/Cmd+A and Shift+Arrows are the field's own; a double click on the focused Input selects the word, text taken to start at the rect's left edge). While bound it owns value and caret (IME-safe): scenes that echo what it sent do
   not write it back; other text (Core's own change) does, except mid-composition. Unbound it is `hidden` (no Tab
   stop) and keeps its value. Leaving it for the page sends `blur`. Enter (no Shift, no IME) sends `submit`.
   The field is `type=text` for a password Input too: Core sends bullets, so the echo is matched by length and a typed
   password restarts from bullets on refocus. Echo matching assumes Core
   stores input as is (no trim). The sandbox's 2D renderer is draw-only (`playground.md`).
-  The host sets `Input.caretX` (KIT.md): `kit.runWidth` of the text before the caret.
+  The host sets `Input.caretX`, `selX`, `selW` (KIT.md): `kit.runWidth` of the text before the caret / selection; with a selection `caretX` is 0.
 
 ## Фаззер hot-swap
 

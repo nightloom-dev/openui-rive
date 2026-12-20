@@ -1,5 +1,5 @@
 // Hidden DOM <input> for text entry (SPEC §3.2 item 5, §6.2): the browser edits (typing, paste, arrows, IME, mobile
-// keyboard), every change goes to Core as `HostEvent.input` {value, caret}, Enter as `HostEvent.submit`, and Rive draws
+// keyboard), every change goes to Core as `HostEvent.input` {value, caret, selectionEnd}, Enter as `HostEvent.submit`, and Rive draws
 // `text` and the caret from the VM (the host turns `caret` into `caretX`, host/index.ts). One element for the host's lifetime, rebound to whichever Input has focus: redraws
 // never recreate it.
 import type { HostEvent, Rect, SceneNode } from '../../../contracts';
@@ -7,6 +7,8 @@ import type { HostEvent, Rect, SceneNode } from '../../../contracts';
 export interface TextField {
   /** Bind to the focused Input `node` (null: unbind) and place the element over `at` (viewport CSS px). */
   sync(node: SceneNode | null, at: Rect | null): void;
+  /** Select the word around character `index` of the bound field (double click); false when nothing is bound. */
+  selectWord(index: number): boolean;
   destroy(): void;
 }
 
@@ -17,7 +19,7 @@ const echoes = (text: string, sent: string) => text === sent || (text.length ===
 export function createTextField(doc: Document, dispatch: (e: HostEvent) => void, focusedKey: () => string | null, scope: ParentNode = doc): TextField {
   let el: HTMLInputElement | null = null; // created on the first bind
   let key: string | null = null;
-  let sent = { value: '', caret: 0 };
+  let sent: { value: string; caret: number; selectionEnd?: number } = { value: '', caret: 0 };
   let pending: string[] = []; // values sent to Core that no scene has shown yet
   let seen = ''; // the bound node's text in the last scene
   let composing = false;
@@ -38,20 +40,24 @@ export function createTextField(doc: Document, dispatch: (e: HostEvent) => void,
     if (!el || key === null || doc.activeElement !== el) return;
     const value = el.value;
     const caret = el.selectionStart ?? value.length;
-    if (value === sent.value && caret === sent.caret) return;
+    const end = el.selectionEnd ?? caret;
+    const selectionEnd = end === caret ? undefined : end; // a collapsed selection is just the caret
+    if (value === sent.value && caret === sent.caret && selectionEnd === sent.selectionEnd) return;
     if (value !== sent.value) pending.push(value);
-    sent = { value, caret };
-    dispatch({ type: 'input', key, value, caret });
+    sent = { value, caret, selectionEnd };
+    dispatch({ type: 'input', key, value, caret, ...(selectionEnd !== undefined && { selectionEnd }) });
   };
 
-  // Core's text and caret into the field, as already sent.
+  // Core's text, caret and selection into the field, as already sent.
   function write(text: string, node: SceneNode) {
-    const caret = Math.min(Math.max(Number(node.props.caret) || 0, 0), text.length);
-    sent = { value: text, caret };
+    const at = (v: unknown) => Math.min(Math.max(Number(v) || 0, 0), text.length);
+    const caret = at(node.props.caret);
+    const selectionEnd = node.props.selectionEnd === undefined || at(node.props.selectionEnd) === caret ? undefined : at(node.props.selectionEnd);
+    sent = { value: text, caret, selectionEnd };
     seen = text;
     pending = [];
     el!.value = text;
-    el!.setSelectionRange(caret, caret);
+    el!.setSelectionRange(Math.min(caret, selectionEnd ?? caret), Math.max(caret, selectionEnd ?? caret));
   }
 
   function make() {
@@ -138,6 +144,19 @@ export function createTextField(doc: Document, dispatch: (e: HostEvent) => void,
       composing = false;
       el.focus({ preventScroll: true });
       write(text, node);
+    },
+    selectWord(index) {
+      if (!el || key === null) return false;
+      const v = el.value;
+      const word = /[\p{L}\p{N}_]/u;
+      let a = Math.min(Math.max(index, 0), v.length);
+      let b = a;
+      while (a > 0 && word.test(v.charAt(a - 1))) a--;
+      while (b < v.length && word.test(v.charAt(b))) b++;
+      if (a === b) return true; // between non-word characters: nothing to select
+      el.setSelectionRange(a, b);
+      send();
+      return true;
     },
     destroy() {
       if (el) doc.removeEventListener('selectionchange', send);
