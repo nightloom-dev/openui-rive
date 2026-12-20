@@ -105,6 +105,6 @@ describe('Number меряется стилем Number кита', () => {
   });
 
   it('у каждого кита в metrics.json есть стиль Number', () => {
-    for (const k of ['blueprint', 'arcade', 'hud', 'atelier']) expect(metrics(k).styles.Number!.lineHeight).toBeGreaterThan(0);
+    for (const k of ['blueprint', 'atelier', 'hardware']) expect(metrics(k).styles.Number!.lineHeight).toBeGreaterThan(0);
   });
 });

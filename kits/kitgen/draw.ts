@@ -47,8 +47,6 @@ export type Theme = {
   barRadius: number;
   /** Toggle per kind: track width, track radius, track padding, mark size, mark radius. */
   toggles: Record<string, [number, number, number, number, number]>;
-  /** A stripe this wide, in the tone's mark, along the left edge of Surface. */
-  edge?: number;
   /** Surface outlines draw themselves (a trim path from 0 to 1) while Surface enters. */
   drawOutline?: boolean;
   /** Ghost bars pulse from the first color to the second and back. */

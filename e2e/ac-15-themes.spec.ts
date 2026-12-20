@@ -7,8 +7,7 @@ import { THEMES } from '../kits/kitgen/themes.ts';
 // AC-15 themes (K4 openui_rive-l9z.23), the kits an AC-13 hot-swap switches between: kits/<theme>.riv are the
 // generator (kits/kitgen/theme.ts) with other parameters. In @rive-app/webgl2-advanced each holds
 // the 21 KIT.md artboards and Tokens of its own; every artboard draws, enters and exits; the same props draw a visibly
-// different frame in every kit; enter differs in shape and length; Blueprint draws its outlines and has square buttons,
-// HUD a toned stripe on Surface.
+// different frame in every kit; enter differs in shape and length; Blueprint draws its outlines and has square buttons.
 const kit = parseKitMd(readFileSync(new URL('../kits/KIT.md', import.meta.url), 'utf8'));
 const THEME: Record<string, Theme> = THEMES;
 const KITS = Object.keys(THEME);
@@ -92,7 +91,7 @@ for (const name of Object.keys(THEMES)) {
         const first = a.settle();
         for (const [prop, value] of props) a.set(prop, value, 0);
         const set = a.settle();
-        const entering = a.fire('enter', ['blueprint', 'hardware'].includes(kitName) ? 1 : 5); // mid enter in every kit (HUD's flicker is fully on at frame 6; the fade of Blueprint and Hardware is done by frame 3)
+        const entering = a.fire('enter', ['blueprint', 'hardware'].includes(kitName) ? 1 : 5); // mid enter in every kit (the fade of Blueprint and Hardware is done by frame 3)
         const entered = a.settle();
         a.fire('exit', 1);
         return { first, set, entering, entered, exited: a.settle() };
@@ -115,7 +114,7 @@ for (const name of Object.keys(THEMES)) {
 test('AC-15 themes: the same props draw a visibly different frame in every kit', async ({ page }) => {
   const errors = await load(page);
   const r = await page.evaluate(async ([kits, scene]) => {
-    // Atelier is warm paper (the Surface differs by under 24 per channel): it is left out of this pairwise comparison, and two Blueprint pairs are skipped where the channels differ by under 24: HUD (dark teal) everywhere, Arcade (dark violet inset) on Image. HUD and Arcade leave in b49.134. AC-30 compares Atelier below.
+    // Atelier is warm paper (the Surface differs by under 24 per channel): it is left out of this pairwise comparison. AC-30 compares Atelier below.
     const names = kits.filter((name) => name !== 'atelier');
     const loaded = await Promise.all(names.map((name) => window.loadKit(name)));
     return scene.map(([artboard, w, h, props]) => {
@@ -130,8 +129,6 @@ test('AC-15 themes: the same props draw a visibly different frame in every kit',
       for (let x = 0; x < px.length; x++) {
         for (let y = x + 1; y < px.length; y++) {
           const pair = [names[x], names[y]].sort().join('|');
-          if (pair === 'blueprint|hud' || (pair === 'arcade|blueprint' && artboard === 'Image')) continue;
-          if (pair === 'hardware|hud' || pair === 'arcade|hardware') continue; // dark fills within 24 per channel (Surface, Tag); HUD and Arcade leave in b49.134
           if (artboard === 'Button' && pair === 'blueprint|hardware') continue; // both primary buttons are a milk-ink fill; they differ in corners and font only (the AC-30 test below compares Button per kit)
           let painted = 0;
           let differ = 0;
@@ -183,7 +180,7 @@ test('AC-30 themes: Atelier draws a visibly different Button and Text than every
   r.forEach((shares, j) => expect(Math.min(...shares), scene[j]![0]).toBeGreaterThanOrEqual(0.25));
 });
 
-test('AC-15 themes: enter differs in shape and length: eased, in steps, linear and slow, flickering', async ({ page }) => {
+test('AC-15 themes: enter differs in shape and length: eased and slow, linear and short, eased and short', async ({ page }) => {
   const errors = await load(page);
   // The opacity of a Dot (its center pixel's alpha) on each frame after `enter` fires.
   const r = await page.evaluate(async (kits) => Promise.all(kits.map(async (name) => {
@@ -193,32 +190,28 @@ test('AC-15 themes: enter differs in shape and length: eased, in steps, linear a
     return Array.from({ length: 32 }, () => (a.step(1), a.pixel(200, 100)[3]!));
   })), KITS);
   expect(errors).toEqual([]);
-  const [arcade, blueprint, hud, atelier] = r as [number[], number[], number[], number[], number[]];
+  const { atelier, blueprint, hardware } = Object.fromEntries(KITS.map((name, i) => [name, r[i]!])) as Record<'atelier' | 'blueprint' | 'hardware', number[]>;
   const full = (curve: number[]) => curve.indexOf(255);
   const rising = (curve: number[]) => curve.every((v, i) => i === 0 || v >= curve[i - 1]!);
   // Atelier eases in over 18 frames.
   expect(rising(atelier)).toBe(true);
   expect(full(atelier)).toBeGreaterThanOrEqual(16);
   expect(full(atelier)).toBeLessThanOrEqual(19);
-  // Arcade: in four steps (0, 1/3, 2/3, 1), full by frame 9.
-  expect(rising(arcade)).toBe(true);
-  expect(new Set(arcade).size).toBe(4);
-  expect(full(arcade)).toBeLessThanOrEqual(10);
   // Blueprint: a short linear fade, full by frame 3 (its outline draws over the longer grow).
   expect(rising(blueprint)).toBe(true);
   expect(full(blueprint)).toBeGreaterThanOrEqual(1);
   expect(full(blueprint)).toBeLessThanOrEqual(4);
-  // HUD: flickers on (fully on by frame 2, nearly off again by frame 4), steady at frame 10.
-  expect(rising(hud)).toBe(false);
-  expect(Math.max(...hud.slice(0, 3))).toBe(255);
-  expect(Math.min(...hud.slice(3, 6))).toBeLessThan(80);
-  expect(hud.slice(10)).toEqual(hud.slice(10).map(() => 255));
+  // Hardware: as short, but eased out (cubic): ahead of Blueprint's linear fade on a frame before both are full.
+  expect(rising(hardware)).toBe(true);
+  expect(full(hardware)).toBeGreaterThanOrEqual(1);
+  expect(full(hardware)).toBeLessThanOrEqual(4);
+  expect(hardware.some((v, i) => v > blueprint[i]!)).toBe(true);
 });
 
-test('AC-15 themes: Blueprint draws its outlines and has square buttons, HUD a toned stripe on Surface', async ({ page }) => {
+test('AC-15 themes: Blueprint draws its outlines and has square buttons', async ({ page }) => {
   const errors = await load(page);
   const r = await page.evaluate(async () => {
-    const [atelier, arcade, blueprint, hud] = await Promise.all(['atelier', 'arcade', 'blueprint', 'hud'].map((n) => window.loadKit(n)));
+    const [atelier, blueprint] = await Promise.all(['atelier', 'blueprint'].map((n) => window.loadKit(n)));
     // Surface 240 × 160 at (80, 20), mid enter (frame 15) and settled: painted pixels, and the pixels along its four
     // edges (clear of the corners) whose color is not the fill's (the middle pixel's), i.e. under the outline.
     const outline = [atelier!, blueprint!].map((k) => {
@@ -236,20 +229,10 @@ test('AC-15 themes: Blueprint draws its outlines and has square buttons, HUD a t
       const midEdge = edge();
       return { mid, midEdge, done: s.settle().painted, doneEdge: edge() };
     });
-    // Button 120 × 40 at (140, 80): a pixel 1 px inside the corner of its body, past the focus ring gap.
-    const corner = ([[blueprint!, 4], [arcade!, 3]] as const).map(([k, gap]) => {
-      const b = k.open('Button', 120, 40);
-      b.settle();
-      return b.pixel(141 + gap, 81 + gap);
-    });
-    // HUD Surface 240 × 160 at (80, 20): the stripe at x 81, the fill in the middle; then accent.
-    const s = hud!.open('Surface', 240, 160);
-    s.settle();
-    const neutral = [s.pixel(81, 100), s.pixel(200, 100)];
-    s.set('tone', 'accent');
-    const accent = s.pixel(81, 100);
-    s.set('variant', 'clear');
-    return { outline, corner, neutral, accent, clear: s.pixel(81, 100) };
+    // Button 120 × 40 at (140, 80): a pixel 1 px inside the corner of its body, past the focus ring gap (4).
+    const b = blueprint!.open('Button', 120, 40);
+    b.settle();
+    return { outline, corner: b.pixel(141 + 4, 81 + 4) };
   });
   expect(errors).toEqual([]);
   const [atelier, blueprint] = r.outline as [typeof r.outline[0], typeof r.outline[0]];
@@ -258,11 +241,6 @@ test('AC-15 themes: Blueprint draws its outlines and has square buttons, HUD a t
   expect(blueprint.doneEdge).toBe(2 * 220 + 2 * 140);
   expect(blueprint.midEdge).toBeGreaterThan(0.25 * blueprint.doneEdge);
   expect(blueprint.midEdge).toBeLessThan(0.75 * blueprint.doneEdge);
-  // Blueprint's buttons are square now (radius 0), like Arcade's: both fill the corner.
-  expect(r.corner[0]![3]).toBe(255);
-  expect(r.corner[1]![3]).toBe(255);
-  const rgb = (c: number) => [(c >> 16) & 255, (c >> 8) & 255, c & 255, 255];
-  expect(r.neutral).toEqual([rgb(THEMES.hud!.tones.neutral!.mark), rgb(THEMES.hud!.surfaces.card!.bg)]);
-  expect(r.accent).toEqual(rgb(THEMES.hud!.tones.accent!.mark));
-  expect(r.clear[3]).toBe(0);
+  // Blueprint's buttons are square (radius 0): the body fills the corner.
+  expect(r.corner[3]).toBe(255);
 });

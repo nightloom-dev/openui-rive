@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { themeFont } from '../../kits/kitgen/build.ts';
-import { ARCADE } from '../../kits/kitgen/themes.ts';
+import { BLUEPRINT } from '../../kits/kitgen/themes.ts';
 import { themeKit, type Theme } from '../../kits/kitgen/theme.ts';
 import { checkCoverage, fontMetrics } from '../../kits/kitgen/metrics.ts';
 import { createCore } from '../../src/index';
@@ -13,21 +13,23 @@ import type { Kit } from '../../src/contracts/index';
 const FONT = { file: 'jetbrains-mono/JetBrainsMono-Regular.ttf', name: 'JetBrainsMono-Regular' };
 const NOTO = { file: 'NotoSans-Regular.ttf', name: 'NotoSans-Regular' };
 const noto = readFileSync(new URL('../../kits/kitgen/fonts/NotoSans-Regular.ttf', import.meta.url));
-const mono: Theme = { ...ARCADE, font: FONT };
+/** Blueprint's look in the shared Noto Sans (no `font`), the kit a theme without its own font gets. */
+const PLAIN: Theme = { ...BLUEPRINT, font: undefined };
+const mono: Theme = { ...PLAIN, font: FONT };
 // Own font that passes checkCoverage: Noto under a theme font. JetBrains Mono lacks U+02C2..02C5, which the Select chevron no longer needs (a path).
-const own: Theme = { ...ARCADE, font: NOTO };
+const own: Theme = { ...PLAIN, font: NOTO };
 
 describe('kit font', () => {
   it('own font: metrics come from it, the .riv embeds it', () => {
     const k = themeKit({ ...own, font: { ...NOTO, name: 'Other-Regular' } }, readFileSync(themeFont(NOTO.file)));
     expect(k.metrics.font).toBe('Other-Regular');
     expect(Buffer.from(k.riv).includes('Other')).toBe(true); // FontAsset name = family part of the theme font name
-    expect(Buffer.from(themeKit(ARCADE, noto).riv).includes('Other')).toBe(false);
-    expect(k.metrics.advances.W).toBe(themeKit(ARCADE, noto).metrics.advances.W);
+    expect(Buffer.from(themeKit(PLAIN, noto).riv).includes('Other')).toBe(false);
+    expect(k.metrics.advances.W).toBe(themeKit(PLAIN, noto).metrics.advances.W);
   });
 
   it('JetBrains Mono: monospace metrics, and a kit accepts it without the arrowheads (the chevron is a path)', () => {
-    const m = fontMetrics(readFileSync(themeFont(FONT.file)), FONT.name, ARCADE.type);
+    const m = fontMetrics(readFileSync(themeFont(FONT.file)), FONT.name, PLAIN.type);
     expect(m.unitsPerEm).toBe(1000);
     expect(new Set(['a', 'W', 'Ж', '.'].map((c) => m.advances[c]))).toEqual(new Set([600]));
     expect(m.advances['\u02c5']).toBeUndefined();
@@ -45,7 +47,7 @@ describe('kit font', () => {
   it('Core measures text by the kit font', () => {
     const text = 'iiii iiii iiii iiii iiii iiii iiii iiii iiii iiii';
     const kit = (font: Uint8Array, name: string): Kit => ({ tokens: stubKit().tokens,
-      measure: createMeasure(fontMetrics(font, name, ARCADE.type)) });
+      measure: createMeasure(fontMetrics(font, name, PLAIN.type)) });
     const height = (k: Kit) => {
       const c = createCore({ ghosts: false });
       c.setKit(k);
@@ -71,16 +73,16 @@ describe('kit font', () => {
 
 describe('kit mono font (code style)', () => {
   const monoBytes = readFileSync(themeFont(FONT.file));
-  const theme: Theme = { ...ARCADE, mono: FONT };
+  const theme: Theme = { ...PLAIN, mono: FONT };
 
   it('metrics.code and styles.code come from the monospace font, other styles from the text font', () => {
     const k = themeKit(theme, noto, monoBytes);
-    const plain = themeKit(ARCADE, noto);
+    const plain = themeKit(PLAIN, noto);
     expect(k.metrics.font).toBe('NotoSans-Regular');
     expect(k.metrics.code?.font).toBe('JetBrainsMono-Regular');
     expect(k.metrics.code?.advances.W).toBe(600);
     expect(k.metrics.styles.body).toEqual(plain.metrics.styles.body);
-    const jb = fontMetrics(monoBytes, FONT.name, { code: ARCADE.type.code! });
+    const jb = fontMetrics(monoBytes, FONT.name, { code: PLAIN.type.code! });
     expect(k.metrics.styles.code).toEqual(jb.styles.code);
     expect(k.metrics.styles.code).not.toEqual(plain.metrics.styles.code);
     expect(k.riv.length).toBeGreaterThan(plain.riv.length + monoBytes.length - 1000);
@@ -90,7 +92,7 @@ describe('kit mono font (code style)', () => {
     const { metrics } = themeKit(theme, noto, monoBytes);
     const measure = createMeasure(metrics);
     const text = 'iiiiiiiiii';
-    const s = ARCADE.type.code!.size;
+    const s = PLAIN.type.code!.size;
     expect(measure('code', text, 1000).w).toBeCloseTo((10 * 1229 * s) / 2048, 0); // 600/1000 em → 1228.8 → 1229 of 2048
     expect(measure('body', text, 1000).w).toBeLessThan(measure('body', 'WWWWWWWWWW', 1000).w);
   });
@@ -101,13 +103,13 @@ describe('kit mono font (code style)', () => {
 });
 
 describe('kerning in runWidth', () => {
-  const KITS = ['arcade', 'atelier', 'hud'];
+  const KITS = ['atelier']; // Blueprint and Hardware are monospace: no kerning
   const load = (n: string) => JSON.parse(readFileSync(new URL(`../../kits/${n}.metrics.json`, import.meta.url), 'utf8')) as KitMetrics;
 
   it('a monospace font has no kerning classes, and the code face of a mono theme is not kerned', () => {
     const k = fontMetrics(readFileSync(themeFont(FONT.file)), FONT.name, {}).kerning;
     expect(k.values).toEqual({});
-    const { metrics } = themeKit({ ...ARCADE, mono: FONT }, noto, readFileSync(themeFont(FONT.file)));
+    const { metrics } = themeKit({ ...PLAIN, mono: FONT }, noto, readFileSync(themeFont(FONT.file)));
     const w = createRunWidth(metrics);
     expect(w('code', 'AVAV')).toBeCloseTo(2 * w('code', 'AV'), 9);
     expect(w('code', 'AV')).toBeCloseTo(w('code', 'A') + w('code', 'V'), 9);

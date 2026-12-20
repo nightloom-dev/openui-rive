@@ -239,9 +239,6 @@ font, tokens, type scale, colors, outlines and motion:
   stiff spring (520), short linear fade.
 - `atelier`: light warm paper (Geist), ink buttons, radius 14, eased enter.
 - `hardware`: a dark tactile instrument (Martian Mono), tight spring with a micro rebound.
-- `arcade`: neon on black, square corners, 2 px outlines, space 8, hard spring (420), enter in steps.
-- `hud`: cyan on dark teal, square corners, 1 px outlines with a toned stripe on the left of Surface, space 6,
-  stiff spring (320, damping 34), short stagger, flickering enter.
 
 Switch on the fly with the theme select, or drop a `.riv` on the page (optionally with its `.metrics.json`, else
 Blueprint's metrics measure the text; a `.manifest.json` is ignored). The host

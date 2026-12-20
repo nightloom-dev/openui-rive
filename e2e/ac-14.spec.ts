@@ -67,11 +67,12 @@ test('AC-14: a .txt and a broken .riv only toast; a Button-only .riv draws the b
   expect(await kitState(page)).toMatchObject({ same: true, theme: 'blueprint' });
 
   // Before: Blueprint everywhere. The kitgen Button kit fills its button with #3b6cf6 (kits/kitgen/button.ts).
-  const send = (await onScreen(page, 'button', 'Send')).rect;
-  const label = (await inView(page, { primitive: 'Text', text: 'Name' })).rect;
+  // Rects are read right before use: a dropped kit joins the top bar's kit segment, the bar can wrap and move the canvas.
+  const sendRect = async () => (await onScreen(page, 'button', 'Send')).rect;
+  const labelRect = async () => (await inView(page, { primitive: 'Text', text: 'Name' })).rect;
   const BLUE: [number, number, number] = [0x3b, 0x6c, 0xf6];
-  const labelBefore = await frameAt(page, label, true);
-  expect(await colorIn(page, send, BLUE)).toBe(0);
+  const labelBefore = await frameAt(page, await labelRect(), true);
+  expect(await colorIn(page, await sendRect(), BLUE)).toBe(0);
 
   await drop(page, [{ name: 'button.riv', url: '/playground/probe/gen/button.riv' }]);
   await expect(toast).toHaveAttribute('data-kind', 'ok');
@@ -80,8 +81,9 @@ test('AC-14: a .txt and a broken .riv only toast; a Button-only .riv draws the b
   const kit = await kitState(page);
   expect(kit).toMatchObject({ same: false, theme: 'button.riv', button: 'active', text: 'base' });
   expect(kit.instances).toBe(kit.nodes);
+  const send = await sendRect();
   await expect.poll(() => colorIn(page, send, BLUE), { timeout: 60_000 }).toBeGreaterThan((send.w * send.h) / 3);
-  expect(await frameAt(page, label, true)).toBe(labelBefore); // the label: still Blueprint's
+  expect(await frameAt(page, await labelRect(), true)).toBe(labelBefore); // the label: still Blueprint's
 
   await drop(page, [{ name: 'rating.riv', url: '/playground/probe/assets/rating.riv' }]);
   await expect(toast).toHaveAttribute('data-kind', 'ok');
@@ -90,6 +92,7 @@ test('AC-14: a .txt and a broken .riv only toast; a Button-only .riv draws the b
   const foreign = await kitState(page);
   expect(foreign).toMatchObject({ theme: 'rating.riv', button: 'base', text: 'base' });
   expect(foreign.instances).toBe(foreign.nodes);
-  await expect.poll(() => colorIn(page, send, BLUE), { timeout: 60_000 }).toBe(0);
+  const sendAgain = await sendRect();
+  await expect.poll(() => colorIn(page, sendAgain, BLUE), { timeout: 60_000 }).toBe(0);
   expect(errors).toEqual([]);
 });
