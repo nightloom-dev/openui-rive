@@ -1,8 +1,7 @@
 // Kit.measure without Rive: greedy word wrap over `<kit>.metrics.json` advances (kits/kitgen/metrics.ts has the formula).
-// ponytail: kerning is not counted (Noto Sans keeps it in GPOS only), so widths run wide by the sum of the kerning:
-// nothing to 2 px on an ordinary 14 px sentence, several percent on a run of kerned pairs ("AV", "T.", "r."); an
-// Input's caret stands that far past such text. textScale is
-// not applied either. Runs of spaces collapse to one and leading/trailing spaces are dropped (the runtime keeps them). Ceiling: a line that fits by <2% may wrap here; parse GPOS PairPos if layout needs it.
+// Kerning (`kerning` of the metrics file, kits/kitgen/metrics.ts) is counted inside a word and a run; not across a
+// space. textScale is not applied. Runs of spaces collapse to one and leading/trailing spaces are dropped (the runtime
+// keeps them). A metrics file without `kerning` (a user kit) measures wide by the sum of the kerning.
 import type { Kit } from '../../../contracts';
 import { createDrawable } from './glyphs';
 
@@ -12,6 +11,8 @@ export interface KitMetrics {
   fallback: number;
   /** Advance of the box the runtime draws for a character the font lacks (kitgen writes it; absent: `fallback`). */
   notdef?: number;
+  /** Kerning classes, see Metrics.kerning in kits/kitgen/metrics.ts. */
+  kerning?: { left: string[]; right: string[]; values: Record<string, number> };
   styles: Record<string, { size: number; lineHeight: number; firstLine: number }>;
   /** The monospace face of style `code` (a theme with `mono`): its own advances; absent: `code` uses the text face. */
   code?: { unitsPerEm: number; advances: Record<string, number>; fallback: number; notdef?: number };
@@ -37,6 +38,22 @@ const shaped = (m: Pick<KitMetrics, 'unitsPerEm' | 'advances' | 'fallback'>, ch:
 const faceOf = (m: KitMetrics, style: string): Pick<KitMetrics, 'unitsPerEm' | 'advances' | 'fallback' | 'notdef'> =>
   style === 'code' && m.code ? m.code : m;
 
+const noKern = () => 0;
+
+/** Kerning of the pair in shaping units (the runtime scales a kerning value like an advance). */
+function createKern(m: KitMetrics): (a: string, b: string) => number {
+  const k = m.kerning;
+  if (!k) return noKern;
+  const classes = (lists: string[]) => new Map(lists.flatMap((chars, i) => [...chars].map((c): [string, number] => [c, i])));
+  const left = classes(k.left);
+  const right = classes(k.right);
+  return (a, b) => {
+    const l = left.get(a);
+    const r = right.get(b);
+    return l === undefined || r === undefined ? 0 : scaled(m, k.values[`${l},${r}`] ?? 0);
+  };
+}
+
 const styleOf = (m: KitMetrics, style: string) => {
   const own = (k: string | undefined) => (k !== undefined && Object.hasOwn(m.styles, k) ? m.styles[k] : undefined);
   return own(style) ?? own(RUN_FALLBACK.get(style)) ?? m.styles.body ?? Object.values(m.styles)[0];
@@ -46,17 +63,22 @@ const styleOf = (m: KitMetrics, style: string) => {
  * spaces a line breaker would, and an Input caret (KIT.md `caretX`) must move when a space is typed. */
 export function createRunWidth(m: KitMetrics): (style: string, raw: string) => number {
   const drawables = new Map<object, (t: string) => string>();
+  const kernOf = createKern(m);
   return (style, raw) => {
     const s = styleOf(m, style);
     const face = faceOf(m, style);
+    const kern = face === m ? kernOf : noKern; // the monospace face is not kerned
     const drawable = drawables.get(face) ?? drawables.set(face, createDrawable(face.advances)).get(face)!;
     let units = 0;
     let prevBox = false; // the previous character is a box (a character the font lacks)
+    let prev = '';
     for (const ch of drawable(raw)) {
       const has = Object.hasOwn(face.advances, ch);
       // U+FE0F and ZWJ after a box draw nothing; the box has its own, narrower advance than the metrics' widest.
       if (!has && prevBox && (ch === '\uFE0F' || ch === '\u200D')) continue;
       units += has ? shaped(face, ch) : scaled(face, face.notdef ?? face.fallback);
+      if (has) units += kern(prev, ch);
+      prev = has ? ch : '';
       prevBox = !has;
     }
     return s ? (units * s.size) / SHAPING_UPM : 0;
@@ -65,14 +87,17 @@ export function createRunWidth(m: KitMetrics): (style: string, raw: string) => n
 
 export function createMeasure(m: KitMetrics): Kit['measure'] {
   const drawables = new Map<object, (t: string) => string>();
+  const kernOf = createKern(m);
   return (style, raw, maxWidth) => {
     const face = faceOf(m, style);
+    const kern = face === m ? kernOf : noKern;
     const drawable = drawables.get(face) ?? drawables.set(face, createDrawable(face.advances)).get(face)!;
     const text = drawable(raw); // what the host writes to the kit
     const s = styleOf(m, style);
     if (!s) return { w: 0, h: 0 };
     const adv = (ch: string) => (shaped(face, ch) * s.size) / SHAPING_UPM;
-    const width = (t: string) => [...t].reduce((a, ch) => a + adv(ch), 0);
+    const width = (t: string) =>
+      [...t].reduce((a, ch, i, cs) => a + adv(ch) + (i ? (kern(cs[i - 1]!, ch) * s.size) / SHAPING_UPM : 0), 0);
     const space = adv(' ');
     let lines = 0;
     let w = 0;

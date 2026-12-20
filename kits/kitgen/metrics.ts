@@ -7,8 +7,11 @@
 // the first baseline sits at the font's real ascent, size * A / upm, each line then reaches L * D / (A + D) below
 // its baseline, and the next baseline is L further down. A = ascender, D = |descender|. So
 // firstLine = size * A / upm + L * D / (A + D). paragraphSpacing (0 in our kits) is added between paragraphs.
-// ponytail: no kerning — Noto Sans keeps it in GPOS only, so measured widths run wide: up to 3.9% on capitals
-// against HarfBuzz; parse GPOS PairPos if layout needs it.
+// Kerning: Noto Sans keeps it in GPOS only. `kerning` is the horizontal adjustment (font units) of the 'kern'
+// feature's PairPos lookups (formats 1 and 2, directly or through Extension) for pairs of the characters above, packed
+// as classes: characters with the same row (left) or column (right) share a class, class 0 = no kerning.
+// ponytail: only the 'kern' feature, any script, XAdvance of the first glyph; no contextual or mark positioning, and no
+// pair with a space (measure splits words at spaces).
 
 export type TextStyle = { size: number; lineHeight: number };
 /** px; firstLine = height of one line, see the formula above. */
@@ -25,6 +28,9 @@ export type Metrics = {
   fallback: number;
   /** Advance of glyph 0 (.notdef), the box the runtime draws for a character the font lacks. */
   notdef: number;
+  /** Kerning classes: `left[i]` / `right[j]` list the characters of class i + 1 / j + 1 (a character in neither list:
+   *  no kerning). The pair (a, b) shifts b by `values["<left index>,<right index>"]` font units (0-based indexes, absent: 0). */
+  kerning: { left: string[]; right: string[]; values: Record<string, number> };
   /** Text.style values (h1…code) and primitives with text runs (Button, …). */
   styles: Record<string, StyleMetrics>;
   /** Present when the kit has a monospace font for style `code`: that font's own advances; `styles.code` is from it. */
@@ -102,6 +108,7 @@ export function fontMetrics(font: Uint8Array, name: string, styles: Record<strin
     advances,
     fallback: Math.max(...Object.values(advances)),
     notdef: advance(0),
+    kerning: kerningClasses(v, tables.get('GPOS'), glyphOf, Object.keys(advances).filter((c) => c !== ' ')),
     styles: Object.fromEntries(Object.entries(styles).map(([k, s]) => [k,
       { ...s, firstLine: round((s.size * ascender) / unitsPerEm + s.lineHeight * below) }])),
   };
@@ -133,4 +140,126 @@ function cmap4(v: DataView, cmap: number): (cp: number) => number {
     }
     return 0;
   };
+}
+
+/** The `kerning` field: the pairs of `chars` kerned by the font's 'kern' feature, packed into classes. */
+function kerningClasses(v: DataView, gpos: number | undefined, glyphOf: (cp: number) => number, chars: string[]): Metrics['kerning'] {
+  const none = { left: [], right: [], values: {} };
+  if (gpos === undefined) return none;
+  const lookups = kernLookups(v, gpos);
+  const glyph = (c: string) => glyphOf(c.codePointAt(0)!);
+  const rows = new Map<string, Map<string, number>>(); // left char -> (right char -> value)
+  for (const a of chars) {
+    for (const b of chars) {
+      let sum = 0;
+      for (const subtables of lookups) {
+        for (const sub of subtables) {
+          const k = pairValue(v, sub, glyph(a), glyph(b));
+          if (k !== undefined) { sum += k; break; }
+        }
+      }
+      if (sum) (rows.get(a) ?? rows.set(a, new Map()).get(a)!).set(b, sum);
+    }
+  }
+  // Equal rows make a left class, equal columns a right class.
+  const cols = new Map<string, Map<string, number>>();
+  for (const [a, row] of rows) for (const [b, k] of row) (cols.get(b) ?? cols.set(b, new Map()).get(b)!).set(a, k);
+  const group = (m: Map<string, Map<string, number>>) => {
+    const by = new Map<string, string>();
+    for (const [c, line] of m) {
+      const key = JSON.stringify([...line].sort(([x], [y]) => (x < y ? -1 : 1)));
+      by.set(key, (by.get(key) ?? '') + c);
+    }
+    return [...by.values()];
+  };
+  const left = group(rows);
+  const right = group(cols);
+  const values: Record<string, number> = {};
+  left.forEach((l, i) => right.forEach((r, j) => {
+    const k = rows.get(l[0]!)?.get(r[0]!);
+    if (k) values[`${i},${j}`] = k;
+  }));
+  return { left, right, values };
+}
+
+/** Subtable offsets of every PairPos lookup the 'kern' feature names (Extension lookups unwrapped), per lookup. */
+function kernLookups(v: DataView, gpos: number): number[][] {
+  const features = gpos + v.getUint16(gpos + 6);
+  const lookupList = gpos + v.getUint16(gpos + 8);
+  const wanted = new Set<number>();
+  for (let i = 0, n = v.getUint16(features); i < n; i++) {
+    const rec = features + 2 + 6 * i;
+    if (String.fromCharCode(v.getUint8(rec), v.getUint8(rec + 1), v.getUint8(rec + 2), v.getUint8(rec + 3)) !== 'kern') continue;
+    const table = features + v.getUint16(rec + 4);
+    for (let j = 0, m = v.getUint16(table + 2); j < m; j++) wanted.add(v.getUint16(table + 4 + 2 * j));
+  }
+  const out: number[][] = [];
+  for (const index of [...wanted].sort((a, b) => a - b)) {
+    const lookup = lookupList + v.getUint16(lookupList + 2 + 2 * index);
+    const type = v.getUint16(lookup);
+    const subtables: number[] = [];
+    for (let i = 0, n = v.getUint16(lookup + 4); i < n; i++) {
+      const sub = lookup + v.getUint16(lookup + 6 + 2 * i);
+      if (type === 2) subtables.push(sub);
+      else if (type === 9 && v.getUint16(sub + 2) === 2) subtables.push(sub + v.getUint32(sub + 4));
+    }
+    if (subtables.length) out.push(subtables);
+  }
+  return out;
+}
+
+/** Number of 16-bit fields a ValueRecord of `format` has below bit `bit`. */
+const fieldsBelow = (format: number, bit: number) => { let n = 0; for (let b = 1; b < bit; b <<= 1) if (format & b) n++; return n; };
+const popcount = (x: number) => fieldsBelow(x, 0x10000);
+
+/** XAdvance of the first glyph for the pair in one PairPos subtable, undefined when the subtable has no such pair. */
+function pairValue(v: DataView, sub: number, first: number, second: number): number | undefined {
+  const format = v.getUint16(sub);
+  const vf1 = v.getUint16(sub + 4);
+  const vf2 = v.getUint16(sub + 6);
+  const covered = coverageIndex(v, sub + v.getUint16(sub + 2), first);
+  if (covered < 0) return undefined;
+  const size1 = popcount(vf1);
+  const record = 2 * (size1 + popcount(vf2));
+  const x = (at: number) => (vf1 & 4 ? v.getInt16(at + 2 * fieldsBelow(vf1, 4)) : 0);
+  if (format === 1) {
+    const set = sub + v.getUint16(sub + 10 + 2 * covered);
+    for (let i = 0, n = v.getUint16(set); i < n; i++) {
+      const rec = set + 2 + (2 + record) * i;
+      if (v.getUint16(rec) === second) return x(rec + 2);
+    }
+    return undefined;
+  }
+  const c1 = classOf(v, sub + v.getUint16(sub + 8), first);
+  const c2 = classOf(v, sub + v.getUint16(sub + 10), second);
+  const classes2 = v.getUint16(sub + 14);
+  return x(sub + 16 + record * (c1 * classes2 + c2));
+}
+
+/** Index of `glyph` in a Coverage table, -1 when absent. */
+function coverageIndex(v: DataView, at: number, glyph: number): number {
+  const count = v.getUint16(at + 2);
+  if (v.getUint16(at) === 1) {
+    for (let i = 0; i < count; i++) if (v.getUint16(at + 4 + 2 * i) === glyph) return i;
+    return -1;
+  }
+  for (let i = 0; i < count; i++) {
+    const rec = at + 4 + 6 * i;
+    const start = v.getUint16(rec);
+    if (glyph >= start && glyph <= v.getUint16(rec + 2)) return v.getUint16(rec + 4) + glyph - start;
+  }
+  return -1;
+}
+
+/** Class of `glyph` in a ClassDef table (0 when unlisted). */
+function classOf(v: DataView, at: number, glyph: number): number {
+  if (v.getUint16(at) === 1) {
+    const i = glyph - v.getUint16(at + 2);
+    return i >= 0 && i < v.getUint16(at + 4) ? v.getUint16(at + 6 + 2 * i) : 0;
+  }
+  for (let i = 0, n = v.getUint16(at + 2); i < n; i++) {
+    const rec = at + 4 + 6 * i;
+    if (glyph >= v.getUint16(rec) && glyph <= v.getUint16(rec + 2)) return v.getUint16(rec + 4);
+  }
+  return 0;
 }
