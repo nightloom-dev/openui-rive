@@ -273,7 +273,8 @@
         "tone": "enum",
         "size": "number",
         "enter": "trigger",
-        "exit": "trigger"
+        "exit": "trigger",
+        "patched": "trigger"
       },
       "sm": "SM"
     }
