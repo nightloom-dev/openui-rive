@@ -508,3 +508,12 @@ describe('все записанные реплеи: AC-4 в обоих режи�
     }, 60_000);
   }
 });
+
+describe('ADR-0018: части переноса в streamCheck', () => {
+  it('P3: ключ вида <отрезок>.<n> исчезает без нарушения, первая часть отрезка — нет', () => {
+    const r = streamCheck(P3, cut(P3, 1), { elements });
+    expect(r.viol).toEqual([]);
+    expect(/\/s\d+\.[1-9]\d*$/.test('intro/0/s2.1')).toBe(true);
+    expect(/\/s\d+\.[1-9]\d*$/.test('intro/0/s2')).toBe(false);
+  });
+});

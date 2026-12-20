@@ -67,6 +67,7 @@ export function streamCheck(program: string, chunks: string[], opts: StreamOpts 
         seen.delete(k); // исчезновение проверяется один раз, в кадре, где оно случилось
         // Image без src рисует Ghost на `P/ghost`, src приходит на `P/image`: замена Ghost -> Image на одном пути (components-content.test.ts)
         if (p === 'Ghost' && /\/ghost$/.test(k) && scene.nodes.some((x) => x.key === k.replace(/ghost$/, 'image') && x.primitive === 'Image')) continue;
+        if (/\/s\d+\.[1-9]\d*$/.test(k)) continue; // ADR-0018: продолжение переноса inline-flow — раскладка, может исчезнуть
         const g = /^(.+)\/~ghost(#\d+)?$/.exec(k);
         if (!g) viol.push(`${k} пропал @${at}`);
         else if (!allowed(scene, g[1]!, program)) viol.push(`призрак ${k} исчез без содержимого @${at}`);
