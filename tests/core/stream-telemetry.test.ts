@@ -141,3 +141,14 @@ test('реплей q4-revenue-weekly поверх q4-revenue: помечены �
   expect(s.nodes.filter((n) => n.key.startsWith('revenueChart')).every((n) => n.justPatched)).toBe(true);
   expect(s.stream?.patchedKeys).toEqual(f.map((n) => n.key));
 });
+
+test('упавший Query после end() оставляет settled (ошибка инструмента — не ошибка стрима)', async () => {
+  const c = createCore({ ghosts: false, tools: { boom: async () => { throw new Error('net'); } } });
+  c.push('$r = Query("boom", {}, {})\nroot = Stack([TextContent("x")])\n');
+  c.end();
+  expect(lay(c).stream).toEqual({ phase: 'settled' });
+  await new Promise((r) => setTimeout(r, 20));
+  const s = lay(c);
+  expect(c.errors().length).toBeGreaterThan(0);
+  expect(s.stream?.phase).toBe('settled');
+});

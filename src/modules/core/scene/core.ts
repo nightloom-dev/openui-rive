@@ -233,6 +233,7 @@ export const createCore: CreateCore = (opts = {}) => {
     return ctx;
   };
 
+  const RUNTIME_CODES = new Set<string>(['tool-error', 'tool-not-found', 'mcp-error', 'runtime-error']);
   const collect = () => [...rt.errors(), ...actionErrors, ...frameErrors, ...patchErrors, ...(scan.bad ? [{ code: 'parse-exception' as const, message: 'Parser crashed: text nested deeper than 1000 brackets' }] : [])];
   // подпись statement без пробелов: слово в слово = тот же набор токенов
   const sigs = (t: string) => new Map(split(tokenize(t)).map((s) => [s.id, s.tokens.map((k) => `${k.t}:${k.v ?? ''}`).join(' ')]));
@@ -257,7 +258,8 @@ export const createCore: CreateCore = (opts = {}) => {
       const vnode = top && extra.length ? { ...top, children: [...(top.children ?? []), ...extra] } : top;
       const { deep, ...laid } = layoutScene(vnode, w, kit);
       if (deep && !frameErrors.some((x) => x.code === 'max-depth')) frameErrors.push({ code: 'max-depth', message: deep });
-      const errs = ended ? collect() : [];
+      // фаза error — только ошибки генерации (разбор, валидация, патч); отказ инструмента и упавшее действие — не стрим
+      const errs = ended ? [...rt.errors().filter((e) => !RUNTIME_CODES.has(e.code)), ...frameErrors, ...patchErrors, ...(scan.bad ? [scan] : [])] : [];
       const keys: string[] = [];
       for (const n of laid.scene.nodes) if (patched.has(/^[^/.#]*/.exec(n.key)![0])) { n.justPatched = true; keys.push(n.key); } // ключ = componentId[/…][#n]; componentId = statement или statement.n (inline)
       laid.scene.stream = { phase: phase === 'settled' && errs.length ? 'error' : phase, ...(keys.length ? { patchedKeys: keys } : {}) };
