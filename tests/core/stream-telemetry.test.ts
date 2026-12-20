@@ -1,6 +1,6 @@
 // Телеметрия стрима в Core: Scene.stream.phase и justPatched/patchedKeys (b49.16).
 import { readFileSync } from 'node:fs';
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import { sceneProblems, type Core, type Scene } from '../../src/contracts/index';
 import { createCore } from '../../src/index';
 import { stubKit } from '../../src/modules/core/layout/index';
@@ -147,8 +147,7 @@ test('упавший Query после end() оставляет settled (ошиб
   c.push('$r = Query("boom", {}, {})\nroot = Stack([TextContent("x")])\n');
   c.end();
   expect(lay(c).stream).toEqual({ phase: 'settled' });
-  await new Promise((r) => setTimeout(r, 20));
+  await vi.waitFor(() => expect(c.errors().length).toBeGreaterThan(0));
   const s = lay(c);
-  expect(c.errors().length).toBeGreaterThan(0);
   expect(s.stream?.phase).toBe('settled');
 });
