@@ -390,7 +390,7 @@ describe('kitgen output', () => {
     const contract = parseKitMd(readFileSync(new URL('../../kits/KIT.md', import.meta.url), 'utf8'));
     const font = readFileSync(FONT);
     const editorial = editorialKit(font);
-    expect(Object.keys(THEMES)).toEqual(['arcade', 'blueprint', 'hud', 'atelier']);
+    expect(Object.keys(THEMES)).toEqual(['arcade', 'blueprint', 'hud', 'atelier', 'hardware']);
     for (const [name, theme] of Object.entries(THEMES)) {
       const kit = themeKit(theme, font, theme.mono ? readFileSync(themeFont(theme.mono.file)) : undefined);
       expect(lintManifest(kit.manifest, contract, true), name).toEqual([]);

@@ -1,6 +1,6 @@
 // Themes 2–4 (SPEC §6.4): the Editorial generator with other parameters, so a hot-swap changes colors, type,
 // corners, outlines, the focus ring, the enter and exit motion and the Tokens springs, not only the palette.
-// Fonts: Noto Sans; HUD also has JetBrains Mono for `code`; Atelier has Geist and JetBrains Mono, Blueprint JetBrains Mono (ADR-0016).
+// Fonts: Noto Sans; HUD also has JetBrains Mono for `code`; Atelier has Geist and JetBrains Mono, Blueprint JetBrains Mono, Hardware Martian Mono (ADR-0016).
 import { clear, EDITORIAL, PILL, type Theme } from './editorial.ts';
 
 const type = (h1: number, h2: number, h3: number, body: number, caption: number, label: number, lead: number) => {
@@ -148,5 +148,51 @@ export const ATELIER: Theme = {
     exit: 12, fadeOut: [[0, 1], [12, 0]], switchMs: 120, pulse: 90, countUp: 0.6 },
 };
 
+// Hardware (the design system "Hardware Live": kits/kitgen/design/hardware): a dark tactile instrument. Graphite panels
+// on a darker chassis, ink silkscreen, one orange accent only on live data; positive/warning/negative are LEDs (marks),
+// their tints the -soft halos over the card. A 10 px module, 6 px keys, a tight spring with a micro rebound (the key
+// material 1500/30), a 60 ms stagger, a 2 px ink focus ring 3 px off the control. "Liveliness" is fixed at 100 %: the
+// motion numbers are the brand book's, there is no knob.
+// Mapping: `paper` is the backdrop, the card is `surface`, `inset` the glass. `secondary` is the `key` fill.
+// Not in kitgen (recorded): the key's side wall and travel (2.6 px), the two-layer black shadows, uppercase and tracked
+// `label`/`h1`/`h2`, the narrow 87.5 % / 75 % cut. One font file, Martian Mono Narrow Medium, for every style and for
+// `code` (no second font: a .riv holds one text file, so body is not Geist, as the brand book asks). The segment digits,
+// the oscilloscope, the chassis traces, the lamp and the sheen are hero artboards (ADR-0014), the sound §4.5.3.
+const HW_BACKDROP = 0xff0e0f10;
+const HW_CARD = 0xff1b1c1e;
+const HW_INSET = 0xff070808;
+const HW_KEY = 0xff2a2b2e;
+const HW_INK = 0xffecebe6;
+const HW_ON_INK = 0xff131415;
+const HW_ACCENT = 0xffff7a1a;
+const HW_NEGATIVE = 0xffff2e4d;
+export const HARDWARE: Theme = {
+  font: { file: 'martian-mono/MartianMono-NrMd.ttf', name: 'MartianMono-NrMd' },
+  type: { h1: { size: 28, lineHeight: 34 }, h2: { size: 16, lineHeight: 24 }, h3: { size: 14, lineHeight: 22 },
+    body: { size: 14, lineHeight: 22 }, caption: { size: 11, lineHeight: 16 }, label: { size: 11, lineHeight: 16 },
+    code: { size: 12, lineHeight: 18 } },
+  tokens: { space: 8, radius: 10, textScale: 1, springStiffness: 1500, springDamping: 30, enterStagger: 60 },
+  // chart1 = accent; the rest apart by CIE L* (>= 8 pairwise), each >= 3:1 on the inset glass and the card
+  chart: [HW_ACCENT, HW_INK, 0xff84e0ec, 0xffc3b0fa, 0xff5a8ae0, 0xff4372cc],
+  ink: HW_INK, paper: HW_BACKDROP, line: 0x24ffffff, muted: 0xffa4a39d, shade: 0xff000000,
+  tones: {
+    neutral: { mark: 0xffa4a39d, tint: HW_INSET }, accent: { mark: HW_ACCENT, tint: 0xff402b1d },
+    positive: { mark: 0xff36d399, tint: 0xff1f3932 }, negative: { mark: HW_NEGATIVE, tint: 0xff401f26 },
+    warning: { mark: 0xffffd21f, tint: 0xff40391e },
+  },
+  surfaces: { card: { bg: HW_CARD, border: 0 }, panel: { bg: HW_CARD, border: 0 }, inset: { bg: HW_INSET, border: 0 },
+    modal: { bg: HW_CARD, border: 1 }, header: { bg: HW_CARD, border: 0 }, clear: { bg: clear(HW_CARD), border: 0 } },
+  buttons: { primary: { bg: HW_INK, border: clear(HW_INK), ink: HW_ON_INK },
+    secondary: { bg: HW_KEY, border: clear(HW_KEY), ink: HW_INK },
+    tertiary: { bg: clear(HW_CARD), border: 0x0fffffff, ink: HW_INK },
+    danger: { bg: HW_NEGATIVE, border: clear(HW_NEGATIVE), ink: HW_ON_INK } },
+  veil: { hover: 0x14ffffff, pressed: 0x40000000 },
+  focus: { color: HW_INK, width: 2, gap: 5 },
+  border: 1, disabled: 0.4, buttonRadius: 6, barRadius: 3, toggles: EDITORIAL.toggles,
+  ghost: [0xff131415, 0xff2a2b2e],
+  motion: { interpolation: 2, ease: [0.2, 0, 0, 1], enter: 12, fade: [[0, 0], [3, 1]], grow: [[0, 0], [12, 1]],
+    exit: 6, fadeOut: [[0, 1], [6, 0]], switchMs: 60, pulse: 72, countUp: 0.4 },
+};
+
 /** kits/<name>.riv → its theme. */
-export const THEMES: Record<string, Theme> = { arcade: ARCADE, blueprint: BLUEPRINT, hud: HUD, atelier: ATELIER };
+export const THEMES: Record<string, Theme> = { arcade: ARCADE, blueprint: BLUEPRINT, hud: HUD, atelier: ATELIER, hardware: HARDWARE };
