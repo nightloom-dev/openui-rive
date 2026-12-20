@@ -105,7 +105,9 @@ export function createXray(host: () => { stats(): { created: number; drawn: numb
   const onSource = (e: MouseEvent) => {
     if (!on) return;
     wrapLines(src!);
-    light(lineStatement(document.elementFromPoint(e.clientX, e.clientY)?.closest('.src-line')?.textContent ?? '') ?? null);
+    // by height, not elementFromPoint: an editor's textarea may lie over the lines
+    const line = [...src!.children].find((l) => { const r = l.getBoundingClientRect(); return e.clientY >= r.top && e.clientY < r.bottom; });
+    light(lineStatement(line?.textContent ?? '') ?? null);
   };
   const onCanvas = (e: PointerEvent) => {
     if (!on || !scene) return;
@@ -150,11 +152,11 @@ export function createXray(host: () => { stats(): { created: number; drawn: numb
     panel,
     slot,
     get on() { return on; },
-    /** The source `<pre>` the two-way highlight works on. */
-    bindSource(pre: HTMLElement) {
+    /** The source `<pre>` the two-way highlight works on; `area` takes the pointer (the pre and what lies over it). */
+    bindSource(pre: HTMLElement, area: HTMLElement = pre) {
       src = pre;
-      pre.addEventListener('pointermove', onSource);
-      pre.addEventListener('pointerleave', () => light(null));
+      area.addEventListener('pointermove', onSource);
+      area.addEventListener('pointerleave', () => light(null));
     },
     set(value: boolean) { on = value; if (!on) light(null); panel.hidden = layer.hidden = !on; paintRects(); paintScale(); paintNumbers(); },
     /** Same box as the shown canvas. */

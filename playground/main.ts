@@ -16,6 +16,7 @@ import { drawScene } from '../src/modules/debug';
 import { createOverlay } from './overlay';
 import { syncState, tee, type Sink } from './threeup';
 import { createXray } from './xray';
+import { createInspector } from './inspector';
 import report from '../tests/conformance/report.json';
 import { benchBadges, summarize, tally, type BenchFacts, type Report } from './report/summary';
 import { canWatch, pickAndWatch } from './watch';
@@ -209,7 +210,6 @@ const link = (text: string, href: string) => Object.assign(box('a', '', text), {
 const links = box('nav', 'links', link('Gallery', './playground/gallery/index.html'), link('Conformance report', './playground/report/index.html'));
 const xray = createXray(() => host, (id, v) => { if (teleOf[id]) teleOf[id].textContent = id === 'swap' ? v.replace(/ ms$/, '') : v; });
 xray.slot.append(ghostsLabel);
-xray.bindSource(source);
 // The .riv Components shelf: a card shows the view model and the LibrarySpec signature and plays the component's replay.
 const componentSpecs = [...COMPONENT_SPECS]; // the replayed demo components, then every dropped .riv: what each new Core and a live request know
 const REPLAY_OF: Record<string, string> = { Gauge: 'gauge-forecast', Rating: 'rating-feedback' };
@@ -221,7 +221,13 @@ const shelf = createShelf(SHELF_SPECS, (spec) => {
 }, (files) => void dropComponent(files));
 shelf.el.hidden = true;
 const table = box('div', 'canvas', sheet, panelsBox);
-const side = box('aside', 'side', box('div', 'head', box('h2', '', 'Inspector'), links), xray.panel, box('h2', '', 'Source'), source, errors, hint);
+// The inspector (inspector.ts): Code (the run's lines; an edit resets the Core on screen), $state and its log, Spec & .riv.
+const mainEl = box('main', 'main');
+let runName = replayName; // the Code tab's file name
+const insp = createInspector({ main: mainEl, source, errors, xrayPanel: xray.panel, extra: [hint], core: () => core, file: () => `${runName}.oui`,
+  kit: () => ({ name: kitName(theme), bg: bg(theme) }), specs: () => componentSpecs, onEdit: (t) => edit(t) });
+insp.el.append(links); // under every tab (AC-22: the sandbox links to the gallery and the report)
+xray.bindSource(source, source.parentElement!);
 
 // The dock under the canvas (docs/design/studio): row 1 asks Claude (Patch | New UI), steps ready patches, opens the shelf;
 // row 2 plays, shows the stream as a tape, holds Dev.
@@ -251,7 +257,8 @@ const chunkCount = el('span', 'chunk-count', (d) => { d.className = 'num'; d.tex
 const dock = box('div', 'dock', shelf.el,
   box('div', 'dk1', box('div', 'cell askw', modeBtn, promptInput, keyPop, liveBtn, modeMenu), box('div', 'cell', patchBtn), box('div', 'cell', undoBtn), box('div', 'cell', addBtn)),
   box('div', 'dk2', box('div', 'cell c-play', playBtn), box('div', 'cell c-tape', tape), box('div', 'cell c-cnt', chunkCount), box('div', 'cell c-dev', settings)));
-document.body.prepend(bar, box('main', 'main', box('div', 'col', table, dock), side));
+mainEl.append(box('div', 'col', table, dock), insp.el);
+document.body.prepend(bar, mainEl);
 document.body.append(toast, ...modals);
 
 // Rive and the base kit load once; without them (no WebGL2, no wasm) the sandbox stays on the 2D renderer.
@@ -312,24 +319,45 @@ const refreshDock = () => {
   patchBtn.disabled = !r;
   undoBtn.hidden = !undo.length;
 };
+let streamText = ''; // the run's text as it came: a program, or a patch on `base`
+const showCode = () => { const ended = source.dataset.ended === '1'; insp.code(streamText, base, ended, ended ? core?.errors() ?? [] : []); };
+/** A new text for the Code tab: empty for a new run, or a whole program (Undo). */
+const setText = (text: string) => { streamText = text; delete source.dataset.ended; showCode(); };
 const onChunk = (text: string) => {
   delivered++;
   paintTape();
   xray.chunk();
-  const follow = source.scrollHeight - source.scrollTop - source.clientHeight < 24; // the reader has not scrolled up
-  source.textContent += text;
-  if (follow) source.scrollTop = source.scrollHeight;
+  streamText += text;
+  showCode();
 };
 const onEnd = () => {
   source.dataset.ended = '1';
-  if (base === undefined) program = source.textContent!;
+  if (base === undefined) program = streamText;
   refreshDock();
   errors.replaceChildren(...core!.errors().map((e) => Object.assign(document.createElement('li'), { textContent: `${e.code}: ${e.message}` })));
+  showCode();
+};
+// An edit in the Code tab: the Core on screen (and the 3-up ones) takes the program, nodes keep their keys and $state its values.
+// ponytail: a reset per keystroke; a debounce if a large program makes typing lag.
+const edit = (text: string) => {
+  if (!core || source.dataset.ended !== '1') return;
+  const st = core.state();
+  base = undefined;
+  streamText = text;
+  lazySink(core).reset(text);
+  core.restoreState(st);
+  onEnd();
 };
 const player = createPlayer(onChunk, onEnd, { pacing: true });
 
 // Input into Core from the DOM mirror and the Rive host; `core` changes with every replay, so it is read at call time.
-const input = { dispatch: (e: HostEvent) => core?.dispatch(e), focusedKey: () => core?.focusedKey() ?? null };
+const input = {
+  dispatch: (e: HostEvent) => {
+    if (e.type === 'vmChange') insp.log('vmChange', `${e.key}.${e.prop} = ${JSON.stringify(e.value)}`);
+    core?.dispatch(e);
+  },
+  focusedKey: () => core?.focusedKey() ?? null,
+};
 // DOM mirror (AC-18): sits over whichever canvas is shown, clipped to it (nodes scrolled out add no page height).
 const mirrorBox = el('div', 'mirror-box', (d) => { Object.assign(d.style, { position: 'absolute', overflow: 'clip', pointerEvents: 'none' }); });
 document.body.append(mirrorBox, xray.layer);
@@ -370,9 +398,17 @@ const draw = () => {
   if (host) host.setScene(scene);
   else draw2d(scene);
   xray.scene(scene);
+  for (const n of scene.nodes) { // a Button's @Run(Mutation) status, for the $state log
+    const m = n.props.mutationStatus;
+    if (m !== undefined && mutations.get(n.key) !== m) { if (mutations.has(n.key) || m !== 'idle') insp.log('Mutation', `${n.key}: ${String(m)}`); mutations.set(n.key, m); }
+  }
+  insp.refresh();
 };
+const mutations = new Map<string, unknown>();
 
-addEventListener('resize', () => draw()); // a narrow window: the scene is laid out again at its width
+// A narrow window or a resized inspector: the scene is laid out again at the table's width.
+let tableWidth = 0;
+new ResizeObserver(() => { if (table.clientWidth !== tableWidth) { tableWidth = table.clientWidth; draw(); } }).observe(table);
 
 // Every call waits for Rive, so calls finish in order and the last one matches the select.
 async function setRenderer() {
@@ -401,7 +437,7 @@ function start(): Core {
   void ready.then(() => kit && c.setKit(kit.kit)); // text measure of the kit; before the first chunk once Rive is up
   // A new stream: keys of the old one leave (play `exit`), none is reused for a node of the new one.
   if (scene) { host?.setScene({ ...scene, nodes: [] }); mirror.setScene({ ...scene, nodes: [] }); }
-  c.onHostAction((a) => console.info('host action', a));
+  c.onHostAction((a) => { console.info('host action', a); insp.log(`@${a.action}`, a.args.map((x) => JSON.stringify(x)).join(', ')); });
   // Core's onChange is synchronous: coalesce into one layout per frame.
   let queued = false;
   overlay.reset();
@@ -412,9 +448,9 @@ function start(): Core {
     queued = true;
     requestAnimationFrame(() => { queued = false; draw(); });
   });
-  source.textContent = '';
-  delete source.dataset.ended;
   errors.replaceChildren();
+  mutations.clear();
+  setText('');
   program = undefined;
   undo.length = 0;
   resetTape(0);
@@ -443,7 +479,7 @@ function wirePanels() {
     p.core.setKit(p.kit.kit);
     let queued = false;
     p.off = p.core.onChange(() => { if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; drawPanel(p); }); } });
-    if (base !== undefined) { p.core.reset(base); p.core.applyPatch(source.textContent!, ended); } else { p.core.push(source.textContent!); if (ended) p.core.end(); }
+    if (base !== undefined) { p.core.reset(base); p.core.applyPatch(streamText, ended); } else { p.core.push(streamText); if (ended) p.core.end(); }
     p.core.restoreState(core!.state());
   }
   unsync = syncState([core!, ...panels.map((p) => p.core)]);
@@ -501,6 +537,7 @@ const lazySink = (c: Core): Sink => ({
 function play() {
   const r = replays.find((x) => x.name === replayName)!;
   base = r.base;
+  runName = r.name;
   const speed = Number(speedSel.value);
   const c = start();
   duration.textContent = String(replayDuration(r, speed));
@@ -516,9 +553,10 @@ function patch() {
   undo.push(program);
   program = undefined;
   base = r.base;
-  source.textContent = '';
-  delete source.dataset.ended;
+  runName = r.name;
   errors.replaceChildren();
+  setText('');
+  insp.log('Patch', PATCH_LABEL[r.name] ?? r.name);
   resetTape(r.chunks.length);
   refreshDock();
   const speed = Number(speedSel.value);
@@ -533,8 +571,9 @@ undoBtn.onclick = () => {
   player.stop();
   base = undefined;
   lazySink(core).reset(prev);
-  source.textContent = prev;
+  setText(prev);
   onEnd();
+  insp.log('Undo', 'back to the program before the patch');
 };
 patchBtn.onclick = patch;
 // Send: New UI is a live request (AC-21). A live patch needs a patch mode in src/modules/llm (none yet): said, not faked.
@@ -561,6 +600,7 @@ async function live() {
   if (!key || !prompt) return say('Live: enter a request and your API key', 'error');
   player.stop();
   base = undefined;
+  runName = 'live';
   const c = start();
   delete duration.dataset.unit;
   duration.textContent = 'waiting for the model…';

@@ -34,7 +34,16 @@ here is part of the npm package.
   - `live.ts` (AC-21): the user's own key, sent from the page straight to the provider; loaded on the first request.
     The key is read from its field when Send is pressed and kept nowhere else. An error, an empty answer or an
     answer that is not whole is shown in the toast; what was drawn stays.
-  - `sandbox.css`: the shell's tokens ("Монтажный стол", font Recursive), the top bar, the sheet under the canvas in the kit's colour on the table, the inspector (links, live request, source, errors), the modals. It
+  - The inspector (`inspector.ts`, `inspector`): tabs `tab-code`, `tab-state`, `tab-spec`. Code: the run's OpenUI Lang
+    in `source`, one `.L` row per line (number by a CSS counter, highlight, the streamed line `.strm`, a patch's `add` and
+    `del` lines on the merged program, error lines `.e`; the text content stays the stream's, one append per chunk),
+    `code-status`, `errors`, and a transparent textarea `code-input` over the rows: once the stream ends an edit resets the
+    same Core (keys kept, no remount) and restores `$state`. $state: `state-<name>` fields (JSON, else text; `restoreState`)
+    and the event log `state-log` (vmChange, @action, Mutation, Patch, Undo, $state; `log-clear`). Spec & .riv: `riv-list`,
+    `prompt-fragment` (the system prompt's signature lines), the LibrarySpec groups `spec-list` with `spec-filter`, the
+    hint; the Gallery and Conformance report links sit under every tab. The left edge `insp-resize` sets the width (320 px to min(760 px, 60 %), double click resets);
+    from 961 px `insp-collapse` folds it into the 44 px rail `insp-rail`.
+  - `sandbox.css`: the shell's tokens ("Монтажный стол", font Recursive), the top bar, the sheet under the canvas in the kit's colour on the table, the inspector, the modals. It
     styles the shell's own classes only: the DOM mirror and the host's text field sit in the body and keep the browser's defaults. From 961 px the inspector stands beside the stage, below that under it.
 - Host page, `/playground/host/index.html` (`?kit=<url>`): the host on contract scenes, `window.hostPage` (e2e AC-9,
   AC-11, AC-19).
