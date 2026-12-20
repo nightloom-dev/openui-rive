@@ -14,7 +14,7 @@ test(`AC-11 ${name} to the end: instances are created only for keys new to the s
   await page.waitForFunction(() => 'hostPage' in window); // модуль страницы мог ещё не выполниться (или Vite перезагрузил её): иначе window.hostPage — undefined
   const steps = await page.evaluate(async ([name, size]) => {
     const p = await window.hostPage;
-    const core = p.createCore();
+    const core = p.createCore({ ghosts: true }); // the replay is about ghosts
     const chunks = p.replays.find((r) => r.name === name)!.chunks.map((c) => c.text);
     const pieces = size ? (chunks.join('').match(new RegExp(`[^]{1,${size}}`, 'g')) ?? []) : chunks;
     let prev = new Set<string>();

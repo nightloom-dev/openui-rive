@@ -312,10 +312,13 @@ describe('посимвольный стрим через runtime.draw (AC-4)', (
 });
 
 describe('CoreOptions.ghosts по умолчанию', () => {
-  it('createCore() без опций: Image без src — Ghost (призраки включены)', () => {
+  it('createCore() без опций: Image без src — Image, не Ghost; с ghosts: true — Ghost', () => {
     const c = createCore();
     c.reset('root = Image("a")');
-    expect(c.layout(320).nodes.map((n) => n.primitive)).toContain('Ghost');
+    expect(c.layout(320).nodes.map((n) => n.primitive)).not.toContain('Ghost');
+    const g = createCore({ ghosts: true });
+    g.reset('root = Image("a")');
+    expect(g.layout(320).nodes.map((n) => n.primitive)).toContain('Ghost');
   });
 });
 

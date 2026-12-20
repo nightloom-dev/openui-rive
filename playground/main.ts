@@ -40,7 +40,8 @@ const rendererSel = select('renderer-select', ['rive', '2d']);
 const replaySel = select('replay-select', replays.map((r) => r.name));
 const speedSel = select('speed-select', SPEEDS.map(String), '1');
 const themeSel = select('theme-select', Object.keys(BG));
-const strict = el('input', 'strict-toggle', (i) => { i.type = 'checkbox'; });
+// Diagnostic (X-Ray): ghosts for unresolved references; off by default, `?ghosts=1` turns it on at load.
+const ghostsToggle = el('input', 'ghosts-toggle', (i) => { i.type = 'checkbox'; i.checked = new URLSearchParams(location.search).get('ghosts') === '1'; });
 const playBtn = el('button', 'play-button', (b) => { b.textContent = 'Play'; });
 const duration = el('span', 'duration'); // a replay's length in ms, or what a live request waits for
 const nodeCount = el('span', 'node-count', (s) => { s.dataset.unit = 'nodes'; });
@@ -61,13 +62,13 @@ const box = <K extends keyof HTMLElementTagNameMap>(tag: K, className: string, .
 };
 const field = (name: string, control: HTMLElement) => box('label', 'field', name, control);
 const brand = box('h1', 'brand', 'openui-', box('b', '', 'rive'));
-const strictLabel = el('label', 'strict-label', (l) => {
+const ghostsLabel = el('label', 'ghosts-label', (l) => {
   l.className = 'field';
-  l.title = 'No ghosts where a reference is not defined yet';
-  l.append(strict, 'strict');
+  l.title = 'Ghosts where a reference is not defined yet (applies to the next run)';
+  l.append(ghostsToggle, 'Show unresolved slots (diagnostic)');
 });
 const bar = box('header', 'bar', brand, field('Replay', replaySel), field('Speed', speedSel), field('Theme', themeSel),
-  field('Renderer', rendererSel), strictLabel, playBtn, box('div', 'stats', duration, nodeCount));
+  field('Renderer', rendererSel), ghostsLabel, playBtn, box('div', 'stats', duration, nodeCount));
 const sheet = box('div', 'sheet', stage, riveStage);
 const hint = box('p', 'hint', 'Replays feed recorded OpenUI Lang into the real Core, no key needed. Drop a .riv kit, optionally with ' +
   'its .metrics.json, anywhere on the page to swap the theme live. ', box('kbd', '', '`'), ' shows the debug overlay.');
@@ -177,7 +178,7 @@ async function setRenderer() {
 /** A new run: a fresh Core wired to the page; the previous run's nodes leave, its source and errors are cleared. */
 function start(): Core {
   unsub();
-  core = createCore({ ghosts: !strict.checked });
+  core = createCore({ ghosts: ghostsToggle.checked });
   const c = core;
   void ready.then(() => kit && c.setKit(kit.kit)); // text measure of the kit; before the first chunk once Rive is up
   // A new stream: keys of the old one leave (play `exit`), none is reused for a node of the new one.
@@ -303,6 +304,7 @@ addEventListener('drop', (e) => {
   })());
 });
 
+replaySel.onchange = () => { if (replaySel.value === 'stream-ghosts') ghostsToggle.checked = true; }; // the replay is about ghosts
 playBtn.onclick = play;
 liveBtn.onclick = () => void live();
 promptInput.onkeydown = keyInput.onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing) void live(); };

@@ -544,6 +544,6 @@ describe('LineChart/AreaChart: плотные подписи недель', () =
   }
   it('charts-heavy посимвольно: графики с подписями не мигают', () => {
     const p = fs.readFileSync('playground/streams/charts-heavy.jsonl', 'utf8').trim().split('\n').map((l) => (JSON.parse(l) as { chunk: string }).chunk).join('');
-    expect(streamCheck(p, cut(p, 1), { width: 375 }).viol).toEqual([]);
-  }, 60000);
+    for (const ghosts of [true, false]) expect(streamCheck(p, cut(p, 1), { width: 375, ghosts }).viol, `ghosts ${ghosts}`).toEqual([]);
+  }, 120000);
 });
