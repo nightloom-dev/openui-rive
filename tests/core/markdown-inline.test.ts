@@ -76,6 +76,13 @@ describe('стрим inline-разметки', () => {
       expect(JSON.stringify(r.final)).toBe(JSON.stringify(r.ref));
     });
   }
+  // голый URL: GFM-автоссылка отщепляет хвостовую точку в свой сегмент, на следующем символе он исчез бы
+  for (const text of ['visit https://e.x/docs now **ok**', 'see http://www.ex.com. ok **b**', 'go www.ex.org, then **b**', 'end https://e.x.'])
+    for (const ghosts of [true, false]) it(`голый URL «${text}», ghosts:${ghosts}: AC-4, финальная пунктуация на месте`, () => {
+      const p = prog(text), r = streamCheck(p, cut(p, 1), { ghosts, width: 120 });
+      expect(r.viol).toEqual([]);
+      expect(JSON.stringify(r.final)).toBe(JSON.stringify(r.ref));
+    });
 });
 
 describe('перенос по словам через сегменты', () => {
