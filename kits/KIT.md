@@ -50,7 +50,7 @@ Assumption: `Divider` and `Scrim` have only `tone` (SPEC 4.3).
 | Text | text:string, style:enum(h1,h2,h3,body,caption,label,code), tone:enum(neutral,accent,positive,negative,warning) | no |
 | Number | value:number, prefix:string, suffix:string, decimals:number | no |
 | Button | label:string, variant:enum(primary,secondary,tertiary,danger) | yes |
-| Input | text:string, placeholder:string, caret:number, caretX:number, invalid:boolean, multiline:boolean | yes |
+| Input | text:string, placeholder:string, caret:number, caretX:number, selX:number, selW:number, invalid:boolean, multiline:boolean | yes |
 | Toggle | checked:boolean, kind:enum(checkbox,radio,switch), label:string | yes |
 | Slider | value:number, label:string | yes |
 | Select | label:string, open:boolean | yes |
@@ -74,6 +74,9 @@ Notes: `Surface.variant` `clear` draws no background (OpenUI `Card` variant `cle
 angle = `SceneNode.rotate` (set by host, not a VM prop). `Number.value` is animated by the kit itself.
 `Input.caretX` is the caret's x in px from the start of the text; the host sets it from the kit's metrics (Core neither
 sends nor reads it). `Input.caret` stays the character index.
+`Input.selX` and `Input.selW` are the selection's start x and width in px, measured like `caretX`; `selW` 0 draws no bar. With a
+selection the host sends `caretX` 0: the caret then stands at the right end of the bar (the bar and the caret are flex items
+of one row).
 
 ## Fixed sizes
 

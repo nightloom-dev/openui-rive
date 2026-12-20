@@ -467,6 +467,16 @@ export function themeKit(th: Theme, font: Uint8Array): KitOutput {
       const box = f.add('Text', { name: 'text', parentId: scroll, ...middle, wrapValue: 1, overflowValue: 2 });
       run(box, RUN_STYLES.Input!, INK, 'text');
       const hint = run(box, RUN_STYLES.Input!, MUTED, 'placeholder');
+      // Selection: a gap of `selX` px, then a translucent bar `selW` px wide (0: none), before the caret's gap. With a
+      // selection the host sends caretX 0: the caret then stands at the right end of the bar.
+      const selGap = f.add('LayoutComponent', { name: 'selX', parentId: scroll, styleId: f.peek('slot') + 1 });
+      bindVm(K.width, 'selX');
+      f.add('LayoutComponentStyle', { parentId: selGap });
+      const sel = f.add('LayoutComponent', { name: 'selW', parentId: scroll, styleId: f.peek('slot') + 1,
+        height: RUN_STYLES.Input!.lineHeight });
+      bindVm(K.width, 'selW');
+      f.add('LayoutComponentStyle', { parentId: sel });
+      fill(sel, (ACCENT & 0xffffff) | 0x47000000);
       const gap = f.add('LayoutComponent', { name: 'caretX', parentId: scroll, styleId: f.peek('slot') + 1 });
       bindVm(K.width, 'caretX');
       f.add('LayoutComponentStyle', { parentId: gap });

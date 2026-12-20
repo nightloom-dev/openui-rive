@@ -39,7 +39,7 @@ silently draw nothing (`RivFile.check`, `refs` in `defs`).
   (fallback) gets the same frames; hover and press show only while `disabled` is false. `focused` draws a ring along
   the inside of the artboard edge, the body 3 px in; `disabled` dims the body. The Input caret stands
   `Input.caretX` px from the start of the text (the host measures the text before the caret; the index `Input.caret`
-  is not drawn); a single line text longer than the field scrolls to the caret while focused. The caret does not blink: a looping layer would keep a focused Input from ever settling
+  is not drawn); `Input.selX`/`selW` draw a translucent selection bar (0 wide: none) before the caret, so with a selection the host sends `caretX` 0; a single line text longer than the field scrolls to the caret while focused. The caret does not blink: a looping layer would keep a focused Input from ever settling
   (frames compared by hash in the e2e, a host that idles when nothing changes).
   K3: `Number` prints `value` through a file level converter group (ease over 0.6 s, then to-string with `decimals`
   bound on it), so a new value counts up. `Arc` draws a trim path (start..end, clockwise from 12 o'clock) of a band

@@ -117,6 +117,8 @@
         "placeholder": "string",
         "caret": "number",
         "caretX": "number",
+        "selX": "number",
+        "selW": "number",
         "invalid": "boolean",
         "multiline": "boolean",
         "hover": "boolean",
