@@ -333,6 +333,15 @@ watchBtn.onclick = () => void pickAndWatch((riv, name) => void swapTo(name, Prom
   say(`watching ${name}; using base metrics (drop its .metrics.json for a custom font)`, 'ok');
 }, () => {}); // a cancelled picker is not an error
 
+// `npm run dev` (vite.config.ts kitReload): a saved kits/<name>.riv swaps that kit; its metrics stay. Absent in the build.
+import.meta.hot?.on('openui:kit', ({ name }: { name: string }) => {
+  const url = rivUrls[`../kits/${name}.riv`];
+  if (!url) return;
+  const old = kitFiles(name); // for its metrics
+  sources.set(name, (async () => ({ riv: await bytes(`${url}${url.includes('?') ? '&' : '?'}t=${Date.now()}`), metrics: (await old).metrics }))()); // swap() reads the fresh bytes, also for the base kit
+  void swapTo(name);
+});
+
 replaySel.onchange = () => { if (replaySel.value === 'stream-ghosts') ghostsToggle.checked = true; }; // the replay is about ghosts
 playBtn.onclick = play;
 liveBtn.onclick = () => void live();
