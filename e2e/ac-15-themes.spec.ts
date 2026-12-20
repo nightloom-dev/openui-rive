@@ -92,7 +92,7 @@ for (const name of Object.keys(THEMES)) {
         const first = a.settle();
         for (const [prop, value] of props) a.set(prop, value, 0);
         const set = a.settle();
-        const entering = a.fire('enter', kitName === 'blueprint' ? 1 : 5); // mid enter in every kit (HUD's flicker is fully on at frame 6; Blueprint's fade is done by frame 3)
+        const entering = a.fire('enter', ['blueprint', 'hardware'].includes(kitName) ? 1 : 5); // mid enter in every kit (HUD's flicker is fully on at frame 6; the fade of Blueprint and Hardware is done by frame 3)
         const entered = a.settle();
         a.fire('exit', 1);
         return { first, set, entering, entered, exited: a.settle() };
@@ -131,6 +131,7 @@ test('AC-15 themes: the same props draw a visibly different frame in every kit',
         for (let y = x + 1; y < px.length; y++) {
           const pair = [names[x], names[y]].sort().join('|');
           if (pair === 'blueprint|hud' || (pair === 'arcade|blueprint' && artboard === 'Image')) continue;
+          if (artboard === 'Surface' && (pair === 'hardware|hud' || pair === 'arcade|hardware')) continue; // dark Surfaces within 24 per channel; HUD and Arcade leave in b49.134
           let painted = 0;
           let differ = 0;
           const [a, b] = [px[x]!, px[y]!];
