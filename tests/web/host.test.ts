@@ -935,8 +935,8 @@ test('double click on the second line of a multiline Input selects the word on t
   core.dispatch({ type: 'focus', key: 'in' });
   host.frame(0);
   events.length = 0;
-  // second line (y 12..24), x 22 px: char 4 of "foo bar" -> the word "bar" (chars 4..7 of the line)
-  f.canvas.dispatchEvent(Object.assign(new Event('dblclick'), { clientX: 100 + 10 + 22, clientY: 50 + 18, pointerId: 1, button: 0 }));
+  // second line (y 12..24), 8 px padding + 22 px: char 4 of "foo bar" -> the word "bar" (chars 4..7 of the line)
+  f.canvas.dispatchEvent(Object.assign(new Event('dblclick'), { clientX: 100 + 10 + 8 + 22, clientY: 50 + 18, pointerId: 1, button: 0 }));
   expect(events).toEqual([{ type: 'input', key: 'in', value: text, caret: 16, selectionEnd: 19 }]);
 });
 
