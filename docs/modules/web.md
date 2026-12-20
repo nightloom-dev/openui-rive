@@ -47,7 +47,7 @@ Draws Core scenes with Rive on one WebGL2 canvas (SPEC §6). Parts: `host/` (wit
   2.60.0 has them, its `.d.ts` does not). A node outside its clip or the viewport is skipped.
 - Scroll: wheel and touch move `scrollY` only while the scene can move that way; else the page scrolls on.
   Snapped to device px. Core focus moving to a node out of view scrolls it to the middle.
-  An opened Select scrolls minimally to show its menu, not past the Select's top.
+  Opened Select: minimal scroll to show its menu.
   No per-container scroll in contract v0: containers clip, the viewport scrolls.
 - Input (SPEC §6.2, `core` given): hit test on the scene as drawn (last frame's dpr and springing rect, rotation, clip,
   scroll), topmost first, only nodes with a `role` and without `props.disabled`; Scrim swallows: web-details.md. The hit node's SM gets
