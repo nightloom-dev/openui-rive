@@ -8,8 +8,8 @@ import { createCore } from '../../src/index';
 import { createHost, loadKit, type Host, type KitMetrics, type LoadedKit } from '../../src/modules/web';
 
 // ---------- PRNG (mulberry32) ----------
-export type Rnd = () => number;
-export const prng = (seed: number): Rnd => () => {
+type Rnd = () => number;
+const prng = (seed: number): Rnd => () => {
   seed = (seed + 0x6d2b79f5) | 0;
   let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
   t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
@@ -31,8 +31,8 @@ const ALL = ['Surface', 'Text', 'Number', 'Button', 'Input', 'Toggle', 'Slider',
 const styles = (k: number): KitMetrics['styles'] =>
   Object.fromEntries(['body', 'h1', 'h2', 'h3', 'caption', 'label', 'code'].map((s, i) => [s, { size: Math.round((s === 'h1' ? 28 : s === 'caption' ? 11 : 14 + i % 2) * k), lineHeight: Math.round((s === 'h1' ? 34 : 18) * k), firstLine: Math.round(16 * k) }]));
 
-export interface KitDef { name: string; artboards: string[]; props: string[]; metrics: KitMetrics; tokens: Partial<KitTokens> }
-export const KITS: KitDef[] = [
+interface KitDef { name: string; artboards: string[]; props: string[]; metrics: KitMetrics; tokens: Partial<KitTokens> }
+const KITS: KitDef[] = [
   { name: 'full', artboards: ALL, props: PROPS.map(([k]) => k), tokens: { enterStagger: 20, springStiffness: 200, springDamping: 20 },
     metrics: { unitsPerEm: 1000, advances: { ' ': 250, i: 250, W: 900 }, fallback: 500, styles: styles(1) } },
   // без Slider, Tag и Fallback (узел без артборда пропускается) и без части свойств
@@ -196,7 +196,7 @@ const FORM_PARTS: (() => [string, string[]])[] = [
   () => ['FormControl("Terms", CheckBoxGroup("terms", [CheckBoxItem("Terms", "Required", "tos"), CheckBoxItem("News", "Monthly", "news", true)], null, $agree))', ['$agree = {}']],
   () => ['FormControl("Plan", RadioGroup("plan", [RadioItem("Monthly", "", "m"), RadioItem("Yearly", "", "y")], "y"))', []],
 ];
-export function genProgram(r: Rnd): string {
+function genProgram(r: Rnd): string {
   const parts = FORM_PARTS.map((f) => f()).filter(() => r() < 0.6);
   parts.push(FORM_PARTS[1]!(), FORM_PARTS[4]!()); // в каждой форме есть поле и слайдер
   const vars = [...new Set(parts.flatMap(([, v]) => v))];
@@ -229,13 +229,13 @@ const snap = (e: Env) => ({
 });
 
 /** Одно нарушение ловится как строка `<имя>: <деталь>`; сид и шаг добавляет вызывающий. */
-export async function runOnce(seed: number, t: Totals, programs: { name: string; text: string }[], only?: string[]): Promise<void> {
+export async function runOnce(seed: number, t: Totals, programs: { name: string; text: string }[]): Promise<void> {
   const r = prng(seed);
   const at = (step: string) => `seed ${seed} @${step}`;
   let step = 'init';
   const check = (name: string, ok: boolean, detail: () => string) => {
     t.checks++;
-    if (!ok && (!only || only.includes(name))) t.violations.push(`${name}: ${at(step)}: ${detail()}`);
+    if (!ok) t.violations.push(`${name}: ${at(step)}: ${detail()}`);
   };
   const heavy = r() < 0.12;
   const prog = heavy ? pick(r, programs) : { name: 'gen', text: genProgram(r) };
