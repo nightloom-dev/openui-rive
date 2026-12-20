@@ -52,7 +52,7 @@ const INTERACTIVE: [string, number, number, [string, string | number | boolean][
   ['Input', 240, 64, [['text', 'Hello'], ['placeholder', 'Search'], ['invalid', true], ['multiline', true], ['selW', 60]]],
   ['Toggle', 160, 28, [['label', 'Notify'], ['checked', true], ['kind', 'radio'], ['kind', 'switch']]],
   ['Slider', 240, 48, [['label', 'Volume'], ['value', 0.9]]],
-  ['Select', 200, 40, [['label', 'Country'], ['open', true]]],
+  ['Select', 200, 40, [['label', 'Country'], ['open', true], ['invalid', true]]],
   ['MenuItem', 200, 36, [['label', 'Settings'], ['selected', true]]],
   ['Tab', 96, 40, [['label', 'Home'], ['active', true]]],
 ];

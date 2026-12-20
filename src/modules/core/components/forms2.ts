@@ -22,10 +22,12 @@ export const Slider: ComponentFn = (el, ctx) => {
   const discrete = look({ discrete: true }, el.props.variant) === true && step > 0;
   const value = num(first(f.value), num(first(el.props.defaultValue), min));
   const label = str(el.props.label);
+  const check = ctx.check?.(el, value); // видимое значение (с defaultValue), а не сырое поле
   return {
-    id: '', primitive: 'Slider', role: 'slider', label: label || name, style: fieldBox(4),
+    id: '', primitive: 'Slider', role: 'slider', label: label || name, style: fieldBox(4), error: check?.error,
     props: { value: span ? clamp01((value - min) / span) : 0, label },
-    on: name ? { change: (v) => {
+    on: name ? { blur: check?.touch, change: (v) => {
+      check?.touch();
       if (typeof v !== 'number' || !Number.isFinite(v)) return;
       let out = min + clamp01(v) * span;
       if (discrete) out = Math.min(min + Math.round((out - min) / step) * step, min + span);
@@ -89,14 +91,17 @@ const group = (shape: Shape, key: string, style: VStyle, modeOf: (el: El) => Mod
   const mode = modeOf(el);
   const sel = choice(el, ctx, mode, items, key);
   const ids = keysOf(items);
+  // проверяется видимый выбор (с defaultChecked/defaultValue), а не сырое значение поля
+  const picked = items.filter((it) => str(it.props[key]) && sel.on(it));
+  const check = ctx.check?.(el, mode === 'record' ? Object.fromEntries(items.filter((it) => str(it.props[key])).map((it) => [str(it.props[key]), sel.on(it)])) : mode === 'one' ? str(picked[0]?.props[key]) : picked.map((it) => str(it.props[key])));
   return {
-    id: '', style,
+    id: '', style, error: check?.error,
     children: items.map((it, i) => {
       const id = ids[i]!; // componentId, не индекс: индекс сдвигается, когда ссылка разрешилась
       // пункт кликабелен, когда его ключ выбора дописан: иначе ключ значения в поле меняется на каждом символе
       const closed = !ctx.streaming || el.partial === false || Object.keys(it.props).at(-1) !== key || (!it.statementId && i < items.length - 1) || Object.keys(el.props).at(-1) !== 'items';
       const live = closed && name && str(it.props[key]) && it.props.disabled !== true;
-      const go: Handlers | undefined = live ? { click: () => sel.flip(it), change: (v) => { if (sel.on(it) !== !!v) sel.flip(it); } } : undefined;
+      const go: Handlers | undefined = live ? { click: () => { sel.flip(it); check?.touch(); }, change: (v) => { if (sel.on(it) !== !!v) { sel.flip(it); check?.touch(); } } } : undefined;
       return shape(it, id, sel.on(it), kind ?? (mode === 'one' ? 'radio' : 'checkbox'), go);
     }),
   };

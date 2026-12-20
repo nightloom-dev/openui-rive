@@ -133,6 +133,9 @@ export const createCore: CreateCore = (opts = {}) => {
   };
   const draw = (c: El, ctx: Ctx) => withTelemetry(c, renderElement(c, ctx, components));
 
+  // ключ «тронуто»: привязка, иначе форма + name, иначе сам компонент (поля без name и без привязки не делят ключ)
+  const touchKey = (bind: string | undefined, form: string | undefined, name: string | undefined, id: string | undefined) =>
+    `touched\0${bind ?? (name ? `${form}\0${name}` : `#${id}`)}`;
   let tail: string | undefined; // statement, который дописывается в этом кадре (Ctx.tail)
   const makeCtx = (view: RendererView, streaming: boolean, formName?: string, plan?: GhostPlan, submit?: () => void, bad?: { error?: string; touch(): void }[]): Ctx => {
     const ctx: Ctx = {
@@ -154,8 +157,9 @@ export const createCore: CreateCore = (opts = {}) => {
         return () => {
           // как Button в react-ui: форму проверяют только primary-кнопка и действие, отправляющее форму (ToAssistant, своё действие, мутация, пусто); @Reset/@Set/@OpenUrl идут всегда
           const steps = (plan as { steps?: { type: string; refType?: string; targets?: string[] }[] } | null)?.steps ?? []; // action null: модели так пишут кнопку без действия
+          const bare = plan === null; // null — кнопка без действия (проверять); steps: [] — пустой план (@Reset без целей), react-ui его пропускает
           if (bad?.length && el.typeName === 'Button' && (el.props.variant ?? 'primary') === 'primary'
-            && (!steps.length || steps.some((x) => x.type === 'continue_conversation' || x.type === 'custom_action' || (x.type === 'run' && x.refType === 'mutation')))) return bad.forEach((b) => b.touch());
+            && (bare || steps.some((x) => x.type === 'continue_conversation' || x.type === 'custom_action' || (x.type === 'run' && x.refType === 'mutation')))) return bad.forEach((b) => b.touch());
           for (const x of steps) if (x.type === 'reset') for (const t of x.targets ?? []) locals.delete(`touched\0${t}`); // сброшенное поле снова «не тронуто»
           // промис не ждём; отказ сохраняем как ошибку программы, хост не роняем
           (async () => view.triggerAction(label, formName, plan as never))().catch((e: unknown) => {
@@ -175,6 +179,10 @@ export const createCore: CreateCore = (opts = {}) => {
           const cur = bind ?? `${formName}\0${name}`;
           fieldKeys.set(id, { form: formName, name, bind });
           if (prev) {
+            // «тронуто» едет за полем, когда стрим дописал name или привязку (blur был раньше)
+            const tw = touchKey(prev.bind, prev.form, prev.name, id), tc = touchKey(bind, formName, name, id);
+            const partial = prev.bind ? bind !== undefined && !(prev.bind in (rt.parseResult()?.stateDeclarations ?? {})) : bind !== undefined || !prev.name; // ключ был неполным (не чужое поле после сдвига вставкой)
+            if (partial && tw !== tc && locals.get(tw) === true && !locals.has(tc)) { locals.delete(tw); locals.set(tc, true); }
             const was = prev.bind ?? `${prev.form}\0${prev.name}`;
             const old = prev.bind ? view.store.get(prev.bind) : view.getFieldValue(prev.form, prev.name);
             const empty = (v: unknown) => v === undefined || v === null || v === '' || (Array.isArray(v) && !v.length);
@@ -205,7 +213,7 @@ export const createCore: CreateCore = (opts = {}) => {
         const err = rules.length ? validate(value, rules) : undefined;
         if (!err && !rules.length) return { error: undefined, touch: () => {} }; // без rules touched не нужен
         // «тронуто» — по ключу поля (привязка или форма + name), как значение в ctx.field: вставка поля патчем не сдвигает его
-        const v = el.props.value, k = `touched\0${isReactiveAssign(v) ? (v as { target: string }).target : `${formName}\0${el.props.name}`}`;
+        const v = el.props.value, k = touchKey(isReactiveAssign(v) ? (v as { target: string }).target : undefined, formName, el.props.name as string | undefined, el.componentId);
         const touched = locals.get(k) === true;
         const touch = () => { if (!touched) { locals.set(k, true); changed(); } };
         if (err) bad?.push({ error: err, touch });

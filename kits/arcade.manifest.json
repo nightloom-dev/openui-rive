@@ -180,6 +180,7 @@
       "props": {
         "label": "string",
         "open": "boolean",
+        "invalid": "boolean",
         "hover": "boolean",
         "pressed": "boolean",
         "focused": "boolean",

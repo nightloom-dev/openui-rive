@@ -611,7 +611,8 @@ export function themeKit(th: Theme, font: Uint8Array, mono?: Uint8Array): KitOut
       const box = f.add('Text', { name: 'chevron', parentId: glyph, ...centered });
       const chevron = run(box, { size: 28, lineHeight: 12 }, MUTED, undefined, '\u02c5');
       return interactive(c, { ...v, open: (on) => [[border.color, K.color, 'color', on === 'true' ? ACCENT : LINE],
-        [chevron.color, K.color, 'color', on === 'true' ? ACCENT : MUTED]] });
+        [chevron.color, K.color, 'color', on === 'true' ? ACCENT : MUTED]],
+      invalid: (on) => [[border.color, K.color, 'color', on === 'true' ? mark('negative') : LINE]] });
     },
     MenuItem: () => {
       const c = control('MenuItem', { layoutAlignmentType: 3, ...pad(SPACE, X) });

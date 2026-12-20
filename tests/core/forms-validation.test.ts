@@ -149,4 +149,26 @@ describe('валидация форм', () => {
       expect(r.viol).toEqual([]);
     }
   });
+  it('пустой план (@Reset() без целей) идёт мимо проверки, null — проверяется', () => {
+    const a = run(form('Button("Nop", @Reset())'));
+    a.clear();
+    a.click('Nop');
+    expect(a.c.errors()).toEqual([]);
+    expect(errors(a.c.layout(400))).toEqual([]); // поля не тронуты
+  });
+  it('blur до того, как стрим дописал привязку: «тронуто» переезжает за полем', () => {
+    const f = (b: string) => `root = Form("f", Buttons([Button("Send", @ToAssistant("go"))]), [FormControl("Email", Input("email", "em", "text", {required: true}${b}))])\n`;
+    const c = createCore();
+    c.reset('$em = ""\n' + f(''));
+    c.dispatch({ type: 'blur', key: input('em')(c.layout(400)).key });
+    c.applyPatch('$em = ""\n' + f(', $em'), true);
+    expect(errors(c.layout(400))).toEqual(['This field is required']);
+  });
+  it('поля без name и без привязки не делят «тронуто»', () => {
+    const c = createCore();
+    c.reset('root = Form("f", Buttons([Button("Send", @ToAssistant("go"))]), [FormControl("A", Input("", "aa", "text", {required: true})), FormControl("B", Input("", "bb", "text", {required: true}))])\n');
+    c.dispatch({ type: 'blur', key: input('aa')(c.layout(400)).key });
+    const s = c.layout(400);
+    expect(['aa', 'bb'].map((l) => input(l)(s).props.invalid)).toEqual([true, false]);
+  });
 });

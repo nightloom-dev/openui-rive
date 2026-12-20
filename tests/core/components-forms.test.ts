@@ -100,7 +100,7 @@ describe('Select', () => {
     for (const v of [undefined, null, 'x', 5, {}, [1, null, 'a', { typeName: 5 }]]) {
       const n = renderElement(el('Select', { name: 's', items: v }), ctx);
       expect(prims(n)).toEqual({ select: 'Select' });
-      expect(kids(n)[0]!.props).toEqual({ label: '', open: false });
+      expect(kids(n)[0]!.props).toEqual({ label: '', open: false, invalid: false });
     }
   });
   it('local не делится между компонентами (ключ включает componentId)', () => {
