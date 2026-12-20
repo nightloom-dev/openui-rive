@@ -101,7 +101,7 @@ test('measure: a style the metrics lack falls back to body; Number falls back to
 
 test('measure: a metrics file with the type styles only measures every primitive as the shipped kits do', () => {
   const TYPE = ['h1', 'h2', 'h3', 'body', 'caption', 'label', 'code'];
-  for (const kit of ['editorial', 'arcade', 'hud']) {
+  for (const kit of ['editorial', 'arcade', 'blueprint', 'hud']) {
     const full = JSON.parse(readFileSync(`kits/${kit}.metrics.json`, 'utf8')) as KitMetrics;
     const runs = Object.keys(full.styles).filter((k) => !TYPE.includes(k));
     expect(runs.length, kit).toBe(10);

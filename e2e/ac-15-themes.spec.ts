@@ -115,8 +115,9 @@ for (const name of Object.keys(THEMES)) {
 test('AC-15 themes: the same props draw a visibly different frame in every kit', async ({ page }) => {
   const errors = await load(page);
   const r = await page.evaluate(async ([kits, scene]) => {
-    // Atelier is warm paper like Editorial (the Surface differs by under 24 per channel): it is left out of this pairwise comparison, and so is Blueprint (square, dark blue, close to HUD's dark teal). AC-30 compares Atelier below.
-    const loaded = await Promise.all(kits.filter((name) => name !== 'atelier' && name !== 'blueprint').map((name) => window.loadKit(name)));
+    // Atelier is warm paper like Editorial (the Surface differs by under 24 per channel): it is left out of this pairwise comparison, and two Blueprint pairs are skipped where the channels differ by under 24: HUD (dark teal) everywhere, Arcade (dark violet inset) on Image. HUD and Arcade leave in b49.134. AC-30 compares Atelier below.
+    const names = kits.filter((name) => name !== 'atelier');
+    const loaded = await Promise.all(names.map((name) => window.loadKit(name)));
     return scene.map(([artboard, w, h, props]) => {
       const px = loaded.map((k) => {
         const a = k.open(artboard, w, h);
@@ -128,6 +129,8 @@ test('AC-15 themes: the same props draw a visibly different frame in every kit',
       const pairs: number[] = [];
       for (let x = 0; x < px.length; x++) {
         for (let y = x + 1; y < px.length; y++) {
+          const pair = [names[x], names[y]].sort().join('|');
+          if (pair === 'blueprint|hud' || (pair === 'arcade|blueprint' && artboard === 'Image')) continue;
           let painted = 0;
           let differ = 0;
           const [a, b] = [px[x]!, px[y]!];
@@ -210,7 +213,7 @@ test('AC-15 themes: enter differs in shape and length: eased, in steps, linear a
   expect(hud.slice(10)).toEqual(hud.slice(10).map(() => 255));
 });
 
-test('AC-15 themes: Blueprint draws its outlines and has pill buttons, HUD a toned stripe on Surface', async ({ page }) => {
+test('AC-15 themes: Blueprint draws its outlines and has square buttons, HUD a toned stripe on Surface', async ({ page }) => {
   const errors = await load(page);
   const r = await page.evaluate(async () => {
     const [editorial, arcade, blueprint, hud] = await Promise.all(['editorial', 'arcade', 'blueprint', 'hud'].map((n) => window.loadKit(n)));
