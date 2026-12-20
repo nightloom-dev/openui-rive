@@ -1,6 +1,7 @@
 // Sandbox (SPEC §7.3): plain HTML around the stage. Replays feed OpenUI Lang into the real Core, no key needed;
 // the Rive host (src/modules/web) draws the scene with a kit from loadKit and takes pointer and text input into Core;
 // the 2D debug renderer is a draw-only toggle. The theme select and a .riv dropped on the page swap the kit live (U9).
+import { parseShare, shareHash } from './share';
 import { KIT_PRIMITIVES, type Core, type HostEvent, type Scene } from '../src/contracts';
 import { createCore } from '../src/index';
 import { createHost, createMeasure, createMirror, loadKit, type Host, type KitMetrics, type KitSource, type LoadedKit } from '../src/modules/web';
@@ -50,6 +51,7 @@ const themeSel = select('theme-select', Object.keys(BG));
 const ghostsToggle = el('input', 'ghosts-toggle', (i) => { i.type = 'checkbox'; i.checked = new URLSearchParams(location.search).get('ghosts') === '1'; });
 const playBtn = el('button', 'play-button', (b) => { b.textContent = 'Play'; });
 const threeUpBtn = el('button', 'threeup-button', (b) => { b.textContent = '3-up'; b.ariaPressed = 'false'; });
+const copyBtn = el('button', 'copy-link', (b) => { b.textContent = 'Copy link'; });
 const duration = el('span', 'duration'); // a replay's length in ms, or what a live request waits for
 const nodeCount = el('span', 'node-count', (s) => { s.dataset.unit = 'nodes'; });
 // Live mode (AC-21): a request and the user's own key. The key lives in this field only, for the life of the page.
@@ -87,7 +89,7 @@ const settings = el('details', 'settings', (d) => { d.className = 'settings'; })
 const toggle = el('summary', 'settings-toggle', (s) => { s.textContent = 'Settings'; });
 settings.append(toggle, box('div', 'popover', field('Speed', speedSel), field('2D Debug', rendererSel), ghostsLabel, field('Live BYOK key', keyInput)));
 const watchBtn = el('button', 'watch-button', (b) => { b.textContent = 'Watch .riv'; b.title = 'Pick a .riv exported from Rive Editor; saving it swaps the kit live'; });
-const bar = box('header', 'bar', brand, badges, field('Scenario', replaySel), field('Kit', themeSel), ...(canWatch() ? [watchBtn] : []), playBtn, threeUpBtn,
+const bar = box('header', 'bar', brand, badges, field('Scenario', replaySel), field('Kit', themeSel), ...(canWatch() ? [watchBtn] : []), playBtn, threeUpBtn, copyBtn,
   box('div', 'stats', duration, nodeCount), settings);
 const sheet = box('div', 'sheet', stage, riveStage);
 const panelsBox = el('div', 'threeup', (d) => { d.className = 'threeup'; d.hidden = true; });
@@ -299,6 +301,14 @@ function play() {
   player.play(lazySink(c), r, speed); // panels may open or close mid-run: read them per call
 }
 
+// Copy link: scenario, kit and `$state` in the hash. A dropped kit is not in the link (its file is not reachable).
+const shared = parseShare(location.hash);
+copyBtn.onclick = () => {
+  const url = new URL(location.href);
+  url.hash = shareHash({ scenario: replaySel.value, kit: themeSel.value, state: core?.state() ?? {} });
+  navigator.clipboard.writeText(url.href).then(() => say('Link copied', 'ok'), () => say(`Copy failed: ${url.href}`, 'error'));
+};
+
 // Live: the provider's text deltas go into Core as replay chunks do. A run started meanwhile (Play, another Send)
 // takes over: this stream is dropped. The first chunk can take seconds, so the bar says what the page waits for.
 // ponytail: a superseded request is dropped at its next chunk, not aborted; an abort signal in LlmProvider.stream
@@ -420,7 +430,11 @@ liveBtn.onclick = () => void live();
 promptInput.onkeydown = keyInput.onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing) void live(); };
 themeSel.onchange = () => void swapTo(themeSel.value);
 rendererSel.onchange = () => void setRenderer();
+// A shared link: scenario and kit from the hash, values go into the new Core before the first chunk (Core.restoreState).
+if (shared.scenario && replays.some((r) => r.name === shared.scenario)) replaySel.value = shared.scenario;
+if (shared.kit && Object.hasOwn(BG, shared.kit) && shared.kit !== BASE) { themeSel.value = shared.kit; void swapTo(shared.kit); }
 play();
+core?.restoreState(shared.state);
 // e2e (AC-11 sandbox): resolves once the first renderer is set up; `kit` is the current one, `swapped` the last swap.
 window.sandbox = setRenderer().then(() => ({ host: () => host, core: () => core, panels: () => panels.map((p) => ({ name: p.name, host: p.host, core: p.core })), get kit() { return kit; }, swapped: () => swaps }));
 
