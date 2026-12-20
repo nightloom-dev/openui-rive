@@ -1,5 +1,8 @@
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { editorialKit } from '../../kits/kitgen/editorial.ts';
+import { FONT } from '../../kits/kitgen/build.ts';
+import { path, RivFile } from '../../kits/kitgen/riv.ts';
 import { openArtboard, riveNode } from './rive-node.ts';
 
 const kit = new Uint8Array(readFileSync(new URL('../../kits/editorial.riv', import.meta.url)));
@@ -33,9 +36,13 @@ describe('stream telemetry in the real runtime', () => {
       o.vmi.trigger('patched').trigger();
       o.step();
       expect(played(), name).toContain('patched');
-      for (let i = 0; i < 60; i++) o.step();
-      o.step();
-      expect(played(), name).not.toContain('patched');
+      const after: string[] = [];
+      for (let i = 0; i < 61; i++) {
+        o.step();
+        after.push(...played());
+      }
+      expect(after, name).toContain('idle');
+      expect(after.at(-1), name).toBe('idle');
       o.dispose();
     }
   });
@@ -51,6 +58,31 @@ describe('stream telemetry in the real runtime', () => {
       o.step();
       expect(o.vmi.number('reveal').value, name).toBe(0.25);
       o.dispose();
+    }
+  });
+
+  // The runtime in Node has no opacity getter and no renderer, so the bind is read from what the generator writes:
+  // the objects of the Editorial kit, as RivFile.add receives them.
+  it('reveal drives the opacity of the text box in Text and of the plate in Surface, not of the root', () => {
+    const OPACITY = 18; // WorldTransformComponent.opacity
+    const seen: { kind: string; props: Record<string, unknown>; id: number }[] = [];
+    const add = RivFile.prototype.add;
+    const spy = vi.spyOn(RivFile.prototype, 'add').mockImplementation(function (this: RivFile, kind, props) {
+      const id = add.call(this, kind, props);
+      seen.push({ kind, props: (props ?? {}) as Record<string, unknown>, id });
+      return id;
+    });
+    try { editorialKit(readFileSync(FONT)); } finally { spy.mockRestore(); }
+    const at = (kind: string, name: string) => seen.findIndex((o) => o.kind === kind && o.props.name === name);
+    for (const [name, owner] of [['Text', { kind: 'Text', name: 'text' }], ['Surface', { kind: 'LayoutComponent', name: 'plate' }]] as const) {
+      const vm = seen[at('ViewModel', `${name}VM`)]!;
+      const vmEnd = seen.findIndex((o, i) => i > seen.indexOf(vm) && o.kind === 'ViewModel');
+      const reveal = seen.slice(seen.indexOf(vm), vmEnd < 0 ? undefined : vmEnd).find((o) => o.props.name === 'reveal')!;
+      const binds = seen.map((o, i) => ({ o, i })).filter(({ o }) => o.kind === 'DataBindContext' && o.props.propertyKey === OPACITY
+        && `${o.props.sourcePathIds}` === `${path(vm.id, reveal.id)}`);
+      expect(binds, name).toHaveLength(1);
+      const target = seen[binds[0]!.i - 1]!;
+      expect({ kind: target.kind, name: target.props.name }, name).toEqual(owner);
     }
   });
 });
