@@ -40,10 +40,12 @@ describe('Icon artboard in the real runtime', () => {
     const o = await openArtboard(await riveNode(), read(`${kit}.riv`), 'Icon');
     const props = Object.fromEntries(o.vm.getProperties().map((p: { name: string; type: string }) => [p.name, p.type]));
     expect(props).toMatchObject({ name: 'string', tone: 'enumType', size: 'number' });
+    // The kit writes no name on the run: '' is the unnamed one. It follows `name`.
+    const run = o.ab.textRun('');
     o.vmi.string('name').value = table.names.check!;
     o.vmi.number('size').value = 32;
     o.step();
-    expect(o.vmi.string('name').value).toBe(table.names.check);
+    expect(run.text).toBe(table.names.check);
     expect(o.vmi.number('size').value).toBe(32);
     o.dispose();
   });
