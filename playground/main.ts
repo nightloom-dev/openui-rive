@@ -79,7 +79,7 @@ const box = <K extends keyof HTMLElementTagNameMap>(tag: K, className: string, .
   return e;
 };
 const field = (name: string, control: HTMLElement) => box('label', 'field', name, control);
-const brand = box('h1', 'cell brand', 'openui-rive', box('span', '', 'Studio'));
+const brand = box('h1', 'cell brand', 'OpenUI Rive', box('span', '', 'Studio'));
 const ghostsLabel = el('label', 'ghosts-label', (l) => {
   l.className = 'field';
   l.title = 'Ghosts where a reference is not defined yet (applies to the next run)';
