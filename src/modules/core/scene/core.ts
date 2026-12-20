@@ -230,7 +230,7 @@ export const createCore: CreateCore = (opts = {}) => {
       const plan = ghosts && !ended ? ghostPlan(src, rt.parseResult()?.meta.unresolved ?? [], sticky, library.schema) : undefined;
       const pr = rt.parseResult();
       const qs = pr?.queryStatements.map((x) => x.statementId) ?? [], ms = pr?.mutationStatements.map((x) => x.statementId) ?? [];
-      tele = qs.length || ms.length ? { deps: dependencies(src, qs, ms, library.schema), view } : undefined;
+      tele = qs.length || ms.length ? { deps: dependencies(src, qs, ms), view } : undefined;
       const top = root && draw(root, makeCtx(view, !ended, undefined, plan));
       const extra = plan ? finishPlan(plan, root) : [];
       sticky = plan?.seen ?? new Set();
