@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { lintManifest, parseKitMd, TOKEN_FIELDS } from '../../kits/kit-lint.ts';
 import { buttonKit } from '../../kits/kitgen/button.ts';
-import { FONT, kitFiles } from '../../kits/kitgen/build.ts';
+import { FONT, kitFiles, themeFont } from '../../kits/kitgen/build.ts';
 import { EDITORIAL, editorialKit, themeKit } from '../../kits/kitgen/editorial.ts';
 import { THEMES } from '../../kits/kitgen/themes.ts';
 import { checkDefs, readHeaders, type Class } from '../../kits/kitgen/check-keys.ts';
@@ -392,7 +392,7 @@ describe('kitgen output', () => {
     const editorial = editorialKit(font);
     expect(Object.keys(THEMES)).toEqual(['arcade', 'blueprint', 'hud']);
     for (const [name, theme] of Object.entries(THEMES)) {
-      const kit = themeKit(theme, font);
+      const kit = themeKit(theme, font, theme.mono ? readFileSync(themeFont(theme.mono.file)) : undefined);
       expect(lintManifest(kit.manifest, contract, true), name).toEqual([]);
       expect(kit.manifest, name).toEqual(editorial.manifest); // same names and props as the base kit
       expect(Object.keys(theme.tokens), name).toEqual(TOKEN_FIELDS);

@@ -54,7 +54,7 @@ Rive editor, and the four shipped kits, each with all 21 primitives: `editorial`
 - Text: the runtime shapes at 2048 units per em and applies kerning; the metrics hold advances and the GPOS 'kern' pair classes
   (`kitgen/metrics.ts`, `src/modules/web/kit/measure.ts`).
 - Known limits of the drawn primitives are listed in `kits/kitgen/README.md` (the Input caret, an Arc over 512 px).
-- Not done (SPEC §6.4 extras): pixel and mono fonts (another font needs an ADR), the Arcade scanlines, the Blueprint
+- Not done (SPEC §6.4 extras): pixel fonts (another font needs an ADR); `hud` draws style `code` in JetBrains Mono (Text swaps two runs by `style`), the Arcade scanlines, the Blueprint
   grid, the HUD's angular Surface and sharp Segment shapes; every kit carries its own copy of the font (about 540 KB
   each).
 

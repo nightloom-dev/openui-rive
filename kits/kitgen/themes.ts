@@ -1,6 +1,6 @@
 // Themes 2–4 (SPEC §6.4): the Editorial generator with other parameters, so a hot-swap changes colors, type,
 // corners, outlines, the focus ring, the enter and exit motion and the Tokens springs, not only the palette.
-// Fonts: Noto Sans only (the pixel and mono faces of SPEC §6.4 need another font, i.e. an ADR).
+// Fonts: Noto Sans; HUD also has JetBrains Mono for `code` (ADR-0016).
 import { clear, EDITORIAL, PILL, type Theme } from './editorial.ts';
 
 const type = (h1: number, h2: number, h3: number, body: number, caption: number, label: number, lead: number) => {
@@ -77,6 +77,7 @@ const ALERT = 0xffff4057;
 const AMBER = 0xffffb21e;
 export const HUD: Theme = {
   type: type(30, 22, 18, 14, 11, 12, 4),
+  mono: { file: 'jetbrains-mono/JetBrainsMono-Regular.ttf', name: 'JetBrainsMono-Regular' },
   tokens: { space: 6, radius: 0, textScale: 1, springStiffness: 320, springDamping: 34, enterStagger: 15 },
   ink: 0xffd8f6ff, paper: TEAL, line: 0xff2a6a7a, muted: 0xff6fa8b8, shade: BLACK,
   tones: {
