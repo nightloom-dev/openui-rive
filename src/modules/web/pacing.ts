@@ -7,6 +7,8 @@ export interface Pacer {
   write(chunk: string): void;
   /** Release everything queued now, in order (the end of the stream: no chunk may be left behind it). */
   flush(): void;
+  /** Call `done` once the queue is empty (now, if it is): the tail leaves at the pacer's pace, not in one batch. `clear` drops it. */
+  drain(done: () => void): void;
   /** Drop what is queued (a run was cancelled). */
   clear(): void;
 }
@@ -18,14 +20,16 @@ const TICK_MS = 16; // about one frame: one chunk leaves per tick
 export function createPacer(emit: (chunk: string) => void, maxDelayMs = PACING_MAX_DELAY_MS): Pacer {
   const queue: { at: number; chunk: string }[] = [];
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let waiting: (() => void)[] = [];
   const tick = () => {
     timer = undefined;
     const now = Date.now();
     // One chunk per tick; those that would pass the ceiling by the next tick go now.
     do emit(queue.shift()!.chunk); while (queue.length && now + TICK_MS - queue[0]!.at > maxDelayMs);
     if (queue.length) timer = setTimeout(tick, TICK_MS);
+    else waiting.splice(0).forEach((f) => f());
   };
-  const clear = () => { clearTimeout(timer); timer = undefined; queue.length = 0; };
+  const clear = () => { clearTimeout(timer); timer = undefined; queue.length = 0; waiting = []; };
   return {
     write(chunk) {
       queue.push({ at: Date.now(), chunk });
@@ -33,9 +37,12 @@ export function createPacer(emit: (chunk: string) => void, maxDelayMs = PACING_M
     },
     flush() {
       const rest = queue.splice(0);
+      const w = waiting;
       clear();
       for (const q of rest) emit(q.chunk);
+      w.forEach((f) => f());
     },
+    drain(done) { if (queue.length) waiting.push(done); else done(); },
     clear,
   };
 }

@@ -32,7 +32,8 @@ export function createPlayer(onChunk: (text: string) => void, onEnd: () => void,
       for (const c of jitter ? jittered(r.chunks) : r.chunks) {
         timers.push(setTimeout(() => (pacer ? pacer.write(c.text) : deliver(c.text)), c.at / speed));
       }
-      timers.push(setTimeout(() => { pacer?.flush(); if (patch) core.applyPatch('', true); else core.end(); onEnd(); }, replayDuration(r, speed)));
+      const finish = () => { if (patch) core.applyPatch('', true); else core.end(); onEnd(); };
+      timers.push(setTimeout(() => (pacer ? pacer.drain(finish) : finish()), replayDuration(r, speed)));
     },
   };
 }

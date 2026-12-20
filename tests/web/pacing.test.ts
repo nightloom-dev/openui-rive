@@ -44,3 +44,24 @@ test('flush releases everything now, in order; clear drops the queue', () => {
   vi.advanceTimersByTime(1000);
   expect(out).toHaveLength(3);
 });
+
+test('drain fires when the queue empties (at once if empty); clear drops it, flush fires it', () => {
+  const { out, pacer } = run();
+  const done = vi.fn();
+  pacer.drain(done);
+  expect(done).toHaveBeenCalledOnce();
+  pacer.write('a'); pacer.write('b');
+  const d2 = vi.fn();
+  pacer.drain(d2);
+  vi.advanceTimersByTime(16);
+  expect(d2).not.toHaveBeenCalled();
+  vi.advanceTimersByTime(16);
+  expect(out).toHaveLength(2);
+  expect(d2).toHaveBeenCalledOnce();
+  pacer.write('c');
+  const d3 = vi.fn();
+  pacer.drain(d3);
+  pacer.clear();
+  vi.advanceTimersByTime(100);
+  expect(d3).not.toHaveBeenCalled();
+});
