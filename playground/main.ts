@@ -134,7 +134,10 @@ const codeBtn = el('button', 'code-button', (b) => {
   b.className = 'btn';
   b.textContent = 'Get Code';
   b.onclick = () => {
-    snippet.textContent = `import { mount } from 'openui-rive/web';\n\nconst ui = await mount(canvas, { kit: '${kitName(theme)}' });\nawait ui.stream(response.body);`;
+    const name = kitName(theme);
+    // the built-in kit (BASE) by name, the others as files: mount() knows only the built-in one
+    const kitOpt = name === BASE ? `'${name}'` : `{ riv: '/kits/${name}.riv', metrics: '/kits/${name}.metrics.json' }`;
+    snippet.textContent = `import { mount } from 'openui-rive/web';\n\nconst ui = await mount(canvas, { kit: ${kitOpt} });\nawait ui.stream(response.body);`;
     showModal(codeModal);
   };
 });
@@ -170,7 +173,7 @@ const kitButton = (name: string) => el('button', `kit-${kitName(name)}`, (b) => 
   b.onmousedown = (e) => e.preventDefault(); // a swap keeps the focus (AC-13)
   b.onclick = () => void swapTo(name);
 });
-const markKit = () => { for (const b of kitSeg.children) b.ariaChecked = String((b as HTMLElement).dataset.kit === theme); };
+const markKit = () => { for (const b of kitSeg.children) b.ariaChecked = String((b as HTMLElement).dataset.kit === kitName(theme)); };
 kitSeg.append(...Object.keys(rivUrls).map((f) => kitName(f)).sort((a, b) => Number(b === BASE) - Number(a === BASE) || a.localeCompare(b)).map(kitButton));
 
 // Telemetry: X-Ray's numbers, shown with X-Ray off too.
@@ -229,14 +232,14 @@ let customs: CustomRegistry | undefined; // the demo .riv components (Gauge, Rat
 let theme = BASE; // its name
 markKit();
 /** The shell's accent follows the kit: its hue and chroma, the shell's own lightness (sandbox.css). */
-const setAccent = (tokens: Parameters<typeof accentOf>[0]) => {
-  const a = accentOf(tokens);
-  if (a) document.documentElement.style.cssText += `--key-h:${a.h.toFixed(1)};--key-c:${a.c.toFixed(3)}`;
+const setAccent = (tokens: Parameters<typeof accentOf>[0], name: string) => {
+  const a = accentOf(tokens, bg(name));
+  document.documentElement.style.cssText += `--key-h:${a.h.toFixed(1)};--key-c:${a.c.toFixed(3)}`;
 };
 const ready = (async () => {
   const rt = await getRive();
   kit = await loadKit(rt, await kitFiles(BASE));
-  setAccent(kit.kit.tokens);
+  setAccent(kit.kit.tokens, BASE);
   customs = await loadComponents(rt);
   return rt;
 })().catch((e: unknown) => {
@@ -503,7 +506,7 @@ async function swap(name: string, dropped?: Promise<KitSource>) {
       const old = kit!;
       kit = next;
       theme = name;
-      setAccent(next.kit.tokens);
+      setAccent(next.kit.tokens, name);
       riveStage.style.background = sheet.style.background = bg(name);
       xray.swapping();
       host?.setKit(next); // after this no instance refers to the old kit's files

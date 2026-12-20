@@ -24,7 +24,6 @@
  --r-control:3px;--r-popover:4px;
  --dur-fast:80ms;--dur:140ms;--dur-theme:200ms;--ease:cubic-bezier(0.2,0,0,1);
  --f:"Recursive",system-ui,-apple-system,"Segoe UI",sans-serif;--m:"Recursive",ui-monospace,Menlo,Consolas,monospace;
- --claude-height:28px;--claude-radius:3px;--claude-font-family:var(--f);--claude-color:var(--shell-text-2);--claude-background:transparent;
  transition:--key-h var(--dur-theme) var(--ease),--key-c var(--dur-theme) var(--ease)}
 /* accent hue and chroma come from each kit's main data colour (bars, needle, active marks); see the report */
 

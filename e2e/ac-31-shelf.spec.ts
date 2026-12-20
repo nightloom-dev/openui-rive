@@ -1,6 +1,5 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
-import {  } from './sandbox';
 
 // AC-31 (shelf half): a click on Gauge.riv shows its view-model schema and its LibrarySpec line and plays the replay
 // into Core; a .riv dropped on "Drop any .riv" gives the "+1 component in LibrarySpec" toast.

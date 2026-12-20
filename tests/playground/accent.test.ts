@@ -12,9 +12,9 @@ describe('shell accent', () => {
     expect(oklchOf(0xff808080).c).toBeLessThan(0.001); // grey has no chroma
   });
 
-  it('takes chart[0], then bg, else none', () => {
-    expect(accentOf({ chart: [0xffff0000], bg: 0xff0000ff })!.h).toBeCloseTo(29.23, 0);
-    expect(accentOf({ bg: 0xff0000ff })!.h).toBeCloseTo(264.05, 0);
-    expect(accentOf({})).toBeUndefined();
+  it('takes chart[0], then bg, else the kit canvas colour', () => {
+    expect(accentOf({ chart: [0xffff0000], bg: 0xff0000ff }, '#ffffff').h).toBeCloseTo(29.23, 0);
+    expect(accentOf({ bg: 0xff0000ff }, '#ffffff').h).toBeCloseTo(264.05, 0);
+    expect(accentOf({}, '#0000ff').h).toBeCloseTo(264.05, 0); // a kit with neither: no stale accent of the previous kit
   });
 });

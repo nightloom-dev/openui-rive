@@ -13,8 +13,6 @@ export function oklchOf(argb: number): { h: number; c: number } {
   return { h: ((Math.atan2(bb, a) * 180) / Math.PI + 360) % 360, c: Math.hypot(a, bb) };
 }
 
-/** Hue and chroma of the shell accent: from `chart[0]`, else from `bg`; a kit with neither gives none (the accent stays). */
-export const accentOf = (tokens: Pick<KitTokens, 'chart' | 'bg'>) => {
-  const argb = tokens.chart?.[0] ?? tokens.bg;
-  return argb === undefined ? undefined : oklchOf(argb);
-};
+/** Hue and chroma of the shell accent: from `chart[0]`, else `bg`, else the kit's canvas colour `#rrggbb`. */
+export const accentOf = (tokens: Pick<KitTokens, 'chart' | 'bg'>, canvas: string) =>
+  oklchOf(tokens.chart?.[0] ?? tokens.bg ?? (0xff000000 | parseInt(canvas.slice(1), 16)) >>> 0);
