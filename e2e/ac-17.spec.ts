@@ -108,7 +108,10 @@ test('AC-17: focus leaving the field for the page blurs the Input in Core and hi
   await expect.poll(() => page.evaluate(() => window.sandbox.then((s) => s.core()!.focusedKey()))).toBe(null);
   await expect(input).toBeHidden();
   await openSettings(page, false); // the Dev popover opens over the canvas
+  const [cx, cy] = center(rect);
+  const diag = await page.evaluate(([x, y]) => { const e = document.elementFromPoint(x!, y!) as HTMLElement | null; const st = document.querySelector('[data-testid="rive-stage"]')!.getBoundingClientRect(); return JSON.stringify({ at: e && [e.tagName, e.className, e.dataset.testid], sy: scrollY, st: [st.x, st.y, st.width, st.height], x, y, vh: innerHeight }); }, [cx, cy]);
   await page.mouse.click(...center(rect)); // and back
+  await page.waitForTimeout(1000); expect(await input.evaluate((e) => document.activeElement === e), diag).toBe(true);
   await expect(input).toBeFocused();
   await expect(input).toBeVisible();
 });
