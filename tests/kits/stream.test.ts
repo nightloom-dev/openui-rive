@@ -40,7 +40,7 @@ describe('stream telemetry in the real runtime', () => {
     }
   });
 
-  it('reveal is a number view model prop of Text and Surface (the default instance shows 1; a new one is 0: the host sets it)', async () => {
+  it('reveal is a number view model prop of Text and Surface (the default instance shows 1)', async () => {
     const rive = await riveNode();
     for (const name of ['Text', 'Surface']) {
       const o = await openArtboard(rive, kit, name);

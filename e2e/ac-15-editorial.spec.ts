@@ -78,7 +78,7 @@ test('AC-15 kitgen: the Editorial file holds the KIT.md view models, enums and T
   }, CASES.map(([name]) => name));
   expect(errors).toEqual([]);
   expect(r.names).toEqual([...CASES.map(([name]) => name), 'Icon']); // Icon: host-drawn, after the 21 primitives
-  expect(r.globals).toEqual(['Tokens']);
+  expect(r.globals.sort()).toEqual(['Stream', 'Tokens']);
   expect(r.tokens).toEqual(TOKEN_FIELDS);
   const enumValues = Object.fromEntries(r.enums.map((e) => [e.name, e.values]));
   r.artboards.forEach((structure, i) => {
@@ -88,7 +88,8 @@ test('AC-15 kitgen: the Editorial file holds the KIT.md view models, enums and T
     expect(structure.stateMachine).toBe('SM');
     const props = Object.fromEntries(structure.props.map((p) => [p.name, p.type === 'enumType' ? 'enum' : p.type]));
     const states = spec.interactive ? Object.fromEntries(STATES.map((b) => [b, 'boolean'])) : {};
-    expect(props, name).toEqual({ ...spec.props, ...states, enter: 'trigger', exit: 'trigger' });
+    const reveal = ['Text', 'Surface'].includes(name) ? { reveal: 'number' } : {};
+    expect(props, name).toEqual({ ...spec.props, ...states, ...reveal, enter: 'trigger', exit: 'trigger', patched: 'trigger' });
     for (const p of structure.props.filter((x) => x.type === 'enumType')) {
       expect(enumValues[p.enumName!], `${name}.${p.name}`).toEqual(spec.enums[p.name]);
     }
