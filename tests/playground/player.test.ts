@@ -101,6 +101,7 @@ test('pacing: a burst of chunks is spread, nothing lost, the end waits for the l
     vi.advanceTimersByTime(1);
     const early = got.length;
     vi.advanceTimersByTime(replayDuration(r, 1));
+    vi.advanceTimersByTime(1000); // the paced tail drains, then end
     return { early, got, end };
   };
   expect(run(false).early).toBe(10);
@@ -113,4 +114,16 @@ test('pacing: a burst of chunks is spread, nothing lost, the end waits for the l
 test('jittered: chunks arrive in bursts at the due time of the last chunk of each group', () => {
   const at = [0, 10, 20, 30, 40, 50, 60, 70].map((a) => ({ at: a, text: 't' }));
   expect(jittered(at).map((c) => c.at)).toEqual([50, 50, 50, 50, 50, 50, 70, 70]);
+});
+
+test('pacing at speed 4: end waits for the paced tail, which is not dumped in one batch', () => {
+  const r = { ...replays[0]!, base: undefined, chunks: Array.from({ length: 40 }, (_, i) => ({ at: 0, text: `x${i} ` })) };
+  const got: string[] = [];
+  const end = vi.fn(() => expect(got).toHaveLength(40));
+  createPlayer((t) => got.push(t), end, { pacing: true }).play(createCore({ ghosts: false }), r, 4);
+  vi.advanceTimersByTime(replayDuration(r, 4)); // 25 ms: the old flush would have emitted all 40 here
+  expect(got.length).toBeLessThan(40);
+  expect(end).not.toHaveBeenCalled();
+  vi.advanceTimersByTime(1000);
+  expect(end).toHaveBeenCalledOnce();
 });
