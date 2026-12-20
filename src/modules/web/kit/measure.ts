@@ -13,6 +13,8 @@ export interface KitMetrics {
   /** Advance of the box the runtime draws for a character the font lacks (kitgen writes it; absent: `fallback`). */
   notdef?: number;
   styles: Record<string, { size: number; lineHeight: number; firstLine: number }>;
+  /** The monospace face of style `code` (a theme with `mono`): its own advances; absent: `code` uses the text face. */
+  code?: { unitsPerEm: number; advances: Record<string, number>; fallback: number; notdef?: number };
 }
 
 // Core measures the text of a primitive other than Text in a style named after the primitive. A metrics file without
@@ -27,9 +29,13 @@ const RUN_FALLBACK = new Map<string, string>([['Number', 'h1'], ['Tag', 'caption
 // needs: caption "Apr" sums to 20.004 px and takes 20.0098. The truncated multiplier matters for a few advances
 // (698 of 1000 is 1429, not the 1430 that rounding 1429.504 gives).
 const SHAPING_UPM = 2048;
-const scaled = (m: KitMetrics, adv: number) =>
+const scaled = (m: Pick<KitMetrics, 'unitsPerEm'>, adv: number) =>
   Math.floor((adv * Math.trunc((SHAPING_UPM * 65536) / m.unitsPerEm) + 32768) / 65536);
-const shaped = (m: KitMetrics, ch: string) => scaled(m, m.advances[ch] ?? m.fallback);
+const shaped = (m: Pick<KitMetrics, 'unitsPerEm' | 'advances' | 'fallback'>, ch: string) => scaled(m, m.advances[ch] ?? m.fallback);
+
+/** The face a style is drawn in: `code` has its own when the kit carries a monospace font. */
+const faceOf = (m: KitMetrics, style: string): Pick<KitMetrics, 'unitsPerEm' | 'advances' | 'fallback' | 'notdef'> =>
+  style === 'code' && m.code ? m.code : m;
 
 const styleOf = (m: KitMetrics, style: string) => {
   const own = (k: string | undefined) => (k !== undefined && Object.hasOwn(m.styles, k) ? m.styles[k] : undefined);
@@ -39,16 +45,18 @@ const styleOf = (m: KitMetrics, style: string) => {
 /** Width in px of `raw` on one line as the kit draws it. Every character counts, spaces too: `measure` drops the
  * spaces a line breaker would, and an Input caret (KIT.md `caretX`) must move when a space is typed. */
 export function createRunWidth(m: KitMetrics): (style: string, raw: string) => number {
-  const drawable = createDrawable(m.advances);
+  const drawables = new Map<object, (t: string) => string>();
   return (style, raw) => {
     const s = styleOf(m, style);
+    const face = faceOf(m, style);
+    const drawable = drawables.get(face) ?? drawables.set(face, createDrawable(face.advances)).get(face)!;
     let units = 0;
     let prevBox = false; // the previous character is a box (a character the font lacks)
     for (const ch of drawable(raw)) {
-      const has = Object.hasOwn(m.advances, ch);
+      const has = Object.hasOwn(face.advances, ch);
       // U+FE0F and ZWJ after a box draw nothing; the box has its own, narrower advance than the metrics' widest.
       if (!has && prevBox && (ch === '\uFE0F' || ch === '\u200D')) continue;
-      units += has ? shaped(m, ch) : scaled(m, m.notdef ?? m.fallback);
+      units += has ? shaped(face, ch) : scaled(face, face.notdef ?? face.fallback);
       prevBox = !has;
     }
     return s ? (units * s.size) / SHAPING_UPM : 0;
@@ -56,12 +64,14 @@ export function createRunWidth(m: KitMetrics): (style: string, raw: string) => n
 }
 
 export function createMeasure(m: KitMetrics): Kit['measure'] {
-  const drawable = createDrawable(m.advances);
+  const drawables = new Map<object, (t: string) => string>();
   return (style, raw, maxWidth) => {
+    const face = faceOf(m, style);
+    const drawable = drawables.get(face) ?? drawables.set(face, createDrawable(face.advances)).get(face)!;
     const text = drawable(raw); // what the host writes to the kit
     const s = styleOf(m, style);
     if (!s) return { w: 0, h: 0 };
-    const adv = (ch: string) => (shaped(m, ch) * s.size) / SHAPING_UPM;
+    const adv = (ch: string) => (shaped(face, ch) * s.size) / SHAPING_UPM;
     const width = (t: string) => [...t].reduce((a, ch) => a + adv(ch), 0);
     const space = adv(' ');
     let lines = 0;

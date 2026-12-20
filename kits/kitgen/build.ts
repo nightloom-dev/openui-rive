@@ -17,7 +17,8 @@ export const KITS: { out: URL; build: (font: Uint8Array) => KitOutput }[] = [
   { out: new URL('../../playground/probe/gen/button', import.meta.url), build: buttonKit },
   { out: new URL('../editorial', import.meta.url), build: editorialKit },
   ...Object.entries(THEMES).map(([name, theme]) => ({ out: new URL(`../${name}`, import.meta.url),
-    build: (font: Uint8Array) => themeKit(theme, theme.font ? readFileSync(themeFont(theme.font.file)) : font) })),
+    build: (font: Uint8Array) => themeKit(theme, theme.font ? readFileSync(themeFont(theme.font.file)) : font,
+      theme.mono ? readFileSync(themeFont(theme.mono.file)) : undefined) })),
 ];
 
 /** Path → bytes of everything the kits write. */

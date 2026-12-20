@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { parseKitMd, TOKEN_FIELDS } from '../kit-lint.ts';
 import type { KitOutput } from './button.ts';
 import { iconTable, ICON_FONT } from './icons.ts';
-import { checkCoverage, fontMetrics, type TextStyle } from './metrics.ts';
+import { checkCoverage, fontMetrics, withMono, type TextStyle } from './metrics.ts';
 import { defs, manifest, path, RivFile } from './riv.ts';
 
 /** The look and motion of a kit. Colors are 0xAARRGGBB; frames are 1/60 s. */
@@ -13,6 +13,10 @@ export type Theme = {
   /** The kit's own text font (ADR-0016): `file` under `kits/kitgen/fonts/`, `name` like `JetBrainsMono-Regular`. Absent:
    *  the shared Noto Sans. `build.ts` reads the file and passes its bytes to `themeKit`. */
   font?: { file: string; name: string };
+  /** Monospace font of style `code` (ADR-0016), same shape as `font`; `themeKit` gets its bytes as `mono`. It is a
+   *  second FontAsset of the .riv and the source of `code` in metrics.json. ponytail: the Text artboard still draws
+   *  `code` in the text font until a switch of fontAssetId is proven in the runtime. */
+  mono?: { file: string; name: string };
   /** Text.style sizes; the Tag and Fallback runs use `caption`, Number `h1`, the controls `label`. */
   type: Record<string, TextStyle>;
   /** Default values of the global `Tokens` view model. */
@@ -155,7 +159,7 @@ type Look = { root: number; switches?: Record<string, (value: string) => Key[]>;
 
 export const editorialKit = (font: Uint8Array): KitOutput => themeKit(EDITORIAL, font);
 
-export function themeKit(th: Theme, font: Uint8Array): KitOutput {
+export function themeKit(th: Theme, font: Uint8Array, mono?: Uint8Array): KitOutput {
   /** Text runs of primitives other than Text, for Kit.measure(primitive). */
   const RUN_STYLES: Record<string, TextStyle> = { Tag: th.type.caption!, Fallback: th.type.caption!, Number: th.type.h1!,
     ...Object.fromEntries(['Button', 'Input', 'Toggle', 'Slider', 'Select', 'MenuItem', 'Tab'].map((n) => [n, th.type.label!])) };
@@ -181,8 +185,14 @@ export function themeKit(th: Theme, font: Uint8Array): KitOutput {
   f.add('FileAssetContents', { bytes: font });
   const iconFontId = f.add('FontAsset', { name: 'Lucide', assetId: 1 });
   f.add('FileAssetContents', { bytes: readFileSync(ICON_FONT) });
-  const metrics = fontMetrics(font, fontName, { ...th.type, ...RUN_STYLES });
+  let metrics = fontMetrics(font, fontName, { ...th.type, ...RUN_STYLES });
   if (th.font) checkCoverage(metrics);
+  if (th.mono) {
+    if (!mono) fail('theme has a mono font but no bytes');
+    f.add('FontAsset', { name: th.mono.name.split('-')[0], assetId: 2 });
+    f.add('FileAssetContents', { bytes: mono });
+    metrics = withMono(metrics, mono, th.mono.name, th.type.code!);
+  }
   const percent = f.add('DataConverterOperationValue', { operationType: 2, operationValue: 100 });
   const unit = (minOutput: number, maxOutput: number) => f.add('DataConverterRangeMapper', { flags: 1 | 2,
     minInput: 0, maxInput: 1, minOutput, maxOutput });
