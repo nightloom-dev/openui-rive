@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { LibrarySpec } from '@openuidev/lang-core';
+import type { LibrarySpec } from '../../contracts';
 import { buildSystemPrompt } from './prompt.ts';
 import { SCENARIOS, type Scenario } from './scenario-list.ts';
 
