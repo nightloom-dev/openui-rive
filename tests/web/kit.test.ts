@@ -153,6 +153,9 @@ test('drawable: symbols the kit font lacks are replaced by characters it has; wh
   expect(createDrawable({ '+': 1 })('✔\uFE0E ✅')).toBe('+ +');
   // Every table key is a character kitgen lists in the metrics (a font that has it says so).
   for (const ch of Object.keys(SUBSTITUTES)) expect(RANGES.some(([a, b]) => ch.codePointAt(0)! >= a && ch.codePointAt(0)! <= b), ch).toBe(true);
+  // A font without ˄ ˅ ‣ (Geist): the chain ends in ASCII, not a box.
+  expect(createDrawable({ '^': 1, v: 1, '>': 1 })('↑ ↓ ▶ ˄ ˅ ‣')).toBe('^ v > ^ v >');
+  expect(createDrawable({ '˄': 1, '^': 1 })('↑ ˄')).toBe('˄ ˄'); // the font's own ˄ wins
   const own = createDrawable({ '→': 500, '✓': 500, '˄': 500 }); // a kit whose font has them
   expect(own('a → b ✓ ↑')).toBe('a → b ✓ ˄');
   const all = createDrawable(Object.fromEntries([...'→←↔⇒⇐⟶➔➜↑↓▲▼▶►▸◀◄◂−≈≠≤≥✓✔✗✘✕✖●■▪★☆'].map((c) => [c, 1])));

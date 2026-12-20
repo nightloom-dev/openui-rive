@@ -13,12 +13,16 @@ export const SUBSTITUTES: Record<string, string> = {
   '●': '•', '■': '•', '▪': '•', '★': '*', '☆': '·',
   '✅': '+', '❌': '×', '⚠': '!', '↗': '˄', '↘': '˅', '↖': '˄', '↙': '˅', '○': 'o', '◆': '•', '◇': '·', '△': '˄', '▽': '˅',
   '∞': 'inf',
+  '˄': '^', '˅': 'v', '‣': '>', // a font without ˄ ˅ ‣ (Geist, JetBrains Mono): the chain ↑ → ˄ → ^ ends in ASCII
 };
 
 /** `text` as the kit can draw it. `advances`: the characters the kit's font has (metrics.json). */
 export function createDrawable(advances: Record<string, number>): (text: string) => string {
-  const swap = new Map(Object.entries(SUBSTITUTES).filter(([ch, to]) =>
-    !Object.hasOwn(advances, ch) && [...to].every((c) => Object.hasOwn(advances, c))));
+  const has = (c: string) => Object.hasOwn(advances, c);
+  // One step further down the table when the replacement is itself missing (↑ → ˄ → ^).
+  const step = (c: string) => (has(c) || !SUBSTITUTES[c] ? c : SUBSTITUTES[c]!);
+  const swap = new Map(Object.entries(SUBSTITUTES).filter(([ch]) => !has(ch)).map(([ch, to]) =>
+    [ch, [...to].map((c) => step(c)).join('')] as const).filter(([, to]) => [...to].every(has)));
   if (!swap.size) return (text) => text;
   // U+FE0E/U+FE0F after a symbol picks its text or emoji form; it goes with the symbol.
   const missing = new RegExp(`[${[...swap.keys()].join('')}][\\uFE0E\\uFE0F]?`, 'gu');
