@@ -33,13 +33,25 @@ const recorded: Replay[] = Object.keys(streams)
   .sort((a, b) => a.name.localeCompare(b.name));
 
 // UPGRADE_PLAN 4.6.1: the strongest scenarios on top (patch Bar -> Line, form with mutation), the rest as they come; fixtures (nodes-300) stay after the 8 recorded + probe (e2e ac-20).
-const TOP = ['q4-revenue', 'q4-revenue-weekly', 'settings', 'signup'];
+const TOP = ['q4-revenue', 'q4-revenue-weekly', 'settings', 'signup', 'show-as-line'];
 // .riv-component replays (b49.34) are recordings outside the 8 scenarios: after the fixtures, so the first 9 options stay the 8 + probe.
 const COMPONENTS = ['gauge-forecast', 'rating-feedback'];
 const rank = (r: Replay) => { const i = TOP.indexOf(r.name); return COMPONENTS.includes(r.name) ? TOP.length + 1 : i < 0 ? TOP.length : i; };
 
+// AC-29: the crown patch replay. A BarChart, then a 3-line patch: the same statement `sales` becomes a LineChart (same key, chart.kind bar -> line).
+const SHOW_AS_LINE_BASE = `root = Stack([head, sales])
+head = CardHeader("Sales", "by quarter")
+sales = BarChart(["Q1", "Q2", "Q3", "Q4"], [Series("2026", [10, 20, 15, 28])], "grouped", "Quarter", "Revenue ($M)")
+`;
+const SHOW_AS_LINE_PATCH = [
+  'head = CardHeader("Sales", "shown as a line")\n',
+  'sales = LineChart(["Q1", "Q2", "Q3", "Q4"], [Series("2026", [10, 20, 15, 28])], "natural", "Quarter", "Revenue ($M)")\n',
+  'root = Stack([head, sales])\n',
+];
+
 const all: Replay[] = [
   ...recorded,
+  { ...timed('show-as-line', SHOW_AS_LINE_PATCH, 300), base: SHOW_AS_LINE_BASE },
   // forward references: header/kpis/chart are used before they are defined (ghosts when enabled)
   timed('stream-ghosts', [
     'root = Stack([header, kpis, chart])\n',
