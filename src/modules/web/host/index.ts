@@ -261,7 +261,11 @@ export function createHost(
   function spawn(node: SceneNode) {
     const entry = node.primitive === 'Custom' ? registry?.get(node.custom?.component ?? '') : undefined;
     const pick = node.primitive === 'Custom' ? entry && { file: entry.file, artboard: entry.spec.artboard } : kit.resolve(node.primitive);
-    if (!pick || node.primitive === 'Chart') return; // Chart has no artboard: the chart layer draws it (ADR-0019)
+    if (node.primitive === 'Chart') { // no artboard: the chart layer draws it (ADR-0019), after its own stagger step like an instance
+      chartAt.set(node.key, clock + (Math.min(entering++, STAGGER_STEPS) * (reduced ? 0 : tokens.enterStagger)) / 1000);
+      return;
+    }
+    if (!pick) return;
     const { file, artboard } = pick;
     const name = entry ? `custom:${entry.spec.name}` : artboard;
     const ab = file.artboardByName(artboard);
@@ -352,7 +356,8 @@ export function createHost(
   // it is cut out of the layer afterwards, within that instance's own clip.
   // ponytail: cut-outs are erased with destination-out per chart (not one evenodd clip: overlapping cut-outs would
   // toggle back); rounded corners are not followed, the whole rect goes.
-  let charts: { node: SceneNode; rect: Rect; v: Rect; at: number }[] = [];
+  let charts: { node: SceneNode; rect: Rect; v: Rect; at: number; enterAt: number | null }[] = [];
+  const chartAt = new Map<string, number>(); // key -> enterAt of a Chart that entered with this setScene
   let sceneAt = new Map<string, number>(); // key -> index in the scene (draw order within one z); exiting keys are absent:
   // an exiting instance is drawn after every node of its z (reorder), so it counts as after the Chart
   let layerDirty = false; // something is drawn on the layer: it is cleared once when the last Chart goes (ADR-0019 §1)
@@ -375,6 +380,10 @@ export function createHost(
         Object.assign(c.rect, c.node.rect);
         Object.assign(c.v, { x: 0, y: 0, w: 0, h: 0 });
       } else stepSpring(c.rect, c.v, c.node.rect, dt, tokens);
+      if (c.enterAt !== null) {
+        if (c.enterAt - clock > 1e-9) continue; // waits for its stagger step
+        c.enterAt = null;
+      }
       const d = snap(c.rect, dpr);
       d.y -= sy;
       const clip = c.node.clip && snap(c.node.clip, dpr);
@@ -774,8 +783,9 @@ export function createHost(
       sceneAt = new Map(next.nodes.map((n, k) => [n.key, k]));
       const had = new Map(charts.map((c) => [c.node.key, c]));
       charts = next.nodes
-        .flatMap((n, at) => (n.primitive === 'Chart' && n.chart ? [{ node: n, rect: had.get(n.key)?.rect ?? { ...n.rect }, v: had.get(n.key)?.v ?? { x: 0, y: 0, w: 0, h: 0 }, at }] : []))
+        .flatMap((n, at) => (n.primitive === 'Chart' && n.chart ? [{ node: n, rect: had.get(n.key)?.rect ?? { ...n.rect }, v: had.get(n.key)?.v ?? { x: 0, y: 0, w: 0, h: 0 }, at, enterAt: had.get(n.key)?.enterAt ?? chartAt.get(n.key) ?? null }] : []))
         .sort((a, b) => a.node.z - b.node.z);
+      chartAt.clear();
       reorder();
     },
     frame,
