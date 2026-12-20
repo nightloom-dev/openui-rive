@@ -19,6 +19,8 @@ export const Slider: ComponentFn = (el, ctx) => {
   const min = num(el.props.min, 0);
   const span = Math.max(num(el.props.max, min) - min, 0);
   const step = num(el.props.step, 0);
+  // знаков после запятой: по step (0.25 → 2), без step — 1; иначе подпись печатает «4.2454720083%»
+  const places = step > 0 ? Math.min(/\.(\d+)/.exec(String(step))?.[1]?.length ?? 0, 10) : 1;
   const discrete = look({ discrete: true }, el.props.variant) === true && step > 0;
   const value = num(first(f.value), num(first(el.props.defaultValue), min));
   const label = str(el.props.label);
@@ -31,7 +33,7 @@ export const Slider: ComponentFn = (el, ctx) => {
       if (typeof v !== 'number' || !Number.isFinite(v)) return;
       let out = min + clamp01(v) * span;
       if (discrete) out = Math.min(min + Math.round((out - min) / step) * step, min + span);
-      f.set([Number(out.toFixed(10)), ...(Array.isArray(f.value) ? f.value.slice(1) : [])]);
+      f.set([Number(out.toFixed(places)), ...(Array.isArray(f.value) ? f.value.slice(1) : [])]);
     } } : undefined,
   };
 };
