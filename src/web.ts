@@ -79,7 +79,23 @@ async function* texts(src: StreamSource, signal: AbortSignal): AsyncGenerator<st
       signal.removeEventListener('abort', stop);
       await r.cancel().catch(() => {});
     }
-  } else for await (const p of s) { if (signal.aborted) return; yield text(p); }
+  } else {
+    // a hung source must not hold the promise: race each step against abort, then return() the iterator
+    const it = s[Symbol.asyncIterator]();
+    const aborted = new Promise<null>((res) => {
+      if (signal.aborted) res(null);
+      else signal.addEventListener('abort', () => res(null), { once: true });
+    });
+    try {
+      for (;;) {
+        const n = await Promise.race([it.next(), aborted]);
+        if (!n || n.done || signal.aborted) return;
+        yield text(n.value);
+      }
+    } finally {
+      void Promise.resolve(it.return?.()).catch(() => {});
+    }
+  }
   const rest = dec.decode();
   if (rest && !signal.aborted) yield rest;
 }
