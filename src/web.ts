@@ -197,6 +197,7 @@ function defineElement() {
     ui?: Promise<Mounted>;
     #fail = (e: unknown) => void this.dispatchEvent(new CustomEvent('error', { detail: e }));
     connectedCallback() {
+      this.style.display ||= 'block'; // an inline element has clientWidth 0: the scene would stay at the canvas default 300 px
       const canvas = this.ownerDocument.createElement('canvas');
       this.append(canvas);
       const ui = (this.ui = mount(canvas, {
@@ -204,7 +205,7 @@ function defineElement() {
         wasmUrl: this.getAttribute('wasm-url') ?? undefined,
         onAction: (detail) => this.dispatchEvent(new CustomEvent('action', { detail })),
       }));
-      ui.then(() => this.#load(), this.#fail);
+      ui.then(() => { if (this.ui === ui) void this.#load(); }, this.#fail); // disconnected meanwhile: nothing to load into
     }
     disconnectedCallback() {
       void this.ui?.then((u) => u.destroy(), () => {});
@@ -218,11 +219,12 @@ function defineElement() {
     }
     async #load() {
       const src = this.getAttribute('src');
-      if (!src) return;
+      const ui = this.ui;
+      if (!src || !ui) return;
       try {
         const r = await fetch(src);
         if (!r.ok) throw new Error(`${src}: ${r.status}`);
-        if (this.getAttribute('src') === src) await this.stream(r); // a newer src took over meanwhile: this one is dropped
+        if (this.getAttribute('src') === src && this.ui === ui) await (await ui).stream(r); // a newer src took over meanwhile: this one is dropped
       } catch (e) {
         this.#fail(e);
       }
