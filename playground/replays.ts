@@ -32,10 +32,10 @@ const recorded: Replay[] = Object.keys(streams)
   })
   .sort((a, b) => a.name.localeCompare(b.name));
 
-// UPGRADE_PLAN 4.6.1: the strongest scenarios on top (patch Bar -> Line, form with mutation), the rest as they come; fixtures (nodes-300) stay after the 8 recorded + probe (e2e ac-20).
-const TOP = ['q4-revenue', 'q4-revenue-weekly', 'settings', 'signup', 'show-as-line'];
-// .riv-component replays (b49.34) are recordings outside the 8 scenarios: after the fixtures, so the first 9 options stay the 8 + probe.
-const COMPONENTS = ['gauge-forecast', 'rating-feedback'];
+// UPGRADE_PLAN 4.6.1: the strongest recorded scenarios on top, the rest as they come; fixtures (nodes-300) stay after the 8 recorded + probe (e2e ac-20).
+const TOP = ['q4-revenue', 'q4-revenue-weekly', 'settings', 'signup'];
+// .riv-component replays (b49.34) and the show-as-line patch are outside the 8 scenarios: after the fixtures, so the first 9 options stay the 8 + probe.
+const COMPONENTS = ['gauge-forecast', 'rating-feedback', 'show-as-line'];
 const rank = (r: Replay) => { const i = TOP.indexOf(r.name); return COMPONENTS.includes(r.name) ? TOP.length + 1 : i < 0 ? TOP.length : i; };
 
 // AC-29: the crown patch replay. A BarChart, then a 3-line patch: the same statement `sales` becomes a LineChart (same key, chart.kind bar -> line).
