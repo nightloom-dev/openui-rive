@@ -297,6 +297,29 @@ describe('createCore', () => {
     const left = lay(c).nodes.filter((n) => n.primitive === 'Scrim');
     expect(left.map((n) => n.key.split('/')[0])).toEqual(['m2']);
   });
+  describe('ImageGallery: лайтбокс', () => {
+    const G = 'root = Stack([ig])\nig = ImageGallery([{src: "http://x/1.png", alt: "A"}, {src: "http://x/2.png", alt: "B"}])\n';
+    const open = () => { const c = createCore(); c.reset(G); c.end(); return c; };
+    const big = (c: ReturnType<typeof createCore>) => lay(c).nodes.filter((n) => n.primitive === 'Image' && n.key.includes('scrim'));
+    it('клик по картинке открывает её в Modal-лайтбоксе, ключи ячеек стабильны', () => {
+      const c = open();
+      const keys = lay(c).nodes.filter((n) => n.primitive === 'Image').map((n) => n.key);
+      expect(big(c)).toHaveLength(0);
+      click(c, (n) => n.label === 'B');
+      expect(big(c).map((n) => n.props.src)).toEqual(['http://x/2.png']);
+      expect(lay(c).nodes.filter((n) => n.primitive === 'Surface' && n.props.variant === 'modal')).toHaveLength(1);
+      expect(lay(c).nodes.filter((n) => n.primitive === 'Image' && !n.key.includes('scrim')).map((n) => n.key)).toEqual(keys);
+    });
+    it('Scrim, Close и Escape (dismiss) закрывают', () => {
+      const c = open();
+      for (const close of [() => click(c, (n) => n.primitive === 'Scrim'), () => click(c, (n) => n.label === 'Close'), () => c.dispatch({ type: 'dismiss' })]) {
+        click(c, (n) => n.label === 'A');
+        expect(big(c)).toHaveLength(1);
+        close();
+        expect(big(c)).toHaveLength(0);
+      }
+    });
+  });
   it('Modal: после Open/Close formState в событии без :open — и с литералом, и с $open (в $state пишется)', () => {
     const run = (prog: string) => {
       const c = createCore(), events: unknown[] = [];

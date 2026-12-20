@@ -67,6 +67,13 @@ export const Carousel: ComponentFn = (el, ctx) => {
 };
 
 // Scrim — overlay на всю сцену; Surface — его потомок (z выше), по центру через justify/align Scrim.
+const dialog = (children: VNode[], close: () => void): VNode => ({
+  id: 'scrim', primitive: 'Scrim', props: { tone: 'neutral' }, overlay: true, role: 'button', label: 'Dismiss', on: { click: close },
+  style: { dir: 'column', justify: 'center', align: 'center', pad: 2, absolute: { top: 0, left: 0, right: 0 }, minH: '100%' },
+  children: [{
+    id: 'modal', primitive: 'Surface', props: { variant: 'modal', tone: 'neutral' }, style: { dir: 'column', gap: 1, pad: 2, w: '100%', maxW: 60, shrink: 0 }, children,
+  }],
+});
 export const Modal: ComponentFn = (el, ctx) => {
   // $binding пишется в $state через поле; литерал — локальное состояние, в formState его нет; undefined (стрим) — закрыта
   const bound = isReactiveAssign(el.props.open);
@@ -76,27 +83,30 @@ export const Modal: ComponentFn = (el, ctx) => {
   if (!isOpen) return { id: '' };
   const close = () => (field ? field.set(false) : setShut(true));
   // ponytail: size sm/md/lg игнорируется, maxW 60; upgrade — карта размеров
-  return { id: '', children: [{
-    id: 'scrim', primitive: 'Scrim', props: { tone: 'neutral' }, overlay: true, role: 'button', label: 'Dismiss', on: { click: close },
-    style: { dir: 'column', justify: 'center', align: 'center', pad: 2, absolute: { top: 0, left: 0, right: 0 }, minH: '100%' },
-    children: [{
-      id: 'modal', primitive: 'Surface', props: { variant: 'modal', tone: 'neutral' }, style: { dir: 'column', gap: 1, pad: 2, w: '100%', maxW: 60, shrink: 0 },
-      children: [textLeaf('title', 'h2', str(el.props.title)), column('body', ctx.children(el, 'children')), button('close', 'Close', close, undefined, 'secondary')],
-    }],
-  }] };
+  return { id: '', children: [dialog([textLeaf('title', 'h2', str(el.props.title)), column('body', ctx.children(el, 'children')), button('close', 'Close', close, undefined, 'secondary')], close)] };
 };
 
 const caption = (text: string): VNode[] => (text ? [textLeaf('caption', 'caption', text)] : []);
 export const ImageBlock: ComponentFn = (el, ctx) =>
   column('', [picture(ctx, str(el.props.src), str(el.props.alt), { aspect: 16 / 9, w: '100%' }), ...caption(str(el.props.alt))]);
-// ponytail: сетка без лайтбокса; upgrade — Modal-просмотр по клику
-export const ImageGallery: ComponentFn = (el, ctx) => ({
-  id: '', style: { dir: 'row', wrap: true, gap: 1 },
-  children: asArray(el.props.images).map((v, i) => {
-    const im = obj(v);
-    return { ...column(`g${i}`, [picture(ctx, str(im.src), str(im.alt), { aspect: 4 / 3, w: '100%' }), ...caption(str(im.details))], 0.5), style: { dir: 'column', gap: 0.5, w: 20 } } satisfies VNode;
-  }),
-});
+// ponytail: лайтбокс — один открытый индекс в ctx.local, без стрелок между картинками; upgrade — prev/next
+export const ImageGallery: ComponentFn = (el, ctx) => {
+  const images = asArray(el.props.images).map(obj);
+  const [open, set] = ctx.local(el, 'open', -1);
+  const cell = (im: Record<string, unknown>, i: number): VNode => ({
+    ...column(`g${i}`, [{ ...picture(ctx, str(im.src), str(im.alt), { aspect: 4 / 3, w: '100%' }), role: 'button', on: { click: () => set(i) } }, ...caption(str(im.details))], 0.5),
+    style: { dir: 'column', gap: 0.5, w: 20 },
+  });
+  const big = open >= 0 ? images[open] : undefined;
+  const close = () => set(-1);
+  return {
+    id: '', style: { dir: 'row', wrap: true, gap: 1 },
+    children: [
+      ...images.map(cell),
+      ...(big ? [dialog([picture(ctx, str(big.src), str(big.alt), { aspect: 4 / 3, w: '100%' }), ...caption(str(big.details)), button('close', 'Close', close, undefined, 'secondary')], close)] : []),
+    ],
+  };
+};
 
 // ponytail: только чтение — рисуется как Table; upgrade — Input в ячейках и запись в поле формы
 export const EditableTable: ComponentFn = (el, ctx) => {
