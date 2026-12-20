@@ -292,7 +292,10 @@
     "chart3": "color",
     "chart4": "color",
     "chart5": "color",
-    "chart6": "color"
+    "chart6": "color",
+    "bg": "color",
+    "backdropInk": "color",
+    "backdrop": "enum"
   },
   "stream": {
     "phase": "enum",

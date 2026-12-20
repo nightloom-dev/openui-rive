@@ -116,10 +116,10 @@ async function load(kit: string) {
       const vm = file.viewModelByName('Tokens');
       return vm.getProperties().map((p) => p.name);
     })(),
-    /** The default values of the numeric Tokens fields (not the chart1… colors). */
+    /** The default values of the numeric Tokens fields (not the chart1… colors, nor the page: bg, backdropInk, backdrop). */
     tokenValues: (() => {
       const vmi = file.viewModelByName('Tokens').defaultInstance();
-      return Object.fromEntries(vmi.getProperties().filter((p) => !/^chart\d+$/.test(p.name)).map((p) => [p.name, vmi.number(p.name).value]));
+      return Object.fromEntries(vmi.getProperties().filter((p) => p.type === 'number').map((p) => [p.name, vmi.number(p.name).value]));
     })(),
     open,
   };

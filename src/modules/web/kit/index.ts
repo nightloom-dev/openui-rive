@@ -32,7 +32,8 @@ export interface LoadedKit {
   dispose(): void;
 }
 
-const DEFAULT_TOKENS: KitTokens = { space: 8, radius: 4, textScale: 1, springStiffness: 200, springDamping: 20, enterStagger: 40 }; // enterStagger in ms, as the kits carry it
+const DEFAULT_TOKENS = { space: 8, radius: 4, textScale: 1, springStiffness: 200, springDamping: 20, enterStagger: 40 } satisfies KitTokens; // enterStagger in ms, as the kits carry it
+const BACKDROPS = ['dots', 'grid', 'metal'] as const satisfies readonly NonNullable<KitTokens['backdrop']>[];
 
 function artboardNames(file: File): Set<string> {
   const names = new Set<string>();
@@ -47,19 +48,30 @@ function artboardNames(file: File): Set<string> {
 // Tokens merge per field: active kit, then base kit, then defaults.
 // ponytail: values are read once at load; re-read on a token change if the host animates them.
 function readTokens(...files: (File | null)[]): KitTokens {
-  const out = { ...DEFAULT_TOKENS };
+  const out: KitTokens = { ...DEFAULT_TOKENS };
   const seen = new Set<string>();
   for (const f of files) {
     const inst = f?.viewModelByName('Tokens')?.defaultInstance();
     if (!inst) continue;
-    for (const k of Object.keys(out) as Exclude<keyof KitTokens, 'chart' | 'backdrop' | 'chartArea' | 'chartGrid'>[]) { // the number fields
+    for (const k of Object.keys(DEFAULT_TOKENS) as (keyof typeof DEFAULT_TOKENS)[]) { // the number fields
       const v = seen.has(k) ? undefined : inst.number(k)?.value;
       if (v !== undefined) { out[k] = v; seen.add(k); }
+    }
+    // ADR-0021: the page under the canvas comes whole from the first file with `bg`: a user kit's own colour never gets
+    // the base kit's pattern. ARGB as unsigned (the runtime gives a signed int).
+    const bg = out.bg === undefined ? inst.color('bg')?.value : undefined;
+    if (bg !== undefined) {
+      out.bg = bg >>> 0;
+      const ink = inst.color('backdropInk')?.value;
+      if (ink !== undefined) out.backdropInk = ink >>> 0;
+      const pattern = inst.enum('backdrop')?.value;
+      const known = BACKDROPS.find((b) => b === pattern); // an unknown value: no pattern, the colour alone
+      if (known) out.backdrop = known;
     }
     // ADR-0019: chart1…chart6 colours (ARGB); a kit with some of them but not all gets no palette from this file.
     if (!out.chart) {
       const c = Array.from({ length: 6 }, (_, i) => inst.color(`chart${i + 1}`)?.value);
-      if (c.every((v) => v !== undefined)) out.chart = c as number[];
+      if (c.every((v) => v !== undefined)) out.chart = c.map((v) => v! >>> 0);
     }
     inst.unref();
   }

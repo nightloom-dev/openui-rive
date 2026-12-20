@@ -1,7 +1,7 @@
 // What every primitive's drawing is built from (ADR-0021 p.3): the Theme, the building blocks over one RivFile
 // (artboard, layout, fill, stroke, text, interactive, veils) and the types of a primitive's look. The shared drawing
 // of each primitive is in primitives.ts; a kit replaces any of them in kits/kitgen/kits/<kit>/.
-import type { Contract } from '../kit-lint.ts';
+import type { BACKDROPS, Contract } from '../kit-lint.ts';
 import { iconTable } from './icons.ts';
 import type { TextStyle } from './metrics.ts';
 import { defs, path, type RivFile } from './riv.ts';
@@ -20,6 +20,11 @@ export type Theme = {
   /** Colors of the chart series (ADR-0019): written as `chart1…chartN` colors of `Tokens`. Absent: none, the host
    *  draws its own palette. */
   chart?: number[];
+  /** The page under the canvas (ADR-0021 п.4): `Tokens.bg` its color, `Tokens.backdrop` its pattern (enum `Backdrop`),
+   *  `Tokens.backdropInk` the color of the pattern. Absent: not written, the host takes them from the base kit. */
+  bg?: number;
+  backdrop?: (typeof BACKDROPS)[number];
+  backdropInk?: number;
   /** Text.style sizes; the Tag and Fallback runs use `caption`, Number `h1`, the controls `label`. */
   type: Record<string, TextStyle>;
   /** Default values of the global `Tokens` view model. */

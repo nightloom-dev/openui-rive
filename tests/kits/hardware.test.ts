@@ -17,6 +17,8 @@ describe('Hardware kit', () => {
     expect(read[0]).toBe(HARDWARE.tones.accent!.mark);
     expect(inst.number('springStiffness')!.value).toBe(1500);
     expect(inst.number('springDamping')!.value).toBe(30);
+    // the page under the canvas (ADR-0021 п.4): the reference's backdrop colour and pattern
+    expect([inst.color('bg')!.value >>> 0, inst.enum('backdrop')!.value, inst.color('backdropInk')!.value >>> 0]).toEqual([0xff0e0f10, 'metal', HARDWARE.backdropInk]);
     expect(JSON.parse(readFileSync(kit('hardware.manifest.json'), 'utf8')).tokens.chart6).toBe('color');
   });
 

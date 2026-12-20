@@ -6,6 +6,7 @@ import type { ChartPayload, Core, HostEvent, Rect, Scene, SceneNode } from '../.
 import { createTextField } from '../input/text';
 import type { CustomRegistry } from '../kit/inspect';
 import type { LoadedKit } from '../kit/index';
+import { drawBackdrop, grainTile } from './backdrop';
 import { drawChart, drawChartMorph, canMorph, CHART_COLORS } from './chart';
 import { diffScene, nodeMatrix, overlaps, snap, toLocal, turnedBounds } from './diff';
 import { stepSpring } from './spring';
@@ -41,6 +42,10 @@ export interface HostOptions {
   /** v1 (ADR-0019): a 2D canvas the caller lays over the Rive canvas (same CSS box, `pointer-events: none`). `Chart`
    *  nodes are drawn on it; without it they are not drawn (no error). */
   chartLayer?: HTMLCanvasElement;
+  /** v1 (ADR-0021 п.4): a 2D canvas the caller lays under the Rive canvas (same CSS box, `pointer-events: none`). The host
+   *  paints the kit's page on it: `Tokens.bg` and the pattern `Tokens.backdrop`, again only when the size, the scroll,
+   *  the kit or (for `metal`, whose traces go around the cards) the scene changes. A kit without `bg` leaves it clear. */
+  backdropLayer?: HTMLCanvasElement;
 }
 
 export interface HostStats {
@@ -132,7 +137,7 @@ const REDUCED_ENTER_S = 1; // longer than any kit's enter (KIT.md: a short fade+
 
 export function createHost(
   canvas: HTMLCanvasElement,
-  { rive, kit, dpr: fixedDpr, exitMs = 300, height, core, mirrorScope, reducedMotion, custom: registry, chartLayer }: HostOptions,
+  { rive, kit, dpr: fixedDpr, exitMs = 300, height, core, mirrorScope, reducedMotion, custom: registry, chartLayer, backdropLayer }: HostOptions,
 ): Host {
   const reduced = reducedMotion ?? (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches);
   const renderer = rive.makeRenderer(canvas) as Renderer & ClipRect;
@@ -456,6 +461,32 @@ export function createHost(
     }
   }
 
+  let backdropAt: unknown[] = []; // what the backdrop was painted for
+  let grain: CanvasPattern | null | undefined; // the metal's noise, made on first use
+  function paintBackdrop(w: number, h: number, sy: number) {
+    const layer = backdropLayer!, metal = tokens.backdrop === 'metal';
+    const at = [w, h, dpr, sy, tokens, metal && scene];
+    if (at.every((v, i) => v === backdropAt[i])) return;
+    backdropAt = at;
+    const ctx = layer.getContext('2d');
+    if (!ctx) return;
+    if (layer.width !== w || layer.height !== h) {
+      layer.width = w;
+      layer.height = h;
+      layer.style.width = canvas.style.width;
+      layer.style.height = canvas.style.height;
+    }
+    if (metal && grain === undefined) {
+      const doc = layer.ownerDocument;
+      const tile = doc && grainTile((tw, th) => Object.assign(doc.createElement('canvas'), { width: tw, height: th }));
+      grain = tile ? ctx.createPattern(tile, 'repeat') : null;
+    }
+    // ponytail: the traces go around the cards' target rects, so while a card springs they show where it lands.
+    const cards = metal ? scene!.nodes.filter((n) => n.primitive === 'Surface' && (n.props.variant === 'card' || n.props.variant === 'panel')) : [];
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    drawBackdrop(ctx, tokens, { w: w / dpr, h: h / dpr, top: sy / dpr }, cards.map((n) => n.rect), grain);
+  }
+
   // The text is whole once the stream is over or all words are shown (reveal 1: no more rewrites).
   function stepReveal(inst: Inst, dt: number) {
     const text = String(inst.node.props.text ?? ''), total = wordCount(text);
@@ -495,6 +526,7 @@ export function createHost(
     }
     const view = { x: 0, y: 0, w, h };
     const sy = Math.round(scrollY * dpr); // whole device px: scrolling never changes a snapped size
+    if (backdropLayer) paintBackdrop(w, h, sy);
     renderer.clear();
     drawn = 0;
     const reported: HostEvent[] = [];

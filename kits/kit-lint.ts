@@ -20,6 +20,8 @@ export interface Manifest {
 export const STREAM_FIELDS: Record<string, string> = { phase: 'enum', tokenRate: 'number', stalledMs: 'number' };
 /** Values of `Stream.phase` (KIT.md), in the order kitgen writes them. */
 export const STREAM_PHASES = ['idle', 'streaming', 'stalled', 'settled', 'error'];
+/** Values of the optional `Tokens.backdrop` (`KitTokens.backdrop`, ADR-0021), in the order kitgen writes them. */
+export const BACKDROPS = ['dots', 'grid', 'metal'] as const;
 /** Stream telemetry props of artboards: optional (a kit without them is valid), but typed when present. */
 const TELEMETRY: Record<string, string> = { patched: 'trigger', reveal: 'number' };
 export const TOKEN_FIELDS = ['space', 'radius', 'textScale', 'springStiffness', 'springDamping', 'enterStagger'];

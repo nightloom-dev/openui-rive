@@ -19,6 +19,10 @@ Source of truth for names. SPEC sections 4.2, 4.3, 6.4. `kits/kit-lint.ts` parse
   1/s² and `springDamping` in 1/s, with dt in seconds.
 - Optional colors `chart1…chart6` in `Tokens` (ADR-0019, `KitTokens.chart`): the series colors of `Chart`, 3:1 or more on
   the card. A kit without them is valid; the generated kit `atelier` has them (chart1 = its accent).
+- Optional page under the canvas in `Tokens` (ADR-0021 п.4, `KitTokens.bg`/`backdropInk`/`backdrop`): colors `bg` and
+  `backdropInk`, enum `backdrop` (enum `Backdrop`: dots, grid, metal). The host paints `bg` with the pattern in the ink on
+  a layer below the canvas; a kit without `bg` gets the base kit's page whole. kitgen writes them for atelier (dots),
+  blueprint (grid) and hardware (metal).
 - Assumption (Atelier, b49.116): the design system has no warning color; kitgen takes amber `#8a5a00` (5.7:1 on the card,
   4.8:1 on the inset). The one font file is Geist-Regular; `label` (the text of controls) is 14/20 as the brand book sets
   button text in text-body, `caption` is 12/16. kitgen has one `Tokens.radius` (14), so `Surface` `inset`, `Input` and

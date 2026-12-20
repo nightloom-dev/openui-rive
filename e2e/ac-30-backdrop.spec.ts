@@ -1,0 +1,31 @@
+import { expect, test, type Page } from '@playwright/test';
+
+// AC-30 (ADR-0021 п.4): the kit's page under the Rive canvas, painted by the host on the backdrop layer — Hardware's
+// chassis is dark, Blueprint's page carries the millimetre grid.
+
+/** RGBA of the backdrop layer at scene CSS px (x, y). */
+const pixel = (page: Page, x: number, y: number) => page.evaluate(([x, y]) => {
+  const c = document.querySelector<HTMLCanvasElement>('[data-testid="backdrop-layer"]')!;
+  const k = c.width / c.getBoundingClientRect().width; // device px per CSS px
+  return [...c.getContext('2d')!.getImageData(Math.round(x * k), Math.round(y * k), 1, 1).data];
+}, [x, y] as const);
+
+async function open(page: Page, kit: string) {
+  await page.goto(`/?kit=${kit}`);
+  await page.evaluate(() => window.sandbox.then((s) => s.swapped()));
+  await expect.poll(() => page.evaluate(() => window.sandbox.then((s) => s.kit?.kit.tokens.backdrop))).toBe(kit === 'hardware' ? 'metal' : 'grid');
+  await expect(page.getByTestId('backdrop-layer')).toBeVisible();
+  await expect.poll(() => pixel(page, 300, 150).then((p) => p[3])).toBe(255); // painted
+}
+
+test('AC-30: under Hardware the page is dark; under Blueprint it has grid lines', async ({ page }) => {
+  await open(page, 'hardware');
+  const [r, g, b] = await pixel(page, 300, 150);
+  expect(Math.max(r!, g!, b!)).toBeLessThan(48);
+
+  await open(page, 'blueprint');
+  const line = await pixel(page, 40, 60); // a major vertical line (every 40 px), below the top ruler
+  const cell = await pixel(page, 44, 60); // inside a cell
+  for (const [i, v] of cell.slice(0, 3).entries()) expect(Math.abs(v - [11, 47, 85][i]!)).toBeLessThanOrEqual(2);
+  expect(line[0]! + line[1]! + line[2]!).toBeGreaterThan(cell[0]! + cell[1]! + cell[2]! + 30);
+});

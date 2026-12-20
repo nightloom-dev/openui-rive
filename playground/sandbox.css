@@ -109,6 +109,7 @@ body{margin:0;background:var(--shell-seam)}
 /* The stage is 720 px, less in a narrow window (main.ts); the sheet around it carries the kit's colour (set with the canvas's). */
 .sheet{width:768px;max-width:100%;padding:16px 24px 24px;background:#fff;box-shadow:0 0 0 1px var(--shell-seam)}
 .sheet canvas{display:block}
+.stack{display:grid}.stack>*{grid-area:1/1}
 .threeup{display:flex;gap:12px;min-width:0}
 .threeup .panel{padding:8px 12px 16px;box-shadow:0 0 0 1px var(--shell-seam);font:var(--fs-s)/var(--lh-s) var(--m);text-transform:uppercase;color:var(--shell-text-on-table-2)}
 .threeup canvas{display:block}
