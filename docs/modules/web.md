@@ -20,7 +20,8 @@ Draws Core scenes with Rive on one WebGL2 canvas (SPEC §6). Parts: `host/` (wit
 - `createHost(canvas, opts): Host`. `opts`: `rive` (runtime), `kit` (`LoadedKit`), `dpr` (default
   `window.devicePixelRatio`, read every frame), `exitMs` (default 300), `height` (at most viewport CSS px, or a function
   read every frame; a taller scene scrolls; default the scene height), `core` (Core's `dispatch`, `focusedKey`; without
-  it the host only draws). From `kit.kit.tokens`: the rect spring, `enterStagger` (ms).
+  it the host only draws), `reducedMotion` (no enter stagger, no springs: a rect jumps to its target, VM `reveal` is 1;
+  default `matchMedia('(prefers-reduced-motion: reduce)')` read at start). From `kit.kit.tokens`: the rect spring, `enterStagger` (ms).
 - `Host.setScene(scene)`: diff by key. New key: artboard from `kit.resolve(primitive)` (null: no instance), SM `SM`, own
   VM instance, props; `enter` fires at `min(k, 12) × enterStagger` for the k-th new node of a frame (scene order),
   undrawn and unhit until then (`entered(key)`: false). Gone key: trigger `exit`, removed after `exitMs`, drawn at
@@ -33,6 +34,9 @@ Draws Core scenes with Rive on one WebGL2 canvas (SPEC §6). Parts: `host/` (wit
 - `Host.frame(dt)`: advance by `dt` seconds and draw (the rAF loop, tests).
 - `Host.stats()`: `instances`, `exiting`, `created` (new keys, `setKit`), `drawn` (last frame), `scrollY`.
 - `Host.destroy()`.
+- `createPacer(emit, maxDelayMs = PACING_MAX_DELAY_MS): Pacer` (`pacing.ts`): optional stream pacing, off unless the app
+  wraps its `push` with it. `Pacer`: `write(chunk)`, `flush()` (release all queued, in order), `clear()` (drop queued).
+  Chunks keep order and content; one leaves per ~16 ms tick, none waits longer than `PACING_MAX_DELAY_MS` (200).
 - `createMirror(container, { dispatch, focusedKey }): Mirror` (`mirror/`): `setScene`, `setScroll`, `syncFocus`, `destroy`.
   `dispatch` / `focusedKey` are the Core's.
 
