@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Scene } from '../../src/contracts';
-import { appendSource, createRemounts, lineStatement, statementOf } from '../../playground/xray';
+import { createRemounts, lineStatement, statementOf, wrapLines } from '../../playground/xray';
 
 const scene = (...keys: string[]): Scene => ({ width: 720, height: 100, nodes: keys.map((key) => ({ key, primitive: 'Text', rect: { x: 0, y: 0, w: 1, h: 1 }, z: 0, props: {} })) }) as unknown as Scene;
 
@@ -44,14 +44,16 @@ describe('two-way highlight', () => {
     expect(lineStatement('$price = [0]')).toBe('$price');
     expect(lineStatement('  "text" == x')).toBeUndefined();
   });
-  it('chunks split anywhere give one span per line and the same text', () => {
-    // no DOM in this suite: the few members appendSource touches
-    const el = () => { const e = { className: '', text: '', children: [] as unknown[], get lastElementChild() { return this.children.at(-1) ?? null; }, get textContent() { return this.children.length ? (this.children as { textContent: string }[]).map((c) => c.textContent).join('') : this.text; }, append(x: unknown) { if (typeof x === 'string') this.text += x; else this.children.push(x); } }; return e; };
+  it('wrapLines gives one span per line, keeps the text, and is a no-op until text is added', () => {
+    const el = () => { const e = { className: '', textContent: '', children: [] as { textContent: string }[], get childElementCount() { return this.children.length; }, get childNodes() { return this.children.length ? this.children : [0]; }, replaceChildren(...c: { textContent: string }[]) { this.children = c; } }; return e; };
     vi.stubGlobal('document', { createElement: el });
     const pre = el();
-    for (const c of ['ro', 'ot = A(1)\nb', ' = B()\n\nc =', ' C()']) appendSource(pre as unknown as HTMLElement, c);
-    expect((pre.children as { textContent: string }[]).map((l) => l.textContent)).toEqual(['root = A(1)\n', 'b = B()\n', '\n', 'c = C()']);
-    expect(pre.textContent).toBe('root = A(1)\nb = B()\n\nc = C()');
+    pre.textContent = 'root = A(1)\nb = B()\n\nc = C()';
+    wrapLines(pre as unknown as HTMLElement);
+    expect(pre.children.map((l) => l.textContent)).toEqual(['root = A(1)\n', 'b = B()\n', '\n', 'c = C()']);
+    const kept = pre.children;
+    wrapLines(pre as unknown as HTMLElement);
+    expect(pre.children).toBe(kept);
     vi.unstubAllGlobals();
   });
 });

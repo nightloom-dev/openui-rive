@@ -11,7 +11,7 @@ import { replays } from './replays';
 import { drawScene } from '../src/modules/debug';
 import { createOverlay } from './overlay';
 import { syncState, tee, type Sink } from './threeup';
-import { appendSource, createXray } from './xray';
+import { createXray } from './xray';
 import report from '../tests/conformance/report.json';
 import { benchBadges, summarize, tally, type BenchFacts, type Report } from './report/summary';
 import { canWatch, pickAndWatch } from './watch';
@@ -145,7 +145,7 @@ let unsub = () => {};
 const onChunk = (text: string) => {
   xray.chunk();
   const follow = source.scrollHeight - source.scrollTop - source.clientHeight < 24; // the reader has not scrolled up
-  appendSource(source, text);
+  source.textContent += text;
   if (follow) source.scrollTop = source.scrollHeight;
 };
 const onEnd = () => {

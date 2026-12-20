@@ -38,13 +38,10 @@ export function createRemounts() {
 export const statementOf = (key: string) => key.split('/')[0]!.replace(/\.\d+$/, '');
 /** The statement a source line defines (`root = Stack(...)`, `$price = [0]`), if it starts one. */
 export const lineStatement = (line: string) => /^\s*(\$?[\w]+)\s*=/.exec(line)?.[1];
-/** Adds a streamed chunk to the source `<pre>`, one `<span>` per line (the text content stays the plain source). */
-export function appendSource(pre: HTMLElement, text: string) {
-  text.split(/(?<=\n)/).forEach((part) => {
-    let last = pre.lastElementChild as HTMLElement | null;
-    if (!last || last.textContent!.endsWith('\n')) { last = document.createElement('span'); last.className = 'src-line'; pre.append(last); }
-    last.append(part);
-  });
+/** Cuts the source `<pre>` into one `<span class="src-line">` per line (text content unchanged); only when text was added since. Lazy: the stream appends plain text, one change per chunk. */
+export function wrapLines(pre: HTMLElement) {
+  if (pre.childElementCount && pre.childNodes.length === pre.childElementCount) return;
+  pre.replaceChildren(...pre.textContent!.split(/(?<=\n)/).map((t) => Object.assign(document.createElement('span'), { className: 'src-line', textContent: t })));
 }
 
 const MAX_TICKS = 120;
@@ -100,10 +97,15 @@ export function createXray(host: () => { stats(): { created: number; drawn: numb
     if (id === lit) return;
     lit = id;
     paintRects();
+    if (src && lit !== null) wrapLines(src);
     src?.querySelectorAll('.src-line').forEach((l) => l.classList.toggle('src-lit', lit !== null && lineStatement(l.textContent!) === lit));
   };
   // Source line -> its nodes. Canvas -> the line: the topmost node under the pointer (the layer lets events through).
-  const onSource = (e: Event) => on && light(lineStatement((e.target as HTMLElement).closest('.src-line')?.textContent ?? '') ?? null);
+  const onSource = (e: MouseEvent) => {
+    if (!on) return;
+    wrapLines(src!);
+    light(lineStatement(document.elementFromPoint(e.clientX, e.clientY)?.closest('.src-line')?.textContent ?? '') ?? null);
+  };
   const onCanvas = (e: PointerEvent) => {
     if (!on || !scene) return;
     const r = layer.getBoundingClientRect();
@@ -150,7 +152,7 @@ export function createXray(host: () => { stats(): { created: number; drawn: numb
     /** The source `<pre>` the two-way highlight works on. */
     bindSource(pre: HTMLElement) {
       src = pre;
-      pre.addEventListener('pointerover', onSource);
+      pre.addEventListener('pointermove', onSource);
       pre.addEventListener('pointerleave', () => light(null));
     },
     set(value: boolean) { on = value; if (!on) light(null); panel.hidden = layer.hidden = !on; paintRects(); paintScale(); paintNumbers(); },
