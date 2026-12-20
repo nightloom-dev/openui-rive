@@ -147,7 +147,7 @@ export function createHost(
       const px = (s: string) => kit.runWidth('Input', line(s), node.primitive);
       if (t.get('caretX') === 'number') vmi.number('caretX').value = lo === hi ? px(text.slice(0, caret)) : 0;
       if (t.get('selX') === 'number') vmi.number('selX').value = lo === hi ? 0 : px(text.slice(0, lo));
-      if (t.get('selW') === 'number') vmi.number('selW').value = lo === hi ? 0 : px(text.slice(0, hi)) - px(text.slice(0, lo));
+      if (t.get('selW') === 'number') vmi.number('selW').value = lo === hi ? 0 : Math.max(0, px(text.slice(0, hi)) - px(text.slice(0, lo))); // across a newline: 0
     }
     // Input.caret counts characters of the string the kit draws: a replacement of another length must not shift it.
     if (t.get('caret') === 'number' && ('text' in props || 'caret' in props)) {
@@ -488,7 +488,8 @@ export function createHost(
     if ((canvas.ownerDocument?.activeElement as HTMLElement | null)?.dataset?.key !== undefined) e.preventDefault();
   };
   // Double click on the focused Input selects the word under the pointer. ponytail: the text is taken to start at the
-  // rect's left edge (the kit's padding is unknown to the host), so the word may be off by a character near the ends.
+  // rect's left edge (the kit's padding is unknown to the host) and unscrolled (a one-line text longer than the field is
+  // scrolled by the kit to the caret, kitgen/editorial.ts), so the word may be off by a character, or far from the pointer.
   const onDblClick = (e: MouseEvent) => {
     const fk = core!.focusedKey();
     const n = fk === null ? undefined : nodes.get(fk);
