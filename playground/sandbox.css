@@ -141,3 +141,6 @@ body { margin: 0; background: #0d0e11; }
 .xray-scale { position: relative; height: 14px; border: 1px solid var(--line); border-radius: 4px; }
 .xray-extra { margin-top: 6px; }
 .bar button[aria-pressed='true'] { outline: 2px solid var(--text); }
+/* X-Ray two-way highlight: a source line and its boxes on the canvas. */
+.src-lit { background: rgba(255, 106, 61, .25); }
+.xray-box.xray-lit { background: rgba(255, 106, 61, .25); }

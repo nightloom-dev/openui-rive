@@ -1,7 +1,7 @@
 // Stream X-Ray (AC-33, UPGRADE_PLAN 4.6.2 п.1, 3, 4): rects, keys and primitive badges over the canvas, and live numbers:
 // Remounts, Hot-Swap, FPS, drawn / total, a scale of the stream's chunks. The host is not touched: everything comes
 // from the scenes the sandbox hands it and `host.stats()`.
-import type { Scene } from '../src/contracts';
+import type { Scene, SceneNode } from '../src/contracts';
 import { createFps } from './overlay';
 
 /**
@@ -32,6 +32,19 @@ export function createRemounts() {
     },
     get count() { return remounts; },
   };
+}
+
+/** The statement a node comes from: its key without the path inside the component and without a line-flow part `.<n>`. */
+export const statementOf = (key: string) => key.split('/')[0]!.replace(/\.\d+$/, '');
+/** The statement a source line defines (`root = Stack(...)`, `$price = [0]`), if it starts one. */
+export const lineStatement = (line: string) => /^\s*(\$?[\w]+)\s*=/.exec(line)?.[1];
+/** Adds a streamed chunk to the source `<pre>`, one `<span>` per line (the text content stays the plain source). */
+export function appendSource(pre: HTMLElement, text: string) {
+  text.split(/(?<=\n)/).forEach((part) => {
+    let last = pre.lastElementChild as HTMLElement | null;
+    if (!last || last.textContent!.endsWith('\n')) { last = document.createElement('span'); last.className = 'src-line'; pre.append(last); }
+    last.append(part);
+  });
 }
 
 const MAX_TICKS = 120;
@@ -67,6 +80,8 @@ export function createXray(host: () => { stats(): { created: number; drawn: numb
   let chunks: number[] = []; // ms since the first chunk of the stream
   let t0: number | null = null;
   let total = 0;
+  let lit: string | null = null; // statement lit from either side
+  let src: HTMLElement | undefined;
 
   const paintRects = () => {
     inner.replaceChildren(...(on && scene ? scene.nodes : []).map((n) => {
@@ -75,11 +90,30 @@ export function createXray(host: () => { stats(): { created: number; drawn: numb
       const tag = div('xray-tag', `${n.primitive} · ${n.key}`);
       Object.assign(tag.style, { position: 'absolute', left: '0', top: '0', font: '10px monospace', color: '#fff', background: 'rgba(255,106,61,.85)', whiteSpace: 'nowrap', maxWidth: '100%', overflow: 'hidden' });
       b.dataset.key = n.key;
+      b.classList.toggle('xray-lit', statementOf(n.key) === lit);
       b.dataset.primitive = n.primitive;
       b.append(tag);
       return b;
     }));
   };
+  const light = (id: string | null) => {
+    if (id === lit) return;
+    lit = id;
+    paintRects();
+    src?.querySelectorAll('.src-line').forEach((l) => l.classList.toggle('src-lit', lit !== null && lineStatement(l.textContent!) === lit));
+  };
+  // Source line -> its nodes. Canvas -> the line: the topmost node under the pointer (the layer lets events through).
+  const onSource = (e: Event) => on && light(lineStatement((e.target as HTMLElement).closest('.src-line')?.textContent ?? '') ?? null);
+  const onCanvas = (e: PointerEvent) => {
+    if (!on || !scene) return;
+    const r = layer.getBoundingClientRect();
+    const x = e.clientX - r.left, y = e.clientY - r.top + (host()?.stats().scrollY ?? 0);
+    const hit = scene.nodes.filter((n) => x >= n.rect.x && x < n.rect.x + n.rect.w && y >= n.rect.y && y < n.rect.y + n.rect.h).reduce<SceneNode | undefined>((a, n) => (a && a.z > n.z ? a : n), undefined);
+    const id = e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom || !hit ? null : statementOf(hit.key);
+    light(id);
+    if (id) [...src?.querySelectorAll('.src-line') ?? []].find((l) => lineStatement(l.textContent!) === id)?.scrollIntoView({ block: 'nearest' });
+  };
+  addEventListener('pointermove', onCanvas);
   const paintScale = () => {
     const span = Math.max(1, ...chunks);
     const shown = chunks.length > MAX_TICKS ? chunks.filter((_, i) => i % Math.ceil(chunks.length / MAX_TICKS) === 0) : chunks;
@@ -113,7 +147,13 @@ export function createXray(host: () => { stats(): { created: number; drawn: numb
     panel,
     slot,
     get on() { return on; },
-    set(value: boolean) { on = value; panel.hidden = layer.hidden = !on; paintRects(); paintScale(); paintNumbers(); },
+    /** The source `<pre>` the two-way highlight works on. */
+    bindSource(pre: HTMLElement) {
+      src = pre;
+      pre.addEventListener('pointerover', onSource);
+      pre.addEventListener('pointerleave', () => light(null));
+    },
+    set(value: boolean) { on = value; if (!on) light(null); panel.hidden = layer.hidden = !on; paintRects(); paintScale(); paintNumbers(); },
     /** Same box as the shown canvas. */
     place(box: { left: string; top: string; width: string; height: string }) { Object.assign(layer.style, box); },
     /** A new run: its chunks, keys and instance counts start from nothing. */

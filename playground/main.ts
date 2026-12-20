@@ -11,7 +11,7 @@ import { replays } from './replays';
 import { drawScene } from '../src/modules/debug';
 import { createOverlay } from './overlay';
 import { syncState, tee, type Sink } from './threeup';
-import { createXray } from './xray';
+import { appendSource, createXray } from './xray';
 import report from '../tests/conformance/report.json';
 import { benchBadges, summarize, tally, type BenchFacts, type Report } from './report/summary';
 import { canWatch, pickAndWatch } from './watch';
@@ -109,6 +109,7 @@ const link = (text: string, href: string) => Object.assign(box('a', '', text), {
 const links = box('nav', 'links', link('Gallery', './playground/gallery/index.html'), link('Conformance report', './playground/report/index.html'));
 const xray = createXray(() => host);
 xray.slot.append(ghostsLabel);
+xray.bindSource(source);
 const side = box('aside', 'side', box('div', 'head', box('h2', '', 'Live request'), links), liveBar, xray.panel, box('h2', '', 'Source'), source, errors, hint);
 document.body.prepend(bar, box('main', 'work', sheet, panelsBox, side));
 document.body.append(toast);
@@ -144,7 +145,7 @@ let unsub = () => {};
 const onChunk = (text: string) => {
   xray.chunk();
   const follow = source.scrollHeight - source.scrollTop - source.clientHeight < 24; // the reader has not scrolled up
-  source.textContent += text;
+  appendSource(source, text);
   if (follow) source.scrollTop = source.scrollHeight;
 };
 const onEnd = () => {
