@@ -7,7 +7,7 @@ npm run kitgen                                     # regenerate every kit (list 
 node kits/kitgen/check-keys.ts <rive-runtime dir>  # check riv.ts keys against the runtime headers
 ```
 
-Each kit writes three files next to each other:
+Each kit writes four files next to each other:
 
 - `<kit>.riv`: the kit, with the font embedded.
 - `<kit>.manifest.json`: the artboards, view models, state machines and `Tokens` read back from the written
