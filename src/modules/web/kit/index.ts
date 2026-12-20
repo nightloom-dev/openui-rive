@@ -52,7 +52,7 @@ function readTokens(...files: (File | null)[]): KitTokens {
   for (const f of files) {
     const inst = f?.viewModelByName('Tokens')?.defaultInstance();
     if (!inst) continue;
-    for (const k of Object.keys(out) as Exclude<keyof KitTokens, 'chart'>[]) {
+    for (const k of Object.keys(out) as Exclude<keyof KitTokens, 'chart' | 'backdrop' | 'chartArea' | 'chartGrid'>[]) { // the number fields
       const v = seen.has(k) ? undefined : inst.number(k)?.value;
       if (v !== undefined) { out[k] = v; seen.add(k); }
     }
