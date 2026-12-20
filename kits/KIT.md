@@ -30,9 +30,10 @@ Source of truth for names. SPEC sections 4.2, 4.3, 6.4. `kits/kit-lint.ts` parse
   fades in over 3 frames where the brand book asks for no appearance through transparency.
 - Assumption (Hardware, b49.133): `paper` is the backdrop, the card is `surface`, `secondary` buttons are the `key` fill; the
   LED tones (positive, warning, negative) have `mark` = the LED, `tint` = the -soft halo over the card. kitgen has no key
-  side wall or travel, no two-layer black shadows, no uppercase or tracked text, no narrow cut: not drawn. One font file,
-  Martian Mono Narrow Medium (NrMd), for every style including `body` (the brand book sets body in Geist) and `code`:
-  a .riv holds one text file. Motion numbers are the brand book's as they are (no liveliness multiplier).
+  side wall or travel, no two-layer black shadows, no uppercase or tracked text, no narrow cut: not drawn. `line` is ink at 14 % (not white).
+  One font file, Martian Mono Narrow Medium (NrMd), for every style including `body` (the brand book sets body in Geist) and
+  `code`. A .riv can hold two fonts (Atelier has Geist and a FontAsset for `code`), but a FontAsset cannot be keyed, so kitgen
+  swaps the font with a separate text run for `code` only; Geist for `body` would need such a run on every style. Motion numbers are the brand book's as they are (no liveliness multiplier).
 - Stream telemetry (UPGRADE_PLAN 4.2.1). The file has one global view model `Stream`: `phase` (enum `idle`, `streaming`,
   `stalled`, `settled`, `error`), `tokenRate` (0..1, bind it to a 1D blend state), `stalledMs`. The base kit has it
   (kit-lint, full mode); the host writes it every frame when it is there. Artboard VMs may carry `patched` (trigger:

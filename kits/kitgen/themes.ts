@@ -156,7 +156,7 @@ export const ATELIER: Theme = {
 // Mapping: `paper` is the backdrop, the card is `surface`, `inset` the glass. `secondary` is the `key` fill.
 // Not in kitgen (recorded): the key's side wall and travel (2.6 px), the two-layer black shadows, uppercase and tracked
 // `label`/`h1`/`h2`, the narrow 87.5 % / 75 % cut. One font file, Martian Mono Narrow Medium, for every style and for
-// `code` (no second font: a .riv holds one text file, so body is not Geist, as the brand book asks). The segment digits,
+// `code` (no second font: a FontAsset cannot be keyed, so body in Geist would need a text run per style; see KIT.md). The segment digits,
 // the oscilloscope, the chassis traces, the lamp and the sheen are hero artboards (ADR-0014), the sound §4.5.3.
 const HW_BACKDROP = 0xff0e0f10;
 const HW_CARD = 0xff1b1c1e;
