@@ -107,7 +107,6 @@ const liveBar = el('div', 'live-bar', (d) => { d.className = 'live'; d.append(pr
 const link = (text: string, href: string) => Object.assign(box('a', '', text), { href }); // relative: the site may sit in a sub-path
 const links = box('nav', 'links', link('Gallery', './playground/gallery/index.html'), link('Conformance report', './playground/report/index.html'));
 const xray = createXray(() => host);
-xray.set(false);
 xray.slot.append(ghostsLabel);
 const side = box('aside', 'side', box('div', 'head', box('h2', '', 'Live request'), links), liveBar, xray.panel, box('h2', '', 'Source'), source, errors, hint);
 document.body.prepend(bar, box('main', 'work', sheet, panelsBox, side));
@@ -138,6 +137,7 @@ const ready = (async () => {
 
 let core: Core | undefined;
 let host: Host | undefined;
+xray.set(false);
 let scene: Scene | undefined;
 let unsub = () => {};
 const onChunk = (text: string) => {
