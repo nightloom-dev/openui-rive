@@ -3,7 +3,7 @@
 import type { Core, Scene } from '../../src/contracts';
 import { createCore } from '../../src/index';
 import { drawScene } from '../../src/modules/debug';
-import { createHost, createMirror, loadKit, type Host, type KitMetrics } from '../../src/modules/web';
+import { createHost, drawChart, createMirror, loadKit, type Host, type KitMetrics } from '../../src/modules/web';
 import library from '../../spec/openui-library.json';
 import src from '../../spec/gallery.oui?raw';
 import rivUrl from '../../kits/editorial.riv?url';
@@ -56,7 +56,7 @@ async function main() {
     stage.style.height = `${sc.height}px`;
     const ctx = stage.getContext('2d')!;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    drawScene(ctx, sc);
+    drawScene(ctx, sc, drawChart);
   };
   let scene: Scene = { width: width(), height: 0, nodes: [] };
   const draw = () => {

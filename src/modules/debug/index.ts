@@ -1,1 +1,1 @@
-export { drawScene } from './canvas2d';
+export { drawScene, type ChartDrawer } from './canvas2d';

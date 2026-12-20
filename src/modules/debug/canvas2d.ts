@@ -1,10 +1,13 @@
 import { PRIMITIVES } from '../../contracts';
-import type { Primitive, Scene } from '../../contracts';
+import type { ChartPayload, Primitive, Rect, Scene } from '../../contracts';
 
 const color = (primitive: Primitive) => `hsl(${(PRIMITIVES.indexOf(primitive) * 47) % 360} 70% 45%)`;
 
+/** Рисует тело `Chart` (ADR-0019). Модуль не импортирует web (INV-6): `drawChart` из `src/modules/web` передаёт вызывающий. */
+export type ChartDrawer = (ctx: CanvasRenderingContext2D, chart: ChartPayload, rect: Rect) => void;
+
 /** Рисует ровно то, что в сцене: контур rect, подпись «primitive key» и главный текст props. */
-export function drawScene(ctx: CanvasRenderingContext2D, scene: Scene): void {
+export function drawScene(ctx: CanvasRenderingContext2D, scene: Scene, chart?: ChartDrawer): void {
   ctx.clearRect(0, 0, scene.width, scene.height);
   ctx.font = '10px monospace';
   ctx.textBaseline = 'top';
@@ -17,6 +20,7 @@ export function drawScene(ctx: CanvasRenderingContext2D, scene: Scene): void {
       ctx.rect(n.clip.x, n.clip.y, n.clip.w, n.clip.h);
       ctx.clip();
     }
+    if (n.chart) chart?.(ctx, n.chart, n.rect);
     ctx.translate(x + w / 2, y + h / 2);
     if (n.rotate) ctx.rotate(n.rotate);
     ctx.strokeStyle = ctx.fillStyle = color(n.primitive);

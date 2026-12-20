@@ -12,7 +12,7 @@
 
 ## Публичный API
 
-`drawScene(ctx, scene)` из `src/modules/debug/index.ts`. В `src/index.ts` (пакет) не входит.
+`drawScene(ctx, scene, chart?)` (`chart` — `drawChart` из `src/modules/web`: модули не импортируют друг друга, его передаёт вызывающий) из `src/modules/debug/index.ts`. В `src/index.ts` (пакет) не входит.
 
 Потребитель: песочница (`playground/main.ts`, переключатель `2d`); `playground/` — склейка и импортирует
 `src/modules/debug` напрямую.

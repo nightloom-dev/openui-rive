@@ -6,6 +6,7 @@ import type { Core, Rect, Scene, SceneNode } from '../../../contracts';
 import { createTextField } from '../input/text';
 import type { CustomRegistry } from '../kit/inspect';
 import type { LoadedKit } from '../kit/index';
+import { drawChart, CHART_COLORS } from './chart';
 import { diffScene, nodeMatrix, overlaps, snap, toLocal, turnedBounds } from './diff';
 import { stepSpring } from './spring';
 
@@ -36,6 +37,9 @@ export interface HostOptions {
    *  a State Machine that changes a bindable property or fires a trigger / Rive Event reaches Core as `vmChange` /
    *  `vmEvent`; what Core wrote itself is never sent back. */
   custom?: CustomRegistry;
+  /** v1 (ADR-0019): a 2D canvas the caller lays over the Rive canvas (same CSS box, `pointer-events: none`). `Chart`
+   *  nodes are drawn on it; without it they are not drawn (no error). */
+  chartLayer?: HTMLCanvasElement;
 }
 
 export interface HostStats {
@@ -109,7 +113,7 @@ const REDUCED_ENTER_S = 1; // longer than any kit's enter (KIT.md: a short fade+
 
 export function createHost(
   canvas: HTMLCanvasElement,
-  { rive, kit, dpr: fixedDpr, exitMs = 300, height, core, mirrorScope, reducedMotion, custom: registry }: HostOptions,
+  { rive, kit, dpr: fixedDpr, exitMs = 300, height, core, mirrorScope, reducedMotion, custom: registry, chartLayer }: HostOptions,
 ): Host {
   const reduced = reducedMotion ?? (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches);
   const renderer = rive.makeRenderer(canvas) as Renderer & ClipRect;
@@ -223,7 +227,7 @@ export function createHost(
   function spawn(node: SceneNode) {
     const entry = node.primitive === 'Custom' ? registry?.get(node.custom?.component ?? '') : undefined;
     const pick = node.primitive === 'Custom' ? entry && { file: entry.file, artboard: entry.spec.artboard } : kit.resolve(node.primitive);
-    if (!pick) return;
+    if (!pick || node.primitive === 'Chart') return; // Chart has no artboard: the chart layer draws it (ADR-0019)
     const { file, artboard } = pick;
     const name = entry ? `custom:${entry.spec.name}` : artboard;
     const ab = file.artboardByName(artboard);
@@ -308,6 +312,49 @@ export function createHost(
     return { d: { x: d.x + (d.w - w) / 2, y: d.y + (d.h - h) / 2, w, h }, s };
   };
 
+  // ADR-0019: Chart nodes on the layer above the canvas, in device px like the artboards (snap, scroll, clip). What the
+  // scene draws after a Chart and overlaps it is cut out of the layer afterwards.
+  // ponytail: cut-outs are erased with destination-out per chart (not one evenodd clip: overlapping cut-outs would
+  // toggle back); rounded corners are not followed, the whole rect goes.
+  function paintCharts(w: number, h: number, sy: number) {
+    const ctx = chartLayer!.getContext('2d');
+    if (!ctx) return;
+    if (chartLayer!.width !== w || chartLayer!.height !== h) {
+      chartLayer!.width = w;
+      chartLayer!.height = h;
+      chartLayer!.style.width = canvas.style.width;
+      chartLayer!.style.height = canvas.style.height;
+    }
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+    const sorted = [...(scene?.nodes ?? [])].sort((a, b) => a.z - b.z);
+    const view = { x: 0, y: 0, w, h };
+    sorted.forEach((node, k) => {
+      if (node.primitive !== 'Chart' || !node.chart) return;
+      const d = snap(node.rect, dpr);
+      d.y -= sy;
+      const clip = node.clip && snap(node.clip, dpr);
+      if (clip) clip.y -= sy;
+      if (!overlaps(d, view) || (clip && !(overlaps(clip, view) && overlaps(clip, d)))) return;
+      ctx.save();
+      if (clip) {
+        ctx.beginPath();
+        ctx.rect(clip.x, clip.y, clip.w, clip.h);
+        ctx.clip();
+      }
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      drawChart(ctx, node.chart, { x: d.x / dpr, y: d.y / dpr, w: d.w / dpr, h: d.h / dpr }, tokens.chart ?? CHART_COLORS);
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.globalCompositeOperation = 'destination-out';
+      for (const o of sorted.slice(k + 1)) {
+        const r = snap(o.rect, dpr);
+        r.y -= sy;
+        if (o.primitive !== 'Chart' && overlaps(r, d)) ctx.fillRect(r.x, r.y, r.w, r.h);
+      }
+      ctx.restore();
+    });
+  }
+
   function frame(dt: number) {
     clock += dt;
     entering = 0;
@@ -335,6 +382,7 @@ export function createHost(
       canvas.style.width = `${scene.width}px`;
       canvas.style.height = `${viewH}px`;
     }
+    if (chartLayer) paintCharts(w, h, Math.round(scrollY * dpr));
     const view = { x: 0, y: 0, w, h };
     const sy = Math.round(scrollY * dpr); // whole device px: scrolling never changes a snapped size
     renderer.clear();

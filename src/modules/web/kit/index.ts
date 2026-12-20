@@ -56,6 +56,11 @@ function readTokens(...files: (File | null)[]): KitTokens {
       const v = seen.has(k) ? undefined : inst.number(k)?.value;
       if (v !== undefined) { out[k] = v; seen.add(k); }
     }
+    // ADR-0019: chart1…chart6 colours (ARGB); a kit with some of them but not all gets no palette from this file.
+    if (!out.chart) {
+      const c = Array.from({ length: 6 }, (_, i) => inst.color(`chart${i + 1}`)?.value);
+      if (c.every((v) => v !== undefined)) out.chart = c as number[];
+    }
     inst.unref();
   }
   return out;
