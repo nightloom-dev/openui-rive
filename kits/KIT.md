@@ -80,6 +80,21 @@ sends nor reads it). `Input.caret` stays the character index.
 selection the host sends `caretX` 0: the caret then stands at the right end of the bar (the bar and the caret are flex items
 of one row).
 
+## Optional artboards
+
+<!-- kit-lint parses this table like the one above; a kit may omit these, even the base kit -->
+
+| Artboard | Props | Interactive |
+| --- | --- | --- |
+| Icon | name:string, tone:enum(neutral,accent,positive,negative,warning), size:number | no |
+
+Notes: `Icon` is drawn by the host for the `Icon` node (it is not one of the 21 primitives; without the artboard the node
+stays empty). The artboard is one text run of one glyph in the icon font embedded in the kit (Lucide, subset).
+`Icon.name` holds the glyph character, not the icon name: the host looks the icon name up in `<kit>.icons.json` next to
+the kit (`{ "neutral": "<glyph>", "names": { "<icon name>": "<glyph>" } }`; an unknown name takes `neutral`; a kit
+without the file uses the base kit's). `size` is the font size in px; the glyph is centered in the artboard rect, `tone`
+colors it like `Text.tone`.
+
 ## Fixed sizes
 
 None in v0.

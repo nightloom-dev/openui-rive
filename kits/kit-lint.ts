@@ -29,10 +29,10 @@ const readLibrary = (): string[] =>
 
 const kitMdUrl = new URL('./KIT.md', import.meta.url);
 
-/** Parses the "Primitives" table of KIT.md. */
-export function parseKitMd(md: string): Contract {
+/** Parses the "Primitives" table of KIT.md, or another section with the same table (`Optional artboards`). */
+export function parseKitMd(md: string, heading = 'Primitives'): Contract {
   const out: Contract = {};
-  const section = md.split(/^## Primitives$/m)[1]?.split(/^## /m)[0] ?? '';
+  const section = md.split(new RegExp(`^## ${heading}$`, 'm'))[1]?.split(/^## /m)[0] ?? '';
   for (const line of section.split('\n')) {
     const cells = line.split('|').map((c) => c.trim());
     if (cells.length !== 5 || cells[1] === 'Artboard' || !/^[A-Z]\w*$/.test(cells[1] ?? '')) continue;
@@ -51,14 +51,18 @@ export function parseKitMd(md: string): Contract {
   return out;
 }
 
+/** The "Optional artboards" table of KIT.md (`Icon`): checked like a primitive when the kit has it, never required. */
+export const readOptional = (): Contract => parseKitMd(readFileSync(kitMdUrl, 'utf8'), 'Optional artboards');
+
 /** Returns error strings; `full` demands every primitive and Tokens (the base Editorial kit). */
-export function lintManifest(m: Manifest, contract: Contract, full: boolean, library: string[] = readLibrary()): string[] {
+export function lintManifest(m: Manifest, contract: Contract, full: boolean, library: string[] = readLibrary(),
+  optional: Contract = readOptional()): string[] {
   const errors: string[] = [];
   if (typeof m?.artboards !== 'object' || m.artboards === null) return ['malformed manifest: "artboards" object is required'];
-  for (const [name, spec] of Object.entries(contract)) {
+  for (const [name, spec] of [...Object.entries(contract), ...Object.entries(optional)]) {
     const ab = m.artboards[name];
     if (!ab) {
-      if (full) errors.push(`missing artboard ${name}`);
+      if (full && name in contract) errors.push(`missing artboard ${name}`);
       continue;
     }
     if (ab.vm !== `${name}VM`) errors.push(`artboard ${name}: view model must be ${name}VM, found ${ab.vm ?? 'none'}`);
@@ -72,7 +76,7 @@ export function lintManifest(m: Manifest, contract: Contract, full: boolean, lib
     }
   }
   for (const name of Object.keys(m.artboards)) {
-    if (!(name in contract) && !OPTIONAL_ARTBOARDS.includes(name) && !library.includes(name)) {
+    if (!(name in contract) && !(name in optional) && !OPTIONAL_ARTBOARDS.includes(name) && !library.includes(name)) {
       errors.push(`unknown artboard ${name} (not a primitive or an OpenUI library component)`);
     }
   }

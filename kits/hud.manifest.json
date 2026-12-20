@@ -242,6 +242,17 @@
         "exit": "trigger"
       },
       "sm": "SM"
+    },
+    "Icon": {
+      "vm": "IconVM",
+      "props": {
+        "name": "string",
+        "tone": "enum",
+        "size": "number",
+        "enter": "trigger",
+        "exit": "trigger"
+      },
+      "sm": "SM"
     }
   },
   "tokens": {

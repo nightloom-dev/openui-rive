@@ -4,6 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { parseKitMd, TOKEN_FIELDS } from '../kit-lint.ts';
 import type { KitOutput } from './button.ts';
+import { iconTable, ICON_FONT } from './icons.ts';
 import { fontMetrics, type TextStyle } from './metrics.ts';
 import { defs, manifest, path, RivFile } from './riv.ts';
 
@@ -104,6 +105,7 @@ const DEFAULTS: Record<string, Record<string, string | number>> = {
   Fallback: { text: 'Unknown' }, Button: { label: 'Button' }, Input: { placeholder: 'Placeholder' },
   Toggle: { label: 'Toggle' }, Slider: { label: 'Slider', value: 0.5 }, Select: { label: 'Select' },
   MenuItem: { label: 'Menu item' }, Tab: { label: 'Tab' }, Arc: { end: 0.75, thickness: 0.35 },
+  Icon: { name: iconTable().neutral, size: 20 },
 };
 // Stroke width of the Arc band: it reaches from the hole to past the circle, where the clip cuts it.
 // ponytail: a ring thicker than BAND px (a pie over 512 px across) misses its outer edge; a wider band leaves
@@ -167,11 +169,14 @@ export function themeKit(th: Theme, font: Uint8Array): KitOutput {
   const ACCENT = mark('accent');
   const [x1, y1, x2, y2] = th.motion.ease;
 
-  const kit = parseKitMd(readFileSync(new URL('../KIT.md', import.meta.url), 'utf8'));
+  const kitMd = readFileSync(new URL('../KIT.md', import.meta.url), 'utf8');
+  const kit = { ...parseKitMd(kitMd), ...parseKitMd(kitMd, 'Optional artboards') };
   const f = new RivFile();
   f.add('Backboard');
   const fontId = f.add('FontAsset', { name: 'NotoSans', assetId: 0 });
   f.add('FileAssetContents', { bytes: font });
+  const iconFontId = f.add('FontAsset', { name: 'Lucide', assetId: 1 });
+  f.add('FileAssetContents', { bytes: readFileSync(ICON_FONT) });
   const metrics = fontMetrics(font, 'NotoSans-Regular', { ...th.type, ...RUN_STYLES });
   const percent = f.add('DataConverterOperationValue', { operationType: 2, operationValue: 100 });
   const unit = (minOutput: number, maxOutput: number) => f.add('DataConverterRangeMapper', { flags: 1 | 2,
@@ -183,7 +188,7 @@ export function themeKit(th: Theme, font: Uint8Array): KitOutput {
 
   // Enums, view models and their default instances come before the artboards.
   const names = ['Surface', 'Text', 'Divider', 'Tag', 'Progress', 'Bar', 'Dot', 'Segment', 'Scrim', 'Fallback',
-    'Button', 'Input', 'Toggle', 'Slider', 'Select', 'MenuItem', 'Tab', 'Number', 'Arc', 'Ghost', 'Image'];
+    'Button', 'Input', 'Toggle', 'Slider', 'Select', 'MenuItem', 'Tab', 'Number', 'Arc', 'Ghost', 'Image', 'Icon'];
   const spec = (name: string) => kit[name] ?? fail(`KIT.md has no ${name}`);
   const enumName = (name: string, prop: string) => (prop === 'tone' ? 'Tone' : name + prop[0]!.toUpperCase() + prop.slice(1));
   const enums = new Map<string, number>();
@@ -663,6 +668,19 @@ export function themeKit(th: Theme, font: Uint8Array): KitOutput {
       f.add('DataBindContext', { propertyKey: defs.Image.props.assetId[0], sourcePathIds: path(vm.id, vm.P.src!) });
       return { root };
     },
+    // One glyph of the icon font, centered in the rect; `name` is the glyph, `size` its font size (see KIT.md).
+    Icon: () => {
+      const ab = artboard('Icon', ...SIZES.Icon!);
+      const root = layout('icon', ab, FILL);
+      const box = f.add('Text', { name: 'name', parentId: root, ...centered });
+      const paint = f.add('TextStylePaint', { parentId: box, fontSize: Number(DEFAULTS.Icon!.size), lineHeight: -1,
+        fontAssetId: iconFontId });
+      bindVm(K.fontSize, 'size');
+      const color = fill(paint, INK);
+      f.add('TextValueRun', { parentId: box, styleId: paint, text: String(DEFAULTS.Icon!.name) });
+      bindVm(K.text, 'name');
+      return { root, switches: { tone: (tn) => [[color, K.color, 'color', ink(tn)]] } };
+    },
   };
 
   for (const name of names) {
@@ -679,7 +697,7 @@ const SIZES: Record<string, [number, number]> = {
   Surface: [240, 160], Text: [240, 24], Divider: [240, 1], Tag: [56, 24], Progress: [240, 6], Bar: [24, 120],
   Dot: [10, 10], Segment: [120, 2], Scrim: [240, 160], Fallback: [240, 40], Button: [120, 40], Input: [240, 40],
   Toggle: [160, 28], Slider: [240, 48], Select: [200, 40], MenuItem: [200, 36], Tab: [96, 40], Number: [120, 40],
-  Arc: [88, 88], Ghost: [240, 24], Image: [240, 160],
+  Arc: [88, 88], Ghost: [240, 24], Image: [240, 160], Icon: [24, 24],
 };
 const PROPERTY: Record<string, 'ViewModelPropertyString' | 'ViewModelPropertyNumber' | 'ViewModelPropertyBoolean'
   | 'ViewModelPropertyTrigger' | 'ViewModelPropertyAssetImage'> = { string: 'ViewModelPropertyString',
