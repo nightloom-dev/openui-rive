@@ -27,7 +27,7 @@ export function drawScene(ctx: CanvasRenderingContext2D, scene: Scene): void {
     ctx.rect(-w / 2, -1e4, w, 2e4);
     ctx.clip();
     ctx.fillText(`${n.primitive} ${n.key}`, -w / 2 + 2, -h / 2 + 2);
-    const main = n.props.text ?? n.props.label ?? n.props.value;
+    const main = n.props.text ?? n.props.label ?? n.props.value ?? (n.primitive === 'Icon' ? n.props.name : undefined);
     if (main !== undefined) ctx.fillText(String(main), -w / 2 + 2, -h / 2 + 14);
     if (n.custom) {
       // компонент из .riv: имя по центру рамки, ниже — артборд

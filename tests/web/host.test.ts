@@ -826,3 +826,24 @@ test('reducedMotion defaults to matchMedia(prefers-reduced-motion: reduce)', asy
     expect(f.host.stats().drawn).toBe(3);
   } finally { vi.unstubAllGlobals(); }
 });
+
+test('Icon: the artboard gets the glyph of the icon name from the kit table; a kit without the artboard draws nothing, no error', async () => {
+  const icons = { neutral: 'N', names: { house: 'H' } };
+  const scene = (name: string): Scene => ({ width: 50, height: 50, nodes: [node('i', { x: 0, y: 0, w: 20, h: 20 }, { primitive: 'Icon', props: { name } })] });
+  const f = fakeRive();
+  const kit = await loadKit(f.rive, { riv: f.riv({ name: 'base', artboards: ['Icon'] }), metrics, icons });
+  const host = createHost(f.canvas as unknown as HTMLCanvasElement, { rive: f.rive, kit, dpr: 1 });
+  host.setScene(scene('house'));
+  host.frame(0.016);
+  expect(f.draws.map((d) => [d.from, d.label])).toEqual([['base/Icon', 'H']]);
+  host.setScene(scene('nope'));
+  host.frame(0.016);
+  expect(f.draws.map((d) => d.label)).toEqual(['N']);
+
+  // Fallback does not stand in for Icon
+  const g = await setup({}, { name: 'base', artboards: ['Fallback'] });
+  g.host.setScene(scene('house'));
+  g.host.frame(0.016);
+  expect(g.host.stats().instances).toBe(0);
+  expect(g.draws).toEqual([]);
+});

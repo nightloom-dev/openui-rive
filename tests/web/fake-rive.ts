@@ -35,6 +35,7 @@ export function fakeRive() {
   const file = ({ name: fileName, artboards, triggers = true, tokens = {}, sm, numbers = [] }: FakeFile) => {
     const props = [
       { name: 'label', type: 'string' },
+      { name: 'name', type: 'string' },
       ...(triggers ? ['enter', 'exit'].map((name) => ({ name, type: 'trigger' })) : []),
       ...(sm ? ['hover', 'pressed', 'focused', 'disabled'].map((name) => ({ name, type: 'boolean' })) : []),
       ...numbers.map((name) => ({ name, type: 'number' })),

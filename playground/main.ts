@@ -4,7 +4,7 @@
 import { parseShare, shareHash } from './share';
 import { KIT_PRIMITIVES, type Core, type HostEvent, type Scene } from '../src/contracts';
 import { createCore } from '../src/index';
-import { createHost, createPacer, createMeasure, createMirror, loadKit, type Host, type KitMetrics, type KitSource, type LoadedKit } from '../src/modules/web';
+import { createHost, createPacer, createMeasure, createMirror, loadKit, type Host, type KitIcons, type KitMetrics, type KitSource, type LoadedKit } from '../src/modules/web';
 import { createPlayer, replayDuration, SPEEDS } from './player';
 import { getRive } from './probe/rive.ts';
 import { replays } from './replays';
@@ -23,6 +23,7 @@ const BASE = 'editorial';
 const bg = (name: string) => BG[name.replace(/\.riv$/, '')] ?? BG[BASE]!; // a dropped hud.riv sits on hud's
 const rivUrls = import.meta.glob<string>('../kits/*.riv', { query: '?url', import: 'default', eager: true });
 const metricsOf = import.meta.glob<KitMetrics>('../kits/*.metrics.json', { import: 'default' });
+const iconsOf = import.meta.glob<KitIcons>('../kits/*.icons.json', { import: 'default' });
 
 // CSS px, independent of the canvas backing store (which is scaled by devicePixelRatio).
 const SCENE_WIDTH = 720;
@@ -115,7 +116,7 @@ const sources = new Map<string, Promise<KitSource>>();
 const kitFiles = (name: string) => {
   let s = sources.get(name);
   if (!s) {
-    sources.set(name, (s = (async () => ({ riv: await bytes(rivUrls[`../kits/${name}.riv`]!), metrics: await metricsOf[`../kits/${name}.metrics.json`]!() }))()));
+    sources.set(name, (s = (async () => ({ riv: await bytes(rivUrls[`../kits/${name}.riv`]!), metrics: await metricsOf[`../kits/${name}.metrics.json`]!(), icons: await iconsOf[`../kits/${name}.icons.json`]?.() }))()));
     s.catch(() => sources.delete(name));
   }
   return s;

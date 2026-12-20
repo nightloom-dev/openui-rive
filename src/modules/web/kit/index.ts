@@ -9,7 +9,10 @@ export { createDrawable } from './glyphs';
 export { createMeasure, createRunWidth, imageReady, type KitMetrics } from './measure';
 export { pickArtboard, type Pick, type Source } from './select';
 
-export interface KitSource { riv: Uint8Array; metrics?: KitMetrics }
+/** `<kit>.icons.json` (KIT.md): icon name -> glyph of the kit's icon font; an unknown name takes `neutral`. */
+export interface KitIcons { neutral: string; names: Record<string, string> }
+
+export interface KitSource { riv: Uint8Array; metrics?: KitMetrics; icons?: KitIcons }
 
 export interface LoadedKit {
   kit: Kit;
@@ -19,6 +22,8 @@ export interface LoadedKit {
   /** A string prop of `primitive` as the font that draws it can draw it (`glyphs.ts`): a primitive the user kit leaves
    * to the base kit gets the base kit's coverage. `kit.measure` measures the same string. */
   drawable(text: string, primitive: Primitive): string;
+  /** The glyph the `Icon` artboard draws for an icon name (active kit's table, else base's; unknown name: neutral). */
+  icon(name: string): string;
   /** Width in px of `text` on one line in a run style, spaces included (`measure.ts`): the Input caret's x. */
   runWidth(style: string, text: string, primitive: Primitive): number;
   /** Where a primitive is drawn from, or null: skip the node. */
@@ -75,6 +80,7 @@ export async function loadKit(rive: RiveCanvas, base: KitSource, active?: KitSou
     baseFile.unref();
     throw e;
   }
+  const icons = active?.icons ?? base.icons ?? { neutral: '', names: {} };
   const names = { base: artboardNames(baseFile), active: activeFile ? artboardNames(activeFile) : new Set<string>() };
   // One metrics file per source: the user kit's for what it draws, the base kit's for what it leaves to the base.
   const baseMetrics = base.metrics ?? metrics;
@@ -91,6 +97,7 @@ export async function loadKit(rive: RiveCanvas, base: KitSource, active?: KitSou
     artboards: names,
     drawable: (text, primitive) => via(primitive).drawable(text),
     runWidth: (style, text, primitive) => via(primitive).runWidth(style, text),
+    icon: (name) => (icons.names[name] ?? icons.neutral),
     resolve(primitive) {
       const p = pickArtboard(primitive, names.active, names.base);
       return p && { ...p, file: p.source === 'active' ? activeFile! : baseFile };
