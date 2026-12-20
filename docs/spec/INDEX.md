@@ -1,8 +1,7 @@
 # INDEX: карта SPEC и sources
 
 > Ссылка в карточке: `read: docs/spec/SPEC.md#5.4` (подраздел) или `#5.` (раздел целиком, с точкой). Модули — по
-> `OWNERS` (PHASE0 §1): naezo — root, contract, core, debug, conformance; unwinned — web, kits, playground, llm,
-> native. «все» — читают все модули. Расхождения — `CONFLICTS.md#R-<n>`, сценарии — `ACCEPTANCE.md#AC-<n>`.
+> `OWNERS` (с 2026-12-20 все — naezo). «все» — читают все модули. Расхождения — `CONFLICTS.md#R-<n>`, сценарии — `ACCEPTANCE.md#AC-<n>`.
 
 ## Разделы SPEC
 
@@ -56,6 +55,21 @@
 | `research/openui/conformance-fixtures-README.md` | формат фикстур, правила сравнения | conformance |
 | `research/openui/openui-docs-index.txt` | оглавление openui.com | все |
 | `research/openui/openui-docs-full.txt` | все доки, 1,1 МБ — только `rg`: `createStreamingParser`, `ParseResult`, `svelte-lang`, `genui-lib`, `toolProvider` | core, llm |
+
+## План M4 (`sources/UPGRADE_PLAN.md`, человек, 2026-12-19)
+
+Ссылка: `read: docs/spec/sources/UPGRADE_PLAN.md#4.3.2` (подраздел) или `#WP-3` (пакет целиком). Скоуп и что
+режем — §1; решения до кода (ADR, контракт, kitgen ↔ Rive Editor) — §2; спайки — §3; волны — §5; DoD — §6.
+
+| Пакет | Суть | Модули |
+| --- | --- | --- |
+| WP-1 (4.1.x) | 82/82, `ghosts: false`, ввод, пакет `openui-rive/web`, фаззер 100k+, «стена доказательств» | core, web, root, playground |
+| WP-2 (4.2.x) | Stream/Query/Mutation — входы State Machine, `justPatched`, GPU reveal | web, core |
+| WP-3 (4.3.x) | любой `.riv` → `LibrarySpec` → компонент без кода, демо-компоненты | web, core, kits |
+| WP-4 | Rive Editor ⇄ live OpenUI: `.rev`, watch `.riv` | kits, playground |
+| WP-5 (4.5.x) | `Chart` с морфом Bar ↔ Line, 3 разных кита, Rive Audio | core, kits |
+| WP-6 (4.6.x) | Playground, Stream X-Ray, 3-up, лендинг, видео | playground, root |
+| WP-7 | нативное окно — только после WP-1…6 | native |
 
 Не в sources (R-5): `research/leaderboard.{md,json}`, `research/ideator-vocab.md` — конкуренты и генератор идей,
 агентам не нужны.

@@ -1,14 +1,20 @@
 name: verify
+# Полный verify — здесь, на каждый push любой ветки: воркер пушит ветку после `verify --fast`,
+# ревьюер и scripts/land берут результат по SHA (`scripts/hydrate ci`). Проверка "verify" нужна для main.
 on:
-  pull_request:
   push:
-    branches: [main]
+  workflow_dispatch:
+concurrency:
+  group: verify-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 # postinstall @openuidev/lang-core шлёт телеметрию установки (хеш origin, версии) — в CI отключено.
 env:
   DO_NOT_TRACK: 1
 jobs:
   verify:
     runs-on: ubuntu-latest
+    env:
+      LONGHAUL_BRANCH: ${{ github.head_ref || github.ref_name }}
     steps:
       - uses: actions/checkout@v4
         with:
