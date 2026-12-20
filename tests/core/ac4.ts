@@ -82,9 +82,9 @@ export function streamCheck(program: string, chunks: string[], opts: StreamOpts 
         const keys = new Set(scene.nodes.map((n) => n.key)), old = new Set(prev.nodes.map((n) => n.key));
         const a = prev.nodes.map((n) => n.key).filter((k) => keys.has(k)), b = scene.nodes.map((n) => n.key).filter((k) => old.has(k));
         if (a.join('\n') !== b.join('\n')) viol.push(`порядок ключей изменился @${at}`);
-        for (const n of prev.nodes) { // K2: узлы не подпрыгивают, когда призрак сменяется содержимым
+        for (const n of prev.nodes) { // K2: узлы не подпрыгивают, когда призрак сменяется содержимым (Bar не в счёт: столбец меняет rect по данным)
           const m = n.primitive === 'Ghost' ? undefined : scene.nodes.find((x) => x.key === n.key);
-          if (m && !n.key.includes('/bar/')) maxUp = Math.max(maxUp, n.rect.y - m.rect.y);
+          if (m && !n.key.includes('/bar/') && n.primitive !== 'Bar') maxUp = Math.max(maxUp, n.rect.y - m.rect.y);
         }
       }
       for (const n of scene.nodes) if (!seen.has(n.key)) seen.set(n.key, n.primitive);

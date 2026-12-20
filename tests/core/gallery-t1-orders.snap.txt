@@ -12,12 +12,15 @@ tabs/tabs/tOrders → Tab
 tOrders.0 → Surface
 tOrders.0/head/tOrders.1 → Text
 tOrders.0/head/tOrders.2 → Text
+tOrders.0/head/tOrders.2/0 → Text
 tOrders.0/sep → Divider
 tOrders.0/r0/tOrders.1 → Text
 tOrders.0/r0/tOrders.2 → Text
+tOrders.0/r0/tOrders.2/0 → Text
 tOrders.0/d0 → Divider
 tOrders.0/r1/tOrders.1 → Text
 tOrders.0/r1/tOrders.2 → Text
+tOrders.0/r1/tOrders.2/0 → Text
 tOrders.3/0 → Text
 fEmail/label → Text
 fEmail.0 → Input

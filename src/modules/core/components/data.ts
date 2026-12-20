@@ -37,7 +37,9 @@ export const Table: ComponentFn = (el, ctx) => {
     if (each && ctx.streaming && !live) keep(true);
     return els.length && (!ctx.streaming || each || live) ? ctx.children(c, 'data') : undefined;
   });
-  // ponytail: числа и строки одинаково слева; upgrade — выравнивание по Col.type
+  // колонка type "number": текст в дочернем Text у правого края (у Text нет align); узел ячейки и его ключ те же, что у левой — смена типа в стриме не ломает AC-4
+  const right = (t: VNode, j: number): VNode => cols[j]!.props.type !== 'number' || t.children || !t.text!.text ? t // пустая ячейка может позже получить элемент (Tag на том же пути): не трогаем
+    : { ...t, props: { ...t.props, text: '' }, text: { ...t.text!, text: '' }, style: { ...t.style, dir: 'row', justify: 'end' }, children: [textLeaf('0', t.text!.style, t.text!.text)] };
   const text = (v: unknown) => (typeof v === 'string' ? v : typeof v === 'number' || typeof v === 'boolean' ? String(v) : '');
   const keys = keysOf(cols);
   // lang-core на недописанном выражении отдаёт укороченный массив (`[10]` после `[10, 0]`): пока идёт стрим, держим максимум виденного (AC-4)
@@ -49,19 +51,19 @@ export const Table: ComponentFn = (el, ctx) => {
   const used = new Set<VNode>();
   for (let r = 0; r < rows; r++) {
     body.push(row(`r${r}`, data.map((d, j) => {
-      const t = cell(keys[j]!, 'body', text(d[r]));
+      const t = right(cell(keys[j]!, 'body', text(d[r])), j), num = cols[j]!.props.type === 'number';
       // элемент — ребёнок обычной Text-ячейки (пустой текст): узел r{r}/{col} не меняет примитив, пока данные дописываются (AC-4)
       // по componentId, не по счётчику: children отдаёт элементы без пропущенных
       const e = d[r], kid = isEl(e) ? kids[j]?.find((k) => !used.has(k) && k.owner === e.componentId) : undefined;
       if (kid) used.add(kid);
       // ключ — под ячейкой, не componentId элемента: id вызова внутри @Each сдвигается, пока ссылка на массив не разрешилась
-      return kid ? { ...t, style: { ...t.style, dir: 'row' }, children: [{ ...kid, id: '0', owner: undefined }] } : t;
+      return kid ? { ...t, style: { ...t.style, dir: 'row', ...(num && { justify: 'end' as const }) }, children: [{ ...kid, id: '0', owner: undefined }] } : t;
     })));
     if (r < rows - 1) body.push(divider(`d${r}`));
   }
   return {
     id: '', primitive: 'Surface', props: { variant: 'card', tone: 'neutral' }, style: { dir: 'column', gap: 1, pad: 2 },
-    children: [row('head', cols.map((c, j) => cell(keys[j]!, 'label', str(c.props.label)))), divider('sep'), ...body],
+    children: [row('head', cols.map((c, j) => right(cell(keys[j]!, 'label', str(c.props.label)), j))), divider('sep'), ...body],
   };
 };
 
@@ -87,26 +89,49 @@ export const card = (children: VNode[]): VNode =>
 export const axisAndLabels = (labels: string[]): VNode[] =>
   [divider('axis'), { id: 'labels', style: { h: 3 }, children: labels.map((l, i) => ({ ...textLeaf(String(i), 'caption', l), at: [(i + 0.5) / labels.length, 0.5] as [number, number] })) }]; // at-подписи: ширина по тексту и прореживание в раскладке
 
-// ponytail: variant stacked рисуется как grouped, xLabel/yLabel не рисуются; upgrade — стопка и подписи осей
+/** Подписи осей (xLabel под графиком по центру, yLabel над ним слева) и легенда серий (≥ 2): всё ниже/выше области графика, столбцы не сдвигаются вверх. */
+export const withAxes = (el: El, chart: VNode[], sers: El[]): VNode => {
+  const [x, y] = [str(el.props.xLabel), str(el.props.yLabel)];
+  const keys = keysOf(sers);
+  const legend: VNode[] = sers.length < 2 ? [] : [{
+    id: 'series', style: { dir: 'row', wrap: true, gap: 2 },
+    children: sers.map((s, j) => row(`leg/${keys[j]}`, [{ id: 'm', primitive: 'Dot', props: { tone: toneOf(j) }, style: { w: 1, h: 1 } }, textLeaf('n', 'caption', str(s.props.category))]))
+      .map((r) => ({ ...r, style: { ...r.style, align: 'center' as const } })),
+  }];
+  return card([
+    ...(y ? [textLeaf('ylabel', 'caption', y)] : []), ...chart,
+    ...(x ? [{ ...textLeaf('xlabel', 'caption', x), style: { self: 'center' as const } }] : []), ...legend,
+  ]);
+};
+/** Столбцы одной категории: grouped — рядом, stacked — друг на друге (ключи узлов те же); max — по самому высокому столбцу/сумме. */
+export const stackedOf = (el: El) => el.props.variant === 'stacked';
+export const barMax = (series: number[][], stacked: boolean) =>
+  Math.max(0, ...(stacked
+    ? Array.from({ length: Math.max(0, ...series.map((v) => v.length)) }, (_, i) => series.reduce((a, v) => a + (v[i] ?? 0), 0))
+    : series.flat()));
+
 export const BarChart: ComponentFn = (el) => {
   const labels = labelsOf(el.props.labels);
   const sers = elsOf(el.props.series, 'Series');
   const keys = keysOf(sers);
   const series = sers.map(valuesOf);
+  const stacked = stackedOf(el);
   // ponytail: отрицательные значения → 0, столбцы вниз не рисуем
-  const max = Math.max(0, ...series.flat());
+  const max = barMax(series, stacked);
   const h = chartHeight(el.props.height);
   const groups = labels.map((_, i) => ({
-    id: String(i), style: { dir: 'row', gap: 0.5, grow: 1, w: 0, align: 'end', h: '100%' },
+    id: String(i), style: stacked ? { grow: 1, w: 0, h: '100%' } : { dir: 'row', gap: 0.5, grow: 1, w: 0, align: 'end', h: '100%' },
     children: series.map((vals, j): VNode => {
       const value = norm(vals[i] ?? 0, max);
+      // stacked: сегмент прижат к низу на сумму предыдущих серий (порядок детей и ключи те же, что у grouped); нулевое значение — нулевая высота
+      const below = series.slice(0, j).reduce((a, v) => a + norm(v[i] ?? 0, max), 0);
       return {
         id: keys[j]!, primitive: 'Bar',
         // ponytail: tone оставлен по позиции в текущем списке: цвет по первому появлению в стриме дал бы финал, отличный от batch; при ссылке вперёд цвет в стриме может сдвинуться
         props: { value, tone: toneOf(j), horizontal: false },
-        style: { grow: 1, h: `${value * 100}%`, minH: 0.25 }, // minH: нулевое значение не даёт узлу нулевой размер
+        style: stacked ? { absolute: { left: 0, right: 0, bottom: `${below * 100}%` }, h: `${value * 100}%` } : { grow: 1, h: `${value * 100}%`, minH: 0.25 }, // minH: нулевое значение не даёт узлу нулевой размер
       };
     }),
   } satisfies VNode));
-  return card([{ id: 'bar', style: { dir: 'row', gap: 1, h }, children: groups }, ...axisAndLabels(labels)]);
+  return withAxes(el, [{ id: 'bar', style: { dir: 'row', gap: 1, h }, children: groups }, ...axisAndLabels(labels)], sers);
 };

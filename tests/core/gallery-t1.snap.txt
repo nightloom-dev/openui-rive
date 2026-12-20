@@ -10,6 +10,7 @@ md/4 → Text
 tabs/tabs/tSales → Tab
 tabs/tabs/tOrders → Tab
 tSales.0 → Surface
+tSales.0/ylabel → Text
 tSales.0/bar/0/tSales.1 → Bar
 tSales.0/bar/0/tSales.2 → Bar
 tSales.0/bar/1/tSales.1 → Bar
@@ -20,6 +21,11 @@ tSales.0/axis → Divider
 tSales.0/labels/0 → Text
 tSales.0/labels/1 → Text
 tSales.0/labels/2 → Text
+tSales.0/xlabel → Text
+tSales.0/series/leg/tSales.1/m → Dot
+tSales.0/series/leg/tSales.1/n → Text
+tSales.0/series/leg/tSales.2/m → Dot
+tSales.0/series/leg/tSales.2/n → Text
 fEmail/label → Text
 fEmail.0 → Input
 fSize/label → Text
