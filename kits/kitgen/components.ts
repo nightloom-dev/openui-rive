@@ -118,6 +118,8 @@ function rating(font: Uint8Array): Component {
     events: [] } };
 }
 
+// A horizontal done/rest bar, not a needle or an arc (b49.56): AC-31 checks the press write, not the shape.
+// ponytail: an arc would be a TrimPath, as in the Arc primitive; no new types in riv.ts.
 function gauge(font: Uint8Array): Component {
   const props: [string, 'number' | 'string', number | string][] = [['value', 'number', 0], ['label', 'string', 'Gauge'],
     ['unit', 'string', '%']];
