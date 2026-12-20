@@ -17,6 +17,12 @@ Source of truth for names. SPEC sections 4.2, 4.3, 6.4. `kits/kit-lint.ts` parse
 - The file has one global view model `Tokens` with number fields `space`, `radius`, `textScale`, `springStiffness`,
   `springDamping`, `enterStagger` (`KitTokens`, `src/contracts`). Units: `enterStagger` is in ms; `springStiffness` is in
   1/s² and `springDamping` in 1/s, with dt in seconds.
+- Optional colors `chart1…chart6` in `Tokens` (ADR-0019, `KitTokens.chart`): the series colors of `Chart`, 3:1 or more on
+  the card. A kit without them is valid; the generated kit `atelier` has them (chart1 = its accent).
+- Assumption (Atelier, b49.116): the design system has no warning color; kitgen takes amber `#8a5a00` (5.7:1 on the card,
+  4.8:1 on the inset). The one font file is Geist-Regular; `label` (the text of controls) is 14/20 as the brand book sets
+  button text in text-body, `caption` is 12/16. kitgen has one `Tokens.radius` (14), so `Surface` `inset`, `Input` and
+  `Select` get 14 where the brand book has 10 (radius-md) for inset and buttons; only `Button` has its own 10.
 - Stream telemetry (UPGRADE_PLAN 4.2.1). The file has one global view model `Stream`: `phase` (enum `idle`, `streaming`,
   `stalled`, `settled`, `error`), `tokenRate` (0..1, bind it to a 1D blend state), `stalledMs`. The base kit has it
   (kit-lint, full mode); the host writes it every frame when it is there. Artboard VMs may carry `patched` (trigger:
