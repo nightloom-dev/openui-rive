@@ -109,4 +109,71 @@ describe('stream telemetry in the real runtime', () => {
       expect(frames).toEqual([[0, 1], [dur / 2, 0.55], [dur, 1]]);
     }
   });
+
+  // Runtime in Node has no opacity getter and no renderer (the webgl2 build has no CanvasRenderer), so what shows on
+  // screen (the artboard's opacity reaching the children) stays with e2e ac-15-editorial; here: the state machine
+  // and the objects the generator keys.
+  it('patched during enter or exit does not restart, cut short or undo the root fade (layer `patch` is independent)', async () => {
+    const rive = await riveNode();
+    for (const name of ['Text', 'Surface', 'Button']) {
+      const run = async (first: string) => {
+        const o = await openArtboard(rive, kit, name);
+        const seen: string[] = [];
+        const step = () => {
+          o.step();
+          for (let i = 0; i < o.sm.stateChangedCount(); i++) seen.push(o.sm.stateChangedNameByIndex(i));
+        };
+        o.vmi.trigger(first).trigger();
+        step();
+        for (let i = 0; i < 3; i++) step();
+        o.vmi.trigger('patched').trigger();
+        for (let i = 0; i < 90; i++) step();
+        o.dispose();
+        return seen;
+      };
+      const entered = await run('enter');
+      expect(entered, name).toContain('patched');
+      expect(entered.filter((n) => n.startsWith('enter')), name).toHaveLength(1);
+      expect(entered, name).toContain('idle');
+      expect(entered.indexOf('shown', entered.findIndex((n) => n.startsWith('enter'))), name).toBeGreaterThan(-1);
+      expect(entered, name).not.toContain('exit');
+      const exited = await run('exit');
+      expect(exited, name).toContain('patched');
+      expect(exited.filter((n) => n === 'exit'), name).toHaveLength(1);
+      // `shown` is the state that sets the root back to 1: it must not come after the exit began
+      expect(exited.slice(exited.indexOf('exit')), name).not.toContain('shown');
+    }
+  });
+
+  it('the patched flash keys the artboard\'s opacity; enter and exit key another object (the root)', () => {
+    const OPACITY = 18; // WorldTransformComponent.opacity
+    const seen: { kind: string; props: Record<string, unknown> }[] = [];
+    const add = RivFile.prototype.add;
+    const spy = vi.spyOn(RivFile.prototype, 'add').mockImplementation(function (this: RivFile, kind, props) {
+      seen.push({ kind, props: (props ?? {}) as Record<string, unknown> });
+      return add.call(this, kind, props);
+    });
+    try { editorialKit(readFileSync(FONT)); } finally { spy.mockRestore(); }
+    // opacity targets of each animation, per artboard
+    const targets = new Map<string, Set<unknown>>();
+    let anim = '';
+    let object: unknown;
+    let artboard = '';
+    for (const o of seen) {
+      if (o.kind === 'Artboard') artboard = String(o.props.name);
+      else if (o.kind === 'LinearAnimation') anim = `${artboard}/${o.props.name}`;
+      else if (o.kind === 'KeyedObject') object = o.props.objectId;
+      else if (o.kind === 'KeyedProperty' && o.props.propertyKey === OPACITY) {
+        targets.set(anim, (targets.get(anim) ?? new Set()).add(object));
+      }
+    }
+    const patched = [...targets].filter(([k]) => k.endsWith('/patched'));
+    expect(patched.length).toBeGreaterThan(10);
+    for (const [key, ids] of patched) {
+      const [ab] = key.split('/');
+      const life = [...targets].filter(([k]) => k.startsWith(`${ab}/`) && /\/(enter\d*|exit)$/.test(k));
+      expect(life.length, key).toBeGreaterThan(0);
+      for (const [k, other] of life) expect([...ids].filter((id) => other.has(id)), `${key} vs ${k}`).toEqual([]);
+    }
+  });
 });
