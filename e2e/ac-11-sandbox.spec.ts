@@ -6,7 +6,7 @@ import type { Scene } from '../src/contracts';
 // through the real Core into the Rive host, scene by scene as the sandbox draws it. Each scene creates instances only
 // for keys new to it; after end() every node has one instance and the canvas is painted.
 
-interface Step { nodes: number; fresh: number; created: number; instances: number }
+interface Step { nodes: number; charts: number; fresh: number; created: number; instances: number }
 type Win = Window & { steps?: Step[]; lastFrame?: number };
 
 test('AC-11 sandbox: q4-revenue plays on Rive, instances only for new keys, canvas painted', async ({ page }) => {
@@ -40,8 +40,9 @@ test('AC-11 sandbox: q4-revenue plays on Rive, instances only for new keys, canv
       const before = host.stats().created;
       setScene(scene);
       const keys = new Set(scene.nodes.map((n) => n.key));
+      const charts = new Set(scene.nodes.filter((n) => n.primitive === 'Chart').map((n) => n.key)); // no artboard: the chart layer draws them
       const { created, instances } = host.stats();
-      steps.push({ nodes: keys.size, fresh: [...keys].filter((k) => !prev.has(k)).length, created: created - before, instances });
+      steps.push({ nodes: keys.size, charts: charts.size, fresh: [...keys].filter((k) => !prev.has(k) && !charts.has(k)).length, created: created - before, instances });
       prev = keys;
       (window as Win).lastFrame = frame;
     };
@@ -73,14 +74,14 @@ test('AC-11 sandbox: q4-revenue plays on Rive, instances only for new keys, canv
   expect(r.steps.length).toBeGreaterThan(Math.min(20, r.frames / 2));
   for (const s of r.steps) {
     expect(s.created).toBe(s.fresh); // kept keys are never re-mounted
-    expect(s.instances).toBe(s.nodes);
+    expect(s.instances).toBe(s.nodes - s.charts);
   }
   // Most scenes keep most nodes: over 500 kept in all, or, with few scenes, more than half of all the nodes they had.
-  const kept = r.steps.reduce((n, s) => n + s.nodes - s.fresh, 0);
+  const kept = r.steps.reduce((n, s) => n + s.nodes - s.charts - s.fresh, 0);
   expect(kept).toBeGreaterThan(Math.min(500, r.steps.reduce((n, s) => n + s.nodes, 0) / 2));
   expect(r.nodes).toBeGreaterThan(50); // the whole Q4 dashboard
   expect(r.nodeCount).toBe(r.nodes);
-  expect(r.stats).toMatchObject({ instances: r.nodes, exiting: 0 });
+  expect(r.stats).toMatchObject({ instances: r.nodes - r.steps.at(-1)!.charts, exiting: 0 });
   expect(r.stats.drawn).toBeGreaterThan(0);
   expect(r.painted).toBeGreaterThan(10_000);
 
@@ -89,6 +90,6 @@ test('AC-11 sandbox: q4-revenue plays on Rive, instances only for new keys, canv
     document.querySelector<HTMLButtonElement>('[data-testid="play-button"]')!.click();
     return s.host()!.stats();
   }));
-  expect(again).toMatchObject({ instances: 0, exiting: r.nodes });
+  expect(again).toMatchObject({ instances: 0, exiting: r.nodes - r.steps.at(-1)!.charts });
   expect(errors).toEqual([]);
 });

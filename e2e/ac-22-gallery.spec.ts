@@ -23,7 +23,7 @@ async function drawn(page: Page, key: string) {
   await expect.poll(() => page.evaluate(() => window.galleryPage.then((p) => {
     const s = p.core.layout(p.scene().width).nodes.map((n) => n.key).join('|');
     const h = p.host!.stats();
-    return s === p.scene().nodes.map((n) => n.key).join('|') && h.exiting === 0 && h.drawn > 0 && h.instances === p.scene().nodes.length;
+    return s === p.scene().nodes.map((n) => n.key).join('|') && h.exiting === 0 && h.drawn > 0 && h.instances === p.scene().nodes.filter((n) => n.primitive !== 'Chart').length;
   })), { timeout: 30_000 }).toBe(true);
   const r = await page.evaluate(() => window.galleryPage.then((p) => ({ keys: p.scene().nodes.map((n) => n.key), prims: p.scene().nodes.map((n) => n.primitive), modalImages: p.scene().nodes.filter((n) => n.primitive === 'Image' && /^demoModal[./]/.test(n.key)).length })));
   expect(r.prims).not.toContain('Fallback');
