@@ -30,11 +30,11 @@ Draws Core scenes with Rive on one WebGL2 canvas (SPEC §6). Parts: `host/` (wit
   from the scene, `enter` staggered); drawn rect and spring velocity carry over, the spring takes the new tokens. Keys,
   scene, scroll, Core focus, the hidden `<input>` and a slider drag (new instance pressed) stay; nodes playing `exit` go
   at once. Then the caller disposes the old kit.
-- `Custom` nodes (`opts.custom`: a `CustomRegistry`): artboard by `node.custom.component`, drawn whole in the rect (Fit.contain),
-  props to its own VM, pointer to its SM (no `role`: no focus/click). Per frame the host polls bindable VM properties: a
-  change not made by Core is `vmChange`; a fired VM trigger or Rive Event is `vmEvent`. Unknown component: no instance.
+- `Custom` nodes (`opts.custom`: `CustomRegistry`): artboard by `node.custom.component`, Fit.contain in the rect, props to
+  its VM, pointer to its SM. Per frame a bindable VM change not made by Core is `vmChange`; a VM trigger or Rive Event
+  is `vmEvent`. Unknown component: no instance.
 - `Host.frame(dt)`: advance by `dt` seconds and draw (the rAF loop, tests).
-- `Host.stats()`: `instances`, `exiting`, `created` (new keys, `setKit`), `drawn` (last frame), `scrollY`.
+- `Host.stats()`: `instances`, `exiting`, `created`, `drawn` (last frame), `scrollY`.
 - `Host.destroy()`.
 - `createMirror(container, { dispatch, focusedKey }): Mirror` (`mirror/`): `setScene`, `setScroll`, `syncFocus`, `destroy`.
   `dispatch` / `focusedKey` are the Core's.
@@ -49,7 +49,7 @@ Draws Core scenes with Rive on one WebGL2 canvas (SPEC §6). Parts: `host/` (wit
 - Clip: `SceneNode.clip` in scene px, drawn through `saveClipRect`/`restoreClipRect` of `WebGL2Renderer` (runtime
   2.60.0 has them, its `.d.ts` does not). A node outside its clip or the viewport is skipped.
 - Scroll: wheel and touch move `scrollY` only while the scene can move that way; else the page scrolls on.
-  Snapped to device px. Core focus moving to a node out of view scrolls it to the middle.
+  Snapped to device px: never changes a snapped size. Core focus moving to a node out of view scrolls it to the middle.
   Opened Select: minimal scroll to show its menu.
   No per-container scroll in contract v0: containers clip, the viewport scrolls.
 - Input (SPEC §6.2, `core` given): hit test on the scene as drawn (last frame's dpr and springing rect, rotation, clip,
@@ -58,8 +58,8 @@ Draws Core scenes with Rive on one WebGL2 canvas (SPEC §6). Parts: `host/` (wit
   (`hasListeners`): the host writes the VM `hover` and `pressed`. HostEvents: `focus` on press, `blur` on a press
   off every node, `click` on press and release over the same node (not Slider, Input), `change` while a Slider is
   dragged (pointer x / artboard width, 0..1, once per new value). VM `focused` follows `core.focusedKey()`. While a
-  Slider is pressed `touchmove` is prevented (no scroll, no page pan to cancel the drag). A press on the canvas keeps
-  DOM focus where it is when that is a scene element (`data-key`: the mirror's, the text field), else it goes as usual.
+  Slider is pressed `touchmove` is prevented. A press on the canvas keeps DOM focus where it is when that is a scene
+  element (`data-key`: the mirror's, the text field).
 - `mirrorScope`: the mirror container; the field finds its key's element (Tab, focus back) only there.
 - Text input (hidden `<input>`, IME, password, `Input.caretX`): web-details.md.
 
