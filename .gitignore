@@ -21,3 +21,4 @@ __pycache__/
 .env.*
 !.env.example
 tests/conformance/report.json.lock
+.vitest/
