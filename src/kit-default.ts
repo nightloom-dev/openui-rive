@@ -1,8 +1,8 @@
-// Built-in kit: the Atelier riv and its metrics inline, in a chunk of their own (loaded only for `kit: 'atelier'`).
+// Built-in kit: the Blueprint riv and its metrics inline, in a chunk of their own (loaded only for `kit: 'blueprint'`).
 // A path to a file next to the bundle (`new URL(…, import.meta.url)`) breaks in dependency pre-bundling and in
 // bundlers that do not follow it; bytes inside the chunk work everywhere.
-import riv from '../kits/atelier.riv?inline';
-import metrics from '../kits/atelier.metrics.json';
+import riv from '../kits/blueprint.riv?inline';
+import metrics from '../kits/blueprint.metrics.json';
 import type { KitMetrics } from './modules/web';
 
 export const defaultKit = async (): Promise<{ riv: Uint8Array; metrics: KitMetrics }> => ({

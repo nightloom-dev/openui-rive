@@ -20,10 +20,10 @@ import { benchBadges, summarize, tally, type BenchFacts, type Report } from './r
 import { canWatch, pickAndWatch } from './watch';
 import './sandbox.css';
 
-// Themes (SPEC §6.4): kits/<theme>.riv over the Atelier base, fetched on first pick; their canvas background.
+// Themes (SPEC §6.4): kits/<theme>.riv over the Blueprint base, fetched on first pick; their canvas background.
 // ponytail: background by a table: loadKit does not read Tokens.bg yet (only chart1…6), so no kit carries it; read it there, then drop the table.
 const BG: Record<string, string> = { atelier: '#fcfbf8', editorial: '#ffffff', arcade: '#000000', blueprint: '#123f86', hud: '#0a2a33' };
-const BASE = 'atelier';
+const BASE = 'blueprint';
 const kitName = (file: string) => file.replace(/^.*\//, '').replace(/\.riv$/, '');
 const bg = (name: string) => BG[kitName(name)] ?? BG[BASE]!; // a dropped hud.riv sits on hud's
 const rivUrls = import.meta.glob<string>('../kits/*.riv', { query: '?url', import: 'default', eager: true });

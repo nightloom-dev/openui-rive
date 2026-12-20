@@ -58,12 +58,12 @@ test('AC-14: a .txt and a broken .riv only toast; a Button-only .riv draws the b
   await expect(toast).toBeVisible();
   await expect(toast).toHaveAttribute('data-kind', 'error');
   await expect(toast).toContainText('notes.txt');
-  expect(await kitState(page)).toMatchObject({ same: true, theme: 'atelier' });
+  expect(await kitState(page)).toMatchObject({ same: true, theme: 'blueprint' });
 
   await drop(page, [{ name: 'broken.riv', text: 'RIVE but not really' }]);
   await expect(toast).toHaveAttribute('data-kind', 'error');
-  await expect(toast).toContainText('broken.riv: not loaded (not a .riv file); atelier stays');
-  expect(await kitState(page)).toMatchObject({ same: true, theme: 'atelier' });
+  await expect(toast).toContainText('broken.riv: not loaded (not a .riv file); blueprint stays');
+  expect(await kitState(page)).toMatchObject({ same: true, theme: 'blueprint' });
 
   // Before: Editorial everywhere. The kitgen Button kit fills its button with #3b6cf6 (kits/kitgen/button.ts).
   const send = (await onScreen(page, 'button', 'Send')).rect;
@@ -75,12 +75,12 @@ test('AC-14: a .txt and a broken .riv only toast; a Button-only .riv draws the b
   await drop(page, [{ name: 'button.riv', url: '/playground/probe/gen/button.riv' }]);
   await expect(toast).toHaveAttribute('data-kind', 'ok');
   await expect(toast).toContainText('button.riv: 1/21 KIT.md artboards');
-  await expect(toast).toContainText('from atelier: Surface, Text,');
+  await expect(toast).toContainText('from blueprint: Surface, Text,');
   const kit = await kitState(page);
   expect(kit).toMatchObject({ same: false, theme: 'button.riv', button: 'active', text: 'base' });
   expect(kit.instances).toBe(kit.nodes);
   await expect.poll(() => colorIn(page, send, BLUE), { timeout: 60_000 }).toBeGreaterThan((send.w * send.h) / 3);
-  expect(await frameAt(page, label, true)).toBe(labelBefore); // the label: still Atelier's
+  expect(await frameAt(page, label, true)).toBe(labelBefore); // the label: still Blueprint's
 
   await drop(page, [{ name: 'rating.riv', url: '/playground/probe/assets/rating.riv' }]);
   await expect(toast).toHaveAttribute('data-kind', 'ok');
