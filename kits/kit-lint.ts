@@ -112,6 +112,16 @@ export function lintManifest(m: Manifest, contract: Contract, full: boolean, lib
   return errors;
 }
 
+// Russian Cyrillic with Ё/ё (kitgen/metrics.ts keeps it out of REQUIRED; this file stands alone, so no import).
+const CYRILLIC = [[0x401, 0x401], [0x410, 0x44f], [0x451, 0x451]] as const;
+
+/** True when the kit's metrics file lists all of Russian Cyrillic (a kit without metrics is not judged). */
+export function hasCyrillic(metricsPath: string): boolean {
+  if (!existsSync(metricsPath)) return true;
+  const { advances } = JSON.parse(readFileSync(metricsPath, 'utf8')) as { advances: Record<string, number> };
+  return CYRILLIC.every(([from, to]) => Array.from({ length: to - from + 1 }, (_, i) => String.fromCodePoint(from + i)).every((c) => c in advances));
+}
+
 // Usage: kit-lint [--full] [kit.riv | manifest.json]...   (no args = every kits/*.riv; editorial.riv or --full = all 21 primitives and Tokens)
 function main(args: string[]): number {
   const forceFull = args.includes('--full');
@@ -143,6 +153,9 @@ function main(args: string[]): number {
     for (const e of errors) console.error(`${f}: ${e}`);
     if (errors.length) bad++;
     else console.log(`${f}: ok`);
+    if (!errors.length && !hasCyrillic(path.replace(/\.manifest\.json$/, '.metrics.json'))) {
+      console.warn(`${f}: warning: the font has no Russian Cyrillic, Russian text draws as boxes (optional, ADR-0016)`);
+    }
   }
   return bad ? 1 : 0;
 }

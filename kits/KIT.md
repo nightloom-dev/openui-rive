@@ -87,6 +87,8 @@ sends nor reads it). `Input.caret` stays the character index.
 selection the host sends `caretX` 0: the caret then stands at the right end of the bar (the bar and the caret are flex items
 of one row).
 
+Fonts: Russian Cyrillic (U+0401, U+0410..044F, U+0451) in a kit's font is optional (ADR-0016). A kit without it draws Russian text as boxes; `kit-lint` prints a warning that names the kit (it does not fail). Space Grotesk (Hardware) is such a font.
+
 ## Optional artboards
 
 <!-- kit-lint parses this table like the one above; a kit may omit these, even the base kit -->

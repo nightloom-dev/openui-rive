@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { KIT_PRIMITIVES } from '../../src/contracts/index.ts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { isFullKit, lintManifest, parseKitMd, STREAM_FIELDS, TOKEN_FIELDS, type Manifest } from '../../kits/kit-lint.ts';
+import { hasCyrillic, isFullKit, lintManifest, parseKitMd, STREAM_FIELDS, TOKEN_FIELDS, type Manifest } from '../../kits/kit-lint.ts';
 
 const contract = parseKitMd(readFileSync(new URL('../../kits/KIT.md', import.meta.url), 'utf8'));
 const library = Object.keys((JSON.parse(readFileSync(new URL('../../spec/openui-library.json', import.meta.url), 'utf8')) as { components: object }).components);
@@ -170,5 +170,23 @@ describe('isFullKit', () => {
 
   it('reports a malformed manifest without throwing', () => {
     expect(lintManifest({} as Manifest, contract, false, library)).toEqual(['malformed manifest: "artboards" object is required']);
+  });
+});
+
+describe('hasCyrillic', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'kit-cyr '));
+  afterAll(() => rmSync(dir, { recursive: true, force: true }));
+  const write = (name: string, chars: string[]) => {
+    const p = join(dir, name);
+    writeFileSync(p, JSON.stringify({ advances: Object.fromEntries(chars.map((c) => [c, 500])) }));
+    return p;
+  };
+  const cyr = ['Ё', 'ё', ...Array.from({ length: 0x40 }, (_, i) => String.fromCodePoint(0x410 + i))];
+
+  it('true with all of Russian Cyrillic or without a metrics file, false when one letter is missing', () => {
+    expect(hasCyrillic(write('full.json', ['a', ...cyr]))).toBe(true);
+    expect(hasCyrillic(join(dir, 'none.json'))).toBe(true);
+    expect(hasCyrillic(write('latin.json', ['a']))).toBe(false);
+    expect(hasCyrillic(write('no-yo.json', ['a', ...cyr.filter((c) => c !== 'ё')]))).toBe(false);
   });
 });
