@@ -73,7 +73,7 @@ test('AC-15 themes: each kit holds the KIT.md view models and Tokens of its own 
         [...Object.keys(kit[artboard]!.props), ...states, 'enter', 'exit'].sort()]);
     });
   });
-  expect([...r[0]!.names].sort()).toEqual(Object.keys(kit).sort());
+  expect([...r[0]!.names].sort()).toEqual([...Object.keys(kit), 'Icon'].sort()); // Icon: host-drawn, outside the 21 primitives
   // Every theme has Tokens of its own: radius and both springs differ from Editorial's and from each other.
   for (const field of ['radius', 'springStiffness', 'springDamping', 'enterStagger']) {
     const values = r.map((k) => k.tokens[field]);
