@@ -682,6 +682,28 @@ test('Core focus moving to a node out of the viewport (Tab in the mirror) scroll
   expect(f.host.stats().scrollY).toBe(50); // 90 - 40: out of view, centred
 });
 
+test('a Select that opens below the viewport scrolls just enough to show its menu, keeping the Select visible; an already open one does not', async () => {
+  const f = await setup({ height: 100 });
+  const sel = (open: boolean, extra: SceneNode[] = []) => ({
+    width: 100, height: 1000,
+    nodes: [node('sel', { x: 0, y: 90, w: 50, h: 20 }, { primitive: 'Select', props: { open } }), ...extra],
+  });
+  const items = ['a', 'b'].map((k, i) => node(k, { x: 0, y: 112 + i * 20, w: 50, h: 20 }, { primitive: 'MenuItem' }));
+  f.host.setScene(sel(false));
+  f.host.frame(0);
+  f.host.setScene(sel(true, items));
+  f.host.frame(0);
+  expect(f.host.stats().scrollY).toBe(52); // menu bottom 152 - 100 viewport; the Select top (90) is still in view
+  f.canvas.dispatchEvent(wheel(-50));
+  f.host.setScene(sel(true, items)); // still open: left where the user put it
+  f.host.frame(0);
+  expect(f.host.stats().scrollY).toBe(2);
+  f.host.setScene(sel(false));
+  f.host.setScene(sel(true, [node('a', { x: 0, y: 112, w: 50, h: 300 }, { primitive: 'MenuItem' })]));
+  f.host.frame(0);
+  expect(f.host.stats().scrollY).toBe(90); // a menu taller than the viewport: the Select's top wins
+});
+
 test('loadKit: bytes that are not a .riv (the runtime gives null) throw', async () => {
   const f = fakeRive();
   await expect(loadKit(f.rive, { riv: f.riv({ name: 'base', artboards: ['Button'] }), metrics }, { riv: new Uint8Array(3) })).rejects.toThrow('not a .riv');
