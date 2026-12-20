@@ -59,7 +59,7 @@ export function fakeRive() {
       return ab;
     };
     let bound: ReturnType<typeof artboard>;
-    const t = { enterStagger: 0, ...tokens } as Record<string, number>; // no stagger unless a test sets it
+    const t = { enterStagger: 0, ...tokens } as unknown as Record<string, number>; // no stagger unless a test sets it
     return {
       artboardCount: () => artboards.length,
       artboardByIndex: (i: number) => artboard(artboards[i]!),

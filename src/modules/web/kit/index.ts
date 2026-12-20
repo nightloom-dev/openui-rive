@@ -43,11 +43,11 @@ function artboardNames(file: File): Set<string> {
 // ponytail: values are read once at load; re-read on a token change if the host animates them.
 function readTokens(...files: (File | null)[]): KitTokens {
   const out = { ...DEFAULT_TOKENS };
-  const seen = new Set<keyof KitTokens>();
+  const seen = new Set<string>();
   for (const f of files) {
     const inst = f?.viewModelByName('Tokens')?.defaultInstance();
     if (!inst) continue;
-    for (const k of Object.keys(out) as (keyof KitTokens)[]) {
+    for (const k of Object.keys(out) as Exclude<keyof KitTokens, 'chart'>[]) {
       const v = seen.has(k) ? undefined : inst.number(k)?.value;
       if (v !== undefined) { out[k] = v; seen.add(k); }
     }
