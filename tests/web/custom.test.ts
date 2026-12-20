@@ -1,0 +1,135 @@
+// The host's `Custom` node on the real Rive runtime (Node: no canvas, so the renderer and `draw` are stubs; the state
+// machine, view model and pointer path are the runtime's own). Rating.riv: a press on dot N writes `rating` = N.
+import { readFileSync } from 'node:fs';
+import type { File, RiveCanvas, ViewModelInstance } from '@rive-app/webgl2-advanced';
+import { expect, test } from 'vitest';
+import { RATING } from '../../kits/kitgen/components';
+import type { HostEvent, Scene, SceneNode } from '../../src/contracts';
+import { createHost, CustomRegistry, loadKit } from '../../src/modules/web';
+import { riveNode } from '../kits/rive-node';
+
+const bytes = (p: string) => new Uint8Array(readFileSync(new URL(p, import.meta.url)));
+const metrics = JSON.parse(readFileSync(new URL('../../kits/editorial.metrics.json', import.meta.url), 'utf8'));
+
+async function setup(riv = 'Rating.riv', name = 'Rating') {
+  const real = await riveNode();
+  const events: HostEvent[] = [];
+  const vmis: ViewModelInstance[] = [];
+  const reported: { name: string; properties?: Record<string, number | string | boolean> }[] = [];
+  let draws = 0;
+  // Only what cannot run in Node is replaced: the renderer, `draw`, and (to inject a Rive Event, the builder cannot make
+  // one) the event list of a state machine; the .riv is loaded and run by the real runtime.
+  const rive = new Proxy(real, {
+    get: (t, k) => {
+      if (k === 'makeRenderer') return () => ({ clear() {}, flush() {}, save() {}, restore() {}, transform() {}, delete() {} });
+      if (k === 'requestAnimationFrame') return () => 1; // time only through host.frame(dt)
+      if (k === 'cancelAnimationFrame') return () => {};
+      if (k === 'StateMachineInstance') {
+        return function (def: never, ab: never) {
+          return Object.assign(new t.StateMachineInstance(def, ab), { reportedEventCount: () => reported.length, reportedEventAt: (i: number) => reported[i] });
+        };
+      }
+      return Reflect.get(t, k);
+    },
+  }) as RiveCanvas;
+  const raw = await real.load(bytes(`../../kits/components/${riv}`));
+  const file = new Proxy(raw, {
+    get: (t, k) => {
+      const v = Reflect.get(t, k);
+      if (k === 'artboardByName') return (n: string) => Object.assign(t.artboardByName(n), { draw: () => draws++ });
+      if (k === 'defaultArtboardViewModel') {
+        return (ab: unknown) => {
+          const vm = t.defaultArtboardViewModel(ab as never);
+          return new Proxy(vm, { get: (vt, vk) => (vk === 'instance' ? () => { const i = vt.instance(); vmis.push(i); return i; } : Reflect.get(vt, vk) as unknown) });
+        };
+      }
+      return typeof v === 'function' ? v.bind(t) : v;
+    },
+  }) as File;
+  const registry = new CustomRegistry();
+  registry.add(file, { name });
+  const kit = await loadKit(rive, { riv: bytes('../../kits/editorial.riv'), metrics });
+  const canvas = Object.assign(new EventTarget(), { width: 0, height: 0, style: {}, getBoundingClientRect: () => ({ left: 0, top: 0 }), setPointerCapture() {} });
+  const host = createHost(canvas as unknown as HTMLCanvasElement, { rive, kit, dpr: 1, custom: registry, core: { dispatch: (e) => events.push(e), focusedKey: () => null } });
+  const pointer = (type: string, x: number, y: number) => canvas.dispatchEvent(Object.assign(new Event(type), { clientX: x, clientY: y, pointerId: 1, button: 0 }));
+  return { host, events, vmis, reported, pointer, draws: () => draws };
+}
+
+const custom = (rect = { x: 0, y: 0, w: 480, h: 96 }, props: SceneNode['props'] = { rating: 0, label: 'Q' }, component = 'Rating'): Scene =>
+  ({ width: 480, height: 96, nodes: [{ key: 'r', primitive: 'Custom', rect, z: 0, props, custom: { component, artboard: component } }] });
+
+test('a press on a Rating dot, scaled by Fit.contain into a larger rect, becomes vmChange', async () => {
+  const { host, events, pointer, draws } = await setup();
+  host.setScene(custom()); // artboard 240×48 in 480×96: scale 2
+  host.frame(0.016);
+  expect(draws()).toBe(1);
+  const [x, y] = RATING.centers[2]!;
+  pointer('pointerdown', x * 2, y * 2);
+  pointer('pointerup', x * 2, y * 2);
+  host.frame(0.016);
+  expect(events).toEqual([{ type: 'vmChange', key: 'r', prop: 'rating', value: 3 }]);
+  host.frame(0.016);
+  expect(events).toHaveLength(1); // once per change, no focus / click events for a node without a role
+});
+
+test('Fit.contain: a wide rect centres the artboard, a press in the empty side misses', async () => {
+  const { host, events, pointer } = await setup();
+  host.setScene(custom({ x: 0, y: 0, w: 600, h: 96 })); // scale 2, 480 px wide, 60 px margin each side
+  host.frame(0.016);
+  const [x, y] = RATING.centers[3]!;
+  pointer('pointerdown', 10, y * 2); // margin
+  pointer('pointerup', 10, y * 2);
+  host.frame(0.016);
+  expect(events.filter((e) => e.type === 'vmChange')).toEqual([]);
+  pointer('pointerdown', 60 + x * 2, y * 2);
+  pointer('pointerup', 60 + x * 2, y * 2);
+  host.frame(0.016);
+  expect(events).toContainEqual({ type: 'vmChange', key: 'r', prop: 'rating', value: 4 });
+});
+
+test('a value written from Core is not echoed back as vmChange, a later press still is', async () => {
+  const { host, events, pointer } = await setup();
+  host.setScene(custom());
+  host.frame(0.016);
+  host.setScene(custom(undefined, { rating: 2, label: 'Q' }));
+  host.frame(0.016);
+  host.frame(0.016);
+  expect(events).toEqual([]);
+  const [x, y] = RATING.centers[4]!;
+  pointer('pointerdown', x * 2, y * 2);
+  pointer('pointerup', x * 2, y * 2);
+  host.frame(0.016);
+  expect(events).toEqual([{ type: 'vmChange', key: 'r', prop: 'rating', value: 5 }]);
+});
+
+test('a Rive Event of the state machine becomes vmEvent with its properties', async () => {
+  const { host, events, reported } = await setup();
+  host.setScene(custom());
+  host.frame(0.016);
+  reported.push({ name: 'rated', properties: { stars: 3 } });
+  host.frame(0.016);
+  reported.length = 0;
+  host.frame(0.016);
+  expect(events).toEqual([{ type: 'vmEvent', key: 'r', event: 'rated', payload: { stars: 3 } }]);
+});
+
+test('a view model trigger fired inside the file becomes vmEvent; the host itself fires none', async () => {
+  const { host, events, vmis } = await setup('../editorial.riv', 'Button'); // its VM has the triggers enter and exit
+  host.setScene(custom(undefined, { label: 'x' }, 'Button'));
+  host.frame(0.016);
+  host.frame(0.016);
+  expect(events).toEqual([]);
+  vmis[0]!.trigger('exit').trigger();
+  host.frame(0.016);
+  expect(events).toEqual([{ type: 'vmEvent', key: 'r', event: 'exit' }]);
+  host.frame(0.016);
+  expect(events).toHaveLength(1);
+});
+
+test('a Custom node whose component has no file in the registry: nothing drawn, no error', async () => {
+  const { host, draws } = await setup();
+  host.setScene(custom(undefined, {}, 'Missing'));
+  host.frame(0.016);
+  expect(host.stats()).toMatchObject({ instances: 0, drawn: 0 });
+  expect(draws()).toBe(0);
+});
