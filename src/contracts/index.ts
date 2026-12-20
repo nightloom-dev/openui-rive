@@ -109,6 +109,8 @@ export interface KitTokens {   // глобальная view model `Tokens` в .r
   springStiffness: number; springDamping: number; enterStagger: number;
   /** v1: цвет фона холста, ARGB; нет — хост берёт свой. */
   bg?: number;
+  /** v1 (ADR-0019): цвета серий `Chart`, ARGB, из `chart1…chart6` VM `Tokens`; нет — хост берёт свою палитру. */
+  chart?: number[];
 }
 
 export interface Kit {

@@ -69,3 +69,4 @@ L2 и тест фокуса (0et.4).
 - ADR-0016 — шрифты китов (OFL) и шрифт иконок Lucide (ISC) в `kits/kitgen/fonts/`; иконка — артборд `Icon` кита.
 - ADR-0017 — `Core.restoreState(values)`: вернуть `$state` (из `state()` или `openui:context`) в любой момент.
 - ADR-0018 — продолжения переноса inline-текста (`<отрезок>.<n>`) — раскладка: могут исчезать при перераскладке, AC-4 их не держит.
+- ADR-0019 — `Chart` рисует хост на слое Canvas 2D поверх холста Rive (`chartLayer`), цвета серий — `KitTokens.chart`.
