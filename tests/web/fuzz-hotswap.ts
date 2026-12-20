@@ -72,7 +72,7 @@ function fakeRive() {
           return { string: w, enum: w, number: w, boolean: w, trigger: () => ({ trigger() {} }), unref() {} };
         },
       }),
-      viewModelByName: (name: string) => (name === 'Tokens' ? { defaultInstance: () => ({ number: (k: string) => (k in def.tokens ? { value: (def.tokens as Record<string, number>)[k] } : null), unref() {} }) } : null),
+      viewModelByName: (name: string) => (name === 'Tokens' ? { defaultInstance: () => ({ number: (k: string) => (k in def.tokens ? { value: (def.tokens as Record<string, number>)[k] } : null), color: () => null, unref() {} }) } : null),
       unref() {},
     };
   };

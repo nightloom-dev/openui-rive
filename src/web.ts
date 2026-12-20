@@ -113,7 +113,13 @@ export async function mount(canvas: HTMLCanvasElement, options: MountOptions = {
     Object.assign(box.style, { position: 'absolute', overflow: 'clip', pointerEvents: 'none' });
     canvas.after(box);
   }
-  const host = createHost(canvas, { rive, kit, core, height: options.height, mirrorScope: box });
+  // ADR-0019: Chart is drawn on a 2D canvas over this one, in the same box.
+  const layer = doc?.createElement('canvas');
+  if (layer) {
+    Object.assign(layer.style, { position: 'absolute', pointerEvents: 'none' });
+    canvas.after(layer);
+  }
+  const host = createHost(canvas, { rive, kit, core, height: options.height, mirrorScope: box, chartLayer: layer });
   const mirror = box && createMirror(box, core);
   const raf = (cb: () => void) => (typeof requestAnimationFrame === 'function' ? requestAnimationFrame(cb) : setTimeout(cb, 16));
   const widthNow = () => options.width ?? (canvas.parentElement?.clientWidth || canvas.clientWidth || 720);
@@ -133,11 +139,11 @@ export async function mount(canvas: HTMLCanvasElement, options: MountOptions = {
   ro?.observe(canvas.parentElement ?? canvas);
   let placed = '';
   const follow = () => { // the mirror sits where the canvas is, scrolled with the scene
-    if (dead || !box) return;
+    if (dead || !(box || layer)) return;
     const at = { left: `${canvas.offsetLeft}px`, top: `${canvas.offsetTop}px`, width: canvas.style.width, height: canvas.style.height };
     const key = JSON.stringify(at);
-    if (key !== placed) { placed = key; Object.assign(box.style, at); }
-    mirror!.setScroll(host.stats().scrollY);
+    if (key !== placed) { placed = key; if (box) Object.assign(box.style, at); if (layer) Object.assign(layer.style, { left: at.left, top: at.top }); }
+    mirror?.setScroll(host.stats().scrollY);
     raf(follow);
   };
   follow();
@@ -180,6 +186,7 @@ export async function mount(canvas: HTMLCanvasElement, options: MountOptions = {
       ro?.disconnect();
       mirror?.destroy();
       box?.remove();
+      layer?.remove();
       host.destroy();
       kit.dispose();
       signal?.removeEventListener('abort', ui.destroy);

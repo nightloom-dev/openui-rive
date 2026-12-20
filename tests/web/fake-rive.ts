@@ -78,7 +78,7 @@ export function fakeRive() {
           };
         },
       }),
-      viewModelByName: (n: string) => (n === 'Tokens' ? { defaultInstance: () => ({ number: (k: string) => (k in t ? { value: t[k] } : null), unref() {} }) } : null),
+      viewModelByName: (n: string) => (n === 'Tokens' ? { defaultInstance: () => ({ number: (k: string) => (k in t ? { value: t[k] } : null), color: (k: string) => { const v = tokens.chart?.[Number(k.slice(5)) - 1]; return v === undefined ? null : { value: v }; }, unref() {} }) } : null),
       unref() {},
     };
   };

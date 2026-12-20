@@ -34,6 +34,11 @@ Draws Core scenes with Rive on one WebGL2 canvas (SPEC §6). Parts: `host/` (wit
 - `Custom` nodes (`opts.custom`: `CustomRegistry`): artboard by `node.custom.component`, Fit.contain in the rect, props to
   its VM, pointer to its SM. Per frame a bindable VM change not made by Core is `vmChange`; a VM trigger or Rive Event
   is `vmEvent`. Unknown component: no instance.
+- `HostOptions.chartLayer` (ADR-0019): a 2D canvas over the Rive canvas (same CSS box, `pointer-events: none`). `Chart`
+  nodes get no artboard; `host/chart.ts` (`drawChart(ctx, chart, rect, colors?)`, also exported with `CHART_COLORS`) draws
+  bars (grouped, stacked, horizontal), lines and areas (natural, linear, step) on it each frame, with snap, scroll and
+  clip as for artboards; nodes after the Chart in the scene that overlap it are erased from the layer. Colours:
+  `KitTokens.chart` (`chart1…chart6` of `Tokens`, all six or none), else `CHART_COLORS`. No layer: no chart, no error.
 - `Host.frame(dt)`: advance by `dt` seconds and draw (the rAF loop, tests).
 - `Host.stats()`: `instances`, `exiting`, `created`, `drawn` (last frame), `scrollY`.
 - `Host.destroy()`.

@@ -4,7 +4,7 @@
 import { parseShare, shareHash } from './share';
 import { KIT_PRIMITIVES, type Core, type HostEvent, type Scene } from '../src/contracts';
 import { createCore } from '../src/index';
-import { createHost, createPacer, createMeasure, createMirror, loadKit, type Host, type KitIcons, type KitMetrics, type KitSource, type LoadedKit } from '../src/modules/web';
+import { createHost, drawChart, createPacer, createMeasure, createMirror, loadKit, type Host, type KitIcons, type KitMetrics, type KitSource, type LoadedKit } from '../src/modules/web';
 import { createPlayer, replayDuration, SPEEDS } from './player';
 import { getRive } from './probe/rive.ts';
 import { replays } from './replays';
@@ -45,6 +45,9 @@ const select = (testid: string, options: string[], value?: string) =>
   });
 
 const riveStage = el('canvas', 'rive-stage', (c) => { c.hidden = true; });
+// ADR-0019: Chart is drawn on a 2D canvas laid over the Rive canvas (same box).
+const chartLayer = el('canvas', 'chart-layer', (c) => { Object.assign(c.style, { position: 'absolute', pointerEvents: 'none' }); });
+document.body.append(chartLayer);
 const rendererSel = select('renderer-select', ['rive', '2d']);
 const replaySel = select('replay-select', replays.map((r) => r.name));
 const speedSel = select('speed-select', SPEEDS.map(String), '1');
@@ -168,6 +171,8 @@ const followScroll = () => {
   Object.assign(mirrorBox.style, { left: `${shown.offsetLeft}px`, top: `${shown.offsetTop}px`, width, height });
   xray.place({ left: `${shown.offsetLeft}px`, top: `${shown.offsetTop}px`, width, height });
   mirror.setScroll(host?.stats().scrollY ?? 0);
+  chartLayer.hidden = !host;
+  Object.assign(chartLayer.style, { left: `${riveStage.offsetLeft}px`, top: `${riveStage.offsetTop}px` });
   requestAnimationFrame(followScroll);
 };
 followScroll();
@@ -183,7 +188,7 @@ function draw2d(s: Scene) {
   const ctx = stage.getContext('2d');
   if (!ctx) return;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  drawScene(ctx, s);
+  drawScene(ctx, s, drawChart);
 }
 const draw = () => {
   if (!core) return;
@@ -206,7 +211,7 @@ async function setRenderer() {
   if (rt && kit && rendererSel.value === 'rive') {
     // The canvas is at most the window below the bar: a taller scene scrolls inside it (wheel, touch), not the page.
     const height = () => Math.max(200, innerHeight - riveStage.offsetTop);
-    try { host = createHost(riveStage, { rive: rt, kit, core: input, height, mirrorScope: mirrorBox }); } catch (e) { // no WebGL2
+    try { host = createHost(riveStage, { rive: rt, kit, core: input, height, mirrorScope: mirrorBox, chartLayer }); } catch (e) { // no WebGL2
       console.warn('Rive host failed, 2D debug only', e);
       rendererSel.value = '2d';
     }
