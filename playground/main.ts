@@ -276,6 +276,13 @@ threeUpBtn.onclick = async () => {
   draw();
 };
 
+const lazySink = (c: Core): Sink => ({
+  push: (t) => sink(c).push(t),
+  end: () => sink(c).end(),
+  reset: (t) => sink(c).reset(t),
+  applyPatch: (t, last) => sink(c).applyPatch(t, last),
+});
+
 function play() {
   const r = replays.find((x) => x.name === replaySel.value)!;
   base = r.base;
@@ -283,7 +290,7 @@ function play() {
   const c = start();
   duration.textContent = String(replayDuration(r, speed));
   duration.dataset.unit = 'ms';
-  player.play(sink(c), r, speed);
+  player.play(lazySink(c), r, speed); // panels may open or close mid-run: read them per call
 }
 
 // Live: the provider's text deltas go into Core as replay chunks do. A run started meanwhile (Play, another Send)
@@ -295,8 +302,8 @@ async function live() {
   const prompt = promptInput.value.trim();
   if (!key || !prompt) return say('Live: enter a request and your API key', 'error');
   player.stop();
-  const c = start();
   base = undefined;
+  const c = start();
   delete duration.dataset.unit;
   duration.textContent = 'waiting for the model…';
   let chunks = 0;
