@@ -18,4 +18,4 @@ for (const all of [false, true]) test(`AC-12 bench: 300 nodes${all ? ', all on s
   expect(errors).toEqual([]);
 });
 
-declare global { interface Window { benchDone: Promise<{ fps: number; p95FrameMs: number; submitMs: number; nodes: number; drawn: number; kit: string }> } }
+declare global { interface Window { benchDone: Promise<{ fps: number; p95FrameMs: number; submitMs: number; nodes: number; drawn: number; kit: string; remounts: number }> } }

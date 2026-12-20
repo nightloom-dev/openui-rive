@@ -1,9 +1,9 @@
 // `npm run bench -- [--kit file.riv] [--metrics file.json] [--n 300] [--sec 10]`: the bench page (playground/bench/) in
-// (`--all`: all nodes on screen at once; BENCH_STRICT=1: exit 1 under 58 fps) headed Chromium 1223 (real GPU if the machine has one), JSON report on stdout.
+// (`--all`: all nodes on screen at once; BENCH_STRICT=1: exit 1 under 58 fps) headed Chromium 1223 (real GPU if the machine has one), JSON report on stdout and, without --swap, in playground/bench/report.json (the sandbox's FPS and remounts badges read it).
 // `--swap`: instead, the sandbox plays nodes-300 and swaps through the four kits; per swap the time to two frames after
 // it (`ms`) and its own work (`cpuMs`), as in its overlay (SPEC §6.3, AC-13; BENCH_STRICT=1: exit 1 at 150 ms or more).
 import { existsSync } from 'node:fs';
-import { readFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { chromium } from '@playwright/test';
 import { createServer } from 'vite';
@@ -49,7 +49,9 @@ try {
     await page.goto(`${base}playground/bench/index.html?${q}`);
     await page.waitForFunction(() => 'benchDone' in window);
     const r = (await page.evaluate(() => (window as unknown as { benchDone: Promise<unknown> }).benchDone)) as { kit: string };
-    console.log(JSON.stringify({ ...r, kit: kit ?? r.kit, gpu: await gpu() }));
+    const out = JSON.stringify({ ...r, kit: kit ?? r.kit, gpu: await gpu() });
+    console.log(out);
+    await writeFile(new URL('./report.json', import.meta.url), `${out}\n`);
     if (process.env.BENCH_STRICT === '1' && (r as unknown as { fps: number }).fps < 58) process.exitCode = 1;
   }
 } finally {
