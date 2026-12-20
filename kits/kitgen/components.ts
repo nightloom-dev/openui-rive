@@ -27,32 +27,43 @@ export const RATING = { width: 240, height: 48, values: [1, 2, 3, 4, 5],
 export const GAUGE = { width: 200, height: 120, values: [0, 25, 50, 75, 100],
   centers: [0, 1, 2, 3, 4].map((i) => [28 + 36 * i, 80] as const) };
 
+export const MASCOT = { width: 96, height: 72, moods: ['idle', 'happy', 'alert', 'thinking'] };
+const MOOD_COLORS = [0xff4c8dff, 0xff3ccf7a, 0xffff5a5f, 0xfff5b301];
+
 /** The shape of `Partial<CustomComponentSpec>` (src/contracts): the host merges it into what it reads from the .riv. */
 type Sidecar = { name: string; artboard: string; description: string; aspectRatio: number; defaultHeight: number;
-  props: { name: string; type: 'number' | 'string'; bindable?: true; defaultValue: number | string; description: string }[];
+  props: { name: string; type: 'number' | 'string' | 'boolean' | 'enum'; enumValues?: string[]; bindable?: true;
+    defaultValue: number | string | boolean; description: string }[];
   events: string[] };
 export type Component = { riv: Uint8Array; sidecar: Sidecar };
 
 /** Shared by both: a file with the font, one view model `name` with the given props and its default instance. */
-function begin(font: Uint8Array, name: string, props: [string, 'number' | 'string', number | string][]) {
+type PropDef = [string, 'number' | 'string' | 'boolean' | 'enum', number | string | boolean];
+function begin(font: Uint8Array, name: string, props: PropDef[], enumValues: string[] = []) {
   const f = new RivFile();
   f.add('Backboard');
   const fontId = f.add('FontAsset', { name: 'NotoSans', assetId: 0 });
   f.add('FileAssetContents', { bytes: font });
   const vm = f.add('ViewModel', { name });
   const P: Record<string, number> = {};
+  const enumId = enumValues.length ? f.add('DataEnumCustom', { name: `${name}Mood` }) : 0;
+  for (const key of enumValues) f.add('DataEnumValue', { key });
+  const vmProp = { number: 'ViewModelPropertyNumber', string: 'ViewModelPropertyString',
+    boolean: 'ViewModelPropertyBoolean' } as const;
   for (const [n, t] of props) {
-    P[n] = f.add(t === 'number' ? 'ViewModelPropertyNumber' : 'ViewModelPropertyString', { name: n });
+    P[n] = t === 'enum' ? f.add('ViewModelPropertyEnumCustom', { name: n, enumId }) : f.add(vmProp[t], { name: n });
   }
   return { f, fontId, vm, P };
 }
 
 type Ctx = ReturnType<typeof begin>;
 
-function instance({ f, vm, P }: Ctx, props: [string, 'number' | 'string', number | string][]) {
+function instance({ f, vm, P }: Ctx, props: PropDef[]) {
   f.add('ViewModelInstance', { name: 'Default', viewModelId: vm });
   for (const [n, t, v] of props) {
     if (t === 'number') f.add('ViewModelInstanceNumber', { viewModelPropertyId: P[n]!, propertyValue: v as number });
+    else if (t === 'boolean') f.add('ViewModelInstanceBoolean', { viewModelPropertyId: P[n]!, propertyValue: v as boolean });
+    else if (t === 'enum') f.add('ViewModelInstanceEnum', { viewModelPropertyId: P[n]!, propertyValue: v as number });
     else f.add('ViewModelInstanceString', { viewModelPropertyId: P[n]!, propertyValue: v as string });
   }
 }
@@ -163,6 +174,63 @@ function gauge(font: Uint8Array): Component {
     events: [] } };
 }
 
+/** A face that follows `mood` (enum, one color per value) inside a ring that shows while `focusField` is true. The
+ * look is state machine layers: any-state transitions on the VM value, one keyframe each. Nothing writes back. */
+function mascot(font: Uint8Array): Component {
+  const props: PropDef[] = [['mood', 'enum', 0], ['focusField', 'boolean', false]];
+  const c = begin(font, 'StatusMascot', props, MASCOT.moods);
+  const { f, vm, P } = c;
+  instance(c, props);
+  const ab = f.add('Artboard', { name: 'StatusMascot', width: MASCOT.width, height: MASCOT.height, styleId: 1,
+    viewModelId: vm });
+  f.add('LayoutComponentStyle', { parentId: ab });
+  const root = layout(c, 'root', ab, { ...FILL, ...pad(8), cornerRadiusTL: 8, linkCornerRadius: true });
+  fill(c, root, PAPER);
+  const ring = layout(c, 'ring', root, { ...pad(6), cornerRadiusTL: 28, linkCornerRadius: true },
+    { width: 56, height: 56, opacity: 0 });
+  fill(c, ring, GOLD);
+  const face = layout(c, 'face', ring, { cornerRadiusTL: 22, linkCornerRadius: true }, { width: 44, height: 44 });
+  const faceColor = fill(c, face, MOOD_COLORS[0]!);
+  const key = (object: number, propertyKey: number, field: 'KeyFrameColor' | 'KeyFrameDouble', value: number) => {
+    const anim = f.add('LinearAnimation', { name: `k${object}-${value}`, fps: 60, duration: 1 });
+    f.add('KeyedObject', { objectId: object });
+    f.add('KeyedProperty', { propertyKey });
+    f.add(field, { frame: 0, value });
+    return anim;
+  };
+  const layers: [string, number, string, number, number][] = [
+    ...MASCOT.moods.map((m, i) => ['mood', key(faceColor, defs.SolidColor.props.colorValue[0], 'KeyFrameColor',
+      MOOD_COLORS[i]!), 'enum', i, i] as [string, number, string, number, number]),
+    ...[0, 1].map((v) => ['focusField', key(ring, OPACITY, 'KeyFrameDouble', v), 'boolean', v, v] as
+      [string, number, string, number, number])];
+  f.add('StateMachine', { name: 'SM' });
+  for (const prop of ['mood', 'focusField']) {
+    const states = layers.filter(([p]) => p === prop);
+    f.add('StateMachineLayer', { name: prop });
+    f.add('EntryState');
+    f.add('AnyState');
+    for (const [, , type, is, i] of states) {
+      f.add('StateTransition', { stateToId: 3 + i, duration: 120 });
+      f.add('TransitionViewModelCondition', { opValue: 0 });
+      f.add(type === 'enum' ? 'BindablePropertyEnum' : 'BindablePropertyBoolean');
+      f.add('DataBindContext', { propertyKey: type === 'enum' ? defs.BindablePropertyEnum.props.propertyValue[0]
+        : defs.BindablePropertyBoolean.props.propertyValue[0], sourcePathIds: path(vm, P[prop]!) });
+      f.add('TransitionPropertyViewModelComparator');
+      if (type === 'enum') f.add('TransitionValueEnumComparator', { value: is });
+      else f.add('TransitionValueBooleanComparator', { value: Boolean(is) });
+    }
+    f.add('ExitState');
+    for (const [, animationId] of states) f.add('AnimationState', { animationId });
+  }
+  return { riv: f.bytes(), sidecar: { name: 'StatusMascot',
+    artboard: 'StatusMascot',
+    description: 'Round face that shows a status: mood idle, happy, alert or thinking recolors it; focusField lights a ring around it.',
+    aspectRatio: MASCOT.width / MASCOT.height, defaultHeight: MASCOT.height,
+    props: [{ name: 'mood', type: 'enum', enumValues: MASCOT.moods, defaultValue: 'idle', description: 'One of idle, happy, alert, thinking.' },
+      { name: 'focusField', type: 'boolean', defaultValue: false, description: 'True while a form field has focus: lights the ring.' }],
+    events: [] } };
+}
+
 function margin(n: number) {
   return { marginTop: n, marginTopUnitsValue: 1, marginBottom: n, marginBottomUnitsValue: 1 };
 }
@@ -170,7 +238,7 @@ function margin(n: number) {
 /** Path (relative to kits/components/) → bytes: `<Name>.riv` and `<Name>.openui.json`. */
 export function componentFiles(font: Uint8Array, dir: URL): Map<string, Uint8Array> {
   const files = new Map<string, Uint8Array>();
-  for (const { riv, sidecar } of [rating(font), gauge(font)]) {
+  for (const { riv, sidecar } of [rating(font), gauge(font), mascot(font)]) {
     files.set(fileURLToPath(new URL(`${sidecar.name}.riv`, dir)), riv);
     files.set(fileURLToPath(new URL(`${sidecar.name}.openui.json`, dir)),
       new TextEncoder().encode(`${JSON.stringify(sidecar, null, 2)}\n`));

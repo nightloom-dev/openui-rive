@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { FONT } from '../../kits/kitgen/build.ts';
-import { componentFiles, GAUGE, RATING } from '../../kits/kitgen/components.ts';
+import { componentFiles, GAUGE, MASCOT, RATING } from '../../kits/kitgen/components.ts';
 import { openArtboard, riveNode } from './rive-node.ts';
 
 const DIR = new URL('../../kits/components/', import.meta.url);
@@ -34,7 +34,7 @@ describe('kitgen smoke on the real runtime in Node', () => {
 describe('demo components', () => {
   it('componentFiles keys are plain paths, not percent-encoded', () => {
     const keys = [...componentFiles(new Uint8Array(readFileSync(FONT)), pathToFileURL('/tmp/a b/ä/')).keys()];
-    expect(keys).toEqual(['Rating.riv', 'Rating.openui.json', 'Gauge.riv', 'Gauge.openui.json'].map((n) => `/tmp/a b/ä/${n}`));
+    expect(keys).toEqual(['Rating.riv', 'Rating.openui.json', 'Gauge.riv', 'Gauge.openui.json', 'StatusMascot.riv', 'StatusMascot.openui.json'].map((n) => `/tmp/a b/ä/${n}`));
   });
 
   it('Rating: view model, listeners, a press on dot i writes i', async () => {
@@ -91,15 +91,41 @@ describe('demo components', () => {
     o.dispose();
   });
 
+  it('StatusMascot: mood and focusField live in the VM and drive the look', async () => {
+    const o = await openArtboard(await riveNode(), bytes('StatusMascot.riv'), 'StatusMascot');
+    expect(types(o.vm)).toMatchObject({ mood: 'enumType', focusField: 'boolean' });
+    const mood = o.vmi.enum('mood');
+    expect(mood.value).toBe('idle');
+    // The state machine enters the state of the new value (names of the keyed animations: k<object>-<value>).
+    const settle = () => Array.from({ length: 12 }, () => {
+      o.step();
+      return Array.from({ length: o.sm.stateChangedCount() }, (_, i) => o.sm.stateChangedNameByIndex(i));
+    }).flat();
+    settle();
+    const seen = new Set<string>();
+    for (const m of MASCOT.moods.slice(1)) {
+      mood.value = m;
+      expect(mood.value).toBe(m);
+      const entered = settle();
+      expect(entered, m).toHaveLength(1);
+      seen.add(entered[0]!);
+    }
+    expect(seen.size).toBe(3);
+    o.vmi.boolean('focusField').value = true;
+    expect(o.vmi.boolean('focusField').value).toBe(true);
+    expect(settle()).toHaveLength(1);
+    o.dispose();
+  });
+
   it('files are what the generator writes now', () => {
     const files = componentFiles(readFileSync(FONT), DIR);
-    expect(files.size).toBe(4);
+    expect(files.size).toBe(6);
     for (const [file, written] of files) expect(Buffer.from(readFileSync(file)).equals(Buffer.from(written)), file).toBe(true);
   });
 
   it('sidecars are JSON and name the view model properties', async () => {
     const rive = await riveNode();
-    for (const name of ['Rating', 'Gauge']) {
+    for (const name of ['Rating', 'Gauge', 'StatusMascot']) {
       const side = JSON.parse(readFileSync(new URL(`${name}.openui.json`, DIR), 'utf8'));
       const o = await openArtboard(rive, bytes(`${name}.riv`), name);
       expect(side.name).toBe(name);
@@ -109,8 +135,8 @@ describe('demo components', () => {
       expect(Array.isArray(side.props)).toBe(true);
       expect(side.props.map((p: { name: string }) => p.name).sort()).toEqual(Object.keys(types(o.vm)).sort());
       for (const p of side.props as { name: string; type: string; defaultValue: unknown; description: string }[]) {
-        expect(p.type, p.name).toBe(types(o.vm)[p.name]);
-        expect(typeof p.defaultValue, p.name).toBe(p.type);
+        expect(p.type === 'enum' ? 'enumType' : p.type, p.name).toBe(types(o.vm)[p.name]);
+        expect(typeof p.defaultValue, p.name).toBe(p.type === 'enum' ? 'string' : p.type);
         expect(p.description).not.toContain('\n');
       }
       o.dispose();
