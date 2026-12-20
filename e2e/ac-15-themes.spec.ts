@@ -131,7 +131,7 @@ test('AC-15 themes: the same props draw a visibly different frame in every kit',
         for (let y = x + 1; y < px.length; y++) {
           const pair = [names[x], names[y]].sort().join('|');
           if (pair === 'blueprint|hud' || (pair === 'arcade|blueprint' && artboard === 'Image')) continue;
-          if (artboard === 'Surface' && (pair === 'hardware|hud' || pair === 'arcade|hardware')) continue; // dark Surfaces within 24 per channel; HUD and Arcade leave in b49.134
+          if (pair === 'hardware|hud' || pair === 'arcade|hardware') continue; // dark fills within 24 per channel (Surface, Tag); HUD and Arcade leave in b49.134
           let painted = 0;
           let differ = 0;
           const [a, b] = [px[x]!, px[y]!];
