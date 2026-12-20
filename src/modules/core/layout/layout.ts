@@ -262,6 +262,7 @@ export function layoutScene(root: VNode | null, width: number, kit: Kit): { scen
         if (src.role) node.role = src.role;
         if (src.label !== undefined) node.label = src.label;
         if (src.custom) node.custom = src.custom;
+        if (src.chart) node.chart = src.chart;
         nodes.push(node);
         if (src.on) handlers.set(key, src.on);
       };

@@ -134,7 +134,7 @@ describe('графики с нулями (minW/minH)', () => {
     'SingleStackedBarChart(["a", "b"], [10, 0])',
   ]) it(`${chart.split('(')[0]}: нулевое значение — узел с размером`, () => {
     const s = zero(chart);
-    expect(s.nodes.filter((n) => n.primitive === 'Bar')).not.toHaveLength(0);
+    expect(s.nodes.filter((n) => n.primitive === 'Bar' || n.primitive === 'Chart')).not.toHaveLength(0);
     expect(bad(s)).toEqual([]);
   });
 

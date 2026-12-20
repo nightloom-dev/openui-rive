@@ -103,7 +103,7 @@ describe('Table: колонка из @Each', () => {
 });
 
 describe('BarChart height — px', () => {
-  const barH = (h: string) => core(`root = BarChart(["a"], [Series("s", [1])], "grouped", "x", "y"${h})`).layout(720).nodes.find((n) => n.primitive === 'Bar')!.rect.h;
+  const barH = (h: string) => core(`root = BarChart(["a"], [Series("s", [1])], "grouped", "x", "y"${h})`).layout(720).nodes.find((n) => n.primitive === 'Chart')!.rect.h;
   it('height в px с зажимом 80…800; без height — 200 как раньше', () => {
     expect([barH(', 240'), barH(', 80'), barH(', 10'), barH(', 99999'), barH('')]).toEqual([240, 80, 80, 800, 200]);
   });

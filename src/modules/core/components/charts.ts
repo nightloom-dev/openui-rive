@@ -1,9 +1,8 @@
 import type { ComponentFn, El, VNode } from '../types';
-import { barMax, card, chartHeight, labelsOf, norm, num, stackedOf, toneOf, valuesOf, withAxes } from './data';
+import { barMax, card, chartCard, fin, labelsOf, norm, num, stackedOf, toneOf, valuesOf, withAxes } from './data';
 import { asArray, column, divider, elsOf, keysOf, look, row, textLeaf } from './render';
 
 const empty: ComponentFn = () => ({ id: '' });
-const fin = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 // wrap и естественная ширина подписей: в узкой карточке подпись уходит на новую строку, а не сжимается и рвётся по буквам
 const legend = (labels: string[]): VNode =>
   ({ ...row('legend', labels.map((l, i) => textLeaf(`leg/${i}`, 'caption', l)), 2), style: { dir: 'row', wrap: true, gap: 2 } });
@@ -29,23 +28,8 @@ const polyline = (j: number, k: string, pts: Pt[], close = false): VNode[] => {
 };
 const caption = (id: string, l: string, at: [number, number]): VNode[] => (l ? [{ ...textLeaf(id, 'caption', l), at }] : []);
 
-// ponytail: variant natural/step как linear, у AreaChart нет заливки; upgrade — кривые и Surface-заливка
-export const LineChart: ComponentFn = (el) => {
-  const labels = labelsOf(el.props.labels);
-  // null в values — пропущенное значение (разрыв), целиком, не дописывается из числа; отрицательные остаются (базовая линия min(0, min))
-  const sers = elsOf(el.props.series, 'Series');
-  const keys = keysOf(sers);
-  const series = sers.map((s, j) => ({ k: keys[j]!, vals: asArray(s.props.values).map((v) => (v === null ? null : fin(v) ? v : 0)) }));
-  const all = series.flatMap((s) => s.vals.map((v) => v ?? 0));
-  const [lo, hi] = [Math.min(0, ...all), Math.max(0, ...all)];
-  const n = Math.max(labels.length, ...series.map((s) => s.vals.length));
-  const x = (i: number) => (n > 1 ? i / (n - 1) : 0.5);
-  const lines = series.flatMap((s, j) => polyline(j, s.k, s.vals.map((v, i): Pt => (v === null ? null : [x(i), 1 - (hi > lo ? (v / 2 - lo / 2) / (hi / 2 - lo / 2) : 0)]))));
-  // подписи — под точками (at по тем же долям и тому же pad, что у области)
-  const strip: VNode = { id: 'labels', style: { h: 3, pad: [0, 1] }, children: labels.flatMap((l, i) => caption(String(i), l, [x(i), 0.5])) };
-  return withAxes(el, [plot(lines, { h: chartHeight(el.props.height) }), divider('axis'), strip], sers);
-};
-export const AreaChart = LineChart;
+export const LineChart: ComponentFn = (el) => chartCard(el, 'line');
+export const AreaChart: ComponentFn = (el) => chartCard(el, 'area');
 
 // ponytail: оси-спицы не рисуются, только многоугольники серий; upgrade — сетка колец
 export const RadarChart: ComponentFn = (el) => {

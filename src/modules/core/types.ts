@@ -1,5 +1,5 @@
 // Внутренний контракт модуля core: компоненты → VNode → раскладка → Scene (docs/modules/core.md).
-import type { CoreError, Primitive, Role } from '../../contracts/index';
+import type { ChartPayload, CoreError, Primitive, Role } from '../../contracts/index';
 
 export type Props = Record<string, string | number | boolean>;
 
@@ -48,6 +48,8 @@ export interface VNode {
   label?: string;
   /** Узел `Custom`: компонент из .riv. */
   custom?: { component: string; artboard: string; aspectRatio?: number };
+  /** Узел `Chart`: данные графика. */
+  chart?: ChartPayload;
   /** Обрезать потомков по своему rect (скролл-контейнер, модалка). */
   clip?: boolean;
   /** Обработчики событий; работают только у узла с `primitive` (ключ события — ключ узла сцены). */
