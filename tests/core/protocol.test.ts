@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { contextOfState, parseMessage, serializeMessage, stateOfContext } from '../../src/index.js';
+import { createCore, contextOfState, parseMessage, serializeMessage, stateOfContext } from '../../src/index.js';
 
 const EX = `]]>openui:content?library=support%401.2.0
 root = Card([title, saveBtn])
@@ -43,5 +43,29 @@ describe('openui message protocol', () => {
     const text = serializeMessage({ content: 'root = Stack([])', attrs: [], context: contextOfState(state), ended: true });
     expect(stateOfContext(ok(text).context)).toEqual(state);
     expect(stateOfContext(undefined)).toEqual({});
+  });
+  it('context из state() восстанавливает значения в новом Core; onChange один раз', () => {
+    const prog = '$note = "a"\n$n = 1\nroot = Stack([t, i])\nt = TextContent("v=" + $note + $n)\ni = Input("note", "x", "text", $note)\n';
+    const a = createCore();
+    a.reset(prog);
+    a.restoreState({ $note: 'rush', $n: 3 });
+    const text = serializeMessage({ content: prog, attrs: [], context: contextOfState(a.state()), ended: true });
+    const m = ok(text);
+    const b = createCore();
+    b.reset(m.content);
+    let n = 0;
+    b.onChange(() => n++);
+    b.restoreState(stateOfContext(m.context));
+    expect(n).toBe(1);
+    expect(b.state()).toMatchObject({ $note: 'rush', $n: 3 });
+    expect(b.layout(300).nodes.map((x) => x.props.text)).toContain('v=rush3');
+  });
+  it('ключ до объявления ждёт программу', () => {
+    const c = createCore();
+    c.push('root = Stack([])\n');
+    c.restoreState({ $n: 7 });
+    c.push('$n = 1\nroot = TextContent("v=" + $n)\n');
+    c.end();
+    expect(c.state().$n).toBe(7);
   });
 });
