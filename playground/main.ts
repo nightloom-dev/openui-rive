@@ -634,7 +634,7 @@ async function swap(name: string, dropped?: Promise<KitSource>) {
 }
 
 // Drag-and-drop on the whole window: a .riv asks what it is: a kit (optionally with its .metrics.json, else the base kit
-// measures text) or an OpenUI component.
+// measures text) or an OpenUI component. A choice takes the pending drop once; with none pending it does nothing.
 let dropped: File[] = [];
 const dropKit = (files: File[]) => {
   const riv = pick(files, '.riv')!;
@@ -649,7 +649,7 @@ const dropKit = (files: File[]) => {
   })());
 };
 const dropChoice = (testid: string, title: string, note: string, run: (files: File[]) => void) =>
-  el('button', testid, (b) => { b.className = 'btn dopt'; b.append(box('b', '', title), box('span', 'mute', note)); b.onclick = () => { dropModal.hidden = true; run(dropped); }; });
+  el('button', testid, (b) => { b.className = 'btn dopt'; b.append(box('b', '', title), box('span', 'mute', note)); b.onclick = () => { dropModal.hidden = true; const files = dropped; dropped = []; if (files.length) run(files); }; });
 const dropModal = modal('drop-modal', 'A .riv file', box('div', 'mrow',
   dropChoice('drop-as-kit', 'Apply as Kit / Override', 'Swap the design kit live; missing artboards come from the base kit', dropKit),
   dropChoice('drop-as-component', 'Add as OpenUI Component', 'Its view model becomes a component Claude can use', (f) => void dropComponent(f))));
