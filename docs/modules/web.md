@@ -61,26 +61,7 @@ Draws Core scenes with Rive on one WebGL2 canvas (SPEC §6). Parts: `host/` (wit
 
 ## DOM mirror
 
-- An invisible layer (`opacity: 0`, `pointer-events: none`, `data-testid="dom-mirror"`) inside `container`, which the
-  caller positions over the canvas. One element per node with a `role`, in scene order, at the node's rect, keyed by
-  `data-key`. Built on `diffScene`: kept keys keep their element (only attributes change); a key that loses its role or
-  leaves the scene loses its element at once (no exit animation).
-- `mirror/aria.ts` (`ariaOf`): button, tab (`aria-selected`), toggle (`checkbox`/`radio`/`switch` by `kind`,
-  `aria-checked`), slider (`aria-valuenow`, 0..1), select (`combobox`), input (`<div role="textbox">`, text = value: a
-  Tab stop, the host's hidden `<input>` is the one text field), `aria-disabled`.
-  `aria-label` = `node.label`, else `props.label`, else `props.text`. `MenuItem` is `role: 'button'` in the scene and an
-  `option` (`aria-selected`) here.
-- Input: DOM focus -> `focus` (not when Core already focuses that key), blur -> `blur` (not when focus goes to another
-  element with the same `data-key`), click (a `<button>`'s own Enter/Space; the option's keydown) -> `click`, arrows
-  move focus (slider: `change` +-0.05, clamped to 0..1; combobox: Down/Up/Alt+Down send `click`, i.e. open the list,
-  focus stays). A kept node whose `label` changed gets its attributes again (`diffScene` does not compare labels).
-  `focusedKey()` moves DOM focus after every `setScene`, never away from an element outside the mirror.
-- Text entry with the mirror: Tab onto an Input's element -> `focus` -> the host binds its field (which takes that
-  `data-key`) and focuses it; Tab or Shift+Tab in the field focuses the mirror element of its key first, and the browser
-  moves on from there. Each move is one `blur` and one `focus` (e2e AC-18).
-- Modal trap (Scrim with a `role`): only nodes above it keep a Tab stop, Tab wraps. A press a Scrim swallows sends `blur`.
-- Scroll: `mirror.setScroll(host.stats().scrollY)` (every frame; container clipped to the canvas): `translateY(-y)`.
-- Not done: element rotation, exit animations.
+Слой доступности над холстом (`mirror/`): см. `docs/modules/web-details.md#DOM mirror`.
 
 ## Depends on
 
