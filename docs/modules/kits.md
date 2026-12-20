@@ -19,7 +19,7 @@ Rive editor, and the four shipped kits, each with all 21 primitives: `editorial`
   parse it (`parseKitMd`), so a row changed there changes the lint rules and the generated view models. A change of
   artboards, view models, props, triggers or fixed sizes needs the approve of the naezo lead before it lands
   (PHASE0 §3).
-- Kit files, three per kit, next to each other: `<kit>.riv` (the kit, the font embedded), `<kit>.manifest.json`
+- Kit files, four per kit, next to each other: `<kit>.riv` (the kit, the font embedded), `<kit>.manifest.json`
   (artboards, view models, state machines, `Tokens`: what the linter reads), `<kit>.icons.json` (icon name → glyph, for the optional artboard `Icon`), `<kit>.metrics.json` (font advances and
   text styles: what `Kit.measure` in the host reads). A user kit needs only the `.riv`; without its metrics the base
   kit measures the text.

@@ -81,6 +81,30 @@ describe('lintManifest', () => {
   });
 });
 
+describe('optional artboard Icon', () => {
+  const icon = { vm: 'IconVM', sm: 'SM', props: { name: 'string', tone: 'enum', size: 'number', enter: 'trigger', exit: 'trigger' } };
+
+  it('is not required in full mode', () => {
+    expect(fullManifest().artboards.Icon).toBeUndefined();
+    expect(lintManifest(fullManifest(), contract, true, library)).toEqual([]);
+  });
+
+  it('is accepted when its props are right', () => {
+    const m = fullManifest();
+    m.artboards.Icon = icon;
+    expect(lintManifest(m, contract, true, library)).toEqual([]);
+  });
+
+  it('is checked when present: a wrong prop type and a missing prop are errors', () => {
+    const m = fullManifest();
+    m.artboards.Icon = { ...icon, props: { name: 'number', tone: 'enum', enter: 'trigger', exit: 'trigger' } };
+    expect(lintManifest(m, contract, true, library)).toEqual([
+      'artboard Icon: property name must be string, found number',
+      'artboard Icon: missing property size (number)',
+    ]);
+  });
+});
+
 describe('CLI', () => {
   // A copy of kits/ in a directory with a space and non-ASCII characters (URL.pathname would percent-encode both).
   let root: string;
