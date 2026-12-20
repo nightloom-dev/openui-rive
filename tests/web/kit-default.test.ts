@@ -11,5 +11,5 @@ test('src/kit-default.ts inlines kits/blueprint.riv with its metrics', () => {
 
 test('mount rejects a built-in kit name other than blueprint', async () => {
   const { mount } = await import('../../src/web');
-  await expect(mount({} as HTMLCanvasElement, { kit: 'editorial', rive: {} as never })).rejects.toThrow(/only "blueprint"/);
+  await expect(mount({} as HTMLCanvasElement, { kit: 'atelier', rive: {} as never })).rejects.toThrow(/only "blueprint"/);
 });

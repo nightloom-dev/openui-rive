@@ -36,31 +36,31 @@ test('measure: width matches the formula by hand (advances rounded to 2048 units
   expect(measure('body', 'AB', 1000).w).toBe(((1309 + 1331) * 16) / 2048);
   expect(measure('body', 'A B', 1000).w).toBe(((1309 + 532 + 1331) * 16) / 2048);
   // The plain sum (639 + 615 + 413) * 12 / 1000 = 20.004 is narrower than the runtime's line: "Ap" / "r".
-  const editorial = JSON.parse(readFileSync('kits/editorial.metrics.json', 'utf8')) as KitMetrics;
-  expect(createMeasure(editorial)('caption', 'Apr', 1000).w).toBe(((1309 + 1260 + 846) * 12) / 2048);
+  const arcade = JSON.parse(readFileSync('kits/arcade.metrics.json', 'utf8')) as KitMetrics;
+  expect(createMeasure(arcade)('caption', 'Apr', 1000).w).toBe(((1309 + 1260 + 846) * 12) / 2048);
   // The runtime's multiplier is truncated 16.16 fixed point: 698 * 2.048 = 1429.504 comes out as 1429 (Cyrillic Che).
-  expect(editorial.advances['\u0427']).toBe(698);
-  expect(createMeasure(editorial)('caption', '\u0427'.repeat(4), 1000).w).toBe((4 * 1429 * 12) / 2048);
+  expect(arcade.advances['\u0427']).toBe(698);
+  expect(createMeasure(arcade)('caption', '\u0427'.repeat(4), 1000).w).toBe((4 * 1429 * 12) / 2048);
 });
 
 test('measure and runWidth: kerned pairs are narrower by the font\'s GPOS value on the shaping grid, never across a space', () => {
-  const editorial = JSON.parse(readFileSync('kits/editorial.metrics.json', 'utf8')) as KitMetrics;
-  const plain = { ...editorial, kerning: undefined };
+  const arcade = JSON.parse(readFileSync('kits/arcade.metrics.json', 'utf8')) as KitMetrics;
+  const plain = { ...arcade, kerning: undefined };
   // Noto Sans: To = -70 and r. = -160 font units of 1000 -> -143 and -328 of 2048 (truncated 16.16 multiplier).
   for (const [text, units] of [['To', -143], ['r.', -328]] as const) {
-    const size = editorial.styles.caption!.size;
-    const drop = (f: (m: KitMetrics) => number) => f(plain) - f(editorial);
+    const size = arcade.styles.caption!.size;
+    const drop = (f: (m: KitMetrics) => number) => f(plain) - f(arcade);
     const w = (m: KitMetrics) => createMeasure(m)('caption', text, 1e6).w;
     expect(drop(w), text).toBeCloseTo((-units * size) / 2048, 9);
     expect(drop((m) => createRunWidth(m)('caption', text)), text).toBeGreaterThan(0);
   }
-  const w = (t: string) => createMeasure(editorial)('caption', t, 1e6).w;
+  const w = (t: string) => createMeasure(arcade)('caption', t, 1e6).w;
   const adv = (t: string) => createMeasure(plain)('caption', t, 1e6).w;
   expect(adv('T o') - w('T o')).toBe(0);
 });
 
 test('runWidth: AV narrows the run, AVAV counts AV+VA+AV, a pair split by a glyph outside the font is not kerned (every kit)', () => {
-  for (const kit of ['editorial', 'arcade', 'hud']) {
+  for (const kit of ['arcade', 'hud']) {
     const m = JSON.parse(readFileSync(`kits/${kit}.metrics.json`, 'utf8')) as KitMetrics;
     const kerning = m.kerning!;
     const cls = (lists: string[], c: string) => lists.findIndex((chars) => [...chars].includes(c));
@@ -101,7 +101,7 @@ test('measure: a style the metrics lack falls back to body; Number falls back to
 
 test('measure: a metrics file with the type styles only measures every primitive as the shipped kits do', () => {
   const TYPE = ['h1', 'h2', 'h3', 'body', 'caption', 'label', 'code'];
-  for (const kit of ['editorial', 'arcade', 'blueprint', 'hud']) {
+  for (const kit of ['arcade', 'blueprint', 'hud']) {
     const full = JSON.parse(readFileSync(`kits/${kit}.metrics.json`, 'utf8')) as KitMetrics;
     const runs = Object.keys(full.styles).filter((k) => !TYPE.includes(k));
     expect(runs.length, kit).toBe(10);
@@ -111,7 +111,7 @@ test('measure: a metrics file with the type styles only measures every primitive
 });
 
 test('runWidth: one line as drawn, every space counted (measure drops the ones a line breaker would)', () => {
-  for (const kit of ['editorial', 'arcade', 'hud']) {
+  for (const kit of ['arcade', 'hud']) {
     const m = JSON.parse(readFileSync(`kits/${kit}.metrics.json`, 'utf8')) as KitMetrics;
     const px = (t: string) => ([...t].reduce((a, ch) => a + Math.round((m.advances[ch]! * 2048) / m.unitsPerEm), 0) * m.styles.Input!.size) / 2048; // none of these is a 698
     const runWidth = createRunWidth({ ...m, kerning: undefined });
@@ -126,7 +126,7 @@ test('runWidth: one line as drawn, every space counted (measure drops the ones a
 });
 
 test('drawable: symbols the kit font lacks are replaced by characters it has; what the metrics list stays', () => {
-  for (const kit of ['editorial', 'arcade', 'hud']) {
+  for (const kit of ['arcade', 'hud']) {
     const m = JSON.parse(readFileSync(`kits/${kit}.metrics.json`, 'utf8')) as KitMetrics;
     const draw = createDrawable(m.advances);
     expect(draw('Growth (Oct → Dec)')).toBe('Growth (Oct -> Dec)'); // the q4-revenue replay
@@ -170,7 +170,7 @@ test('image src loads only when stable or after end', () => {
 });
 
 test('runWidth: a box uses metrics.notdef; U+FE0F and ZWJ after a box add nothing', () => {
-  const m = JSON.parse(readFileSync('kits/editorial.metrics.json', 'utf8')) as KitMetrics;
+  const m = JSON.parse(readFileSync('kits/arcade.metrics.json', 'utf8')) as KitMetrics;
   const w = createRunWidth({ ...m, notdef: 500 });
   const box = w('Input', '☃');
   expect(box).toBeCloseTo((Math.floor((500 * Math.trunc((2048 * 65536) / m.unitsPerEm) + 32768) / 65536) * m.styles.Input!.size) / 2048, 9);

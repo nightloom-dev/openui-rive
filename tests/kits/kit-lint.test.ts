@@ -175,8 +175,8 @@ describe('CLI', () => {
 
 describe('isFullKit', () => {
   it('picks full mode by file name', () => {
-    expect(isFullKit('kits/editorial.riv')).toBe(true);
-    expect(isFullKit('/abs/kits/editorial.riv')).toBe(true);
+    expect(isFullKit('kits/blueprint.riv')).toBe(true);
+    expect(isFullKit('/abs/kits/blueprint.riv')).toBe(true);
     expect(isFullKit('kits/retro.riv')).toBe(false);
   });
 

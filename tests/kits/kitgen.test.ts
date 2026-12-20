@@ -4,8 +4,8 @@ import { describe, expect, it } from 'vitest';
 import { lintManifest, parseKitMd, TOKEN_FIELDS } from '../../kits/kit-lint.ts';
 import { buttonKit } from '../../kits/kitgen/button.ts';
 import { FONT, kitFiles, themeFont } from '../../kits/kitgen/build.ts';
-import { EDITORIAL, editorialKit, themeKit } from '../../kits/kitgen/editorial.ts';
-import { THEMES } from '../../kits/kitgen/themes.ts';
+import { themeKit } from '../../kits/kitgen/theme.ts';
+import { ARCADE, BLUEPRINT, THEMES } from '../../kits/kitgen/themes.ts';
 import { checkDefs, readHeaders, type Class } from '../../kits/kitgen/check-keys.ts';
 import { defs, encodeRiv, manifest, path, RivFile } from '../../kits/kitgen/riv.ts';
 
@@ -371,9 +371,9 @@ describe('kitgen output', () => {
     expect(lintManifest(buttonKit(readFileSync(FONT)).manifest, contract, false)).toEqual([]);
   });
 
-  it('Editorial: all 21 primitives and Tokens pass kit-lint in full mode, metrics cover their text styles', () => {
+  it('Blueprint (the base kit): all 21 primitives and Tokens pass kit-lint in full mode, metrics cover their text styles', () => {
     const contract = parseKitMd(readFileSync(new URL('../../kits/KIT.md', import.meta.url), 'utf8'));
-    const kit = editorialKit(readFileSync(FONT));
+    const kit = themeKit(BLUEPRINT, readFileSync(themeFont(BLUEPRINT.font!.file)));
     const interactive = ['Button', 'Input', 'Toggle', 'Slider', 'Select', 'MenuItem', 'Tab'];
     expect(Object.keys(kit.manifest.artboards)).toEqual(['Surface', 'Text', 'Divider', 'Tag', 'Progress', 'Bar', 'Dot',
       'Segment', 'Scrim', 'Fallback', ...interactive, 'Number', 'Arc', 'Ghost', 'Image', 'Icon']);
@@ -381,27 +381,28 @@ describe('kitgen output', () => {
     // Full mode: every artboard, hover/pressed/focused/disabled on the interactive ones, Image.src an image, Tokens.
     expect(lintManifest(kit.manifest, contract, true)).toEqual([]);
     expect(interactive.filter((name) => contract[name]?.interactive)).toEqual(interactive);
-    expect(Object.keys(kit.manifest.tokens ?? {})).toEqual(TOKEN_FIELDS);
+    expect(Object.keys(kit.manifest.tokens ?? {}).filter((k) => !/^chart\d+$/.test(k))).toEqual(TOKEN_FIELDS); // chart1…chartN: ADR-0019
     expect(Object.keys(kit.metrics.styles)).toEqual(['h1', 'h2', 'h3', 'body', 'caption', 'label', 'code', 'Tag',
       'Fallback', 'Number', ...interactive]);
   });
 
-  it('themes 2–4: all 21 primitives and Tokens pass kit-lint in full mode, Tokens and type of their own', () => {
+  it('themes: all 21 primitives and Tokens pass kit-lint in full mode, Tokens and type of their own', () => {
     const contract = parseKitMd(readFileSync(new URL('../../kits/KIT.md', import.meta.url), 'utf8'));
     const font = readFileSync(FONT);
-    const editorial = editorialKit(font);
+    const base = themeKit(ARCADE, font); // Noto Sans, no chart colors
     expect(Object.keys(THEMES)).toEqual(['arcade', 'blueprint', 'hud', 'atelier', 'hardware']);
     for (const [name, theme] of Object.entries(THEMES)) {
       const kit = themeKit(theme, font, theme.mono ? readFileSync(themeFont(theme.mono.file)) : undefined);
       expect(lintManifest(kit.manifest, contract, true), name).toEqual([]);
       // same names and props as the base kit; a theme with `chart` adds the color fields chart1…chartN to Tokens
       const chart = Object.fromEntries((theme.chart ?? []).map((_, i) => [`chart${i + 1}`, 'color']));
-      expect(kit.manifest, name).toEqual({ ...editorial.manifest, tokens: { ...editorial.manifest.tokens, ...chart } });
+      expect(kit.manifest, name).toEqual({ ...base.manifest, tokens: { ...base.manifest.tokens, ...chart } });
       expect(Object.keys(theme.tokens), name).toEqual(TOKEN_FIELDS);
-      expect(theme.tokens, name).not.toEqual(EDITORIAL.tokens);
-      // measure() reads the theme's own type scale: same styles as Editorial, other sizes.
-      expect(Object.keys(kit.metrics.styles), name).toEqual(Object.keys(editorial.metrics.styles));
-      expect(kit.metrics.styles.body, name).not.toEqual(editorial.metrics.styles.body);
+      expect(Object.keys(kit.metrics.styles), name).toEqual(Object.keys(base.metrics.styles));
+      if (theme === ARCADE) continue;
+      expect(theme.tokens, name).not.toEqual(ARCADE.tokens);
+      // measure() reads the theme's own type scale: same styles as Arcade, other sizes.
+      expect(kit.metrics.styles.body, name).not.toEqual(base.metrics.styles.body);
     }
   });
 

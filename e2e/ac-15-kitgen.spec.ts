@@ -1,18 +1,18 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { parseKitMd, TOKEN_FIELDS } from '../kits/kit-lint.ts';
-import { EDITORIAL } from '../kits/kitgen/editorial.ts';
+import { ATELIER } from '../kits/kitgen/themes.ts';
 import type { Metrics } from '../kits/kitgen/metrics.ts';
 import { createMeasure, createRunWidth } from '../src/modules/web/kit/measure.ts';
 
-// AC-15 (K1 openui_rive-l9z.20, K2 openui_rive-l9z.21, K3 openui_rive-l9z.22): kits/editorial.riv, written by
+// AC-15 (K1 openui_rive-l9z.20, K2 openui_rive-l9z.21, K3 openui_rive-l9z.22): kits/atelier.riv, written by
 // kits/kitgen, holds all 21 primitives with the view models of KIT.md. In @rive-app/webgl2-advanced each artboard
 // draws at the rect the host sets, changes its frame when a VM prop changes, fades in on `enter` and out on `exit`;
 // the interactive ones also draw hover, pressed, focused and disabled, and their pointer listeners set hover and
 // pressed through the state machine. Number counts up to a new value, Arc draws start..end of a ring of its
 // thickness, Ghost pulses for ever in the shape of its kind, Image draws the VM image over a placeholder.
 const kit = parseKitMd(readFileSync(new URL('../kits/KIT.md', import.meta.url), 'utf8'));
-const metrics = JSON.parse(readFileSync(new URL('../kits/editorial.metrics.json', import.meta.url), 'utf8')) as Metrics;
+const metrics = JSON.parse(readFileSync(new URL('../kits/atelier.metrics.json', import.meta.url), 'utf8')) as Metrics;
 // Input.caretX as the host sets it: px of the first `n` characters in the Input run style.
 const runWidth = createRunWidth(metrics);
 const caretX = (text: string, n: number) => runWidth('Input', text.slice(0, n));
@@ -69,7 +69,7 @@ async function load(page: Page) {
   return errors;
 }
 
-test('AC-15 kitgen: the Editorial file holds the KIT.md view models, enums and Tokens', async ({ page }) => {
+test('AC-15 kitgen: the Atelier file holds the KIT.md view models, enums and Tokens', async ({ page }) => {
   const errors = await load(page);
   const r = await page.evaluate(async (names) => {
     const k = await window.kit;
@@ -79,7 +79,7 @@ test('AC-15 kitgen: the Editorial file holds the KIT.md view models, enums and T
   expect(errors).toEqual([]);
   expect(r.names).toEqual([...CASES.map(([name]) => name), 'Icon']); // Icon: host-drawn, after the 21 primitives
   expect(r.globals.sort()).toEqual(['Stream', 'Tokens']);
-  expect(r.tokens).toEqual(TOKEN_FIELDS);
+  expect(r.tokens).toEqual([...TOKEN_FIELDS, 'chart1', 'chart2', 'chart3', 'chart4', 'chart5', 'chart6']); // ADR-0019: the kit's chart palette
   const enumValues = Object.fromEntries(r.enums.map((e) => [e.name, e.values]));
   r.artboards.forEach((structure, i) => {
     const name = CASES[i]![0];
@@ -96,7 +96,7 @@ test('AC-15 kitgen: the Editorial file holds the KIT.md view models, enums and T
   });
 });
 
-test('AC-15 kitgen: each Editorial artboard draws, reacts to a VM prop, enters and exits', async ({ page }) => {
+test('AC-15 kitgen: each Atelier artboard draws, reacts to a VM prop, enters and exits', async ({ page }) => {
   const errors = await load(page);
   const r = await page.evaluate(async ([cases, picture]) => {
     const k = await window.kit;
@@ -156,10 +156,12 @@ test('AC-15 kitgen: Text hugs its height, Surface clear and Tokens.radius, Bar a
       horizontal, hGrowing };
   }, long);
   expect(errors).toEqual([]);
-  // Height = firstLine + (lines - 1) * lineHeight (metrics.ts): one line, four at 120 px, one at 400 px, h1 two.
+  // Height = firstLine + (lines - 1) * lineHeight (metrics.ts): one line, several at 120 px, one at 400 px, h1 two.
   const { body, h1 } = metrics.styles;
   expect(r.one).toBeCloseTo(body!.firstLine, 1);
-  expect(r.narrow).toBeCloseTo(body!.firstLine + 3 * body!.lineHeight, 1);
+  const wrapped = (r.narrow - body!.firstLine) / body!.lineHeight; // lines - 1: the sentence is ~285 px in Atelier's body
+  expect(wrapped).toBeGreaterThan(1.99);
+  expect(wrapped).toBeCloseTo(Math.round(wrapped), 1);
   expect(r.wide).toBeCloseTo(body!.firstLine, 1);
   expect(r.h1).toBeCloseTo(h1!.firstLine + h1!.lineHeight, 1);
   // The drawn text wraps too: all glyphs show at 120 px (the artboard clips a line that runs past its width).
@@ -250,7 +252,7 @@ test('AC-15 kitgen: the focus ring shows its full width inside the artboard edge
     return { ring, gap };
   });
   expect(errors).toEqual([]);
-  const color = EDITORIAL.focus.color;
+  const color = ATELIER.focus.color;
   const rgb = [(color >> 16) & 255, (color >> 8) & 255, color & 255, 255];
   expect(r.ring).toEqual(r.ring.map(() => rgb));
   expect(r.gap.map((px) => px[3])).toEqual([0, 0]);

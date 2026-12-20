@@ -10,8 +10,8 @@
 
 A kit is a `.riv` file with one artboard per primitive: the look and the motion of the UI (SPEC §6). This module
 holds the kit contract, the linter that checks a kit against it, the generator that writes the kits without the
-Rive editor, and the four shipped kits, each with all 21 primitives: `editorial` (the base kit), `arcade`,
-`blueprint`, `hud`.
+Rive editor, and the shipped kits, each with all 21 primitives: `blueprint` (the base kit), `atelier`, `hardware`, `arcade`,
+`hud`.
 
 ## Public API
 
@@ -25,7 +25,7 @@ Rive editor, and the four shipped kits, each with all 21 primitives: `editorial`
   kit measures the text.
 - `npm run kit-lint` (`kits/kit-lint.ts [--full] [kit.riv | manifest.json]...`, no arguments: every `kits/*.riv`):
   checks a kit through its manifest: artboard names, the view model `<Name>VM`, its props and their types, the state
-  machine `SM`. Full mode (`editorial.riv` by its name, or `--full`) also requires every primitive and the `Tokens`
+  machine `SM`. Full mode (`blueprint.riv` by its name, or `--full`) also requires every primitive and the `Tokens`
   fields; without it a kit may hold any subset, the host takes the rest from the base kit. A step of
   `scripts/verify` (it runs while any `kits/*.riv` exists). Exports `parseKitMd`, `lintManifest`, `isFullKit`,
   `Manifest`, `Contract`, `TOKEN_FIELDS`. Enum values are checked only for `Stream.phase` (manifest `streamPhases`). Not checked: the other enum values, and the `.riv` itself (the manifest is trusted;
@@ -45,7 +45,7 @@ Rive editor, and the four shipped kits, each with all 21 primitives: `editorial`
 
 - Never edit a `.riv`, a manifest or a metrics file by hand: change the generator and run `npm run kitgen`.
   `tests/kits/kitgen.test.ts` fails when a committed kit file differs from what the generator writes.
-- A kit is proven in the real runtime, not by the manifest: e2e `ac-15-editorial` (every primitive draws, enters
+- A kit is proven in the real runtime, not by the manifest: e2e `ac-15-kitgen` (every primitive draws, enters
   and exits; every prop of the interactive primitives, Number, Arc and Ghost is driven, the others get one each)
   and `ac-15-themes` (the three themes) on the page `playground/probe/gen/kit.html`; `ac-0.5-kitgen` (the probe kit)
   on `playground/probe/gen/index.html`.

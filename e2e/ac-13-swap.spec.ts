@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { center, frameAt, inView, onScreen, playOnRive, pickReplay, pickKit } from './sandbox';
 
 // AC-13 hot-swap in the sandbox (/, playground/main.ts, host.setKit): a kit dropped mid-stream, then the theme select
-// through all four kits (kits/editorial, arcade, blueprint, hud). Core, the DOM mirror and the hidden <input> are not
+// through all kits (kits/atelier, arcade, blueprint, hud). Core, the DOM mirror and the hidden <input> are not
 // touched: $state, text and caret, slider, tab, Core focus and document.activeElement stay; the host re-creates every
 // node from the new kit, and the frame changes. The `settings` replay stands in for Q4: Q4 has no Input and no Tabs.
 // Time (R-18): 300 nodes, the whole swap to two frames later (`data-swap-ms`) under 450 ms headless (software GL), under
@@ -35,7 +35,7 @@ const timing = async (page: Page) => {
 };
 
 // The page colour behind each theme (the sandbox's table): bare Text, Divider and Dot ink must stay visible on it.
-const PAGE: Record<string, string> = { editorial: 'rgb(255, 255, 255)', arcade: 'rgb(0, 0, 0)', blueprint: 'rgb(11, 47, 85)', hardware: 'rgb(14, 15, 16)', hud: 'rgb(10, 42, 51)' }; // BG in playground/main.ts
+const PAGE: Record<string, string> = { atelier: 'rgb(243, 240, 233)', arcade: 'rgb(0, 0, 0)', blueprint: 'rgb(11, 47, 85)', hardware: 'rgb(14, 15, 16)', hud: 'rgb(10, 42, 51)' }; // BG in playground/main.ts
 
 /** Swap by `how`; check that nothing but the kit changed. Returns the state after and the swap times. */
 async function swapKeeps(page: Page, how: () => Promise<unknown>, name: string) {
@@ -104,7 +104,7 @@ test('AC-13: kit dropped mid-stream, then every theme — $state, text and caret
   await expect.poll(() => page.evaluate(() => window.sandbox.then((s) => (s.core()!.state().$volume as number[])[0]))).toBeGreaterThan(70);
   await expect.poll(() => page.evaluate(() => (document.activeElement as HTMLElement).dataset.key)).toBe(slider.key);
 
-  for (const theme of ['blueprint', 'hud', 'editorial', 'arcade']) {
+  for (const theme of ['blueprint', 'hud', 'atelier', 'arcade']) {
     const s = await swapKeeps(page, () => pickKit(page, theme), theme);
     expect(s.after.focused).toBe(slider.key);
     expect(s.after.state.$displayName).toBe('Ada Love!lace');
@@ -133,7 +133,7 @@ test('AC-13: 300 nodes swap through all four kits in time; instances keep their 
   await expect.poll(() => page.evaluate(() => window.sandbox.then((s) => s.host()!.stats().scrollY))).toBe(1000);
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
   const times = [];
-  for (const theme of ['arcade', 'blueprint', 'hud', 'editorial']) {
+  for (const theme of ['arcade', 'blueprint', 'hud', 'atelier']) {
     const created = await page.evaluate(() => window.sandbox.then((s) => s.host()!.stats().created));
     await pickKit(page, theme);
     await page.evaluate(() => window.sandbox.then((s) => s.swapped()));

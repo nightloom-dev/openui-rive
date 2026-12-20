@@ -21,7 +21,7 @@ export const pickKit = (page: Page, name: string) => page.getByTestId(`kit-${nam
 /** Scenario names of the menu, in its order. */
 export const replayNames = (page: Page) => page.locator('[data-testid="replay-option"]').evaluateAll((os) => os.map((o) => (o as HTMLElement).dataset.name!));
 
-/** Open the sandbox on the Rive host (kits/editorial.riv) and play `replay` at `speed` from the start. */
+/** Open the sandbox on the Rive host (kits/blueprint.riv) and play `replay` at `speed` from the start. */
 export async function playOnRive(page: Page, replay: string, speed = 1) {
   await page.goto('/');
   await page.evaluate(() => window.sandbox);

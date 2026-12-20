@@ -50,7 +50,7 @@ describe('inspectRivComponent on the real runtime', () => {
   });
 
   it('enum property: values from the file', async () => {
-    const file = await (await riveNode()).load(new Uint8Array(readFileSync(new URL('../../kits/editorial.riv', import.meta.url))));
+    const file = await (await riveNode()).load(new Uint8Array(readFileSync(new URL('../../kits/blueprint.riv', import.meta.url))));
     const [spec] = inspectRivComponent(file, { name: 'Surface' });
     const variant = spec!.props.find((p) => p.name === 'variant')!;
     expect(variant.type).toBe('enum');

@@ -3,7 +3,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { buttonKit, type KitOutput } from './button.ts';
-import { editorialKit, themeKit } from './editorial.ts';
+import { themeKit } from './theme.ts';
 import { componentFiles } from './components.ts';
 import { iconTable } from './icons.ts';
 import { THEMES } from './themes.ts';
@@ -15,7 +15,6 @@ export const themeFont = (file: string) => new URL(`./fonts/${file}`, import.met
 
 export const KITS: { out: URL; build: (font: Uint8Array) => KitOutput }[] = [
   { out: new URL('../../playground/probe/gen/button', import.meta.url), build: buttonKit },
-  { out: new URL('../editorial', import.meta.url), build: editorialKit },
   ...Object.entries(THEMES).map(([name, theme]) => ({ out: new URL(`../${name}`, import.meta.url),
     build: (font: Uint8Array) => themeKit(theme, theme.font ? readFileSync(themeFont(theme.font.file)) : font,
       theme.mono ? readFileSync(themeFont(theme.mono.file)) : undefined) })),

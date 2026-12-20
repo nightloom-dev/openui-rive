@@ -10,8 +10,8 @@ import { cut, streamCheck } from './ac4';
 
 const root = path.resolve(import.meta.dirname, '../..');
 const stream = (n: string) => fs.readFileSync(path.join(root, `playground/streams/${n}.jsonl`), 'utf8').trim().split('\n').map((l) => JSON.parse(l).chunk as string).join('');
-const measure = createMeasure(JSON.parse(fs.readFileSync(path.join(root, 'kits/editorial.metrics.json'), 'utf8')));
-const editorial: Kit = { tokens: { space: 8, radius: 8, textScale: 1, springStiffness: 1, springDamping: 1, enterStagger: 0 }, measure };
+const measure = createMeasure(JSON.parse(fs.readFileSync(path.join(root, 'kits/blueprint.metrics.json'), 'utf8')));
+const blueprint: Kit = { tokens: { space: 8, radius: 8, textScale: 1, springStiffness: 1, springDamping: 1, enterStagger: 0 }, measure };
 const core = (program: string, kit?: Kit) => { const c = createCore(); if (kit) c.setKit(kit); c.reset(program); return c; };
 
 const depts = ['Engineering', 'Design', 'Sales', 'Design'];
@@ -21,7 +21,7 @@ depts = ${JSON.stringify(depts)}`;
 const tags = (s: Scene) => s.nodes.filter((n) => n.primitive === 'Tag');
 
 describe('Table: колонка из @Each', () => {
-  for (const w of [320, 720]) for (const [name, kit] of [['заглушка', undefined], ['editorial', editorial]] as const) {
+  for (const w of [320, 720]) for (const [name, kit] of [['заглушка', undefined], ['blueprint', blueprint]] as const) {
     it(`Tag в каждой строке, текст и tone верны @${w} ${name}`, () => {
       const c = core(small, kit);
       expect(c.errors()).toEqual([]);
@@ -49,9 +49,9 @@ describe('Table: колонка из @Each', () => {
       expect(c.layout(400).nodes.filter((n) => ['Tag', 'Button'].includes(n.primitive)).length).toBeGreaterThanOrEqual(3);
     });
   }
-  it('support-dashboard: посимвольный стрим, 720, с призраками и без, заглушка и editorial', () => {
+  it('support-dashboard: посимвольный стрим, 720, с призраками и без, заглушка и blueprint', () => {
     const p = stream('support-dashboard');
-    for (const ghosts of [true, false]) for (const kit of [undefined, editorial]) {
+    for (const ghosts of [true, false]) for (const kit of [undefined, blueprint]) {
       const afterPush = kit && ((c: { setKit(k: Kit): void }) => { c.setKit(kit); });
       expect(streamCheck(p, cut(p, 1), { width: 720, ghosts, afterPush }).viol, `ghosts ${ghosts} kit ${!!kit}`).toEqual([]);
     }
@@ -108,7 +108,7 @@ describe('BarChart height — px', () => {
     expect([barH(', 240'), barH(', 80'), barH(', 10'), barH(', 99999'), barH('')]).toEqual([240, 80, 80, 800, 200]);
   });
   it('support-dashboard @720: высота сцены разумна', () => {
-    expect(core(stream('support-dashboard'), editorial).layout(720).height).toBeLessThan(1500);
+    expect(core(stream('support-dashboard'), blueprint).layout(720).height).toBeLessThan(1500);
   });
 
 it('@Each: Tag строки 0 держится, когда тернарник в строке 1 превращает второй элемент в строку', () => {

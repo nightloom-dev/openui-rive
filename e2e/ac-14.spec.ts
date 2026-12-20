@@ -4,7 +4,7 @@ import { frameAt, inView, onScreen, playOnRive } from './sandbox';
 
 // AC-14: files dropped on the sandbox (/, playground/main.ts). Not a .riv, or bytes the runtime cannot read: a toast
 // says so and the current kit stays. A .riv with only `Button` (the kitgen Button kit): buttons come from it, the rest
-// from Editorial. A .riv with foreign artboards only: they are skipped, everything is drawn from Editorial.
+// from Blueprint. A .riv with foreign artboards only: they are skipped, everything is drawn from Blueprint.
 
 type W = Window & { kit0?: unknown };
 
@@ -42,7 +42,7 @@ const kitState = (page: Page) => page.evaluate(() => window.sandbox.then((s) => 
   nodes: s.core()!.layout(720).nodes.length,
 })));
 
-test('AC-14: a .txt and a broken .riv only toast; a Button-only .riv draws the buttons, Editorial the rest', async ({ page }) => {
+test('AC-14: a .txt and a broken .riv only toast; a Button-only .riv draws the buttons, Blueprint the rest', async ({ page }) => {
   test.setTimeout(180_000);
   const errors: string[] = [];
   // The runtime logs these itself: bytes that are not a .riv, a kit without the Tokens view model (rating.riv).
@@ -65,7 +65,7 @@ test('AC-14: a .txt and a broken .riv only toast; a Button-only .riv draws the b
   await expect(toast).toContainText('broken.riv: not loaded (not a .riv file); blueprint stays');
   expect(await kitState(page)).toMatchObject({ same: true, theme: 'blueprint' });
 
-  // Before: Editorial everywhere. The kitgen Button kit fills its button with #3b6cf6 (kits/kitgen/button.ts).
+  // Before: Blueprint everywhere. The kitgen Button kit fills its button with #3b6cf6 (kits/kitgen/button.ts).
   const send = (await onScreen(page, 'button', 'Send')).rect;
   const label = (await inView(page, { primitive: 'Text', text: 'Name' })).rect;
   const BLUE: [number, number, number] = [0x3b, 0x6c, 0xf6];

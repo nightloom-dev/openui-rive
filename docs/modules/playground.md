@@ -32,7 +32,7 @@ here is part of the npm package.
   AC-11, AC-19).
 - Kit loader page, `/playground/kit/index.html`: `window.kitPage`, `loadKit` results as plain data (e2e AC-13).
 - Kit probe, `/playground/probe/gen/kit.html`: one artboard of a generated kit at a time in the real runtime,
-  `window.kit`, `window.loadKit(name)` (e2e `ac-15-editorial`, `ac-15-themes`); `/playground/probe/gen/index.html`:
+  `window.kit`, `window.loadKit(name)` (e2e `ac-15-kitgen`, `ac-15-themes`); `/playground/probe/gen/index.html`:
   the probe Button kit (`ac-0.5-kitgen`).
 - Runtime probes, `/playground/probe/index.html`: the M0 probes of the Rive runtime, `window.__probe`
   (`playground/probe/README.md`, e2e `ac-0.4` to `ac-0.6`). Its stage (`probe/stage.ts`) is frozen; new code builds

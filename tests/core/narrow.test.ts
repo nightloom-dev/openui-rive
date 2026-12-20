@@ -130,8 +130,8 @@ it('outside() ловит нулевой rect (сцена с узлом w=0 со�
   expect(outside({ width: 240, height: 40, nodes: [node] } as Scene, 240).some((p) => p.includes('Input'))).toBe(true);
 });
 
-const ED = JSON.parse(read('../../kits/editorial.metrics.json'));
-const KITS: [string, Kit | undefined][] = [['stub', undefined], ['editorial', { tokens: stubKit().tokens, measure: createMeasure(ED) }]];
+const BP = JSON.parse(read('../../kits/blueprint.metrics.json'));
+const KITS: [string, Kit | undefined][] = [['stub', undefined], ['blueprint', { tokens: stubKit().tokens, measure: createMeasure(BP) }]];
 const run = (p: string, w: number, kit?: Kit) => { const c = createCore(); if (kit) c.setKit(kit); c.reset(`root = ${p}`); return c.layout(w); };
 const prim = (s: Scene, p: string) => s.nodes.filter((n) => n.primitive === p);
 const BTN = 'Button("Search", @ToAssistant("s"))';

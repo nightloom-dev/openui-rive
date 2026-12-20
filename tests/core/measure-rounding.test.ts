@@ -7,10 +7,10 @@ import { createCore } from '../../src/index';
 import { layoutScene, stubKit } from '../../src/modules/core/layout/index';
 import type { VNode } from '../../src/modules/core/types';
 
-const st = JSON.parse(fs.readFileSync(path.resolve(import.meta.dirname, '../../kits/editorial.metrics.json'), 'utf8')).styles as Record<string, { size: number; lineHeight: number }>;
+const st = JSON.parse(fs.readFileSync(path.resolve(import.meta.dirname, '../../kits/blueprint.metrics.json'), 'utf8')).styles as Record<string, { size: number; lineHeight: number }>;
 
-/** Двойник кита по метрикам editorial: ширина 0.55·size на символ, перенос — по словам (жадно), высота — lineHeight на строку. */
-const editorial: Kit = {
+/** Двойник кита по метрикам blueprint: ширина 0.55·size на символ, перенос — по словам (жадно), высота — lineHeight на строку. */
+const blueprint: Kit = {
   tokens: stubKit().tokens,
   measure(style, text, maxWidth) {
     const s = st[style] ?? st.body!, cw = s.size * 0.55, sp = cw;
@@ -22,7 +22,7 @@ const editorial: Kit = {
     return { w: Math.max(w, cur), h: s.lineHeight * lines };
   },
 };
-const KITS: [string, Kit][] = [['stub', stubKit()], ['editorial', editorial]];
+const KITS: [string, Kit][] = [['stub', stubKit()], ['blueprint', blueprint]];
 
 const leaf = (id: string, text: string): VNode => ({ id, primitive: 'Text', text: { style: 'body', text } });
 const natural = (kit: Kit, text: string) => kit.measure('body', text, Infinity);
@@ -43,7 +43,7 @@ describe('допуск float32 при переносе текста в ряду 
         for (const b of btn) expect(b.rect.h, `${w} ${b.label}`).toBeCloseTo(35.6, 6);
       }
     }
-    for (const b of run(tabs(['Forms', 'Layout']), 600, editorial).nodes.filter((n) => n.primitive === 'Button')) expect(b.rect.h).toBeLessThan(40);
+    for (const b of run(tabs(['Forms', 'Layout']), 600, blueprint).nodes.filter((n) => n.primitive === 'Button')) expect(b.rect.h).toBeLessThan(40);
   });
 
   it('layoutScene: ряд wrap с текстовым листом шириной в точности ряд — одна строка', () => {
@@ -89,7 +89,7 @@ describe('допуск float32 при переносе текста в ряду 
 
   it('кеш замеров не отдаёт чужой: один текст в двух коробках шириной nat±0.3 и разные тексты одной длины — в одной раскладке', () => {
     for (let n = 1; n <= 40; n++) {
-      const t = Array.from({ length: 2 + (n % 3) }, (_, i) => 'w'.repeat(1 + ((n + i) % 4))).join(' '), kit = editorial;
+      const t = Array.from({ length: 2 + (n % 3) }, (_, i) => 'w'.repeat(1 + ((n + i) % 4))).join(' '), kit = blueprint;
       const { w: nat, h: one } = natural(kit, t);
       const box = (id: string, w: number): VNode => ({ id, style: { w: `${w}px` }, children: [leaf('a', t)] });
       const rects = layoutScene({ id: '', style: { align: 'start' }, children: [box('a', nat - 0.3), box('b', nat + 0.3)] }, 1280, kit).scene.nodes.filter((x) => x.primitive === 'Text');

@@ -9,10 +9,11 @@ const LIB = JSON.parse(fs.readFileSync(path.resolve(import.meta.dirname, '../con
 const KITS = path.resolve(import.meta.dirname, '../../kits');
 const metrics = (kit: string) => JSON.parse(fs.readFileSync(path.join(KITS, `${kit}.metrics.json`), 'utf8')) as { styles: Record<string, { size: number; lineHeight: number }> };
 
-/** Двойник кита с записью вызовов measure: высота — lineHeight стиля из metrics.json (Number: 32/40), ширина — 0.55·size на символ. */
+/** Двойник кита с записью вызовов measure: высота — lineHeight стиля из metrics.json (Number из metrics.json), ширина — 0.55·size на символ. */
+const NUM = metrics('blueprint').styles.Number!;
 function spyKit(): { kit: Kit; calls: [string, string][] } {
   const calls: [string, string][] = [];
-  const st = metrics('editorial').styles;
+  const st = metrics('blueprint').styles;
   const stub = stubKit();
   return { calls, kit: { tokens: stub.tokens, measure(style, text, maxWidth) {
     calls.push([style, text]);
@@ -40,8 +41,8 @@ describe('Number меряется стилем Number кита', () => {
     const n = nums(run('root = Text("number", "$1,234.50%")\n', 400, kit))[0]!;
     expect(calls.filter(([, t]) => t.includes('1234'))).toEqual([['Number', '$1234.50%']]); // кит рисует без разделителей тысяч
     expect(n.props).toMatchObject({ value: 1234.5, prefix: '$', suffix: '%', decimals: 2 });
-    expect(n.rect.h).toBe(40);
-    expect(n.rect.w).toBeGreaterThanOrEqual('$1234.50%'.length * 32 * 0.55 - 1e-6);
+    expect(n.rect.h).toBe(NUM.lineHeight);
+    expect(n.rect.w).toBeGreaterThanOrEqual('$1234.50%'.length * NUM.size * 0.55 - 1e-6);
     const c2 = spyKit(); run('root = Text("number", "$1,000%")\n', 400, c2.kit);
     expect(c2.calls).toEqual([['Number', '$1000%']]);
     expect(nums(run('root = Text("number", "12")\n', 400))[0]!.rect.h).toBeCloseTo(32 * 1.4);
@@ -61,7 +62,7 @@ describe('Number меряется стилем Number кита', () => {
       for (const n of nums(s)) {
         const p = cards.filter((c) => c.rect.x <= n.rect.x && n.rect.x + n.rect.w <= c.rect.x + c.rect.w + 1e-6);
         expect(p.length, `${w} ${vals}`).toBeGreaterThan(0);
-        expect(n.rect.h).toBe(40);
+        expect(n.rect.h).toBe(NUM.lineHeight);
         for (const o of s.nodes.filter((o) => o !== n && o.primitive === 'Text')) expect(hit(n, o)).toBe(false);
       }
     }
@@ -71,7 +72,7 @@ describe('Number меряется стилем Number кита', () => {
     const v = '$99,999,999.99%', text = `root = Stack([Card([${card(v)}]), Card([${card(v)}])], "column")\n`;
     for (const kit of [spyKit().kit, undefined]) {
       const s = run(text, 200, kit);
-      for (const n of nums(s)) { expect(n.rect.h).toBeLessThanOrEqual(kit ? 40 : 44.8 + 1e-6); expect(n.rect.x + n.rect.w).toBeLessThanOrEqual(200 - 16 + 1e-6); }
+      for (const n of nums(s)) { expect(n.rect.h).toBeLessThanOrEqual(kit ? NUM.lineHeight : 44.8 + 1e-6); expect(n.rect.x + n.rect.w).toBeLessThanOrEqual(200 - 16 + 1e-6); }
       expect(nums(s)).toHaveLength(2);
     }
   });
@@ -83,7 +84,7 @@ describe('Number меряется стилем Number кита', () => {
     for (const p of progs) for (const kit of kits) {
       const s = run(p, 320, kit);
       for (const n of s.nodes.filter((x) => x.primitive === 'Number' || x.primitive === 'Surface')) expect(n.rect.x + n.rect.w, p).toBeLessThanOrEqual(320 + 1e-6);
-      for (const n of nums(s)) expect(n.rect.h).toBeLessThanOrEqual(kit ? 40 : 44.8 + 1e-6);
+      for (const n of nums(s)) expect(n.rect.h).toBeLessThanOrEqual(kit ? NUM.lineHeight : 44.8 + 1e-6);
     }
   });
 
@@ -104,6 +105,6 @@ describe('Number меряется стилем Number кита', () => {
   });
 
   it('у каждого кита в metrics.json есть стиль Number', () => {
-    for (const k of ['editorial', 'blueprint', 'arcade', 'hud']) expect(metrics(k).styles.Number!.lineHeight).toBeGreaterThan(0);
+    for (const k of ['blueprint', 'arcade', 'hud', 'atelier']) expect(metrics(k).styles.Number!.lineHeight).toBeGreaterThan(0);
   });
 });

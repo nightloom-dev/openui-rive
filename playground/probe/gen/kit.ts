@@ -1,6 +1,6 @@
-// Loads a generated kit in the real runtime: window.kit is kits/editorial.riv, window.loadKit(name) kits/<name>.riv.
+// Loads a generated kit in the real runtime: window.kit is kits/atelier.riv, window.loadKit(name) kits/<name>.riv.
 // A kit opens one artboard at a time the way a host does (its own SM and VM instance, rect set from outside) and
-// reports frames (e2e ac-15-editorial, ac-15-themes).
+// reports frames (e2e ac-15-kitgen, ac-15-themes).
 import RiveCanvas from '@rive-app/webgl2-advanced';
 import wasmUrl from '@rive-app/webgl2-advanced/rive.wasm?url';
 import { stage, type Frame } from './stage.ts';
@@ -128,5 +128,5 @@ async function load(kit: string) {
 declare global {
   interface Window { kit: ReturnType<typeof load>; loadKit: typeof load }
 }
-window.kit = load('editorial');
+window.kit = load('atelier');
 window.loadKit = load;

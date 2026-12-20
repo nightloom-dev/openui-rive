@@ -718,7 +718,7 @@ export function createHost(
   };
   // Double click on the focused Input selects the word under the pointer. The text starts `KitTokens.space` inside the
   // rect; a focused one-line text wider than the field is scrolled by the kit so its caret (the right end of a
-  // selection) stands at the field's right edge (kitgen/editorial.ts). ponytail: the kit's padding is taken to be
+  // selection) stands at the field's right edge (kitgen/theme.ts). ponytail: the kit's padding is taken to be
   // `space` on both sides; a kit with another padding is off by the difference.
   const onDblClick = (e: MouseEvent) => {
     const fk = core!.focusedKey();

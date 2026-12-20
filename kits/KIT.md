@@ -10,7 +10,7 @@ Source of truth for names. SPEC sections 4.2, 4.3, 6.4. `kits/kit-lint.ts` parse
 - VM property names are the keys of `SceneNode.props` (table below).
 - Every artboard VM has triggers `enter` and `exit`.
 - Interactive artboards (column "Interactive" = yes) also have boolean VM properties `hover`, `pressed`, `focused`, `disabled`.
-- The base Editorial kit is `kits/editorial.riv`: kit-lint checks it in full mode (all 21 artboards and `Tokens`).
+- The base Blueprint kit is `kits/blueprint.riv`: kit-lint checks it in full mode (all 21 artboards and `Tokens`).
   Other themes are checked partially (found artboards only).
 - Interaction: the host sends pointer events to the state machine (`pointerDown/Move/Up`) and Rive draws hover and press itself
   (SPEC 6.2). The VM booleans `hover`/`pressed` are the fallback if probe S5 fails. Interactive artboards support both paths.
@@ -46,7 +46,7 @@ Source of truth for names. SPEC sections 4.2, 4.3, 6.4. `kits/kit-lint.ts` parse
   Exception 1: `Text` height is read by `measure()` (SPEC 6.3), so the `Text` artboard should hug its content
   (auto height at the given width) if the editor allows it.
   Exception 2: a whole (non-layout) artboard must declare its size in the "Fixed sizes" list below. v0: none.
-- Anything missing from a user kit falls back to the base Editorial kit (one redrawn `Button` is a valid kit).
+- Anything missing from a user kit falls back to the base Blueprint kit (one redrawn `Button` is a valid kit).
 - Optional P3 artboards: `Backdrop`, `Overlay` (full-screen, SPEC 6.5), not checked beyond their name,
   and artboards named after OpenUI components (the `components` keys of `spec/openui-library.json`), also not checked beyond the name.
   Any other artboard name is a kit-lint error.
@@ -128,7 +128,7 @@ None in v0.
 ## Checking a redrawn primitive in the sandbox
 
 Run `npm run dev` and open the sandbox (the root page). Drop the `.riv` anywhere on the page, together with its
-`.metrics.json` if it has one (without it the base Editorial kit measures the text). The kit is swapped live over the base
+`.metrics.json` if it has one (without it the base Blueprint kit measures the text). The kit is swapped live over the base
 kit; the scene on screen stays. A metrics file needs the type styles (`h1` `h2` `h3` `body` `caption` `label` `code`); a
 primitive without its own entry is measured in the style the base kits draw it in (`Number` in `h1`, `Tag` and `Fallback`
 in `caption`, the controls in `label`), so add an entry only for a primitive you draw at another size.
@@ -137,13 +137,12 @@ Symbols the kit font has no glyph for would draw as empty boxes, so the host rep
 font has (`→` with `->`, `↑` with `˄`, `−` with `-`, `✓` with `+`; the table is `src/modules/web/kit/glyphs.ts`) and
 measures the text so. A symbol your font does draw must be in the `advances` of your metrics file, or it is replaced too.
 
-- The toast at the top reads `<file>: N/21 KIT.md artboards · from editorial: ... · skipped: ... · swap N ms`. `N/21` is
-  how many primitives the file defines, `from editorial` lists the ones the base kit still draws, `skipped` lists
+- The toast at the top reads `<file>: N/21 KIT.md artboards · from blueprint: ... · skipped: ... · swap N ms`. `N/21` is
+  how many primitives the file defines, `from blueprint` lists the ones the base kit still draws, `skipped` lists
   artboards that are not primitives of the table above; each of these two parts shows only when its list is not empty.
   A file that does not load leaves the current kit, and the toast says why.
-- The theme select gains the file's name: switch between it and `editorial` to compare the two on the same scene. The
-  canvas background follows the file name: a file named after a built-in theme (`arcade.riv`, `blueprint.riv` or
-  `hud.riv`) gets that theme's, any other name gets Editorial's white.
+- The theme select gains the file's name: switch between it and `blueprint` to compare the two on the same scene. The
+  canvas background follows the file name: a file named after a built-in theme (`arcade.riv`, `atelier.riv`, `hud.riv`, …) gets that theme's, any other name gets Blueprint's.
 - Pick a replay that uses the primitive (`settings` has inputs, tabs and buttons; `q4-revenue` has cards, a chart and a
   table) and press Play: the old scene plays `exit`, the new one plays `enter`. Hover, press and type on the canvas to
   see the interactive states.

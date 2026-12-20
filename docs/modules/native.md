@@ -19,7 +19,7 @@ repo depends on it.
 ## What AC-26 asks for
 
 - `core-cli`: a replay stream in, scenes out as NDJSON (unit tested).
-- A window that loads `editorial.riv`, draws the replay and swaps the kit on a key.
+- A window that loads `blueprint.riv`, draws the replay and swaps the kit on a key.
 - `--screenshot`: a non-empty image.
 - Build steps in `native/README.md`.
 
@@ -27,7 +27,7 @@ repo depends on it.
 
 - Stack: C++17, `rive-runtime`, GLFW, the GL backend of the Rive Renderer. `rive-runtime` is fetched by a script
   (`native/fetch-deps.sh`, into an ignored folder), not a submodule (CONFLICTS R-8).
-- Core runs as a child process: `node dist/core-cli.js --stream <stream.jsonl> --kit kits/editorial.riv`; scenes
+- Core runs as a child process: `node dist/core-cli.js --stream <stream.jsonl> --kit kits/blueprint.riv`; scenes
   come on stdout as NDJSON, input (mouse, the GLFW char callback) goes to stdin as `HostEvent`.
 - The C++ side repeats the host's logic: a pool by key, props into the view model, drawing into the rect, hot-swap
   on a key. Timebox: one day.

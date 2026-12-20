@@ -8,8 +8,8 @@ import { createMeasure } from '../../src/modules/web/kit';
 import { cut, streamCheck } from './ac4';
 
 const root = path.resolve(import.meta.dirname, '../..');
-// space и focus.gap китов (kits/kitgen/themes.ts, editorial.ts): поле артборда с каждой стороны = space + gap, плюс шеврон 12 px
-const KITS = { editorial: [8, 3], arcade: [8, 3], blueprint: [10, 4], hud: [6, 2] } as const;
+// space и focus.gap китов (kits/kitgen/themes.ts): поле артборда с каждой стороны = space + gap, плюс шеврон 12 px
+const KITS = { atelier: [8, 4], arcade: [8, 3], blueprint: [10, 4], hud: [6, 2] } as const;
 const kitOf = (name: keyof typeof KITS) => ({
   tokens: { space: KITS[name][0], radius: 4, textScale: 1, springStiffness: 100, springDamping: 20, enterStagger: 30 },
   measure: createMeasure(JSON.parse(fs.readFileSync(path.join(root, `kits/${name}.metrics.json`), 'utf8'))),

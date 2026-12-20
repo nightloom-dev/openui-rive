@@ -4,7 +4,7 @@ import { iconTable } from '../../kits/kitgen/icons.ts';
 import { openArtboard, riveNode } from './rive-node.ts';
 
 const read = (name: string) => new Uint8Array(readFileSync(new URL(`../../kits/${name}`, import.meta.url)));
-const KITS = ['editorial', 'arcade', 'blueprint', 'hud'];
+const KITS = ['atelier', 'arcade', 'blueprint', 'hud'];
 const table = iconTable();
 
 describe('icon table', () => {
