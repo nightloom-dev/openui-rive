@@ -1,6 +1,7 @@
 // The static system prompt (SPEC 7.1) without Node APIs: the recorder reads the library spec from disk
 // (scenarios.ts), the sandbox imports it (playground/live.ts).
-import { generateSystemPrompt, type LibrarySpec } from '@openuidev/lang-core';
+import { generateSystemPrompt } from '@openuidev/lang-core';
+import type { LibrarySpec } from '../../contracts';
 
 const PREAMBLE = 'You build compact, readable interfaces. Reply with OpenUI Lang only: no prose, no code fences.';
 
