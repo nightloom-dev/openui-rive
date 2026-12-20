@@ -235,9 +235,11 @@ export function createHost(
       if (sm) sm.bindViewModelInstance(vmi);
       else ab.bindViewModelInstance(vmi);
     }
-    if (!types.has(name)) types.set(name, new Map((vm?.getProperties() ?? []).map((p) => [p.name, String(p.type)])));
+    const read = () => new Map((vm?.getProperties() ?? []).map((p) => [p.name, String(p.type)] as const));
+    // A Custom file can be replaced under the same name (registry.add): read its types per instance, never cache by name.
+    const propTypes = entry ? read() : (types.get(name) ?? types.set(name, read()).get(name)!);
     const enterAt = clock + (Math.min(entering++, STAGGER_STEPS) * (reduced ? 0 : tokens.enterStagger)) / 1000;
-    const inst: Inst = { node, ab, sm, vmi, types: types.get(name)!, rect: { ...node.rect }, v: { x: 0, y: 0, w: 0, h: 0 }, listens: !!entry || (!!sm && rive.hasListeners(sm)), textOnly: TEXT_ONLY.has(name), enterAt };
+    const inst: Inst = { node, ab, sm, vmi, types: propTypes, rect: { ...node.rect }, v: { x: 0, y: 0, w: 0, h: 0 }, listens: !!entry || (!!sm && rive.hasListeners(sm)), textOnly: TEXT_ONLY.has(name), enterAt };
     if (inst.types.get('reveal') === 'number') vmi!.number('reveal').value = 1; // a new instance reads 0 (KIT.md): shown until a driver writes it
     if (entry) {
       const watch = new Map(entry.spec.props.filter((p) => p.bindable && p.type !== 'trigger' && p.type !== 'image').map((p) => [p.name, inst.types.get(p.name) ?? ''] as const).filter(([, t]) => ['string', 'number', 'boolean', 'enumType'].includes(t)));

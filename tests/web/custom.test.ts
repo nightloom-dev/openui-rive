@@ -33,7 +33,7 @@ async function setup(riv = 'Rating.riv', name = 'Rating') {
     },
   }) as RiveCanvas;
   const raw = await real.load(bytes(`../../kits/components/${riv}`));
-  const file = new Proxy(raw, {
+  const wrap = (raw: File) => new Proxy(raw, {
     get: (t, k) => {
       const v = Reflect.get(t, k);
       if (k === 'artboardByName') return (n: string) => Object.assign(t.artboardByName(n), { draw: () => draws++ });
@@ -46,13 +46,14 @@ async function setup(riv = 'Rating.riv', name = 'Rating') {
       return typeof v === 'function' ? v.bind(t) : v;
     },
   }) as File;
+  const file = wrap(raw);
   const registry = new CustomRegistry();
   registry.add(file, { name });
   const kit = await loadKit(rive, { riv: bytes('../../kits/editorial.riv'), metrics });
   const canvas = Object.assign(new EventTarget(), { width: 0, height: 0, style: {}, getBoundingClientRect: () => ({ left: 0, top: 0 }), setPointerCapture() {} });
   const host = createHost(canvas as unknown as HTMLCanvasElement, { rive, kit, dpr: 1, custom: registry, core: { dispatch: (e) => events.push(e), focusedKey: () => null } });
   const pointer = (type: string, x: number, y: number) => canvas.dispatchEvent(Object.assign(new Event(type), { clientX: x, clientY: y, pointerId: 1, button: 0 }));
-  return { host, events, vmis, reported, pointer, draws: () => draws };
+  return { host, events, vmis, reported, pointer, registry, load: async (p: string) => wrap(await real.load(bytes(p))), draws: () => draws };
 }
 
 const custom = (rect = { x: 0, y: 0, w: 480, h: 96 }, props: SceneNode['props'] = { rating: 0, label: 'Q' }, component = 'Rating'): Scene =>
@@ -132,4 +133,17 @@ test('a Custom node whose component has no file in the registry: nothing drawn, 
   host.frame(0.016);
   expect(host.stats()).toMatchObject({ instances: 0, drawn: 0 });
   expect(draws()).toBe(0);
+});
+
+test('a file replaced under the same name: new instances read and write the new view model types', async () => {
+  const { host, vmis, registry, load } = await setup(); // Rating: `rating`, `label`
+  host.setScene(custom());
+  host.frame(0.016);
+  registry.add(await load('../../kits/components/Gauge.riv'), { name: 'Gauge', sidecar: { name: 'Rating' } }); // `value`, `label`, `unit`
+  const node = (key: string, props: SceneNode['props']): SceneNode => ({ key, primitive: 'Custom', rect: { x: 0, y: 0, w: 200, h: 120 }, z: 0, props, custom: { component: 'Rating', artboard: 'Gauge' } });
+  host.setScene({ width: 480, height: 240, nodes: [custom().nodes[0]!, node('g', { value: 50, label: 'G' })] });
+  host.frame(0.016);
+  host.frame(0.016);
+  expect(host.stats().instances).toBe(2);
+  expect(vmis[1]!.number('value')?.value).toBe(50);
 });
