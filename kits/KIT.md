@@ -17,6 +17,13 @@ Source of truth for names. SPEC sections 4.2, 4.3, 6.4. `kits/kit-lint.ts` parse
 - The file has one global view model `Tokens` with number fields `space`, `radius`, `textScale`, `springStiffness`,
   `springDamping`, `enterStagger` (`KitTokens`, `src/contracts`). Units: `enterStagger` is in ms; `springStiffness` is in
   1/s² and `springDamping` in 1/s, with dt in seconds.
+- Stream telemetry (UPGRADE_PLAN 4.2.1). The file has one global view model `Stream`: `phase` (enum `idle`, `streaming`,
+  `stalled`, `settled`, `error`), `tokenRate` (0..1, bind it to a 1D blend state), `stalledMs`. The base kit has it
+  (kit-lint, full mode); the host writes it every frame when it is there. Artboard VMs may carry `patched` (trigger:
+  the node's statement was just patched; the kit draws a short flash, the generated kits dip the opacity of the root)
+  and, on `Text` and `Surface`, `reveal` (0..1, how much of the node is shown; the kits fade the text and the card's
+  plate with it; a fresh instance reads 0, so a host that sees `reveal` sets it to 1 when it does not drive it).
+  Both are optional: a kit without them is valid, the host skips them silently; kit-lint only checks their type.
 - Artboards are built on Rive Layouts and stretch to any rect (`Fit.Layout`). No fixed size, no scale-to-fit.
 - Size rule: the host sets the artboard rect from the scene; the kit never reports its own size.
   Exception 1: `Text` height is read by `measure()` (SPEC 6.3), so the `Text` artboard should hug its content

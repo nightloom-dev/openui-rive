@@ -177,6 +177,7 @@ export function createHost(
     if (!types.has(name)) types.set(name, new Map((vm?.getProperties() ?? []).map((p) => [p.name, String(p.type)])));
     const enterAt = clock + (Math.min(entering++, STAGGER_STEPS) * tokens.enterStagger) / 1000;
     const inst: Inst = { node, ab, sm, vmi, types: types.get(name)!, rect: { ...node.rect }, v: { x: 0, y: 0, w: 0, h: 0 }, listens: !!sm && rive.hasListeners(sm), textOnly: TEXT_ONLY.has(name), enterAt };
+    if (inst.types.get('reveal') === 'number') vmi!.number('reveal').value = 1; // a new instance reads 0 (KIT.md): shown until a driver writes it
     writeProps(inst, node.props);
     if (node.key === focus) flag(inst, 'focused', true);
     pool.set(node.key, inst);

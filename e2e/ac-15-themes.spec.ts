@@ -63,14 +63,14 @@ test('AC-15 themes: each kit holds the KIT.md view models and Tokens of its own 
   r.forEach((k, i) => {
     const name = KITS[i]!;
     expect(k.names, name).toEqual(r[0]!.names);
-    expect(k.globals, name).toEqual(['Tokens']);
+    expect([...k.globals].sort(), name).toEqual(['Stream', 'Tokens']);
     expect(Object.keys(k.tokens), name).toEqual(TOKEN_FIELDS);
     expect(k.tokens, name).toEqual(THEME[name]!.tokens);
     k.artboards.forEach(([vm, sm, props], j) => {
       const artboard = SCENE[j]![0];
       const states = kit[artboard]!.interactive ? ['hover', 'pressed', 'focused', 'disabled'] : [];
       expect([vm, sm, props], `${name} ${artboard}`).toEqual([`${artboard}VM`, 'SM',
-        [...Object.keys(kit[artboard]!.props), ...states, 'enter', 'exit'].sort()]);
+        [...Object.keys(kit[artboard]!.props), ...states, ...(['Text', 'Surface'].includes(artboard) ? ['reveal'] : []), 'enter', 'exit', 'patched'].sort()]);
     });
   });
   expect([...r[0]!.names].sort()).toEqual([...Object.keys(kit), 'Icon'].sort()); // Icon: host-drawn, outside the 21 primitives

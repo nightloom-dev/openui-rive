@@ -453,5 +453,7 @@ export function manifest(file: RivFile): Manifest {
   }
   const tokens = vms.find((vm) => vm.global && vm.name === 'Tokens');
   if (tokens) out.tokens = tokens.props;
+  const stream = vms.find((vm) => vm.global && vm.name === 'Stream');
+  if (stream) out.stream = stream.props;
   return out;
 }

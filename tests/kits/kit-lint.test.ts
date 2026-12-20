@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { KIT_PRIMITIVES } from '../../src/contracts/index.ts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { isFullKit, lintManifest, parseKitMd, TOKEN_FIELDS, type Manifest } from '../../kits/kit-lint.ts';
+import { isFullKit, lintManifest, parseKitMd, STREAM_FIELDS, TOKEN_FIELDS, type Manifest } from '../../kits/kit-lint.ts';
 
 const contract = parseKitMd(readFileSync(new URL('../../kits/KIT.md', import.meta.url), 'utf8'));
 const library = Object.keys((JSON.parse(readFileSync(new URL('../../spec/openui-library.json', import.meta.url), 'utf8')) as { components: object }).components);
@@ -17,7 +17,7 @@ function fullManifest(): Manifest {
     if (spec.interactive) for (const b of ['hover', 'pressed', 'focused', 'disabled']) props[b] = 'boolean';
     artboards[name] = { vm: `${name}VM`, sm: 'SM', props };
   }
-  return { artboards, tokens: Object.fromEntries(TOKEN_FIELDS.map((f) => [f, 'number'])) };
+  return { artboards, tokens: Object.fromEntries(TOKEN_FIELDS.map((f) => [f, 'number'])), stream: { ...STREAM_FIELDS } };
 }
 
 describe('KIT.md', () => {
@@ -33,6 +33,18 @@ describe('KIT.md', () => {
 });
 
 describe('lintManifest', () => {
+  it('requires Stream in full mode, types the telemetry props where present', () => {
+    const m = fullManifest();
+    delete m.stream!.tokenRate;
+    expect(lintManifest(m, contract, true, library)).toEqual(['Stream: missing number field tokenRate']);
+    expect(lintManifest(m, contract, false, library)).toEqual([]);
+    const n = fullManifest();
+    n.artboards.Text!.props!.patched = 'boolean';
+    n.stream!.phase = 'string';
+    expect(lintManifest(n, contract, false, library)).toEqual([
+      'artboard Text: property patched must be trigger, found boolean', 'Stream: field phase must be enum, found string']);
+  });
+
   it('accepts a complete kit', () => {
     expect(lintManifest(fullManifest(), contract, true, library)).toEqual([]);
   });
