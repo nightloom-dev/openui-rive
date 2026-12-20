@@ -86,8 +86,12 @@ export function streamCheck(program: string, chunks: string[], opts: StreamOpts 
         if (opts.elements && hasPrefix({ ...scene, nodes: scene.nodes.filter((x) => x !== n) }, n.key.replace(/\/~ghost.*$/, ''))) viol.push(`${n.key} остался рядом с узлом @${at}`);
       }
       if (prev) { // порядок ранее появившихся ключей не меняется
+        // Ссылка-призрак в нескольких слотах: ключи `x/~ghost`, `x/~ghost#2` нумеруются по порядку обхода, поэтому новый призрак раньше по тексту
+        // переименовывает прежний (контракт: повтор ключа — суффикс #n). Такие ключи порядок не держат.
+        const dup = new Set([...scene.nodes, ...prev.nodes].map((n) => /^(.+\/~ghost)#\d+$/.exec(n.key)?.[1]).filter(Boolean));
+        const skip = (k: string) => dup.has(k.replace(/#\d+$/, ''));
         const keys = new Set(scene.nodes.map((n) => n.key)), old = new Set(prev.nodes.map((n) => n.key));
-        const a = prev.nodes.map((n) => n.key).filter((k) => keys.has(k)), b = scene.nodes.map((n) => n.key).filter((k) => old.has(k));
+        const a = prev.nodes.map((n) => n.key).filter((k) => keys.has(k) && !skip(k)), b = scene.nodes.map((n) => n.key).filter((k) => old.has(k) && !skip(k));
         if (a.join('\n') !== b.join('\n')) viol.push(`порядок ключей изменился @${at}`);
         for (const n of prev.nodes) { // K2: узлы не подпрыгивают, когда призрак сменяется содержимым (Bar не в счёт: столбец меняет rect по данным)
           const m = n.primitive === 'Ghost' ? undefined : scene.nodes.find((x) => x.key === n.key);

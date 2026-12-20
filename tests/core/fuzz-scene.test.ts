@@ -11,7 +11,7 @@ vi.setConfig({ testTimeout: full ? 3_600_000 : 60_000 });
 /** Известные нарушения: вид + сиды (найдены полным прогоном с сида 1000) + id задачи bd. Прощается только описанный вид на этих сидах; любое другое нарушение — провал. */
 const KNOWN = [
   { id: 'openui_rive-b49.100', kind: /^seed \d+ ghosts:true (\(с вводом\) )?порядок ключей изменился/,
-    seeds: [1010, 1062, 1211, 1233, 1254, 1282, 1417, 1474, 1475, 1486, 1491, 1534, 1565, 1655, 1715, 1784, 1796, 1814, 1817, 1834, 1866, 1875, 1878, 1897, 1926, 1998] },
+    seeds: [1211, 1254, 1282, 1474, 1486, 1534, 1565, 1715, 1784, 1814, 1866, 1875, 1878, 1897, 1926, 1998] },
 ];
 const known = (v: string) => { const seed = Number(/^seed (\d+) /.exec(v)?.[1]); return KNOWN.some((k) => k.seeds.includes(seed) && k.kind.test(v)); };
 
@@ -21,6 +21,13 @@ describe('фаззер сцены Core', () => {
     const { p, chunks } = repro(seed), st = emptyStats();
     fuzzOne(p, chunks, true, rng(seed ^ 0x9e3779b9), st, `seed ${seed}`);
     expect(st.violations.filter((v) => v.includes('исчез без содержимого'))).toEqual([]);
+  });
+
+  // b49.100: дубль призрака ссылки (1010) и порядок полей/кнопок Form у выброшенного вызова (1062, 1417, 1475, 1491, 1796, 1817, 1834) держат порядок ключей
+  it.each([1010, 1062, 1417, 1475, 1491, 1796, 1817, 1834])('сид %i: порядок ключей призраков не меняется', (seed) => {
+    const { p, chunks } = repro(seed), st = emptyStats();
+    fuzzOne(p, chunks, true, rng(seed ^ 0x9e3779b9), st, `seed ${seed}`);
+    expect(st.violations.filter((v) => v.includes('порядок ключей'))).toEqual([]);
   });
 
   it(full ? `полный прогон: ${N} проверок, сид ${SEED}` : `быстрый срез: >= ${N} проверок и >= ${MIN_PROGRAMS} программ, сид ${SEED}`, () => {
