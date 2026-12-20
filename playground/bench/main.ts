@@ -8,7 +8,7 @@ import { getRive } from '../probe/rive.ts';
 import buttonUrl from '../probe/gen/button.riv?url';
 import buttonMetrics from '../probe/gen/button.metrics.json';
 
-export interface BenchReport { fps: number; p95FrameMs: number; submitMs: number; nodes: number; drawn: number; kit: string }
+export interface BenchReport { fps: number; p95FrameMs: number; submitMs: number; nodes: number; drawn: number; kit: string; remounts: number }
 
 const q = new URLSearchParams(location.search);
 const n = Number(q.get('n')) || 300;
@@ -39,6 +39,7 @@ async function run(): Promise<BenchReport> {
   const grid = { ...scene, height: canvas.height };
   host.setScene(all ? { ...grid, nodes } : { ...scene, nodes });
 
+  const created0 = host.stats().created;
   // The host's own rAF loop draws; the page scrolls it every frame (wheel up and down) or, with ?all, moves every node and watches the intervals.
   const dts: number[] = [];
   let last = await raf();
@@ -58,7 +59,7 @@ async function run(): Promise<BenchReport> {
   // Main-thread cost of one frame (update + draw submission), with the loop idle between calls.
   const sub: number[] = [];
   for (let i = 0; i < 60; i++) { const t = performance.now(); host.frame(0); sub.push(performance.now() - t); await raf(); }
-  const drawn = host.stats().drawn;
+  const { drawn, created } = host.stats();
   host.destroy();
   const sorted = [...dts].sort((a, b) => a - b);
   const mean = dts.reduce((a, b) => a + b, 0) / dts.length;
@@ -69,6 +70,7 @@ async function run(): Promise<BenchReport> {
     nodes: scene.nodes.length,
     drawn,
     kit: kitName,
+    remounts: created - created0, // instances created after the first scene: kept keys must reuse theirs
   };
 }
 
