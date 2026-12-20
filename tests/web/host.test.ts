@@ -749,3 +749,20 @@ test('a press swallowed by a Scrim blurs the Core focus', async () => {
   canvas.dispatchEvent(ptr('pointerdown', 10, 10)); // the role-less Scrim
   expect(events).toEqual([{ type: 'dismiss' }, { type: 'blur', key: 'ok' }]);
 });
+
+test('reveal repeats on the scene a focus change causes, for a few frames only', async () => {
+  const { events, core } = fakeCore();
+  const { host } = await setup({ height: 200, core });
+  const scene = (y: number, height: number): Scene => ({ width: 100, height, nodes: [node('f', { x: 0, y, w: 100, h: 40 }, { role: 'button' })] });
+  host.setScene(scene(180, 1000)); // clipped by the bottom edge
+  host.frame(0);
+  core.dispatch({ type: 'focus', key: 'f' });
+  host.frame(0);
+  expect(host.stats().scrollY).toBe(20); // bottom at 220 -> view's bottom 200
+  host.setScene(scene(204, 1500)); // moved 24 down, taller scene: shown whole again
+  expect(host.stats().scrollY).toBe(44);
+  for (let i = 0; i < 3; i++) host.frame(0); // the window closes
+  host.setScene(scene(228, 1500));
+  expect(host.stats().scrollY).toBe(44);
+  expect(events).toEqual([{ type: 'focus', key: 'f' }]);
+});
