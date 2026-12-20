@@ -34,6 +34,12 @@ describe('kit font', () => {
     expect(() => themeKit(mono, readFileSync(themeFont(FONT.file)))).toThrow(/JetBrainsMono-Regular has no glyph/);
   });
 
+  it('monospace font: no kerning pairs, Noto Sans has them', () => {
+    const none = fontMetrics(readFileSync(themeFont(FONT.file)), FONT.name, {}).kerning;
+    expect(none.values).toEqual({});
+    expect(Object.keys(fontMetrics(noto, NOTO.name, {}).kerning.values).length).toBeGreaterThan(0);
+  });
+
   it('Core measures text by the kit font', () => {
     const text = 'iiii iiii iiii iiii iiii iiii iiii iiii iiii iiii';
     const kit = (font: Uint8Array, name: string): Kit => ({ tokens: stubKit().tokens,
