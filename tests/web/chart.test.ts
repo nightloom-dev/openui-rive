@@ -323,6 +323,16 @@ test('morph keeps the kit style: grid, the fill under a line, the end mark', () 
   expect(r.calls.filter((c) => c.op === 'arc').map((c) => c.args.slice(0, 2))).toEqual([[R.x + (2.5 / 3) * R.w, R.y + R.h / 2]]);
 });
 
+test('morph of horizontal bars (no canMorph) draws the target as drawChart does: the grid stands, the bars lie', () => {
+  const to = chart({ horizontal: true, series: [{ name: 's', values: [2, 1] }] });
+  const m = styled();
+  drawChartMorph(m.ctx, chart({ horizontal: true }), to, 0.5, R, undefined, { chartGrid: 'dashed' });
+  const d = styled();
+  drawChart(d.ctx, to, R, undefined, { chartGrid: 'dashed' });
+  expect(m.calls).toEqual(d.calls);
+  expect(m.calls.find((c) => c.op === 'moveTo')!.args).toEqual([R.x + R.w / 4, R.y]);
+});
+
 test('loadKit reads chartArea and chartGrid from Tokens, drops a value it does not know; the host draws by them', async () => {
   const f = fakeRive();
   const metrics = { unitsPerEm: 1000, advances: {}, fallback: 500, styles: {} };

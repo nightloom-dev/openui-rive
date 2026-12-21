@@ -235,11 +235,13 @@ function dots(chart: ChartPayload, rect: Rect): Dot[][] {
 }
 
 /**
- * Draws the frame `t` (0 = `from`, 1 = `to`, a spring may overshoot) of a morph; `canMorph(from, to)` holds.
- * Each point goes from the bar top to the curve vertex; the bar body narrows to nothing for `line` and `area` and fades
- * into the fill of `area`; the line fades in over bars. The curve shape is that of the target (the source if the target is a bar).
+ * Draws the frame `t` (0 = `from`, 1 = `to`, a spring may overshoot) of a morph; without `canMorph(from, to)` (a
+ * horizontal bar, a gap, another shape) it draws `to` as is. Each point goes from the bar top to the curve vertex; the
+ * bar body narrows to nothing for `line` and `area` and fades into the fill of `area`; the line fades in over bars. The
+ * curve shape is that of the target (the source if the target is a bar).
  */
 export function drawChartMorph(ctx: Ctx, from: ChartPayload, to: ChartPayload, t: number, rect: Rect, colors: readonly number[] = CHART_COLORS, style: ChartStyle = {}): void {
+  if (!canMorph(from, to)) return drawChart(ctx, to, rect, colors, style);
   if (!colors.length) return;
   const a = dots(from, rect), b = dots(to, rect);
   const mix = (x: number, y: number) => x + (y - x) * t;
@@ -251,7 +253,7 @@ export function drawChartMorph(ctx: Ctx, from: ChartPayload, to: ChartPayload, t
   const shape = to.kind === 'bar' ? shapeOf(from) : shapeOf(to);
   const base = mix(scales(from, rect).val(0), scales(to, rect).val(0));
   ctx.save();
-  grid(ctx, rect, false, style.chartGrid);
+  grid(ctx, rect, false, style.chartGrid); // canMorph: vertical bars or curves only
   a.forEach((row, s) => {
     const pts = row.map((d, i) => {
       const e = b[s]![i]!;
