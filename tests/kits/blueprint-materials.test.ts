@@ -2,8 +2,9 @@
 // real runtime: the contour stops 8 px short of the corner crosses and is drawn clockwise on enter; a title's rule
 // adds nothing to the height the text hugs.
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { themeFont } from '../../kits/kitgen/build.ts';
+import { RivFile } from '../../kits/kitgen/riv.ts';
 import { themeKit } from '../../kits/kitgen/theme.ts';
 import { BLUEPRINT } from '../../kits/kitgen/themes.ts';
 import { openArtboard, riveNode } from './rive-node.ts';
@@ -45,6 +46,19 @@ describe('Blueprint materials (real runtime)', () => {
     o.settle();
     expect(o.at('edge-bottom')).toEqual([1, 159]);
     o.dispose();
+  });
+
+  // b49.180: the runtime clips an artboard to its bounds unless told not to, which cut a cross down to the quarter inside
+  // the sheet. The runtime in Node draws nothing, so the flag is read from what the generator writes.
+  it('Surface: the artboard does not clip, a cross stands whole past the corner', () => {
+    const artboards: Record<string, unknown>[] = [];
+    const add = RivFile.prototype.add;
+    const spy = vi.spyOn(RivFile.prototype, 'add').mockImplementation(function (this: RivFile, kind, props) {
+      if (kind === 'Artboard') artboards.push(props ?? {});
+      return add.call(this, kind, props);
+    });
+    try { themeKit(BLUEPRINT, readFileSync(themeFont(BLUEPRINT.font!.file))); } finally { spy.mockRestore(); }
+    expect(artboards.find((p) => p.name === 'Surface')?.clip).toBe(false);
   });
 
   it('Text: a title is ruled off on the last pixel row of its line box, and keeps its height', async () => {

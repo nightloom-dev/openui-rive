@@ -56,7 +56,8 @@ export const materials: Materials = {
   // Surface takes no pointer (KIT.md).
   Surface: (c) => {
     const { f, artboard, layout, bindVm, fill, line, ink } = c;
-    const ab = artboard('Surface', ...SIZES.Surface!);
+    // Unclipped: a cross is centered on its corner, its outer arms stand past the sheet as on the reference.
+    const ab = artboard('Surface', ...SIZES.Surface!, {}, { clip: false });
     const root = layout('surface', ab, FILL);
     // `plate` carries the look and fades with `reveal` (root's opacity belongs to enter, exit and patched); `frame`
     // takes back its half pixel inset, so the contour lies on whole pixels.

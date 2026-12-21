@@ -186,10 +186,10 @@ export function context(th: Theme, f: RivFile, ids: Ids, vms: Map<string, Vm>, k
   let current = '';
   let ab = -1;
   let vm: Vm = { id: -1, P: {}, types: {} };
-  const artboard = (name: string, width: number, height: number, style = {}) => {
+  const artboard = (name: string, width: number, height: number, style = {}, props = {}) => {
     current = name;
     vm = vms.get(name) ?? fail(`no view model for ${name}`);
-    ab = f.add('Artboard', { name, width, height, styleId: 1, viewModelId: vm.id });
+    ab = f.add('Artboard', { name, width, height, styleId: 1, viewModelId: vm.id, ...props });
     f.add('LayoutComponentStyle', { parentId: ab, ...style });
     return ab;
   };
