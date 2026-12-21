@@ -15,9 +15,9 @@ export const mix = (a: number, b: number, t: number) =>
   [24, 16, 8, 0].reduce((out, s) => out + Math.round(((a >>> s) & 255) * (1 - t) + ((b >>> s) & 255) * t) * 2 ** s, 0);
 export const alpha = (c: number, a: number) => ((c & 0xffffff) | (Math.round(a * 255) << 24)) >>> 0;
 const SHEEN = 0xffffffff;
-const SHADE = 0xff000000;
+export const SHADE = 0xff000000;
 const MODULE = 10; // radius-lg
-const CELL = 6; // radius-md
+export const CELL = 6; // radius-md
 const BEVEL = 1.5; // the chamfer of .hw-card::before
 const LIP = alpha(SHEEN, 0.055); // 0 1px 0 under a milled edge (shadow-inset, the divider)
 const DEPTH = 160; // px the vertical gradients of a module span (its default height); below, their last stop
@@ -79,15 +79,20 @@ export function led(c: Ctx, parentId: number, x: number, y: number, d: number, l
 
 /** The inset of .hw-inset in `parentId`: a recessed cell of surface-inset with an inner shadow along its top and a lit
  * lip under its bottom edge. Returns the outer layout (its style is `outer + 1`) and the glass inside it. */
-function cell(c: Ctx, name: string, parentId: number, radius: number, style = {}, props = {}) {
+export function cell(c: Ctx, name: string, parentId: number, radius: number, style = {}, props = {}) {
   const outer = c.layout(name, parentId, { ...FILL, cornerRadiusTL: radius, ...style }, props);
   c.fill(outer, LIP);
   const glass = c.layout('glass', outer, { ...FILL, cornerRadiusTL: radius, ...pad(1, ['Bottom'], 'margin') });
-  c.fill(glass, c.surface('inset').bg);
-  const shadow = c.f.add('Fill', { parentId: glass }); // inset 0 1px 3px rgba(0, 0, 0, .9)
+  paintGlass(c, glass);
+  return { outer, glass };
+}
+
+/** The glass of .hw-inset on the layout `id`: surface-inset with an inner shadow along its top. */
+export function paintGlass(c: Ctx, id: number) {
+  c.fill(id, c.surface('inset').bg);
+  const shadow = c.f.add('Fill', { parentId: id }); // inset 0 1px 3px rgba(0, 0, 0, .9)
   paintInto(c.f, shadow, alpha(SHADE, 0.9));
   c.f.add('Feather', { parentId: shadow, strength: 3, offsetX: 0, offsetY: 1, inner: true });
-  return { outer, glass };
 }
 
 export const materials: Materials = {
