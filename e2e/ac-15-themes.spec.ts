@@ -80,7 +80,8 @@ test('AC-15 themes: each kit holds the KIT.md view models and Tokens of its own 
       const artboard = SCENE[j]![0];
       const states = kit[artboard]!.interactive ? ['hover', 'pressed', 'focused', 'disabled'] : [];
       expect([vm, sm, props], `${name} ${artboard}`).toEqual([`${artboard}VM`, 'SM',
-        [...Object.keys(kit[artboard]!.props), ...states, ...(['Text', 'Surface'].includes(artboard) ? ['reveal'] : []), 'enter', 'exit', 'patched'].sort()]);
+        [...Object.keys(kit[artboard]!.props), ...states, ...(['Text', 'Surface'].includes(artboard) ? ['reveal'] : []),
+          ...(artboard === 'Surface' ? ['pulse'] : []), 'enter', 'exit', 'patched'].sort()]);
     });
   });
   expect([...r[0]!.names].sort()).toEqual([...Object.keys(kit), 'Icon'].sort()); // Icon: host-drawn, outside the 21 primitives

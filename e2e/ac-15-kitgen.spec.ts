@@ -89,7 +89,8 @@ test('AC-15 kitgen: the Atelier file holds the KIT.md view models, enums and Tok
     const props = Object.fromEntries(structure.props.map((p) => [p.name, p.type === 'enumType' ? 'enum' : p.type]));
     const states = spec.interactive ? Object.fromEntries(STATES.map((b) => [b, 'boolean'])) : {};
     const reveal = ['Text', 'Surface'].includes(name) ? { reveal: 'number' } : {};
-    expect(props, name).toEqual({ ...spec.props, ...states, ...reveal, enter: 'trigger', exit: 'trigger', patched: 'trigger' });
+    const pulse = name === 'Surface' ? { pulse: 'trigger' } : {}; // KIT.md: the card's answer to a host impulse
+    expect(props, name).toEqual({ ...spec.props, ...states, ...reveal, ...pulse, enter: 'trigger', exit: 'trigger', patched: 'trigger' });
     for (const p of structure.props.filter((x) => x.type === 'enumType')) {
       expect(enumValues[p.enumName!], `${name}.${p.name}`).toEqual(spec.enums[p.name]);
     }
