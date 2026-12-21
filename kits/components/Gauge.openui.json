@@ -1,7 +1,7 @@
 {
   "name": "Gauge",
   "artboard": "Gauge",
-  "description": "Horizontal gauge with a caption, the value as text and a unit; pressing one of five zones sets 0, 25, 50, 75 or 100.",
+  "description": "Horizontal gauge with a caption and the value with its unit (40%); five tiles 0, 25, 50, 75, 100 under the bar light the one nearest the value, pressing one sets it.",
   "aspectRatio": 1.6666666666666667,
   "defaultHeight": 120,
   "props": [

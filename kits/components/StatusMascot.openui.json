@@ -1,7 +1,7 @@
 {
   "name": "StatusMascot",
   "artboard": "StatusMascot",
-  "description": "Round face that shows a status: mood idle, happy, alert or thinking recolors it; focusField lights a ring around it.",
+  "description": "Round face that shows a status: mood idle (calm, blue), happy (smiling, green), alert (wide-eyed, pulsing red) or thinking (eyes up, typing dots, amber); focusField lights a ring around it.",
   "aspectRatio": 1.3333333333333333,
   "defaultHeight": 72,
   "props": [

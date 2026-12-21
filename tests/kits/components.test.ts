@@ -37,7 +37,7 @@ describe('demo components', () => {
     expect(keys).toEqual(['Rating.riv', 'Rating.openui.json', 'Gauge.riv', 'Gauge.openui.json', 'StatusMascot.riv', 'StatusMascot.openui.json'].map((n) => `/tmp/a b/ä/${n}`));
   });
 
-  it('Rating: view model, listeners, a press on dot i writes i', async () => {
+  it('Rating: view model, listeners, a press on star i writes i', async () => {
     const rive = await riveNode();
     const o = await openArtboard(rive, bytes('Rating.riv'), 'Rating');
     expect(types(o.vm)).toMatchObject({ rating: 'number', label: 'string' });
@@ -48,8 +48,8 @@ describe('demo components', () => {
       expect(o.vmi.number('rating').value).toBe(i);
     });
     press(o, [4, 4]);
-    press(o, [100, 24]); // the gap between dot 1 and dot 2
-    press(o, [66, 24]); // between the label and dot 1
+    press(o, [150, 24]); // the gap between star 1 and star 2
+    press(o, [60, 24]); // the caption
     expect(o.vmi.number('rating').value).toBe(5);
     o.dispose();
   });
@@ -96,7 +96,7 @@ describe('demo components', () => {
     expect(types(o.vm)).toMatchObject({ mood: 'enumType', focusField: 'boolean' });
     const mood = o.vmi.enum('mood');
     expect(mood.value).toBe('idle');
-    // The state machine enters the state of the new value (names of the keyed animations: k<object>-<value>).
+    // The state machine enters the state of the new value (animations `mood-<value>` and `focus-<value>`).
     const settle = () => Array.from({ length: 12 }, () => {
       o.step();
       return Array.from({ length: o.sm.stateChangedCount() }, (_, i) => o.sm.stateChangedNameByIndex(i));
