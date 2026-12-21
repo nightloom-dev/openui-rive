@@ -5,17 +5,8 @@ import { drawScene } from '../../src/modules/debug';
 import { CHART_COLORS, createHost, drawChart, loadKit } from '../../src/modules/web';
 import { lum } from '../kits/color.ts';
 import { fakeRive } from './fake-rive';
+import { recorder, type Call } from './recorder';
 
-type Call = { op: string; args: number[]; fill: string; stroke: string };
-function recorder() {
-  const calls: Call[] = [];
-  const state: Record<string, unknown> = { fillStyle: '', strokeStyle: '' };
-  const ctx = new Proxy(state, {
-    get: (s, op: string) => (op in s ? s[op] : (...args: unknown[]) => void calls.push({ op, args: args.filter((a) => typeof a === 'number') as number[], fill: String(s.fillStyle), stroke: String(s.strokeStyle) })),
-    set: (s, k: string, v) => ((s[k] = v), true),
-  }) as unknown as CanvasRenderingContext2D;
-  return { ctx, calls };
-}
 const R = { x: 10, y: 20, w: 100, h: 50 };
 const draw = (chart: ChartPayload, colors?: readonly number[]) => {
   const r = recorder();

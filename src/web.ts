@@ -119,7 +119,14 @@ export async function mount(canvas: HTMLCanvasElement, options: MountOptions = {
     Object.assign(layer.style, { position: 'absolute', pointerEvents: 'none' });
     canvas.after(layer);
   }
-  const host = createHost(canvas, { rive, kit, core, height: options.height, mirrorScope: box, chartLayer: layer });
+  // ADR-0021 п.4: the kit's page (bg and pattern) on a 2D canvas under this one. Both positioned: the later one is on top.
+  const back = doc?.createElement('canvas');
+  if (back) {
+    Object.assign(back.style, { position: 'absolute', pointerEvents: 'none' });
+    if (doc!.defaultView?.getComputedStyle(canvas).position === 'static') canvas.style.position = 'relative';
+    canvas.before(back);
+  }
+  const host = createHost(canvas, { rive, kit, core, height: options.height, mirrorScope: box, chartLayer: layer, backdropLayer: back });
   const mirror = box && createMirror(box, core);
   const raf = (cb: () => void) => (typeof requestAnimationFrame === 'function' ? requestAnimationFrame(cb) : setTimeout(cb, 16));
   const widthNow = () => options.width ?? (canvas.parentElement?.clientWidth || canvas.clientWidth || 720);
@@ -139,10 +146,10 @@ export async function mount(canvas: HTMLCanvasElement, options: MountOptions = {
   ro?.observe(canvas.parentElement ?? canvas);
   let placed = '';
   const follow = () => { // the mirror sits where the canvas is, scrolled with the scene
-    if (dead || !(box || layer)) return;
+    if (dead || !(box || layer || back)) return;
     const at = { left: `${canvas.offsetLeft}px`, top: `${canvas.offsetTop}px`, width: canvas.style.width, height: canvas.style.height };
     const key = JSON.stringify(at);
-    if (key !== placed) { placed = key; if (box) Object.assign(box.style, at); if (layer) Object.assign(layer.style, { left: at.left, top: at.top }); }
+    if (key !== placed) { placed = key; if (box) Object.assign(box.style, at); for (const l of [layer, back]) if (l) Object.assign(l.style, { left: at.left, top: at.top }); }
     mirror?.setScroll(host.stats().scrollY);
     raf(follow);
   };
@@ -187,6 +194,7 @@ export async function mount(canvas: HTMLCanvasElement, options: MountOptions = {
       mirror?.destroy();
       box?.remove();
       layer?.remove();
+      back?.remove();
       host.destroy();
       kit.dispose();
       signal?.removeEventListener('abort', ui.destroy);

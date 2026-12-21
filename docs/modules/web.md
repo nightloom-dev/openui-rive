@@ -14,7 +14,8 @@ Draws Core scenes with Rive on one WebGL2 canvas (SPEC §6). Parts: `host/` (wit
 `src/modules/web/index.ts`:
 
 - `loadKit(rive, base, active?): Promise<LoadedKit>`: `{ riv, metrics }` sources. `LoadedKit`: `kit` (`Kit`:
-  `tokens` active → base → defaults, `measure` from metrics), `files`, `artboards` (names),
+  `tokens` active → base → defaults, field by field; the page `bg`, `backdropInk`, `backdrop` whole from the first file with
+  `bg`; colours unsigned ARGB; `measure` from metrics), `files`, `artboards` (names),
   `resolve(primitive)` (active → base → `Fallback` → null), `drawable(text, p)` (`kit/glyphs.ts`), `runWidth(style, text, p)` (one
   line, spaces counted), `dispose()` (once no host uses it). Not a .riv: throws.
 - `createHost(canvas, opts): Host`. `opts`: `rive` (runtime), `kit` (`LoadedKit`), `dpr` (default
@@ -39,6 +40,11 @@ Draws Core scenes with Rive on one WebGL2 canvas (SPEC §6). Parts: `host/` (wit
   bars (grouped, stacked, horizontal), lines and areas (natural, linear, step) on it each frame, with snap, scroll and
   clip as for artboards; nodes after the Chart in the scene that overlap it are erased from the layer. Colours:
   `KitTokens.chart` (`chart1…chart6` of `Tokens`, all six or none), else `CHART_COLORS`. No layer: no chart, no error.
+- `HostOptions.backdropLayer` (ADR-0021 п.4): a 2D canvas under the Rive canvas (same CSS box, `pointer-events: none`;
+  `mount()` and the sandbox make it). `host/backdrop.ts` paints the kit's page on it: `bg`, then the `backdrop` pattern in
+  `backdropInk` — `dots` (light pool, micro-dots), `grid` (8 px grid, rulers on the top and left edges), `metal` (lit
+  chassis, grain, a trace around every `card`/`panel` Surface). Again only on a new size, scroll, kit or (metal) scene. No
+  `bg`: the layer is cleared.
 - Word reveal (`host/reveal.ts`): a new `Text` node (and text grown on one) while the stream is `streaming`/`stalled` shows
   its first whole words, 40 words/s, rest hidden; grown text keeps what is shown. Off for `reducedMotion`, `settled`/`idle`, kit swap.
 - `Host.refreshCustom()`: call after `CustomRegistry.add`; a `Custom` node whose registry entry differs from its

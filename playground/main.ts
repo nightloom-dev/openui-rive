@@ -8,6 +8,7 @@ import { swapNote } from './swap-note';
 import { createCore } from '../src/index';
 import { COMPONENT_SPECS, SHELF_SPECS, loadComponents } from './components';
 import { createShelf, dropToast, pick } from './shelf';
+import { argb } from '../src/modules/web/host/chart';
 import { createHost, drawChart, createPacer, createMeasure, createMirror, loadKit, type CustomRegistry, type Host, type KitIcons, type KitMetrics, type KitSource, type LoadedKit } from '../src/modules/web';
 import { createPlayer, replayDuration, SPEEDS } from './player';
 import { getRive } from './probe/rive.ts';
@@ -22,12 +23,12 @@ import { benchBadges, summarize, tally, type BenchFacts, type Report } from './r
 import { canWatch, pickAndWatch } from './watch';
 import './sandbox.css';
 
-// Themes (SPEC §6.4): kits/<theme>.riv over the Blueprint base, fetched on first pick; their canvas background.
-// ponytail: background by a table: loadKit does not read Tokens.bg yet (only chart1…6), so no kit carries it; read it there, then drop the table.
-const BG: Record<string, string> = { atelier: '#f3f0e9', blueprint: '#0b2f55', hardware: '#0e0f10' }; // the backdrop: paper in kits/kitgen/themes.ts, Atelier's backdrop token (its paper is the card)
+// Themes (SPEC §6.4): kits/<theme>.riv over the Blueprint base, fetched on first pick. The page under the canvas is the
+// kit's own (Tokens.bg and its pattern, ADR-0021 п.4): the host paints it on a layer below the canvas.
 const BASE = 'blueprint';
 const kitName = (file: string) => file.replace(/^.*\//, '').replace(/\.riv$/, '');
-const bg = (name: string) => BG[kitName(name)] ?? BG[BASE]!; // a dropped hardware.riv sits on hardware's
+/** The kit's page colour as CSS (the loader gives every kit the base kit's when it has none). */
+const pageOf = (k: LoadedKit | undefined) => (k?.kit.tokens.bg === undefined ? '' : argb(k.kit.tokens.bg));
 const rivUrls = import.meta.glob<string>('../kits/*.riv', { query: '?url', import: 'default', eager: true });
 const metricsOf = import.meta.glob<KitMetrics>('../kits/*.metrics.json', { import: 'default' });
 const iconsOf = import.meta.glob<KitIcons>('../kits/*.icons.json', { import: 'default' });
@@ -51,7 +52,9 @@ const select = (testid: string, options: string[], value?: string) =>
     if (value) s.value = value;
   });
 
-const riveStage = el('canvas', 'rive-stage', (c) => { c.hidden = true; });
+const riveStage = el('canvas', 'rive-stage', (c) => { c.hidden = true; c.style.position = 'relative'; }); // over the backdrop
+// ADR-0021 п.4: the kit's page on a 2D canvas under the Rive canvas (same box); first in the body, so under it.
+const backdropLayer = el('canvas', 'backdrop-layer', (c) => { Object.assign(c.style, { position: 'absolute', pointerEvents: 'none' }); });
 // ADR-0019: Chart is drawn on a 2D canvas laid over the Rive canvas (same box).
 const chartLayer = el('canvas', 'chart-layer', (c) => { Object.assign(c.style, { position: 'absolute', pointerEvents: 'none' }); });
 document.body.append(chartLayer);
@@ -165,11 +168,10 @@ const pickReplay = (name: string) => { setReplay(name); setMenu(false); if (name
 for (const r of replays) scnMenu.append(el('button', 'replay-option', (b) => { b.role = 'menuitem'; b.dataset.name = r.name; b.textContent = r.name; b.onclick = () => pickReplay(r.name); }));
 setReplay(replayName);
 
-// Kit: a radiogroup of every kits/*.riv with a swatch of the kit's background; a dropped kit joins it.
+// Kit: a radiogroup of every kits/*.riv with a swatch of the kit's page (painted once its tokens are read); a dropped kit joins it.
 const kitSeg = el('div', 'theme-select', (d) => { d.className = 'seg'; d.role = 'radiogroup'; d.ariaLabel = 'Rive kit'; });
 const kitButton = (name: string) => el('button', `kit-${kitName(name)}`, (b) => {
   const sq = box('i', 'sq');
-  sq.style.background = bg(name);
   b.role = 'radio';
   b.dataset.kit = name;
   b.append(sq, kitName(name));
@@ -236,7 +238,7 @@ const table = box('div', 'canvas', panes, xray.panel); // X-Ray's bar under the 
 const mainEl = box('main', 'main');
 let runName = replayName; // the Code tab's file name
 const insp = createInspector({ main: mainEl, source, errors, extra: [hint], core: () => core, file: () => `${runName}.oui`,
-  kit: () => ({ name: kitName(theme), bg: bg(theme) }), specs: () => componentSpecs, onEdit: (t) => edit(t) });
+  kit: () => ({ name: kitName(theme), bg: pageOf(kit) }), specs: () => componentSpecs, onEdit: (t) => edit(t) });
 insp.el.append(links); // under every tab (AC-22: the sandbox links to the gallery and the report)
 xray.bindSource(source, source.parentElement!);
 
@@ -269,7 +271,7 @@ const dock = box('div', 'dock', shelf.el,
   box('div', 'dk1', box('div', 'cell askw', modeBtn, promptInput, keyPop, liveBtn, modeMenu), box('div', 'cell', patchBtn), box('div', 'cell', undoBtn), box('div', 'cell', addBtn)),
   box('div', 'dk2', box('div', 'cell c-play', playBtn), box('div', 'cell c-tape', tape), box('div', 'cell c-cnt', chunkCount), box('div', 'cell c-dev', settings)));
 mainEl.append(box('section', 'stage', table, dock), insp.el);
-document.body.prepend(bar, mainEl);
+document.body.prepend(backdropLayer, bar, mainEl);
 document.body.append(toast, ...modals);
 
 // Rive and the base kit load once; without them (no WebGL2, no wasm) the sandbox stays on the 2D renderer.
@@ -289,19 +291,33 @@ let customs: CustomRegistry | undefined; // the demo .riv components (Gauge, Rat
 let theme = BASE; // its name
 markKit();
 /** The shell's accent follows the kit: its hue and chroma, the shell's own lightness (sandbox.css). */
-const setAccent = (tokens: Parameters<typeof accentOf>[0], name: string) => {
-  const a = accentOf(tokens, bg(name));
+const setAccent = (tokens: Parameters<typeof accentOf>[0]) => {
+  const a = accentOf(tokens, '#000000'); // the loader gives every kit a bg (the base kit's at least): the canvas colour is unused
   document.documentElement.style.cssText += `--key-h:${a.h.toFixed(1)};--key-c:${a.c.toFixed(3)}`;
 };
 const ready = (async () => {
   const rt = await getRive();
   kit = await loadKit(rt, await kitFiles(BASE));
-  setAccent(kit.kit.tokens, BASE);
+  setAccent(kit.kit.tokens);
+  swatch(BASE, kit);
   customs = await loadComponents(rt);
   return rt;
 })().catch((e: unknown) => {
   console.warn('Rive is unavailable, 2D debug only', e);
   return null;
+});
+/** The swatch of a kit's button: its page colour. */
+function swatch(name: string, k: LoadedKit) {
+  const b = [...kitSeg.children].find((b) => (b as HTMLElement).dataset.kit === name);
+  const sq = b?.querySelector<HTMLElement>('.sq');
+  if (sq) sq.style.background = pageOf(k);
+}
+// The other built-in kits are read once for their swatches, one after another, after the base kit.
+void ready.then(async (rt) => {
+  for (const name of rt ? Object.keys(rivUrls).map(kitName).filter((n) => n !== BASE) : []) {
+    const k = await loadKit(rt!, await kitFiles(BASE), await kitFiles(name)).catch(() => undefined);
+    if (k) { swatch(name, k); k.dispose(); }
+  }
 });
 
 let core: Core | undefined;
@@ -384,8 +400,10 @@ const followScroll = () => {
   xray.layer.style.display = panels.length ? 'none' : ''; // 3-up: each artboard has its own boxes
   for (const p of panels) p.xin.style.transform = `translateY(${-p.host.stats().scrollY}px)`;
   mirror.setScroll(host?.stats().scrollY ?? 0);
-  chartLayer.hidden = !host || panels.length > 0;
-  Object.assign(chartLayer.style, { left: `${riveStage.offsetLeft}px`, top: `${riveStage.offsetTop}px` });
+  for (const l of [chartLayer, backdropLayer]) {
+    l.hidden = !host || panels.length > 0;
+    Object.assign(l.style, { left: `${riveStage.offsetLeft}px`, top: `${riveStage.offsetTop}px` });
+  }
   requestAnimationFrame(followScroll);
 };
 followScroll();
@@ -396,8 +414,8 @@ function draw2d(s: Scene) {
   const dpr = window.devicePixelRatio || 1;
   stage.width = s.width * dpr;
   stage.height = s.height * dpr;
-  Object.assign(stage.style, { width: `${s.width}px`, height: `${s.height}px`, background: bg(theme) });
-  sheet.style.background = bg(theme);
+  Object.assign(stage.style, { width: `${s.width}px`, height: `${s.height}px`, background: pageOf(kit) });
+  sheet.style.background = pageOf(kit);
   const ctx = stage.getContext('2d');
   if (!ctx) return;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -436,7 +454,7 @@ async function setRenderer() {
   if (rt && kit && rendererSel.value === 'rive') {
     // The canvas is at most the window below the bar: a taller scene scrolls inside it (wheel, touch), not the page.
     const height = () => Math.max(200, innerHeight - riveStage.offsetTop - below());
-    try { host = createHost(riveStage, { rive: rt, kit, custom: customs, core: input, height, mirrorScope: mirrorBox, chartLayer }); } catch (e) { // no WebGL2
+    try { host = createHost(riveStage, { rive: rt, kit, custom: customs, core: input, height, mirrorScope: mirrorBox, chartLayer, backdropLayer }); } catch (e) { // no WebGL2
       console.warn('Rive host failed, 2D debug only', e);
       rendererSel.value = '2d';
     }
@@ -535,7 +553,7 @@ async function openPanels() {
       const xin = box('div', 'xray-inner');
       const xr = box('div', 'xr', xin);
       const art = box('div', 'art', box('div', 'cv', canvas, charts, xr));
-      art.style.background = bg(name);
+      art.style.background = pageOf(k);
       ab = el('div', `threeup-${name}`, (d) => { d.className = 'ab'; d.dataset.kit = name; d.append(tag, art); });
       panes.append(ab);
       const top = () => canvas.getBoundingClientRect().top + scrollY; // the .cv box is its offsetParent
@@ -689,8 +707,8 @@ async function swap(name: string, dropped?: Promise<KitSource>) {
       const old = kit!;
       kit = next;
       theme = name;
-      setAccent(next.kit.tokens, name);
-      riveStage.style.background = sheet.style.background = bg(name);
+      setAccent(next.kit.tokens);
+      sheet.style.background = pageOf(next);
       xray.swapping();
       host?.setKit(next); // after this no instance refers to the old kit's files
       core?.setKit(next.kit); // new measure and tokens: a new layout, the rects spring to it
@@ -702,6 +720,7 @@ async function swap(name: string, dropped?: Promise<KitSource>) {
       sources.set(name, dropped);
       if (!kitSeg.querySelector(`[data-testid="kit-${kitName(name)}"]`)) kitSeg.append(kitButton(name));
     }
+    swatch(name, next!);
     say(swapNote(name, BASE, next!.artboards[active ? 'active' : 'base'], ms), 'ok');
   } catch (e) {
     say(`${name}: not loaded (${e instanceof Error ? e.message : String(e)}); ${theme} stays`, 'error');
@@ -788,7 +807,7 @@ rendererSel.onchange = () => void setRenderer();
 // A shared link: scenario and kit from the hash, values go into the new Core before the first chunk (Core.restoreState).
 if (shared.scenario && replays.some((r) => r.name === shared.scenario)) setReplay(shared.scenario);
 const startKit = new URLSearchParams(location.search).get('kit') ?? shared.kit; // `?kit=<name>` (kit-compare) or the shared link's
-if (startKit && Object.hasOwn(BG, startKit) && startKit !== BASE) void swapTo(startKit);
+if (startKit && rivUrls[`../kits/${startKit}.riv`] && startKit !== BASE) void swapTo(startKit);
 play();
 core?.restoreState(shared.state);
 // e2e (AC-11 sandbox): resolves once the first renderer is set up; `kit` is the current one, `swapped` the last swap.

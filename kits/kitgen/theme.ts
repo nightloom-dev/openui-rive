@@ -3,7 +3,7 @@
 // are read from the KIT.md table (parseKitMd), so names cannot drift from the contract. Each primitive is drawn by its
 // own function (primitives.ts), which a kit may replace (`Theme.draw`, kits/kitgen/kits/<kit>/).
 import { readFileSync } from 'node:fs';
-import { parseKitMd, STREAM_PHASES, TOKEN_FIELDS } from '../kit-lint.ts';
+import { BACKDROPS, parseKitMd, STREAM_PHASES, TOKEN_FIELDS } from '../kit-lint.ts';
 import type { KitOutput } from './button.ts';
 import { context, DEFAULTS, fail, K, PILL, PRIMITIVES, runStyles, type Cond, type Key, type Look, type Theme, type Track,
   type Vm } from './draw.ts';
@@ -73,6 +73,8 @@ export function themeKit(th: Theme, font: Uint8Array, mono?: Uint8Array): KitOut
   // Global `Stream` (KIT.md): the phase enum comes with the other enums, before the view models.
   const phaseEnum = f.add('DataEnumCustom', { name: 'StreamPhase' });
   for (const key of STREAM_PHASES) f.add('DataEnumValue', { key });
+  const backdropEnum = th.backdrop && f.add('DataEnumCustom', { name: 'Backdrop' });
+  if (th.backdrop) for (const key of BACKDROPS) f.add('DataEnumValue', { key });
   const vms = new Map<string, Vm>();
   for (const name of PRIMITIVES) {
     const types: Record<string, string> = { ...spec(name).props,
@@ -90,6 +92,8 @@ export function themeKit(th: Theme, font: Uint8Array, mono?: Uint8Array): KitOut
   const tokensVm = f.add('ViewModel', { name: 'Tokens', viewModelType: 2 });
   const T = Object.fromEntries(TOKEN_FIELDS.map((name) => [name, f.add('ViewModelPropertyNumber', { name })]));
   const chartProps = (th.chart ?? []).map((_, i) => f.add('ViewModelPropertyColor', { name: `chart${i + 1}` }));
+  const colorProps = (['bg', 'backdropInk'] as const).flatMap((name) => th[name] === undefined ? [] : [{ id: f.add('ViewModelPropertyColor', { name }), value: th[name] }]);
+  const backdropProp = th.backdrop && f.add('ViewModelPropertyEnumCustom', { name: 'backdrop', enumId: backdropEnum });
   const streamVm = f.add('ViewModel', { name: 'Stream', viewModelType: 2 });
   const phase = f.add('ViewModelPropertyEnumCustom', { name: 'phase', enumId: phaseEnum });
   const rate = f.add('ViewModelPropertyNumber', { name: 'tokenRate' });
@@ -129,6 +133,8 @@ export function themeKit(th: Theme, font: Uint8Array, mono?: Uint8Array): KitOut
     f.add('ViewModelInstanceNumber', { viewModelPropertyId: T[name]!, propertyValue: th.tokens[name] ?? fail(name) });
   }
   th.chart?.forEach((propertyValue, i) => f.add('ViewModelInstanceColor', { viewModelPropertyId: chartProps[i]!, propertyValue }));
+  for (const { id, value } of colorProps) f.add('ViewModelInstanceColor', { viewModelPropertyId: id, propertyValue: value });
+  if (backdropProp) f.add('ViewModelInstanceEnum', { viewModelPropertyId: backdropProp, propertyValue: BACKDROPS.indexOf(th.backdrop!) });
 
   const c = context(th, f, { font: fontId, mono: monoId, icons: iconFontId, tokens: tokensVm, T, percent, clamped,
     flipped, holeSize, countUp }, vms, kit);

@@ -26,6 +26,6 @@ test('<openui-rive> streams src and Rive draws it; rive.wasm comes from the defa
     return !!ui && ui.host.stats().drawn > 0;
   }, undefined, { timeout: 60_000 });
   expect(wasmRequests).toEqual([expect.stringMatching(/^https:\/\/unpkg\.com\/@rive-app\/webgl2-advanced@\d+\.\d+\.\d+\/rive\.wasm$/)]);
-  expect(await page.locator('#e canvas').count()).toBe(2); // Rive canvas + the Chart 2D layer (ADR-0019)
+  expect(await page.locator('#e canvas').count()).toBe(3); // Rive canvas, the Chart 2D layer (ADR-0019) and the page under it (ADR-0021 п.4)
   expect(problems).toEqual([]);
 });

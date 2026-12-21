@@ -21,6 +21,8 @@ describe('Atelier kit', () => {
     expect(read[0]).toBe(ATELIER.tones.accent!.mark);
     expect(inst.number('springStiffness')!.value).toBe(150);
     expect(inst.number('springDamping')!.value).toBe(13);
+    // the page under the canvas (ADR-0021 п.4): the reference's backdrop colour and pattern
+    expect([inst.color('bg')!.value >>> 0, inst.enum('backdrop')!.value, inst.color('backdropInk')!.value >>> 0]).toEqual([0xfff3f0e9, 'dots', ATELIER.backdropInk]);
     expect(JSON.parse(readFileSync(kit('atelier.manifest.json'), 'utf8')).tokens.chart6).toBe('color');
   });
 
