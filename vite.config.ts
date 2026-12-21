@@ -3,8 +3,8 @@ import { basename, dirname, resolve } from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
 
 // Корень Vite — корень репо (ADR-0003): index.html — оболочка песочницы, её код — playground/ (unwinned).
-// Любой playground/**/*.html попадает в сборку сам (страницы проб, галерея); landing/ — заглушка лендинга (0et.84). npm-пакет собирает vite.lib.config.ts (N13).
-const pages = ['index.html', 'landing/index.html', ...globSync('playground/**/*.html')];
+// Любой playground/**/*.html попадает в сборку сам (страницы проб, галерея); лендинг — public/landing/, копируется как есть (страница человека). npm-пакет собирает vite.lib.config.ts (N13).
+const pages = ['index.html', ...globSync('playground/**/*.html')];
 
 // AC-32: in `npm run dev` saving kits/<name>.riv tells the open sandbox (WebSocket event `openui:kit`) to swap that kit.
 // Not part of the build (`apply: 'serve'`).

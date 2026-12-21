@@ -1,0 +1,59 @@
+/* Atelier Live: compiled from the design system's tokens.json */
+:root, [data-theme="light"] {
+  --backdrop: #f3f0e9;
+  --surface: #fcfbf8;
+  --surface-inset: #ebe7dd;
+  --ink: #17160f;
+  --ink-muted: #5f5d55;
+  --ink-faint: #87857d;
+  --on-ink: #fcfbf8;
+  --line: rgba(23, 22, 15, 0.08);
+  --line-strong: rgba(23, 22, 15, 0.16);
+  --accent: #2b4bf2;
+  --accent-soft: rgba(43, 75, 242, 0.14);
+  --on-accent: #ffffff;
+  --focus: var(--accent);
+  --positive: #1b7049;
+  --positive-soft: rgba(27, 112, 73, 0.14);
+  --negative: #b0351a;
+  --negative-soft: rgba(176, 53, 26, 0.14);
+  --glow: #fff6e2;
+  --sheen: #ffffff;
+  --shade: #3c2d14;
+  --shadow-contact: 0 1px 1px rgba(60, 45, 20, 0.07);
+  --shadow-ambient: 0 14px 32px -6px rgba(60, 45, 20, 0.16);
+  --shadow-raised: 0 1px 1px rgba(60, 45, 20, 0.10), 0 4px 10px -3px rgba(60, 45, 20, 0.18);
+  --shadow-lifted: 0 2px 3px rgba(60, 45, 20, 0.08), 0 16px 28px -8px rgba(60, 45, 20, 0.26);
+  --shadow-inset: inset 0 1px 2px rgba(60, 45, 20, 0.16), inset 0 0 0 1px rgba(23, 22, 15, 0.04);
+  --shadow-key: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 1px 1px rgba(23, 22, 15, 0.30), 0 8px 16px -6px rgba(23, 22, 15, 0.38);
+  --shadow-key-pressed: inset 0 1px 0 rgba(255, 255, 255, 0.10), 0 0 1px rgba(23, 22, 15, 0.30), 0 1px 2px -1px rgba(23, 22, 15, 0.30);
+}
+:root {
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-12: 48px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-full: 999px;
+  --control-md: 40px;
+  --control-sm: 32px;
+  --slider-track: 6px;
+  --slider-thumb: 22px;
+  --chart-stroke: 1.75px;
+  --font-sans: Geist, ui-sans-serif, system-ui, -apple-system, Segoe UI, Helvetica Neue, Arial, sans-serif;
+}
+.text-label { font-family: var(--font-sans); font-size: 12px; line-height: 16px; font-weight: 500; letter-spacing: 0.01em; }
+.text-body { font-family: var(--font-sans); font-size: 14px; line-height: 22px; font-weight: 400; }
+.text-title { font-family: var(--font-sans); font-size: 20px; line-height: 26px; font-weight: 600; letter-spacing: -0.015em; }
+.text-display { font-family: var(--font-sans); font-size: 32px; line-height: 36px; font-weight: 600; letter-spacing: -0.022em; }
+.number-hero { font-family: var(--font-sans); font-size: 56px; line-height: 1.1; font-weight: 500; letter-spacing: -0.035em; }
+.number-lg { font-family: var(--font-sans); font-size: 32px; line-height: 1.1; font-weight: 500; letter-spacing: -0.025em; }
+.number-md { font-family: var(--font-sans); font-size: 20px; line-height: 1.1; font-weight: 500; letter-spacing: -0.015em; }
+.number-sm { font-family: var(--font-sans); font-size: 12px; line-height: 1.1; font-weight: 500; }
+@font-face { font-family: "Geist"; src: url("Geist-Variable.woff2") format("woff2"); font-weight: 100 900; font-style: normal; font-display: swap; }
