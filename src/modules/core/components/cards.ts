@@ -5,7 +5,7 @@ import { column, elsOf, isEl, keysOf, look, obj, str, textLeaf } from './render'
 /** Одиночный вложенный элемент (или ссылка вперёд — призрак от Core) под фиксированным id слота: позднее появление одного слота не сдвигает другие. */
 const slot = (ctx: Ctx, el: El, prop: string, style?: VStyle): VNode => ({ id: prop, ...(style && { style }), children: ctx.children(el, prop) });
 
-// ponytail: у Text/BoldText нет размеров шрифта кита — xs..lg это стили Text; subtextVariant игнорируется (подпись всегда caption)
+// ponytail: у Text/BoldText нет размеров шрифта кита — xs..lg это стили Text; подпись всегда caption, subtextVariant только ставит дельту числа справа
 const SIZE = { text: { xs: 'caption', sm: 'body', md: 'h3', lg: 'h2' }, bold: { xs: 'label', sm: 'label', md: 'h3', lg: 'h2' } };
 const finite = (n: number) => (Number.isFinite(n) ? n : 0);
 const NUM = /^(.*?)(-?\d[\d,]*(?:\.\d*)?)(.*)$/s; // prefix, число, suffix
@@ -20,7 +20,10 @@ const textAtom = (sizes: Record<string, string>): ComponentFn => (el, ctx) => {
         text: { style: 'Number', text: `${m[1]}${m[2]!.replace(/,/g, '')}${m[3]}` }, style: { minW: 3, minH: 3 } }]
     // variant number без цифр: пока стрим — узла нет; после конца — Text на своём id, путь Number primitive не меняет
     : s && (el.props.variant !== 'number' || !ctx.streaming) ? [textLeaf(el.props.variant === 'number' ? 'text' : 'value', style, s)] : [];
-  return column('', [...value, ...(str(el.props.subtext) ? [textLeaf('subtext', 'caption', str(el.props.subtext))] : [])], 0.5);
+  const sub = str(el.props.subtext), kids = [...value, ...(sub ? [textLeaf('subtext', 'caption', sub)] : [])];
+  // дельта числа (subtextVariant metric — «+/−» по спеке) справа от него, при нехватке места — под ним (эталоны Number всех китов); подпись («per month») — под числом.
+  // Корень без id: пути value/subtext те же, при дописывании «metric» меняется только раскладка
+  return el.props.variant === 'number' && el.props.subtextVariant === 'metric' && sub ? { id: '', style: { dir: 'row', wrap: true, gap: 1, align: 'center' }, children: kids } : column('', kids, 0.5);
 };
 
 const TREND = { up: 'positive', down: 'negative' } as const;

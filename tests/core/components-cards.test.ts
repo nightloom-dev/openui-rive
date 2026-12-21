@@ -6,6 +6,7 @@ import { createCore } from '../../src/modules/core/index';
 import { createRuntime, type LibrarySpec } from '../../src/modules/core/runtime/index';
 import type { El, VNode } from '../../src/modules/core/types';
 import spec from '../../spec/openui-library.json';
+import { cut, streamCheck } from './ac4';
 import { el, fakeCtx } from './fake-ctx';
 
 const NAMES = ['SnippetCardBlock', 'SnippetCardItem', 'OverviewCardBlock', 'OverviewCardItem', 'ContextCardBlock', 'ContextCardItem', 'CompositeCardBlock',
@@ -90,6 +91,33 @@ describe('Text / BoldText', () => {
       expect(kids(r(el('Text', { variant: 'text', value })))[0]!.primitive).toBe('Text');
       expect(kids(r(el('Text', { variant: 'number', value }, 'n'), fakeCtx({ streaming: true }).ctx))[0]?.primitive ?? (value === '$' ? 'Number' : undefined)).toBe('Number');
     }
+  });
+  it('variant number + дельта (subtextVariant metric): справа от числа, при нехватке места — под ним; ключи value/subtext те же', () => {
+    for (const name of ['Text', 'BoldText']) {
+      const n = r(el(name, { variant: 'number', value: '$48,250.8', subtext: '+69.6%', subtextVariant: 'metric' }));
+      expect(n.style).toEqual({ dir: 'row', wrap: true, gap: 1, align: 'center' });
+      expect(kids(n).map((c) => [c.id, c.primitive])).toEqual([['value', 'Number'], ['subtext', 'Text']]);
+      // подпись («per month»), недописанное «metr», текст с дельтой, число без подписи — колонка, как было
+      for (const props of [{ variant: 'number', value: '49', subtext: 'per month' }, { variant: 'number', value: '49', subtext: '+5%', subtextVariant: 'metr' },
+        { variant: 'text', value: 'Rev', subtext: '+5%', subtextVariant: 'metric' }, { variant: 'number', value: '12', subtextVariant: 'metric' }]) expect(r(el(name, props)).style!.dir).toBe('column');
+    }
+    const at = (w: number) => {
+      const c = createCore();
+      c.reset('root = Stack([BoldText("number", "$48,250.8", "+69.6% vs last month", "metric")])');
+      const s = c.layout(w), num = s.nodes.find((x) => x.primitive === 'Number')!, sub = s.nodes.find((x) => x.props?.text === '+69.6% vs last month')!;
+      expect([num.key, sub.key]).toEqual(['root.0/value', 'root.0/subtext']);
+      return { num: num.rect, sub: sub.rect };
+    };
+    const wide = at(600);
+    expect(wide.sub.x).toBeGreaterThanOrEqual(wide.num.x + wide.num.w);
+    expect(wide.sub.y).toBeLessThan(wide.num.y + wide.num.h); // одна строка
+    const narrow = at(wide.num.w + 8 + wide.sub.w - 1);
+    expect(narrow.sub.x).toBe(narrow.num.x);
+    expect(narrow.sub.y).toBeGreaterThanOrEqual(narrow.num.y + narrow.num.h); // перенос под число
+  });
+  it('число с дельтой посимвольным стримом: путь и primitive узлов не меняются', () => {
+    const p = 'root = Stack([Text("number", "$82745", "+69,6%", "metric", "lg")])';
+    expect(streamCheck(p, cut(p, 1), { width: 320 }).viol).toEqual([]);
   });
   it('value ещё не пришло: узла с primitive нет', () => {
     expect(prims(r(el('Text', { variant: 'numb' })))).toEqual([]);
