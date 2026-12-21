@@ -46,6 +46,19 @@ export function wrapLines(pre: HTMLElement) {
 
 const MAX_TICKS = 120;
 const div = (cls: string, text = '') => Object.assign(document.createElement('div'), { className: cls, textContent: text });
+const span = (cls: string, ...kids: (Node | string)[]) => { const e = document.createElement('span'); e.className = cls; e.append(...kids); return e; };
+
+/** A node's box over the canvas (prototype `.xb`): its rect, a badge with the key and the primitive; a Ghost is an unresolved slot. */
+export function xbox(n: SceneNode, hot: boolean) {
+  const b = div(n.primitive === 'Ghost' ? 'xb unres' : 'xb');
+  Object.assign(b.style, { left: `${n.rect.x}px`, top: `${n.rect.y}px`, width: `${n.rect.w}px`, height: `${n.rect.h}px` });
+  const tag = document.createElement('b');
+  tag.append(n.key, Object.assign(document.createElement('i'), { textContent: n.primitive === 'Ghost' ? 'unresolved' : n.primitive }));
+  b.append(tag);
+  b.classList.toggle('hot', hot);
+  Object.assign(b.dataset, { key: n.key, primitive: n.primitive });
+  return b;
+}
 
 /** `onNumber` gets every number of the panel as it changes (the top bar's telemetry shows them with X-Ray off too). */
 export function createXray(host: () => { stats(): { created: number; drawn: number; scrollY: number } } | undefined, onNumber?: (id: string, value: string) => void) {
@@ -54,21 +67,22 @@ export function createXray(host: () => { stats(): { created: number; drawn: numb
   Object.assign(layer.style, { position: 'absolute', overflow: 'clip', pointerEvents: 'none', zIndex: '5' });
   const inner = div('xray-inner');
   layer.append(inner);
-  const panel = div('xray-panel');
+  // The bar under the artboards (prototype `.xbar`): the numbers in one line, the chunk scale, the controls of main.ts.
+  const panel = div('xbar');
   panel.dataset.testid = 'xray-panel';
   const rows = new Map<string, HTMLElement>();
   const row = (id: string, name: string) => {
-    const v = div('xray-value');
+    const v = span('num xray-value');
     v.dataset.testid = `xray-${id}`;
     rows.set(id, v);
-    const r = div('xray-row');
-    r.append(div('xray-name', name), v);
-    return r;
+    return span('xray-row', `${name} `, v);
   };
   const scale = div('xray-scale');
   scale.dataset.testid = 'xray-chunks';
-  const slot = div('xray-extra'); // controls main.ts puts into the panel (the unresolved-slots toggle)
-  panel.append(row('remounts', 'Remounts'), row('swap', 'Hot-Swap'), row('fps', 'FPS'), row('drawn', 'drawn / total'), scale, slot);
+  scale.title = 'Chunks of the stream over time';
+  const slot = span('xray-extra'); // controls main.ts puts into the bar (the unresolved-slots toggle)
+  panel.append(Object.assign(document.createElement('b'), { textContent: 'X-Ray' }), span('hint', 'Hover code ↔ artboard'),
+    row('remounts', 'Remounts'), row('swap', 'Hot-Swap'), row('fps', 'FPS'), row('drawn', 'drawn / total'), scale, slot);
 
   const remounts = createRemounts();
   const fps = createFps();
@@ -82,17 +96,7 @@ export function createXray(host: () => { stats(): { created: number; drawn: numb
   let src: HTMLElement | undefined;
 
   const paintRects = () => {
-    inner.replaceChildren(...(on && scene ? scene.nodes : []).map((n) => {
-      const b = div('xray-box');
-      Object.assign(b.style, { position: 'absolute', boxSizing: 'border-box', border: '1px solid var(--shell-accent)', left: `${n.rect.x}px`, top: `${n.rect.y}px`, width: `${n.rect.w}px`, height: `${n.rect.h}px` });
-      const tag = div('xray-tag', `${n.primitive} · ${n.key}`);
-      Object.assign(tag.style, { position: 'absolute', left: '0', top: '0', font: '10px monospace', color: '#1A1A1A', background: 'var(--shell-accent)', whiteSpace: 'nowrap', maxWidth: '100%', overflow: 'hidden' });
-      b.dataset.key = n.key;
-      b.classList.toggle('xray-lit', statementOf(n.key) === lit);
-      b.dataset.primitive = n.primitive;
-      b.append(tag);
-      return b;
-    }));
+    inner.replaceChildren(...(on && scene ? scene.nodes : []).map((n) => xbox(n, statementOf(n.key) === lit)));
   };
   const light = (id: string | null) => {
     if (id === lit) return;
@@ -120,11 +124,11 @@ export function createXray(host: () => { stats(): { created: number; drawn: numb
   };
   addEventListener('pointermove', onCanvas);
   const paintScale = () => {
-    const span = Math.max(1, ...chunks);
+    const end = Math.max(1, ...chunks);
     const shown = chunks.length > MAX_TICKS ? chunks.filter((_, i) => i % Math.ceil(chunks.length / MAX_TICKS) === 0) : chunks;
     scale.replaceChildren(...shown.map((ms) => {
-      const t = div('xray-tick');
-      Object.assign(t.style, { position: 'absolute', left: `${(ms / span) * 100}%`, top: '0', bottom: '0', width: '1px', background: 'var(--shell-accent)' });
+      const t = document.createElement('i');
+      t.style.left = `${(ms / end) * 100}%`;
       return t;
     }));
     scale.dataset.chunks = String(chunks.length);

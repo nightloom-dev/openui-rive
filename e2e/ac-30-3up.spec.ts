@@ -8,7 +8,7 @@ const PANELS = ['atelier', 'blueprint', 'hardware'];
 // The first Input of each panel's own Core: its text and, for the click, its centre in viewport CSS px once the host entered it.
 const input = (page: import('@playwright/test').Page, panel: string) => page.evaluate((panel) => window.sandbox.then((s) => {
   const p = s.panels().find((x) => x.name === panel)!;
-  const n = p.core.layout(440).nodes.find((x) => x.role === 'input')!;
+  const n = p.core.layout(p.width).nodes.find((x) => x.role === 'input')!;
   const b = document.querySelector('[data-testid="threeup-canvas-' + panel + '"]')!.getBoundingClientRect();
   return { text: n.props.text, entered: p.host.entered(n.key), x: b.left + n.rect.x + n.rect.w / 2, y: b.top + n.rect.y + n.rect.h / 2 - p.host.stats().scrollY };
 }), panel);

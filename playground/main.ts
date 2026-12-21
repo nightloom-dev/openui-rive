@@ -15,7 +15,7 @@ import { replays } from './replays';
 import { drawScene } from '../src/modules/debug';
 import { createOverlay } from './overlay';
 import { syncState, tee, type Sink } from './threeup';
-import { createXray } from './xray';
+import { createXray, xbox } from './xray';
 import { createInspector } from './inspector';
 import report from '../tests/conformance/report.json';
 import { benchBadges, summarize, tally, type BenchFacts, type Report } from './report/summary';
@@ -34,7 +34,7 @@ const iconsOf = import.meta.glob<KitIcons>('../kits/*.icons.json', { import: 'de
 
 // CSS px, independent of the canvas backing store (which is scaled by devicePixelRatio).
 const SCENE_WIDTH = 720;
-const SHELL_PADDING = 88; // .canvas 2 × 20 px + .sheet 2 × 24 px (sandbox.css)
+const SHELL_PADDING = 72; // .canvas 2 × 12 px + .sheet 2 × 24 px (sandbox.css)
 const sceneWidth = () => Math.min(SCENE_WIDTH, table.clientWidth - SHELL_PADDING);
 const stage = document.querySelector<HTMLCanvasElement>('canvas#stage')!; // 2D debug
 
@@ -58,7 +58,7 @@ document.body.append(chartLayer);
 const rendererSel = select('renderer-select', ['rive', '2d']);
 const speedSel = select('speed-select', SPEEDS.map(String), '1');
 // Diagnostic (X-Ray): ghosts for unresolved references; off by default, `?ghosts=1` turns it on at load.
-const ghostsToggle = el('input', 'ghosts-toggle', (i) => { i.type = 'checkbox'; i.checked = new URLSearchParams(location.search).get('ghosts') === '1'; });
+const ghostsToggle = el('input', 'ghosts-toggle', (i) => { i.type = 'checkbox'; i.role = 'switch'; i.checked = new URLSearchParams(location.search).get('ghosts') === '1'; });
 const jitter = el('input', 'jitter-toggle', (i) => { i.type = 'checkbox'; });
 const playBtn = el('button', 'play-button', (b) => { b.className = 'btn pri'; b.textContent = 'Play'; b.title = 'Play the scenario again from the start'; });
 const threeUpBtn = el('button', 'threeup-button', (b) => { b.className = 'btn'; b.textContent = '3-up'; b.ariaPressed = 'false'; });
@@ -83,7 +83,7 @@ const box = <K extends keyof HTMLElementTagNameMap>(tag: K, className: string, .
 const field = (name: string, control: HTMLElement) => box('label', 'field', name, control);
 const brand = box('h1', 'cell brand', 'OpenUI Rive', box('span', '', 'Studio'));
 const ghostsLabel = el('label', 'ghosts-label', (l) => {
-  l.className = 'field';
+  l.className = 'msw';
   l.title = 'Ghosts where a reference is not defined yet (applies to the next run)';
   l.append(ghostsToggle, 'Show unresolved slots (diagnostic)');
 });
@@ -202,8 +202,19 @@ keyPop.append(el('summary', 'key-toggle', (s) => { s.textContent = 'Key'; s.titl
   box('div', 'popover', box('span', 'mute', 'Anthropic key for live requests, kept in memory for this tab only.'), keyInput));
 const bar = box('header', 'top', brand, scnBox, box('div', 'cell kits', kitSeg),
   box('div', 'cell view', threeUpBtn, xrayBtn), box('div', 'cell fill'), teleCell, testsBtn, box('div', 'cell cta-c', codeBtn));
-const sheet = box('div', 'sheet', stage, riveStage);
-const panelsBox = el('div', 'threeup', (d) => { d.className = 'threeup'; d.hidden = true; });
+const sheet = box('div', 'sheet art', stage, riveStage);
+// The stage (prototype .panes, .ab): artboards on the table, each under its label line; one, or three in 3-up.
+const stageTag = box('div', 'ptag');
+const single = box('div', 'ab', stageTag, sheet);
+const panes = box('div', 'panes', single);
+/** An artboard's label line: in 3-up the active kit's mark, then the kit file and the scene's size; repainted only on a change. */
+const paintTag = (t: HTMLElement, name: string, s: Scene | undefined, on: boolean) => {
+  const k = `${name}|${s?.width}|${s?.height}|${on}`;
+  if (t.dataset.k === k) return;
+  t.dataset.k = k;
+  t.replaceChildren(...(on ? [Object.assign(box('i', 'act'), { role: 'img', ariaLabel: 'Active kit' })] : []), box('b', '', `${kitName(name)}.riv`),
+    ...(s ? [box('span', '', `${s.width} × ${Math.round(s.height)}`)] : []));
+};
 const hint = box('p', 'hint', 'Replays feed recorded OpenUI Lang into the real Core, no key needed. Drop a .riv kit, optionally with ' +
   'its .metrics.json, anywhere on the page to swap the theme live. ', box('kbd', '', '`'), ' shows the debug overlay.');
 const link = (text: string, href: string) => Object.assign(box('a', '', text), { href }); // relative: the site may sit in a sub-path
@@ -220,11 +231,11 @@ const shelf = createShelf(SHELF_SPECS, (spec) => {
   play();
 }, (files) => void dropComponent(files));
 shelf.el.hidden = true;
-const table = box('div', 'canvas', sheet, panelsBox);
+const table = box('div', 'canvas', panes, xray.panel); // X-Ray's bar under the artboards; the grid on the table with X-Ray on (.xon)
 // The inspector (inspector.ts): Code (the run's lines; an edit resets the Core on screen), $state and its log, Spec & .riv.
 const mainEl = box('main', 'main');
 let runName = replayName; // the Code tab's file name
-const insp = createInspector({ main: mainEl, source, errors, xrayPanel: xray.panel, extra: [hint], core: () => core, file: () => `${runName}.oui`,
+const insp = createInspector({ main: mainEl, source, errors, extra: [hint], core: () => core, file: () => `${runName}.oui`,
   kit: () => ({ name: kitName(theme), bg: bg(theme) }), specs: () => componentSpecs, onEdit: (t) => edit(t) });
 insp.el.append(links); // under every tab (AC-22: the sandbox links to the gallery and the report)
 xray.bindSource(source, source.parentElement!);
@@ -257,7 +268,7 @@ const chunkCount = el('span', 'chunk-count', (d) => { d.className = 'num'; d.tex
 const dock = box('div', 'dock', shelf.el,
   box('div', 'dk1', box('div', 'cell askw', modeBtn, promptInput, keyPop, liveBtn, modeMenu), box('div', 'cell', patchBtn), box('div', 'cell', undoBtn), box('div', 'cell', addBtn)),
   box('div', 'dk2', box('div', 'cell c-play', playBtn), box('div', 'cell c-tape', tape), box('div', 'cell c-cnt', chunkCount), box('div', 'cell c-dev', settings)));
-mainEl.append(box('div', 'col', table, dock), insp.el);
+mainEl.append(box('section', 'stage', table, dock), insp.el);
 document.body.prepend(bar, mainEl);
 document.body.append(toast, ...modals);
 
@@ -294,6 +305,7 @@ const ready = (async () => {
 });
 
 let core: Core | undefined;
+let panels: Panel[] = []; // 3-up's artboards
 let host: Host | undefined;
 xray.set(false);
 let scene: Scene | undefined;
@@ -369,8 +381,10 @@ const followScroll = () => {
   // Every frame: the layout can move the stage (the bar wraps, the window is resized).
   Object.assign(mirrorBox.style, { left: `${shown.offsetLeft}px`, top: `${shown.offsetTop}px`, width, height });
   xray.place({ left: `${shown.offsetLeft}px`, top: `${shown.offsetTop}px`, width, height });
+  xray.layer.style.display = panels.length ? 'none' : ''; // 3-up: each artboard has its own boxes
+  for (const p of panels) p.xin.style.transform = `translateY(${-p.host.stats().scrollY}px)`;
   mirror.setScroll(host?.stats().scrollY ?? 0);
-  chartLayer.hidden = !host;
+  chartLayer.hidden = !host || panels.length > 0;
   Object.assign(chartLayer.style, { left: `${riveStage.offsetLeft}px`, top: `${riveStage.offsetTop}px` });
   requestAnimationFrame(followScroll);
 };
@@ -395,6 +409,7 @@ const draw = () => {
   overlay.scene(scene);
   mirror.setScene(scene);
   nodeCount.textContent = String(scene.nodes.length);
+  paintTag(stageTag, theme, scene, false);
   if (host) host.setScene(scene);
   else draw2d(scene);
   xray.scene(scene);
@@ -408,7 +423,10 @@ const mutations = new Map<string, unknown>();
 
 // A narrow window or a resized inspector: the scene is laid out again at the table's width.
 let tableWidth = 0;
-new ResizeObserver(() => { if (table.clientWidth !== tableWidth) { tableWidth = table.clientWidth; draw(); } }).observe(table);
+new ResizeObserver(() => { if (table.clientWidth !== tableWidth) { tableWidth = table.clientWidth; draw(); panels.forEach(drawPanel); } }).observe(table);
+
+/** What lies under an artboard down to the window's bottom: the table's 12 px, X-Ray's 28 px bar, the 1 px seam and the dock (sandbox.css). */
+const below = () => 13 + (xray.on ? 28 : 0) + dock.offsetHeight;
 
 // Every call waits for Rive, so calls finish in order and the last one matches the select.
 async function setRenderer() {
@@ -417,7 +435,7 @@ async function setRenderer() {
   host = undefined;
   if (rt && kit && rendererSel.value === 'rive') {
     // The canvas is at most the window below the bar: a taller scene scrolls inside it (wheel, touch), not the page.
-    const height = () => Math.max(200, innerHeight - riveStage.offsetTop - dock.offsetHeight);
+    const height = () => Math.max(200, innerHeight - riveStage.offsetTop - below());
     try { host = createHost(riveStage, { rive: rt, kit, custom: customs, core: input, height, mirrorScope: mirrorBox, chartLayer }); } catch (e) { // no WebGL2
       console.warn('Rive host failed, 2D debug only', e);
       rendererSel.value = '2d';
@@ -462,13 +480,24 @@ function start(): Core {
 // 3-up (UPGRADE_PLAN 4.6.3): three canvases, each with its own Core, kit and layout (its font, Tokens.space), on one
 // stream and one $state. The main Core stays in the sync group, so leaving 3-up keeps $state, and the stream goes on.
 const PANEL_KITS = ['atelier', 'blueprint', 'hardware'];
-const PANEL_WIDTH = 440;
-interface Panel { name: string; canvas: HTMLCanvasElement; box: HTMLElement; kit: LoadedKit; core: Core; host: Host; off: () => void }
-let panels: Panel[] = [];
+const PANEL_PAD = 16; // .three .art padding (sandbox.css)
+/** Three artboards share the table (.canvas 2 × 12 px, two 12 px gaps); below 300 px each the table scrolls sideways. */
+const panelWidth = () => Math.max(300, Math.min(440, Math.floor((table.clientWidth - 48) / 3 - 2 * PANEL_PAD)));
+interface Panel { name: string; canvas: HTMLCanvasElement; box: HTMLElement; tag: HTMLElement; xr: HTMLElement; xin: HTMLElement; scene?: Scene; kit: LoadedKit; core: Core; host: Host; off: () => void }
+/** The active kit's artboard: the accent ring and the mark in its label (prototype .three .ab.on). */
+const markPanel = (p: Panel) => { const on = kitName(theme) === p.name; p.box.classList.toggle('on', on); paintTag(p.tag, p.name, p.scene, on); };
 let base: string | undefined; // the run's patch base, if it is a patch replay (catch-up for panels opened mid-run)
 let unsync = () => {};
 const sink = (c: Core): Sink => tee([c, ...panels.map((p) => p.core)]);
-const drawPanel = (p: Panel) => { if (panels.includes(p)) p.host.setScene(p.core.layout(PANEL_WIDTH)); }; // a queued frame can outlive closeThreeUp
+const drawPanel = (p: Panel) => {
+  if (!panels.includes(p)) return; // a queued frame can outlive closeThreeUp
+  p.scene = p.core.layout(panelWidth());
+  p.host.setScene(p.scene);
+  markPanel(p);
+  // ponytail: the boxes here are not linked to the code (no hover either way); X-Ray's two-way highlight stays on the single artboard
+  p.xr.hidden = !xray.on;
+  if (xray.on) p.xin.replaceChildren(...p.scene.nodes.map((n) => xbox(n, false)));
+};
 /** Fresh Cores for the open panels, on the stream so far and the main Core's $state, all in one sync group. */
 function wirePanels() {
   unsync();
@@ -497,29 +526,40 @@ async function openPanels() {
     const b = await kitFiles(BASE);
     for (const name of PANEL_KITS) {
       const k = await loadKit(rt, b, name === BASE ? undefined : await kitFiles(name));
-      let box: HTMLElement | undefined;
+      let ab: HTMLElement | undefined;
       try {
-      box = el('div', `threeup-${name}`, (d) => { d.className = 'panel'; d.style.background = bg(name); });
+      // .ab: the label line (a click makes its kit the active one) over the artboard; the canvas, its Chart layer and X-Ray boxes share one box
+      const tag = el('button', `threeup-tag-${name}`, (b) => { b.className = 'ptag'; b.title = `Make ${name} the active kit`; b.onclick = () => void swapTo(name); });
       const canvas = el('canvas', `threeup-canvas-${name}`);
-      box.append(box.ownerDocument.createTextNode(name), canvas);
-      panelsBox.append(box);
-      const host = createHost(canvas, { rive: rt, kit: k, custom: customs, core: { dispatch: (e) => p.core.dispatch(e), focusedKey: () => p.core.focusedKey() }, height: () => Math.max(200, innerHeight - canvas.offsetTop - 16), mirrorScope: box });
-      const p: Panel = { name, canvas, box, kit: k, core: createCore(), host, off: () => {} }; // wirePanels gives it its run
+      const charts = box('canvas', 'chart');
+      const xin = box('div', 'xray-inner');
+      const xr = box('div', 'xr', xin);
+      const art = box('div', 'art', box('div', 'cv', canvas, charts, xr));
+      art.style.background = bg(name);
+      ab = el('div', `threeup-${name}`, (d) => { d.className = 'ab'; d.dataset.kit = name; d.append(tag, art); });
+      panes.append(ab);
+      const top = () => canvas.getBoundingClientRect().top + scrollY; // the .cv box is its offsetParent
+      const host = createHost(canvas, { rive: rt, kit: k, custom: customs, core: { dispatch: (e) => p.core.dispatch(e), focusedKey: () => p.core.focusedKey() }, height: () => Math.max(200, innerHeight - top() - below() - PANEL_PAD), mirrorScope: ab, chartLayer: charts });
+      const p: Panel = { name, canvas, box: ab, tag, xr, xin, kit: k, core: createCore(), host, off: () => {} }; // wirePanels gives it its run
       panels.push(p);
-      } catch (e) { box?.remove(); k.dispose(); throw e; }
+      } catch (e) { ab?.remove(); k.dispose(); throw e; }
     }
   } catch (e) { closeThreeUp(); return say(`3-up: ${e instanceof Error ? e.message : String(e)}`, 'error'); }
+  single.hidden = true;
+  table.classList.add('three');
+  if (!insp.collapsed) { insp.collapse(true); autoCol = true; } // the three artboards take the inspector's room
   wirePanels();
   panels.forEach(drawPanel);
-  sheet.hidden = true;
-  panelsBox.hidden = false;
 }
+let autoCol = false; // 3-up folded the inspector: leaving it opens the inspector again
 function closeThreeUp() {
   unsync();
   for (const p of panels) { p.off(); p.host.destroy(); p.kit.dispose(); p.box.remove(); }
   panels = [];
-  panelsBox.hidden = true;
-  sheet.hidden = false;
+  single.hidden = false;
+  table.classList.remove('three');
+  if (autoCol) insp.collapse(false);
+  autoCol = false;
 }
 threeUpBtn.onclick = async () => {
   if (panels.length) closeThreeUp(); else await openThreeUp();
@@ -667,6 +707,7 @@ async function swap(name: string, dropped?: Promise<KitSource>) {
     say(`${name}: not loaded (${e instanceof Error ? e.message : String(e)}); ${theme} stays`, 'error');
   }
   markKit();
+  panels.forEach(markPanel);
 }
 
 // Drag-and-drop on the whole window: a .riv asks what it is: a kit (optionally with its .metrics.json, else the base kit
@@ -742,7 +783,7 @@ import.meta.hot?.on('openui:kit', ({ name }: { name: string }) => {
 playBtn.onclick = play;
 liveBtn.onclick = send;
 promptInput.onkeydown = keyInput.onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing) send(); };
-xrayBtn.onclick = () => { xray.set(!xray.on); xrayBtn.ariaPressed = String(xray.on); };
+xrayBtn.onclick = () => { xray.set(!xray.on); xrayBtn.ariaPressed = String(xray.on); table.classList.toggle('xon', xray.on); panels.forEach(drawPanel); };
 rendererSel.onchange = () => void setRenderer();
 // A shared link: scenario and kit from the hash, values go into the new Core before the first chunk (Core.restoreState).
 if (shared.scenario && replays.some((r) => r.name === shared.scenario)) setReplay(shared.scenario);
@@ -751,8 +792,8 @@ if (startKit && Object.hasOwn(BG, startKit) && startKit !== BASE) void swapTo(st
 play();
 core?.restoreState(shared.state);
 // e2e (AC-11 sandbox): resolves once the first renderer is set up; `kit` is the current one, `swapped` the last swap.
-window.sandbox = setRenderer().then(() => ({ host: () => host, core: () => core, panels: () => panels.map((p) => ({ name: p.name, host: p.host, core: p.core })), get kit() { return kit; }, swapped: () => swaps }));
+window.sandbox = setRenderer().then(() => ({ host: () => host, core: () => core, panels: () => panels.map((p) => ({ name: p.name, host: p.host, core: p.core, width: p.scene?.width ?? panelWidth() })), get kit() { return kit; }, swapped: () => swaps }));
 
 declare global {
-  interface Window { sandbox: Promise<{ host(): Host | undefined; core(): Core | undefined; panels(): { name: string; host: Host; core: Core }[]; kit: LoadedKit | undefined; swapped(): Promise<void> }> }
+  interface Window { sandbox: Promise<{ host(): Host | undefined; core(): Core | undefined; panels(): { name: string; host: Host; core: Core; width: number }[]; kit: LoadedKit | undefined; swapped(): Promise<void> }> }
 }
