@@ -16,10 +16,11 @@ const FAINT = 0xff87857d; // ink-faint: the ticks, the thumb's center
 const STRONG = 0x2917160f; // line-strong: the thumb's outline
 const GROOVE = 6; // slider-track
 const THUMB = 22; // slider-thumb
-const RAIL = 32; // the row the thumb runs in: the thumb, its focus ring 2 px off it, the ticks under the groove
-// ponytail: the kit does not know the step (Slider.value is 0..1), so a tick each tenth, the ends and the half major;
-// ticks per step need the step in KIT.md.
-const TICKS = 11;
+const RAIL = 34; // the row the thumb runs in: the thumb, its focus ring 2 px off it, the ticks under the groove
+// The brand book's ticks without detents (more than 24 steps): 25, every fourth and the last major (7 px, else 5).
+// ponytail: the kit does not know the step (Slider.value is 0..1), so never a tick per step (24 steps or fewer);
+// that needs the step in KIT.md (decision openui_rive-5jl).
+const TICKS = 25;
 const OPACITY = defs.LinearGradient.props.opacity[0]; // a RadialGradient's too
 
 /** The shade tone at `alpha`: every Atelier shadow is warm. */
@@ -77,7 +78,7 @@ export const values: Values = {
   },
   // [label | rail]: the label (text-label, ink-muted) as wide as its text, then the rail, a column of 32 px: the
   // groove (y 12..18), the row the thumb runs in (y 0..30, laid over the groove by a negative margin) and the ticks
-  // (y 27..32). The row is [done, ring, rest]: done and rest fill it with flex grow `value` and 1 - `value`, so the
+  // (y 27..34). The row is [done, ring, rest]: done and rest fill it with flex grow `value` and 1 - `value`, so the
   // thumb's left edge sits at value × (groove - thumb): it never leaves the groove. The row reaches 4 px past the
   // groove on both sides, where the rail's padding leaves room for the focus ring. The ring (focus: 2 px, 2 px off the
   // thumb) circles the thumb, not the artboard; pressed and focused light the thumb's center in accent (×1.2).
@@ -116,10 +117,10 @@ export const values: Values = {
     groove(c, layout('groove', rail, { layoutWidthScaleType: 1, cornerRadiusTL: PILL,
       ...pad(-(span + GROOVE) / 2, ['Top'], 'margin') }, { height: GROOVE }));
     const ticks = layout('ticks', rail, { layoutWidthScaleType: 1, ...pad(THUMB / 2 - 0.5, X),
-      ...pad(span / 2 - GROOVE / 2 - 3, ['Top'], 'margin') }, { height: 5 });
+      ...pad(span / 2 - GROOVE / 2 - 3, ['Top'], 'margin') }, { height: 7 });
     for (let i = 0; i < TICKS; i++) {
       if (i) layout('gap', ticks, { layoutWidthScaleType: 1 });
-      fill(layout('tick', ticks, {}, { width: 1, height: i % 5 ? 3 : 5 }), FAINT);
+      fill(layout(`tick${i}`, ticks, {}, { width: 1, height: i % 4 && i < TICKS - 1 ? 5 : 7 }), FAINT);
     }
     const lit = (color: number, v: string): Key => [color, K.color, 'color', v === 'true' ? ACCENT : clear(ACCENT)];
     const grown = (v: string): Key[] => [[center, K.width, 'double', v === 'true' ? 7.2 : 6],

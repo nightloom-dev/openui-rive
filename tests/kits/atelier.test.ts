@@ -123,4 +123,21 @@ describe('Atelier controls', () => {
     expect(o.at('mark').tx - off).toBeGreaterThan(8);
     o.dispose();
   });
+
+  // b49.185: the brand book's ticks of a slider without detents (design/atelier showcase, buildTicks): 25, evenly from
+  // the thumb's center at value 0 to its center at value 1.
+  it('Slider: 25 ticks, the first and the last under the thumb\'s center at the ends', async () => {
+    const o = await open('Slider', 240, 48);
+    const center = (v: number) => {
+      o.vmi.number('value').value = v;
+      o.settle();
+      return o.at('thumb').tx + 11;
+    };
+    const tick = (i: number) => o.at(`tick${i}`).tx + 0.5;
+    expect(o.ab.node('tick25')).toBeNull();
+    expect(tick(0)).toBeCloseTo(center(0), 3);
+    expect(tick(24)).toBeCloseTo(center(1), 3);
+    for (let i = 1; i < 25; i++) expect(tick(i) - tick(i - 1)).toBeCloseTo((tick(24) - tick(0)) / 24, 3);
+    o.dispose();
+  });
 });
