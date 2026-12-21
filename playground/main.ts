@@ -52,9 +52,9 @@ const select = (testid: string, options: string[], value?: string) =>
   });
 
 const riveStage = el('canvas', 'rive-stage', (c) => { c.hidden = true; });
-// ADR-0019: Chart is drawn on a 2D canvas laid over the Rive canvas (same box).
+// ADR-0019: Chart is drawn on a 2D canvas laid over the Rive canvas (same box). It lies in the sheet beside it, not in the
+// body: the table (.canvas) scrolls, and a layer outside it stayed where the chart was, over what scrolled under it.
 const chartLayer = el('canvas', 'chart-layer', (c) => { Object.assign(c.style, { position: 'absolute', pointerEvents: 'none' }); });
-document.body.append(chartLayer);
 const rendererSel = select('renderer-select', ['rive', '2d']);
 const speedSel = select('speed-select', SPEEDS.map(String), '1');
 // Diagnostic (X-Ray): ghosts for unresolved references; off by default, `?ghosts=1` turns it on at load.
@@ -202,7 +202,7 @@ keyPop.append(el('summary', 'key-toggle', (s) => { s.textContent = 'Key'; s.titl
   box('div', 'popover', box('span', 'mute', 'Anthropic key for live requests, kept in memory for this tab only.'), keyInput));
 const bar = box('header', 'top', brand, scnBox, box('div', 'cell kits', kitSeg),
   box('div', 'cell view', threeUpBtn, xrayBtn), box('div', 'cell fill'), teleCell, testsBtn, box('div', 'cell cta-c', codeBtn));
-const sheet = box('div', 'sheet', stage, riveStage);
+const sheet = box('div', 'sheet', stage, riveStage, chartLayer);
 const panelsBox = el('div', 'threeup', (d) => { d.className = 'threeup'; d.hidden = true; });
 const hint = box('p', 'hint', 'Replays feed recorded OpenUI Lang into the real Core, no key needed. Drop a .riv kit, optionally with ' +
   'its .metrics.json, anywhere on the page to swap the theme live. ', box('kbd', '', '`'), ' shows the debug overlay.');
@@ -366,11 +366,13 @@ const mirror = createMirror(mirrorBox, input);
 const followScroll = () => {
   const shown = host ? riveStage : stage;
   const { width, height } = shown.style;
-  // Every frame: the layout can move the stage (the bar wraps, the window is resized).
-  Object.assign(mirrorBox.style, { left: `${shown.offsetLeft}px`, top: `${shown.offsetTop}px`, width, height });
-  xray.place({ left: `${shown.offsetLeft}px`, top: `${shown.offsetTop}px`, width, height });
+  // Every frame: the layout can move the stage (the bar wraps, the window is resized, the table scrolls). Page px: the
+  // stage's offsets are within the sheet.
+  const r = shown.getBoundingClientRect(), left = `${r.left + scrollX}px`, top = `${r.top + scrollY}px`;
+  Object.assign(mirrorBox.style, { left, top, width, height });
+  xray.place({ left, top, width, height });
   mirror.setScroll(host?.stats().scrollY ?? 0);
-  chartLayer.hidden = !host || !riveStage.offsetParent; // 3-up hides the sheet: the stage's offset is then 0, 0
+  chartLayer.hidden = !host;
   Object.assign(chartLayer.style, { left: `${riveStage.offsetLeft}px`, top: `${riveStage.offsetTop}px` });
   requestAnimationFrame(followScroll);
 };
@@ -417,7 +419,7 @@ async function setRenderer() {
   host = undefined;
   if (rt && kit && rendererSel.value === 'rive') {
     // The canvas is at most the window below the bar: a taller scene scrolls inside it (wheel, touch), not the page.
-    const height = () => Math.max(200, innerHeight - riveStage.offsetTop - dock.offsetHeight);
+    const height = () => Math.max(200, innerHeight - sheet.offsetTop - riveStage.offsetTop - dock.offsetHeight); // the stage's offset is within the sheet
     try { host = createHost(riveStage, { rive: rt, kit, custom: customs, core: input, height, mirrorScope: mirrorBox, chartLayer }); } catch (e) { // no WebGL2
       console.warn('Rive host failed, 2D debug only', e);
       rendererSel.value = '2d';
