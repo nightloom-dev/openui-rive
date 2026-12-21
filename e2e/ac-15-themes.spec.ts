@@ -1,8 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { parseKitMd, TOKEN_FIELDS } from '../kits/kit-lint.ts';
+import type { Metrics } from '../kits/kitgen/metrics.ts';
 import type { Theme } from '../kits/kitgen/theme.ts';
 import { THEMES } from '../kits/kitgen/themes.ts';
+import { createRunWidth } from '../src/modules/web/kit/measure.ts';
 
 // AC-15 themes (K4 openui_rive-l9z.23), the kits an AC-13 hot-swap switches between: kits/<theme>.riv are the
 // generator (kits/kitgen/theme.ts) with other parameters. In @rive-app/webgl2-advanced each holds
@@ -11,6 +13,10 @@ import { THEMES } from '../kits/kitgen/themes.ts';
 const kit = parseKitMd(readFileSync(new URL('../kits/KIT.md', import.meta.url), 'utf8'));
 const THEME: Record<string, Theme> = THEMES;
 const KITS = Object.keys(THEME);
+/** Input.caretX as the host sets it: px of `text` in the kit's Input run style (kits/<kit>.metrics.json). */
+const CARET_X = Object.fromEntries(KITS.map((name) => [name, createRunWidth(JSON.parse(readFileSync(
+  new URL(`../kits/${name}.metrics.json`, import.meta.url), 'utf8')) as Metrics)]));
+const caretX = (name: string, text: string) => CARET_X[name]!('Input', text);
 
 // [artboard, rect w, h, props]: one scene, set the same way in every kit.
 const SCENE: [string, number, number, [string, string | number | boolean][]][] = [
@@ -25,7 +31,7 @@ const SCENE: [string, number, number, [string, string | number | boolean][]][] =
   ['Scrim', 240, 160, [['tone', 'accent']]],
   ['Fallback', 240, 40, [['text', 'MysteryWidget']]],
   ['Button', 120, 40, [['label', 'Send']]],
-  ['Input', 240, 40, [['text', 'Hello'], ['caretX', 34], ['focused', true]]],
+  ['Input', 240, 40, [['text', 'Hello'], ['focused', true]]], // + caretX of "Hello" in each kit: sceneOf
   ['Toggle', 160, 28, [['label', 'Notify'], ['kind', 'switch'], ['checked', true]]],
   ['Slider', 240, 48, [['label', 'Volume'], ['value', 0.7]]],
   ['Select', 200, 40, [['label', 'Country']]],
@@ -36,6 +42,9 @@ const SCENE: [string, number, number, [string, string | number | boolean][]][] =
   ['Ghost', 240, 48, [['kind', 'chart']]],
   ['Image', 240, 160, []],
 ];
+/** SCENE as the host sets it in kit `name`: the Input caret right after "Hello" by the kit's metrics. */
+const sceneOf = (name: string) => SCENE.map(([artboard, w, h, props]) => [artboard, w, h,
+  artboard === 'Input' ? [...props, ['caretX', caretX(name, 'Hello')]] : props] as (typeof SCENE)[number]);
 /** Ghost pulses for ever: its frames are compared by painted area and box, not by hash. */
 const PULSING = ['Ghost'];
 
@@ -96,7 +105,7 @@ for (const name of Object.keys(THEMES)) {
         a.fire('exit', 1);
         return { first, set, entering, entered, exited: a.settle() };
       });
-    }, [name, SCENE] as const);
+    }, [name, sceneOf(name)] as const);
     expect(errors).toEqual([]);
     r.forEach((f, j) => {
       const [artboard, w, h] = SCENE[j]!;
@@ -109,16 +118,59 @@ for (const name of Object.keys(THEMES)) {
       expect(f.exited.painted, at).toBe(0);
     });
   });
+
+  // AC-15 kitgen tests the caret on Atelier with a dark-on-light detector; this one finds text and caret by what changes
+  // between two frames, so it works on the light ink of the dark kits too.
+  test(`AC-15 themes: the Input caret of ${name} stands right after "Hello" at the caretX its metrics give`, async ({ page }) => {
+    const errors = await load(page);
+    const r = await page.evaluate(async ([kitName, x]) => {
+      const i = (await window.loadKit(kitName)).open('Input', 240, 40);
+      i.set('placeholder', '', 0);
+      i.set('caretX', x, 0);
+      i.set('text', 'Hello');
+      const text = i.pixels(); // blurred: no caret
+      i.set('text', '');
+      const none = i.pixels();
+      i.set('text', 'Hello', 0);
+      i.set('focused', true);
+      const at = i.pixels();
+      i.set('caretX', x + 40);
+      const past = i.pixels();
+      // Columns of the 400 px wide canvas where the two frames differ by more than half their largest difference.
+      const changed = (a: Uint8ClampedArray, b: Uint8ClampedArray) => {
+        const col = new Array<number>(400).fill(0);
+        for (let o = 0; o < a.length; o += 4) {
+          const d = [0, 1, 2, 3].reduce((sum, c) => sum + Math.abs(a[o + c]! - b[o + c]!), 0);
+          col[(o / 4) % 400] = Math.max(col[(o / 4) % 400]!, d);
+        }
+        const max = Math.max(...col);
+        return col.flatMap((d, c) => (d > max / 2 ? [c] : []));
+      };
+      // The caret at x and at x + 40: the first cluster is the one at x.
+      const caret = changed(at, past);
+      const from = caret[0]!;
+      const second = caret.find((c) => c >= from + 20)!;
+      return { textEnd: Math.max(...changed(text, none)), from, to: Math.max(...caret.filter((c) => c < from + 20)), second };
+    }, [name, caretX(name, 'Hello')] as const);
+    expect(errors).toEqual([]);
+    // As on Atelier: the caret (1.5 px) starts 1 to 3 px after the last strong column of the text (the side bearing of
+    // "o", under 1 px in all three fonts, and antialiasing), and caretX is in px: 40 more moves it 40 px.
+    expect(r.from - r.textEnd).toBeGreaterThanOrEqual(1);
+    expect(r.from - r.textEnd).toBeLessThanOrEqual(3);
+    expect(r.to - r.from).toBeLessThanOrEqual(2);
+    expect(Math.abs(r.second - r.from - 40)).toBeLessThanOrEqual(1);
+  });
 }
 
 test('AC-15 themes: the same props draw a visibly different frame in every kit', async ({ page }) => {
   const errors = await load(page);
-  const r = await page.evaluate(async ([kits, scene]) => {
+  const r = await page.evaluate(async ([kits, scenes]) => {
     // Atelier is warm paper (the Surface differs by under 24 per channel): it is left out of this pairwise comparison. AC-30 compares Atelier below.
     const names = kits.filter((name) => name !== 'atelier');
     const loaded = await Promise.all(names.map((name) => window.loadKit(name)));
-    return scene.map(([artboard, w, h, props]) => {
-      const px = loaded.map((k) => {
+    return scenes[0]!.map((_, j) => {
+      const px = loaded.map((k, x) => {
+        const [artboard, w, h, props] = scenes[kits.indexOf(names[x]!)]![j]!;
         const a = k.open(artboard, w, h);
         for (const [prop, value] of props) a.set(prop, value, 0);
         a.settle();
@@ -129,7 +181,7 @@ test('AC-15 themes: the same props draw a visibly different frame in every kit',
       for (let x = 0; x < px.length; x++) {
         for (let y = x + 1; y < px.length; y++) {
           const pair = [names[x], names[y]].sort().join('|');
-          if (artboard === 'Button' && pair === 'blueprint|hardware') continue; // both primary buttons are a milk-ink fill; they differ in corners and font only (the AC-30 test below compares Button per kit)
+          if (scenes[0]![j]![0] === 'Button' && pair === 'blueprint|hardware') continue; // both primary buttons are a milk-ink fill; they differ in corners and font only (the AC-30 test below compares Button per kit)
           let painted = 0;
           let differ = 0;
           const [a, b] = [px[x]!, px[y]!];
@@ -143,7 +195,7 @@ test('AC-15 themes: the same props draw a visibly different frame in every kit',
       }
       return pairs;
     });
-  }, [KITS, SCENE] as const);
+  }, [KITS, KITS.map(sceneOf)] as const);
   expect(errors).toEqual([]);
   expect(r.flatMap((pairs, j) => pairs.filter(([, share]) => share < 0.25).map(([pair, share]) => `${SCENE[j]![0]} ${pair} ${share.toFixed(3)}`))).toEqual([]);
 });
