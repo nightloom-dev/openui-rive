@@ -137,7 +137,9 @@ None in v0.
 
 Run `npm run dev` and open the sandbox (the root page). Drop the `.riv` anywhere on the page, together with its
 `.metrics.json` if it has one (without it the base Blueprint kit measures the text). The kit is swapped live over the base
-kit; the scene on screen stays. A metrics file needs the type styles (`h1` `h2` `h3` `body` `caption` `label` `code`); a
+kit; the scene on screen stays. A kit dropped without its metrics also gets the `Input` caret and selection (`caretX`,
+`selX`, `selW`) from Blueprint's metrics: a redrawn `Input` in another font or size shows its caret off the text until
+its `.metrics.json` is dropped with it. A metrics file needs the type styles (`h1` `h2` `h3` `body` `caption` `label` `code`); a
 primitive without its own entry is measured in the style the base kits draw it in (`Number` in `h1`, `Tag` and `Fallback`
 in `caption`, the controls in `label`), so add an entry only for a primitive you draw at another size.
 
