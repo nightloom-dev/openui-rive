@@ -14,6 +14,14 @@
   stores input as is (no trim). The sandbox's 2D renderer is draw-only (`playground.md`).
   The host sets `Input.caretX`, `selX`, `selW` (KIT.md): `kit.runWidth` of the text before the caret / selection; with a selection `caretX` is 0.
 
+## Живой фон (b49.176)
+
+Без `reducedMotion` слой фона перерисовывает свой цикл rAF, не `frame()`: `stats()` и успокоившийся кадр Rive его не
+ждут. Курсор — `pointermove`/`pointerleave` на холсте (касание не в счёт); сила курсора `on` растёт за 0,16 с, гаснет
+за 0,5 с. `grid`: линия калибровки за 9 с (вниз, потом поперёк, 30 кадров/с), перекрестие и метки `X`/`Y` на линейках в
+px сцены. `dots`: точки в 150 px от курсора уходят от него до 11 px, поле дышит 0,9 px (15 кадров/с). `metal`: лампа —
+пятно под курсором и блик на трассах; цикл стоит, когда лампа успокоилась. Скрытая вкладка: rAF стоит сам.
+
 ## Фаззер hot-swap
 
 `tests/web/fuzz-hotswap.ts` (+ `.test.ts`): настоящие Core и хост на фейковом Rive и DOM. Прогон с сидом: стрим (чанки случайной длины; программы — реплеи `playground/streams`, `spec/gallery.oui`, `spec/t1.oui` и свой генератор форм) до случайной точки, ввод (текст не-ASCII через скрытое поле, слайдер, переключатель, вкладка, фокус), `host.setKit` + `core.setKit` (один раз, на тот же кит, A→B→A), остаток стрима. Три кита: без части свойств, без артбордов Slider/Tag/Fallback, с другими метриками. Проверяется: `state`, фокус и его `focused` в VM, значение и каретка полей, ключи и примитивы, счётчики инстансов (`created`, уничтоженные, `exiting`), props узла в VM, совпадение финала с двойником без смены кита, `destroy`. Быстрый срез в `npm test` (80 прогонов); полный — `FUZZ_N=50000 [FUZZ_SEED=1000] npx vitest run tests/web/fuzz-hotswap.test.ts`, итог дописывается в `tests/web/fuzz-hotswap-report.json`.

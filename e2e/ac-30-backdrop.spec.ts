@@ -32,3 +32,16 @@ test('AC-30: under Hardware the page is dark; under Blueprint it has grid lines'
   for (const [i, v] of cell.slice(0, 3).entries()) expect(Math.abs(v - [11, 47, 85][i]!)).toBeLessThanOrEqual(2);
   expect(line[0]! + line[1]! + line[2]!).toBeGreaterThan(cell[0]! + cell[1]! + cell[2]! + 30);
 });
+
+// b49.176: the live page — under Blueprint the crosshair follows the cursor across the backdrop.
+test('AC-30: under Blueprint a cursor over the canvas draws the crosshair on the backdrop, and it goes with the cursor', async ({ page }) => {
+  test.setTimeout(120_000);
+  await open(page, 'blueprint');
+  const b = (await page.getByTestId('backdrop-layer').boundingBox())!;
+  const sum = async (x: number, y: number) => (await pixel(page, x, y)).slice(0, 3).reduce((a, v) => a + v, 0);
+  const cell = await sum(300, 260); // inside a grid cell, below the cursor's column
+  await page.mouse.move(b.x + 300, b.y + 200);
+  await expect.poll(() => sum(300, 260)).toBeGreaterThan(cell + 30); // on the crosshair's vertical line
+  await page.mouse.move(b.x + 404, b.y + 204);
+  await expect.poll(() => sum(300, 260)).toBeLessThan(cell + 10); // the line moved on with the cursor
+});
