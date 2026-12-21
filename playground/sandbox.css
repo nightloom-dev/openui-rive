@@ -304,11 +304,16 @@ body{margin:0;background:var(--shell-seam)}
 .tape:hover i:not(.on){background:var(--shell-table)}
 .tape i{flex:1 1 0;min-width:1px;background:var(--shell-raised-2)}
 .tape i.on{background:var(--shell-accent)}
-.shelf{display:flex;flex-direction:column;gap:var(--space-4);padding:var(--space-4) var(--space-5) var(--space-5);background:var(--shell-panel)}
-.shelf h2{margin:0;font-size:var(--fs-s);font-weight:var(--fw-medium);letter-spacing:.08em;text-transform:uppercase;color:var(--shell-text-2)}
+/* the shelf: title, cards and the drop zone in one row; the picked card's view model | LibrarySpec line in two columns under it */
+.shelf{display:flex;flex-direction:column;gap:var(--space-3);padding:var(--space-3) var(--space-5);background:var(--shell-panel)}
+.shelf .row{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-4)}
+.shelf h2{flex:none;margin:0 var(--space-2) 0 0;font-size:var(--fs-s);font-weight:var(--fw-medium);letter-spacing:.08em;text-transform:uppercase;color:var(--shell-text-2)}
 .shelf .cards{display:flex;flex-wrap:wrap;gap:var(--space-4)}
-.shelf .drop{padding:var(--space-5);font-size:var(--fs-s);color:var(--shell-text-2);text-align:center;border:1px dashed var(--shell-table)}
-.shelf .info{margin:0;padding:var(--space-4) var(--space-5);font:var(--fs-s)/var(--lh-m) var(--m);white-space:pre-wrap;background:var(--shell-well)}
+.shelf .drop{flex:1 1 140px;align-self:stretch;display:flex;align-items:center;justify-content:center;min-height:var(--h-control);padding:0 var(--space-5);font-size:var(--fs-s);color:var(--shell-text-2);border:1px dashed var(--shell-table);border-radius:var(--r-control)}
+.shelf .info{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:1px;background:var(--shell-seam)}
+.shelf .info pre{margin:0;padding:var(--space-3) var(--space-5);font:var(--fs-s)/var(--lh-s) var(--m);white-space:pre-wrap;background:var(--shell-well)}
+.shelf .info b{font-weight:var(--fw-medium);color:var(--shell-text-2)}
+@media (max-width:640px){.shelf .info{grid-template-columns:minmax(0,1fr)}}
 .dopt{display:grid;gap:var(--space-4);justify-items:center;height:auto;padding:var(--space-7) var(--space-6);white-space:normal;text-align:center}
 .dopt span{max-width:32ch;font-weight:var(--fw-regular)}
 
@@ -326,8 +331,8 @@ body{margin:0;background:var(--shell-seam)}
 .badge[data-ok=true]{color:var(--shell-pass)}
 .badge:hover{color:var(--shell-text)}
 
-/* Bottom of the canvas, above the dock (2 rows); never in the way of a click on the stage. */
-.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(2 * var(--h-dock-row) + var(--space-7));z-index:10000;max-width:min(460px,calc(100vw - 40px));padding:var(--space-5) var(--space-6);background:var(--shell-raised);border-left:3px solid var(--shell-accent);border-radius:var(--r-popover);box-shadow:var(--shadow-pop);pointer-events:none}
+/* Top-right corner of the stage, under the top bar: clear of the dock and the shelf; never in the way of a click on the stage. */
+.toast{position:fixed;top:calc(var(--h-topbar) + var(--space-5));right:var(--space-5);z-index:10000;max-width:min(460px,calc(100vw - 40px));padding:var(--space-5) var(--space-6);background:var(--shell-raised);border-left:3px solid var(--shell-accent);border-radius:var(--r-popover);box-shadow:var(--shadow-pop);pointer-events:none}
 .toast[data-kind=error]{border-left-color:var(--shell-fail)}
 
 /* Wide window: the inspector stays in view and the source scrolls inside it; the sheet reaches the window's bottom. */
@@ -335,7 +340,8 @@ body{margin:0;background:var(--shell-seam)}
   body{display:grid;grid-template-rows:auto minmax(0,1fr);grid-template-columns:minmax(0,1fr);height:100vh;overflow:hidden} /* grid, not flex: a flex column would shrink a tall page to the window; the column never grows to 3-up's artboards */
   .main{min-height:0;grid-template-rows:minmax(0,1fr)} /* one row the height of the window: the table scrolls inside it */
   .sheet{padding-bottom:0}
-  .toast{left:calc((100vw - var(--iw, clamp(360px,29vw,420px))) / 2)}
+  .toast{right:calc(var(--iw, clamp(360px,29vw,420px)) + 1px + var(--space-5))} /* left of the inspector column */
+  body:has(.main.col) .toast{right:calc(44px + 1px + var(--space-5))} /* the folded inspector's rail */
   .main.col{grid-template-columns:minmax(0,1fr) 44px}
   .main.col .insp>:not(.rail){display:none}
   .main.col .rail{display:flex;flex:1;flex-direction:column;align-items:center;gap:var(--space-2);padding:var(--space-3) 0;background:var(--shell-panel)}

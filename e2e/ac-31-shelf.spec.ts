@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 
 // AC-31 (shelf half): "+ .riv Component" opens the shelf; a click on Gauge.riv shows its view-model schema and its LibrarySpec line and plays the replay
-// into Core; a .riv dropped on "Drop any .riv" gives the "+1 component in LibrarySpec" toast.
+// into Core (StatusMascot.riv: its status-mascot replay); a .riv dropped on "Drop any .riv" gives the "+1 component in LibrarySpec" toast.
 
 test('AC-31: a click on Gauge.riv shows the schema and signature and streams Gauge; a dropped .riv toasts', async ({ page }) => {
   await page.goto('/');
@@ -23,6 +23,11 @@ test('AC-31: a click on Gauge.riv shows the schema and signature and streams Gau
   await expect(page.getByTestId('source')).toHaveAttribute('data-ended', '1');
   const component = await page.evaluate(() => window.sandbox.then((s) => s.core()!.layout(720).nodes.find((n) => n.primitive === 'Custom')?.custom?.component));
   expect(component).toBe('Gauge');
+
+  await page.getByTestId('shelf-card-StatusMascot').click();
+  await expect(info).toContainText('StatusMascot.riv · view model');
+  await expect(page.getByTestId('replay-select')).toHaveAttribute('data-value', 'status-mascot');
+  await expect.poll(() => page.evaluate(() => window.sandbox.then((s) => s.core()!.layout(720).nodes.find((n) => n.primitive === 'Custom')?.custom?.component))).toBe('StatusMascot');
 
   const bytes = [...readFileSync('kits/components/Rating.riv')];
   await page.getByTestId('riv-drop').evaluate((zone, bytes) => {

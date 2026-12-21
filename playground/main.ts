@@ -7,7 +7,7 @@ import { parseShare, shareHash } from './share';
 import type { Core, HostEvent, Scene } from '../src/contracts';
 import { swapNote } from './swap-note';
 import { createCore } from '../src/index';
-import { COMPONENT_SPECS, SHELF_SPECS, loadComponents } from './components';
+import { COMPONENT_SPECS, loadComponents } from './components';
 import { createShelf, dropToast, pick } from './shelf';
 import { argb } from '../src/modules/web/host/chart';
 import { createHost, drawChart, createPacer, createMeasure, createMirror, loadKit, type CustomRegistry, type Host, type KitIcons, type KitMetrics, type KitSource, type LoadedKit } from '../src/modules/web';
@@ -227,10 +227,10 @@ const xray = createXray(() => host, (id, v) => { if (teleOf[id]) teleOf[id].text
 xray.slot.append(ghostsLabel);
 // The .riv Components shelf: a card shows the view model and the LibrarySpec signature and plays the component's replay.
 const componentSpecs = [...COMPONENT_SPECS]; // the replayed demo components, then every dropped .riv: what each new Core and a live request know
-const REPLAY_OF: Record<string, string> = { Gauge: 'gauge-forecast', Rating: 'rating-feedback' };
-const shelf = createShelf(SHELF_SPECS, (spec) => {
+const REPLAY_OF: Record<string, string> = { Gauge: 'gauge-forecast', Rating: 'rating-feedback', StatusMascot: 'status-mascot' };
+const shelf = createShelf(COMPONENT_SPECS, (spec) => {
   const name = REPLAY_OF[spec.name];
-  if (!name) return say(`${spec.name}: no replay yet; its schema and LibrarySpec line are above`, 'ok');
+  if (!name) return say(`${spec.name}: no replay yet; its schema and LibrarySpec line are on the shelf`, 'ok'); // a dropped .riv
   setReplay(name);
   play();
 }, (files) => void dropComponent(files));
@@ -265,7 +265,7 @@ addEventListener('pointerdown', (e) => { if (!modeBtn.parentElement!.contains(e.
 setMode('patch');
 const patchBtn = el('button', 'patch-button', (b) => { b.className = 'btn pri'; });
 const undoBtn = el('button', 'undo-button', (b) => { b.className = 'btn q'; b.textContent = 'Undo'; b.title = 'Back to the program before the last patch'; b.hidden = true; });
-const addCount = box('em', '', String(SHELF_SPECS.length));
+const addCount = box('em', '', String(COMPONENT_SPECS.length));
 const addBtn = el('button', 'add-component', (b) => { b.className = 'btn'; b.ariaExpanded = 'false'; b.append('+ .riv Component ', addCount); b.onclick = () => { shelf.el.hidden = !shelf.el.hidden; b.ariaExpanded = String(!shelf.el.hidden); }; });
 const tape = el('div', 'tape', (d) => { d.className = 'tape'; d.role = 'slider'; d.tabIndex = 0; d.ariaLabel = 'Stream position'; d.ariaValueMin = '0'; });
 const chunkCount = el('span', 'chunk-count', (d) => { d.className = 'num'; d.textContent = '0 / 0 chunks'; });

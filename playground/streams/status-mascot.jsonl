@@ -1,0 +1,45 @@
+{"t":812,"chunk":"root = Stack"}
+{"t":870,"chunk":"([card])\n$mood = "}
+{"t":914,"chunk":"\"idle\"\ncard = "}
+{"t":973,"chunk":"Card([header, ma"}
+{"t":1033,"chunk":"scot, moodText, mo"}
+{"t":1075,"chunk":"ods])\nheader = Car"}
+{"t":1115,"chunk":"dHeader(\"Agent S"}
+{"t":1163,"chunk":"tatus\", \"Set the "}
+{"t":1210,"chunk":"agent's mood"}
+{"t":1272,"chunk":"\")\nmascot = Stat"}
+{"t":1329,"chunk":"usMascot($mood)\nm"}
+{"t":1384,"chunk":"oodText = TextC"}
+{"t":1444,"chunk":"ontent(\"Moo"}
+{"t":1491,"chunk":"d: \" + $mood, \"smal"}
+{"t":1535,"chunk":"l\")\nmoods = Butto"}
+{"t":1587,"chunk":"ns([idleBtn, happyBt"}
+{"t":1627,"chunk":"n, thinkingBtn, ale"}
+{"t":1691,"chunk":"rtBtn])\nid"}
+{"t":1736,"chunk":"leBtn = Button(\"Id"}
+{"t":1777,"chunk":"le\", Action(["}
+{"t":1841,"chunk":"@Set($moo"}
+{"t":1907,"chunk":"d, \"idle\")]),"}
+{"t":1962,"chunk":" $mood == \"idle\" ?"}
+{"t":2025,"chunk":" \"primary\" : \"s"}
+{"t":2087,"chunk":"econdary\")\nhapp"}
+{"t":2139,"chunk":"yBtn = Button(\"Happy"}
+{"t":2204,"chunk":"\", Action([@Set($m"}
+{"t":2258,"chunk":"ood, \"happy"}
+{"t":2309,"chunk":"\")]), $moo"}
+{"t":2350,"chunk":"d == \"happy"}
+{"t":2405,"chunk":"\" ? \"primary"}
+{"t":2453,"chunk":"\" : \"secondary\")\nth"}
+{"t":2506,"chunk":"inkingBtn = Button("}
+{"t":2555,"chunk":"\"Thinking\", Act"}
+{"t":2611,"chunk":"ion([@Set($mood"}
+{"t":2669,"chunk":", \"thinking\")]"}
+{"t":2726,"chunk":"), $mood == \"think"}
+{"t":2779,"chunk":"ing\" ? \"primary\" :"}
+{"t":2826,"chunk":" \"secondary\")\n"}
+{"t":2887,"chunk":"alertBtn "}
+{"t":2935,"chunk":"= Button(\"Alert\", "}
+{"t":2996,"chunk":"Action([@Set($mood, "}
+{"t":3041,"chunk":"\"alert\")]), $mood =="}
+{"t":3091,"chunk":" \"alert\" ? \"prima"}
+{"t":3149,"chunk":"ry\" : \"secondary\")"}
