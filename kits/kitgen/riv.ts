@@ -7,6 +7,8 @@
 import type { Manifest } from '../kit-lint.ts';
 
 export const FORMAT = { major: 7, minor: 6 } as const;
+/** Fill.fillRule clockwise: the only rule a Fill with a Feather is drawn by (see `defs.Fill`). */
+export const CLOCKWISE = 2;
 
 type Field = 'uint' | 'double' | 'string' | 'bytes' | 'bool' | 'color';
 type Value = number | string | boolean | Uint8Array;
@@ -121,7 +123,9 @@ export const defs = {
     layoutHeightScaleType: [656, 'uint'], linkCornerRadius: [639, 'bool'], cornerRadiusTL: [640, 'double'],
     cornerRadiusTR: [641, 'double'], cornerRadiusBL: [642, 'double'], cornerRadiusBR: [643, 'double'] }, id: slot,
     refs: inLayout },
-  Fill: { type: 20, props: component, id: slot, refs: paint },
+  // fillRule: 0 non-zero, 1 even-odd, 2 clockwise. The webgl2 renderer (2.60, GPU and SwiftShader alike) draws a Fill
+  // with a Feather only by the clockwise rule and drops it silently by the others; check() refuses that.
+  Fill: { type: 20, props: { ...component, fillRule: [40, 'uint'] }, id: slot, refs: paint },
   // cap and join: 0 butt/miter, 1 round (stroke_cap.hpp, stroke_join.hpp).
   Stroke: { type: 24, props: { ...component, thickness: [47, 'double'], cap: [48, 'uint'], join: [49, 'uint'] },
     id: slot, refs: paint },
@@ -240,7 +244,7 @@ export class RivFile {
   // For check(): each space's scope (bumped by every reset), its value at each object, the kind at each id.
   private scope = new Map<Space, number>();
   private scopes: Map<Space, number>[] = [];
-  private kindAt = new Map<string, Kind>();
+  private indexAt = new Map<string, number>(); // id → index of its object in `objects`
 
   add<K extends Kind>(kind: K, props: Props<K> = {}): number {
     const def: Def = defs[kind];
@@ -253,7 +257,7 @@ export class RivFile {
     if (!def.id) return -1;
     const id = this.next.get(def.id) ?? 0;
     this.next.set(def.id, id + 1);
-    this.kindAt.set(`${def.id}/${this.scope.get(def.id) ?? 0}/${id}`, kind);
+    this.indexAt.set(`${def.id}/${this.scope.get(def.id) ?? 0}/${id}`, this.objects.length - 1);
     return id;
   }
 
@@ -329,10 +333,13 @@ export class RivFile {
         const id = p[prop];
         if (id === undefined) continue;
         const space = kinds[0] ? (defs[kinds[0] as Kind] as Def).id! : 'slot';
-        const found = prop === 'viewModelPropertyId' ? vmProps[instanceVm]?.[id as number]
-          : this.kindAt.get(`${space}/${this.scopes[i]!.get(space) ?? 0}/${id}`);
+        const target = this.objects[this.indexAt.get(`${space}/${this.scopes[i]!.get(space) ?? 0}/${id}`) ?? -1];
+        const found = prop === 'viewModelPropertyId' ? vmProps[instanceVm]?.[id as number] : target?.kind;
         if (!found || (kinds.length > 0 && !kinds.includes(found))) {
           fail(`${prop} ${id} is ${found ?? 'nothing'}, expected ${kinds.join(' or ') || 'an object of the artboard'}`);
+        }
+        if (o.kind === 'Feather' && target?.kind === 'Fill' && target.props.fillRule !== CLOCKWISE) {
+          fail(`feathers Fill ${id} of fillRule ${target.props.fillRule ?? 0}: the runtime draws it only by ${CLOCKWISE} (clockwise)`);
         }
         if (o.kind === 'KeyedObject') keyed = found;
       }

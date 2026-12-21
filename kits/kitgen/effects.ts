@@ -1,6 +1,6 @@
 // Drawing effects for kit code (ADR-0021): shadows, inner shadows, glow, gradient fills and strokes, dashed strokes.
 // Each helper adds objects to a RivFile under a parent that takes a Shape (an Artboard or a LayoutComponent).
-import { RivFile } from './riv.ts';
+import { CLOCKWISE, RivFile } from './riv.ts';
 
 /** A solid color (0xAARRGGBB) or a gradient: `from` and `to` in the Shape's space (radial: center, edge point);
  * `opacity` 0..1 (1 when not set). */
@@ -41,13 +41,14 @@ const feather = (f: RivFile, parentId: number, { strength, x = 0, y = 0, inner =
  * rounded rect at whatever size the layout gets: a shadow or inner shadow that follows the layout. Paints draw in the
  * order they are added. */
 export function paintFill(f: RivFile, parentId: number, paint: Paint, blur?: Blur): number {
-  const fill = f.add('Fill', { parentId });
+  const fill = f.add('Fill', blur ? { parentId, fillRule: CLOCKWISE } : { parentId });
   paintInto(f, fill, paint);
   if (blur) feather(f, fill, blur);
   return fill;
 }
 
-/** A Shape of `geometry` at (x, y) in `parentId`, filled with `paint`, blurred when `blur` is set. */
+/** A Shape of `geometry` at (x, y) in `parentId`, filled with `paint`, blurred when `blur` is set: then by the clockwise
+ * rule, the only one the runtime draws a Feather by (Rectangle and Ellipse run clockwise). */
 export function filled(f: RivFile, parentId: number, geometry: Geometry, paint: Paint,
   at: { x?: number; y?: number } = {}, blur?: Blur): number {
   const shape = f.add('Shape', { parentId, x: at.x ?? 0, y: at.y ?? 0 });
