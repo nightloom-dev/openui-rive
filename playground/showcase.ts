@@ -16,7 +16,14 @@ export const DISABLED = 'Disabled';
 
 // The page's data and texts: 1 284 clients at $38 growing 4.5 % a month, 12 months; its bento as two rows.
 const months = `["Сейчас", ${Array.from({ length: 12 }, (_, i) => `"${i + 1} мес"`).join(', ')}]`;
-const head = (name: string, ...rest: string[]) => `Stack([TextContent("${name}", "small-heavy")${rest.map((r) => `, ${r}`).join('')}], "row", "m", "center", "between")`;
+// A card's head: the object's icon and name on the left (.cell-head[data-icon]), the rest on the right. The reference
+// draws its own two-tone icons; the nearest Lucide glyph of the kit stands in.
+const ICONS: Record<string, string> = { Number: 'hash', LineChart: 'chart-line', Slider: 'sliders', Button: 'square-pen',
+  Text: 'file-text', Surface: 'square' };
+const head = (name: string, ...rest: string[]) => {
+  const title = `TextContent("${name}", "small-heavy")`;
+  return `Stack([${ICONS[name] ? `Stack([Icon("${ICONS[name]}"), ${title}], "row", "s", "center")` : title}${rest.map((r) => `, ${r}`).join('')}], "row", "m", "center", "between")`;
+};
 export const SHOWCASE = [
   'root = Stack([top, bottom], "column", "m")\n',
   'top = Stack([left, chartCard], "row", "m", "stretch", "start", true)\n',

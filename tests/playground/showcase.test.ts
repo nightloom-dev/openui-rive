@@ -20,4 +20,6 @@ test('showcase: the six cards of the reference page with its numbers, sliders, b
   // kit-compare marks the Button labelled DISABLED disabled: exactly the reference's Disabled key, a primary one
   expect(nodes.filter((n) => n.primitive === 'Button' && n.props.label === DISABLED).map((n) => n.props.variant)).toEqual(['primary']);
   expect(nodes.some((n) => n.props.text === 'Сводка')).toBe(true);
+  // b49.180: each card's head starts with its icon, as .cell-head[data-icon] on the reference page
+  expect(nodes.filter((n) => n.primitive === 'Icon').map((n) => n.props.name)).toHaveLength(OBJECTS.length);
 });
