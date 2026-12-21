@@ -53,7 +53,8 @@ const select = (testid: string, options: string[], value?: string) =>
   });
 
 const riveStage = el('canvas', 'rive-stage', (c) => { c.hidden = true; c.style.position = 'relative'; }); // over the backdrop
-// ADR-0021 п.4: the kit's page on a 2D canvas under the Rive canvas (same box); first in the body, so under it.
+// ADR-0021 п.4: the kit's page on a 2D canvas under the Rive canvas, out to the sheet's edges (backdropMargin: the rulers
+// sit on the sheet's edge, off the scene); first in the body, so under it.
 const backdropLayer = el('canvas', 'backdrop-layer', (c) => { Object.assign(c.style, { position: 'absolute', pointerEvents: 'none' }); });
 // ADR-0019: Chart is drawn on a 2D canvas laid over the Rive canvas (same box).
 const chartLayer = el('canvas', 'chart-layer', (c) => { Object.assign(c.style, { position: 'absolute', pointerEvents: 'none' }); });
@@ -390,6 +391,7 @@ const mirrorBox = el('div', 'mirror-box', (d) => { Object.assign(d.style, { posi
 document.body.append(mirrorBox, xray.layer);
 const mirror = createMirror(mirrorBox, input);
 
+const sheetStyle = getComputedStyle(sheet), sheetPad = { top: 0, right: 0, bottom: 0, left: 0 }; // read every frame
 const followScroll = () => {
   const shown = host ? riveStage : stage;
   const { width, height } = shown.style;
@@ -399,9 +401,14 @@ const followScroll = () => {
   xray.layer.style.display = panels.length ? 'none' : ''; // 3-up: each artboard has its own boxes
   for (const p of panels) p.xin.style.transform = `translateY(${-p.host.stats().scrollY}px)`;
   mirror.setScroll(host?.stats().scrollY ?? 0);
+  sheetPad.top = parseFloat(sheetStyle.paddingTop);
+  sheetPad.right = parseFloat(sheetStyle.paddingRight);
+  sheetPad.bottom = parseFloat(sheetStyle.paddingBottom);
+  sheetPad.left = parseFloat(sheetStyle.paddingLeft);
   for (const l of [chartLayer, backdropLayer]) {
     l.hidden = !host || panels.length > 0;
-    Object.assign(l.style, { left: `${riveStage.offsetLeft}px`, top: `${riveStage.offsetTop}px` });
+    const m = l === backdropLayer ? sheetPad : undefined;
+    Object.assign(l.style, { left: `${riveStage.offsetLeft - (m?.left ?? 0)}px`, top: `${riveStage.offsetTop - (m?.top ?? 0)}px` });
   }
   requestAnimationFrame(followScroll);
 };
@@ -453,7 +460,7 @@ async function setRenderer() {
   if (rt && kit && rendererSel.value === 'rive') {
     // The canvas is at most the window below the bar: a taller scene scrolls inside it (wheel, touch), not the page.
     const height = () => Math.max(200, innerHeight - riveStage.offsetTop - below());
-    try { host = createHost(riveStage, { rive: rt, kit, custom: customs, core: input, height, mirrorScope: mirrorBox, chartLayer, backdropLayer }); } catch (e) { // no WebGL2
+    try { host = createHost(riveStage, { rive: rt, kit, custom: customs, core: input, height, mirrorScope: mirrorBox, chartLayer, backdropLayer, backdropMargin: () => sheetPad }); } catch (e) { // no WebGL2
       console.warn('Rive host failed, 2D debug only', e);
       rendererSel.value = '2d';
     }

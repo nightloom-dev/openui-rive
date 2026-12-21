@@ -41,6 +41,7 @@ test('dots: ink micro-dots every 22 px moving with the scroll, a light pool and 
   const dots = (top: number) => rects(paint(page('dots'), { w: 200, h: 100, top })).filter((c) => c.args[2] === 1.5);
   expect(dots(0)).toHaveLength(9 * 5);
   expect(dots(0)[0]!.args.slice(0, 2)).toEqual([11, 11]);
+  expect(dots(-16)[0]!.args[1]).toBe(5); // the view starts 16 px above the scene (a margin): the rows go on up to it
   expect(dots(11)[0]!.args.slice(0, 2)).toEqual([11, 0]);
   expect(new Set(dots(0).map((c) => c.fill))).toEqual(new Set([ink(0.2)]));
   const ops = paint(page('dots')).map((c) => c.op);
@@ -233,4 +234,31 @@ test('host: the live page has its own rAF loop — the cursor and the idle motio
   still.frame(0.016);
   expect([paints(), frames.length, tags()]).toEqual([1, 0, []]); // reducedMotion: the static page, no loop, no cursor
   still.destroy();
+});
+
+test('host: backdropMargin grows the layer past the canvas, the rulers sit on its edges and count scene px from the canvas corner', async () => {
+  const frames: FrameRequestCallback[] = [];
+  vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => frames.push(cb));
+  vi.stubGlobal('cancelAnimationFrame', () => { frames.length = 0; });
+  const f = fakeRive();
+  const r = recorder();
+  const layer = { width: 0, height: 0, style: {}, getContext: () => r.ctx } as unknown as HTMLCanvasElement;
+  const canvas = f.canvas as unknown as HTMLCanvasElement;
+  const kit = await loadKit(f.rive, { riv: f.riv({ name: 'b', artboards: ['Fallback'], tokens: { bg: BG, backdrop: 'grid', backdropInk: INK } }), metrics });
+  const margin = { top: 16, right: 32, bottom: 24, left: 32 };
+  const host = createHost(canvas, { rive: f.rive, kit, dpr: 2, height: 100, backdropLayer: layer, backdropMargin: () => margin, reducedMotion: false });
+  host.setScene({ width: 200, height: 100, nodes: [] });
+  host.frame(0.016);
+  expect([layer.width, layer.height, layer.style.width, layer.style.height]).toEqual([528, 280, '264px', '140px']);
+  // top ruler: 0 at the canvas's left edge, 32 px in from the layer's; left ruler (turned, 140 long): 80 is 16 + 80 down
+  expect(r.calls.filter((c) => c.op === 'fillText').map((c) => [c.text, c.args[0]])).toEqual([['0', 35], ['80', 115], ['160', 195], ['80', 140 - 96 + 3]]);
+  r.calls.length = 0;
+  canvas.dispatchEvent(Object.assign(new Event('pointermove'), { clientX: 100 + 70, clientY: 50 + 45, pointerType: 'mouse' }));
+  frames.shift()!(1000);
+  expect(r.calls.filter((c) => c.op === 'fillText' && /^[XY] /.test(c.text ?? '')).map((c) => c.text)).toEqual(['X 70', 'Y 45']);
+  expect(rects(r.calls).filter((c) => c.fill === ink(0.22)).map((c) => c.args)).toEqual([[102, 18, 1, 122], [18, 61, 246, 1]]); // the crosshair on the layer
+  margin.left = 0; // the sheet's padding changed (a narrow window): the layer follows on the next frame
+  host.frame(0.016);
+  expect([layer.width, layer.style.width]).toEqual([464, '232px']);
+  host.destroy();
 });

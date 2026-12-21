@@ -44,11 +44,16 @@ export interface HostOptions {
    *  nodes are drawn on it; without it they are not drawn (no error). A line or area is live (b49.177): a pulse runs it
    *  every LIVE_PERIOD s on the layer's own rAF clock (none for reducedMotion), the pointer gets a visor. */
   chartLayer?: HTMLCanvasElement;
-  /** v1 (ADR-0021 п.4): a 2D canvas the caller lays under the Rive canvas (same CSS box, `pointer-events: none`). The host
-   *  paints the kit's page on it: `Tokens.bg` and the pattern `Tokens.backdrop`, again only when the size, the scroll,
-   *  the kit or (for `metal`, whose traces go around the cards) the scene changes, and every frame while an impulse's wave
-   *  runs over it (ADR-0021 п.5, pulse.ts). A kit without `bg` leaves it clear. */
+  /** v1 (ADR-0021 п.4): a 2D canvas the caller lays under the Rive canvas (its CSS box grown by `backdropMargin`,
+   *  `pointer-events: none`). The host paints the kit's page on it: `Tokens.bg` and the pattern `Tokens.backdrop`, again
+   *  only when the size, the scroll, the margin, the kit or (for `metal`, whose traces go around the cards) the scene
+   *  changes, and every frame while an impulse's wave runs over it (ADR-0021 п.5, pulse.ts). A kit without `bg` leaves it
+   *  clear. */
   backdropLayer?: HTMLCanvasElement;
+  /** CSS px the backdrop layer reaches past the canvas on each side (the padding of the sheet around it), read every frame:
+   *  the page and Blueprint's rulers run to the layer's edges, off the scene; the caller lays the layer `left` px left and
+   *  `top` px above the canvas. None: the layer is the canvas's box. */
+  backdropMargin?: () => { top: number; right: number; bottom: number; left: number };
 }
 
 export interface HostStats {
@@ -146,7 +151,7 @@ const REDUCED_ENTER_S = 1; // longer than any kit's enter (KIT.md: a short fade+
 
 export function createHost(
   canvas: HTMLCanvasElement,
-  { rive, kit, dpr: fixedDpr, exitMs = 300, height, core, mirrorScope, reducedMotion, custom: registry, chartLayer, backdropLayer }: HostOptions,
+  { rive, kit, dpr: fixedDpr, exitMs = 300, height, core, mirrorScope, reducedMotion, custom: registry, chartLayer, backdropLayer, backdropMargin }: HostOptions,
 ): Host {
   const reduced = reducedMotion ?? (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches);
   const renderer = rive.makeRenderer(canvas) as Renderer & ClipRect;
@@ -508,25 +513,30 @@ export function createHost(
   }
   const mid = (r: Rect) => ({ x: r.x + r.w / 2, y: r.y + r.h / 2 });
 
-  let backdropAt: unknown[] = []; // what the backdrop was painted for: w, h, dpr, sy, kit, (metal) scene, wave clock
+  // what the backdrop was painted for: w, h, dpr, sy, kit, (metal) scene, wave clock, margin top, right, bottom, left
+  let backdropAt: unknown[] = [];
   let grain: CanvasPattern | null | undefined; // the metal's noise, made on first use
   function paintBackdrop(w: number, h: number, sy: number) {
     waves = waves.filter((v) => clock - v.t < waveLife(tokens.backdrop, v.power));
-    const at = [w, h, dpr, sy, tokens, tokens.backdrop === 'metal' && scene, waves.length && clock]; // a frame after the last wave: painted clean
+    const m = backdropMargin?.();
+    const at = [w, h, dpr, sy, tokens, tokens.backdrop === 'metal' && scene, waves.length && clock, // a frame after the last wave: painted clean
+      m?.top ?? 0, m?.right ?? 0, m?.bottom ?? 0, m?.left ?? 0];
     if (at.every((v, i) => v === backdropAt[i])) return;
     backdropAt = at;
     drawBackdropLayer();
     wakeLive();
   }
   function drawBackdropLayer() {
-    const [w, h, dpr, sy] = backdropAt as [number, number, number, number], layer = backdropLayer!, metal = tokens.backdrop === 'metal';
+    type At = [number, number, number, number, unknown, unknown, unknown, number, number, number, number];
+    const [w, h, dpr, sy, , , , mt, mr, mb, ml] = backdropAt as At, layer = backdropLayer!, metal = tokens.backdrop === 'metal';
     const ctx = layer.getContext('2d');
     if (!ctx) return;
-    if (layer.width !== w || layer.height !== h) {
-      layer.width = w;
-      layer.height = h;
-      layer.style.width = canvas.style.width;
-      layer.style.height = canvas.style.height;
+    const lw = w + Math.round((ml + mr) * dpr), lh = h + Math.round((mt + mb) * dpr);
+    if (layer.width !== lw || layer.height !== lh) {
+      layer.width = lw;
+      layer.height = lh;
+      layer.style.width = `${parseFloat(canvas.style.width) + ml + mr}px`;
+      layer.style.height = `${parseFloat(canvas.style.height) + mt + mb}px`;
     }
     if (metal && grain === undefined) {
       const doc = layer.ownerDocument;
@@ -536,7 +546,7 @@ export function createHost(
     // ponytail: the traces go around the cards' target rects, so while a card springs they show where it lands.
     const cards = metal ? scene!.nodes.filter((n) => n.primitive === 'Surface' && (n.props.variant === 'card' || n.props.variant === 'panel')) : [];
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const view = { w: w / dpr, h: h / dpr, top: sy / dpr }, modules = cards.map((n) => n.rect);
+    const view = { w: lw / dpr, h: lh / dpr, top: sy / dpr - mt, left: -ml }, modules = cards.map((n) => n.rect);
     drawBackdrop(ctx, tokens, view, modules, grain, pageLive);
     if (waves.length) drawWaves(ctx, tokens, view, waves, clock, modules);
   }
@@ -568,7 +578,9 @@ export function createHost(
     chartPointer = leave ? undefined : { x: e.clientX - b.left, y: e.clientY - b.top }; // the chart's visor
     if (!pageLive || e.pointerType === 'touch') return; // ponytail: no cursor on touch; Hardware's lamp at a touch point is skipped
     if (leave) pageLive.inside = false; // the cursor eases out where it was
-    else Object.assign(pageLive, { x: e.clientX - b.left, y: e.clientY - b.top, inside: true });
+    else { // on the layer: the canvas point moved by the margin the backdrop was last painted with (left, top)
+      Object.assign(pageLive, { x: e.clientX - b.left + ((backdropAt[10] as number) || 0), y: e.clientY - b.top + ((backdropAt[7] as number) || 0), inside: true });
+    }
     moved = true;
     if (backdropAt.length) wakeLive();
   };

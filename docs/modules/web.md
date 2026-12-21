@@ -43,11 +43,11 @@ Draws Core scenes with Rive on one WebGL2 canvas (SPEC §6). Parts: `host/` (wit
   `KitTokens.chartArea` fills under a line (fading gradient or 45° hatch), `chartGrid` draws four dashed or dotted
   lines on the value axis, either dots each line's last value; `chartLine`/`chartGlow`: width, glow; live
   pulse, visor: web-details.md. No layer: no chart; `destroy()` clears it.
-- `HostOptions.backdropLayer` (ADR-0021 п.4): a 2D canvas under the Rive canvas (same CSS box, `pointer-events: none`;
-  `mount()` and the sandbox make it). `host/backdrop.ts` paints the kit's page on it: `bg`, then the `backdrop` pattern in
-  `backdropInk` — `dots` (light pool, micro-dots), `grid` (8 px grid, rulers on the top and left edges), `metal` (lit
-  chassis, grain, a trace around every `card`/`panel` Surface). Again only on a new size, scroll, kit or (metal) scene. No
-  `bg`: the layer is cleared. Cursor, idle motion and impulses: web-details.md.
+- `HostOptions.backdropLayer` (ADR-0021 п.4): a 2D canvas under the Rive canvas (its box + `backdropMargin`,
+  `pointer-events: none`; `mount()` and the sandbox make it). `host/backdrop.ts` paints the kit's page on it: `bg`, then
+  the `backdrop` pattern in `backdropInk` — `dots` (light pool, micro-dots), `grid` (8 px grid, rulers top and left),
+  `metal` (lit chassis, grain, a trace around every `card`/`panel` Surface). On a new size, scroll, kit, (metal) scene
+  only. No `bg`: the layer is cleared. Cursor, idle motion and impulses: web-details.md.
 - Word reveal (`host/reveal.ts`): a new `Text` node (and text grown on one) while the stream is `streaming`/`stalled` shows
   its first whole words, 40 words/s, rest hidden; grown text keeps what is shown. Off for `reducedMotion`, `settled`/`idle`, kit swap.
 - `Host.refreshCustom()`: call after `CustomRegistry.add`; a `Custom` node whose registry entry differs from its

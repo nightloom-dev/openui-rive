@@ -22,8 +22,12 @@ const CAL_S = 9; // grid: one pass of the calibration line, down then across
  *  and out), `t` the layer's clock in seconds for the idle motion. */
 export interface BackdropLive { x: number; y: number; inside: boolean; on: number; t: number }
 
-/** A view onto the scene: `w`×`h` CSS px from scene y `top` down. */
-export interface BackdropView { w: number; h: number; top: number }
+/** A view onto the scene: `w`×`h` CSS px whose top left is scene (`left`, `top`); both are below 0 when the layer reaches
+ *  past the canvas (HostOptions.backdropMargin). */
+export interface BackdropView { w: number; h: number; top: number; left?: number }
+
+/** The first row of the dot field at or below the view's top edge (the field is in scene rows, `top` may be below 0). */
+export const dotRow = (top: number) => DOT / 2 - (((top % DOT) + DOT) % DOT);
 
 /** `grain`: a noise tile for the matte metal (none: no grain). `modules`: scene rects of the cards the traces go around.
  *  No `live`: the static page. */
@@ -68,7 +72,7 @@ function dots(ctx: Ctx, bg: number, ink: number, { w, h, top }: BackdropView, li
   ctx.fillStyle = shade;
   ctx.fillRect(0, 0, w, h);
   ctx.fillStyle = argb(ink, live ? 1 : 0.2);
-  for (let y = DOT / 2 - (top % DOT); y < h; y += DOT) for (let x = DOT / 2; x < w; x += DOT) {
+  for (let y = dotRow(top); y < h; y += DOT) for (let x = DOT / 2; x < w; x += DOT) {
     if (!live) { ctx.fillRect(x, y, DOT_SIZE, DOT_SIZE); continue; }
     const [dx, dy, g] = bend(x, y, live), s = DOT_SIZE + 1.7 * Math.min(Math.max(g, 0), 1), o = (s - DOT_SIZE) / 2;
     ctx.globalAlpha = 0.2 + 0.5 * Math.min(Math.max(g, -0.6), 1); // ponytail: square dots; the reference rounds those over 1.7 px
@@ -77,12 +81,13 @@ function dots(ctx: Ctx, bg: number, ink: number, { w, h, top }: BackdropView, li
   ctx.globalAlpha = 1;
 }
 
-// Blueprint: a millimetre grid in scene coordinates, rulers with ticks and numbers along the top and left edges. Live: a
-// calibration line passes the grid, the crosshair follows the cursor, the rulers tag its coordinates.
-function grid(ctx: Ctx, bg: number, ink: number, { w, h, top }: BackdropView, live?: BackdropLive) {
+// Blueprint: a millimetre grid in scene coordinates, rulers with ticks and numbers along the top and left edges of the
+// layer (past the scene when it has a margin). Live: a calibration line passes the grid, the crosshair follows the
+// cursor, the rulers tag its coordinates.
+function grid(ctx: Ctx, bg: number, ink: number, { w, h, top, left = 0 }: BackdropView, live?: BackdropLive) {
   const lines = (major: boolean) => {
     ctx.fillStyle = argb(ink, major ? 0.11 : 0.05);
-    for (let i = 0; i * GRID < w; i++) if (!(i % MAJOR) === major) ctx.fillRect(i * GRID, 0, 1, h);
+    for (let i = Math.ceil(left / GRID); i * GRID - left < w; i++) if (!(i % MAJOR) === major) ctx.fillRect(i * GRID - left, 0, 1, h);
     for (let j = Math.ceil(top / GRID); j * GRID - top < h; j++) if (!(j % MAJOR) === major) ctx.fillRect(0, j * GRID - top, w, 1);
   };
   lines(false);
@@ -94,14 +99,14 @@ function grid(ctx: Ctx, bg: number, ink: number, { w, h, top }: BackdropView, li
     if (across) ctx.fillRect(p, 0, 1, h); else ctx.fillRect(0, p, w, 1);
     ctx.fillStyle = argb(ink, 0.16);
     if (across) for (let j = Math.ceil(top / M); j * M - top < h; j++) ctx.fillRect(p - 3, j * M - top, 7, 1);
-    else for (let i = 0; i * M < w; i++) ctx.fillRect(i * M, p - 3, 1, 7);
+    else for (let i = Math.ceil(left / M); i * M - left < w; i++) ctx.fillRect(i * M - left, p - 3, 1, 7);
   }
   if (cur && cur.x > RULER && cur.y > RULER) { // the crosshair, at once: an instrument, not an animation
     ctx.fillStyle = argb(ink, 0.22);
     ctx.fillRect(Math.round(cur.x), RULER, 1, h - RULER);
     ctx.fillRect(RULER, Math.round(cur.y), w - RULER, 1);
   }
-  ruler(ctx, bg, ink, w, 0, false, cur?.x, 'X');
+  ruler(ctx, bg, ink, w, left, false, cur?.x, 'X');
   ctx.save();
   ctx.transform(0, -1, 1, 0, 0, h); // the left ruler is the same strip turned a quarter: its numbers read upward
   ruler(ctx, bg, ink, h, top, true, cur?.y, 'Y');
@@ -143,7 +148,8 @@ function ruler(ctx: Ctx, bg: number, ink: number, len: number, from: number, fli
 
 // Hardware: a chassis lit from above, matte grain, a trace milled around every module. Live: the lamp over the cursor
 // pools on the chassis and glints along the traces.
-function metal(ctx: Ctx, bg: number, ink: number, { w, h, top }: BackdropView, modules: readonly Rect[], grain?: CanvasPattern | null, live?: BackdropLive) {
+function metal(ctx: Ctx, bg: number, ink: number, view: BackdropView, modules: readonly Rect[], grain?: CanvasPattern | null, live?: BackdropLive) {
+  const { w, h } = view;
   const light = (r: number, stops: [number, number][]) => {
     const g = ctx.createRadialGradient(live!.x, live!.y, 0, live!.x, live!.y, r);
     for (const [at, a] of stops) g.addColorStop(at, argb(ink, a * live!.on));
@@ -176,11 +182,11 @@ function metal(ctx: Ctx, bg: number, ink: number, { w, h, top }: BackdropView, m
   }
   if (!modules.length) return;
   ctx.lineJoin = ctx.lineCap = 'round';
-  tracePath(ctx, modules, top, 0); // the groove and its lower lip
+  tracePath(ctx, modules, view, 0); // the groove and its lower lip
   ctx.lineWidth = 3;
   ctx.strokeStyle = 'rgba(0,0,0,0.55)';
   ctx.stroke();
-  tracePath(ctx, modules, top, 1.5);
+  tracePath(ctx, modules, view, 1.5);
   ctx.lineWidth = 1;
   ctx.strokeStyle = argb(ink, 0.05);
   ctx.stroke();
@@ -189,11 +195,11 @@ function metal(ctx: Ctx, bg: number, ink: number, { w, h, top }: BackdropView, m
   ctx.stroke();
 }
 
-/** A new path of the metal's traces: RING px around every module, corners cut by CHAMFER, scrolled by `top`, moved by `dy`. */
-export function tracePath(ctx: Ctx, modules: readonly Rect[], top: number, dy: number) {
+/** A new path of the metal's traces: RING px around every module (scene rects) in `view`, corners cut by CHAMFER, moved by `dy`. */
+export function tracePath(ctx: Ctx, modules: readonly Rect[], { top, left = 0 }: BackdropView, dy: number) {
   ctx.beginPath();
   for (const m of modules) {
-    const x = m.x - RING, y = m.y - RING - top + dy, x1 = x + m.w + 2 * RING, y1 = y + m.h + 2 * RING, r = CHAMFER;
+    const x = m.x - RING - left, y = m.y - RING - top + dy, x1 = x + m.w + 2 * RING, y1 = y + m.h + 2 * RING, r = CHAMFER;
     ctx.moveTo(x + r, y); ctx.lineTo(x1 - r, y); ctx.lineTo(x1, y + r); ctx.lineTo(x1, y1 - r);
     ctx.lineTo(x1 - r, y1); ctx.lineTo(x + r, y1); ctx.lineTo(x, y1 - r); ctx.lineTo(x, y + r); ctx.closePath();
   }
