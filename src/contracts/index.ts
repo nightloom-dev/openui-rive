@@ -119,6 +119,10 @@ export interface KitTokens {   // глобальная view model `Tokens` в .r
   chartArea?: 'gradient' | 'hatch';
   /** v1 (ADR-0021): горизонтальная сетка `Chart` пунктиром или точками; нет — без сетки. */
   chartGrid?: 'dashed' | 'dotted';
+  /** v1 (ADR-0021): толщина линии `Chart`, CSS px; нет — толщина хоста. */
+  chartLine?: number;
+  /** v1 (ADR-0021): свечение линии `Chart` (фосфор), радиус размытия в CSS px; нет или 0 — без свечения. */
+  chartGlow?: number;
 }
 
 export interface Kit {
