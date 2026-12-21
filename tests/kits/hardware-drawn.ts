@@ -1,5 +1,5 @@
-// The Hardware kit run with a spy on one primitive (b49.168, b49.169): its look, the ids of its named objects and its
-// props' enum values, to read what the view model's values show off the drawing's look.
+// The Hardware kit run with a spy on one primitive (b49.168, b49.169, b49.170): its look, the ids of its named
+// objects and its props' enum values, to read what the view model's values show off the drawing's look.
 import { readFileSync } from 'node:fs';
 import { expect } from 'vitest';
 import { themeFont } from '../../kits/kitgen/build.ts';
@@ -11,12 +11,12 @@ import { HARDWARE as th } from '../../kits/kitgen/themes.ts';
 export function drawn(name: Primitive) {
   let look: Look | undefined;
   let enums: Record<string, string[]> = {};
-  const names = new Map<string, number>();
+  const names = new Map<string, number[]>();
   const spy = (c: Ctx) => {
     const add = c.f.add.bind(c.f);
     c.f.add = ((kind: string, props: { name?: string } = {}) => {
       const id = add(kind as never, props as never);
-      if (props.name && !names.has(props.name)) names.set(props.name, id);
+      if (props.name) names.set(props.name, [...(names.get(props.name) ?? []), id]);
       return id;
     }) as typeof c.f.add;
     try {
@@ -37,7 +37,9 @@ export function drawn(name: Primitive) {
   /** The colors that state sets. */
   const layer = (name: string, vm: Record<string, unknown>) =>
     [...new Set(keys(name, vm).filter(([, k]) => k === K.color).map(([, , , v]) => v >>> 0))];
-  return { look: look!, enums, keys, layer, named: (n: string) => names.get(n) ?? expect.fail(`no ${n}`) };
+  /** The id of the `i`-th object named `n`. */
+  const named = (n: string, i = 0) => names.get(n)?.[i] ?? expect.fail(`no ${n} #${i}`);
+  return { look: look!, enums, keys, layer, named };
 }
 
 export const alpha = (c: number, a: number) => ((c & 0xffffff) | (Math.round(a * 255) << 24)) >>> 0;
