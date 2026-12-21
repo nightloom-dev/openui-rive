@@ -2,9 +2,10 @@
 // argument here and is kept nowhere: not in storage, not in the URL. Loaded on the first live request.
 import openuiLibrary from '../spec/openui-library.json';
 import type { LibrarySpec } from '../src/contracts';
-import { buildSystemPrompt } from '../src/modules/llm/prompt';
+import { buildSystemPrompt, patchPrompt } from '../src/modules/llm/prompt';
 import { anthropicProvider, DEFAULT_MODEL } from '../src/modules/llm/provider';
 
-export const liveStream = (key: string, prompt: string, library: LibrarySpec = openuiLibrary as LibrarySpec): AsyncIterable<string> =>
+/** `base`: the program on screen when the request patches it; the answer is then only its changed statements. */
+export const liveStream = (key: string, prompt: string, library: LibrarySpec = openuiLibrary as LibrarySpec, base?: string): AsyncIterable<string> =>
   anthropicProvider(key, { browser: true })
-    .stream({ model: DEFAULT_MODEL, system: buildSystemPrompt(library), prompt, maxTokens: 16000 });
+    .stream({ model: DEFAULT_MODEL, system: buildSystemPrompt(library), prompt: base === undefined ? prompt : patchPrompt(base, prompt), maxTokens: 16000 });

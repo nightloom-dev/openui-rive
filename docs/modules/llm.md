@@ -27,7 +27,8 @@ Browser-safe (no Node imports):
   `Connection error.`) throw as the SDK throws them. A request is never re-sent once the answer has started. A
   consumer that wants the partial text keeps the chunks it already has.
 - `prompt.ts`: `buildSystemPrompt(library)`, the static system prompt from the OpenUI library spec
-  (`spec/openui-library.json`): the same for every request.
+  (`spec/openui-library.json`): the same for every request; `patchPrompt(base, request)`, a patch's user message (the
+  program, the request, only the changed statements back): the recorder's patch scenarios and the sandbox's live Patch.
 - `scenario-list.ts`: `SCENARIOS` (`name`, `prompt`, `basedOn?` for a patch scenario), plain data.
 
 Node only:

@@ -20,12 +20,11 @@ here is part of the npm package.
   to the first ghost (`overlay.ts`). `window.sandbox`: a promise of `{ host(), core(), kit, swapped() }`, what the e2e
   specs and `bench --swap` drive.
   - The dock under the canvas: row 1 is the request field with the mode menu (`mode-button`: Patch | New UI), the key popover
-    (`key-pop`, Anthropic only, in memory), Send (live only in New UI; a live patch waits for a patch mode in `llm`), the ready
-    patch (`patch-button`: a recorded patch whose base is the program on screen, applied to the same Core) with Undo
+    (`key-pop`, Anthropic only, in memory), Send (live: New UI streams a new program, Patch sends the one on screen and
+    applies the answer to the same Core), the ready patch (`patch-button`: a recorded patch on the program on screen) with Undo
     (`undo-button`, `Core.reset` to the program before) and `+ .riv Component` (`add-component`, opens the shelf row); row 2 is
     Play, the tape (a cell per chunk, `chunk-count`) and Dev (`settings`: Watch local .riv, Speed, Jittery network, 2D Debug,
-    errors()). A `.riv` dropped on the window asks `drop-modal`: `drop-as-kit` or `drop-as-component`. No pause or seek yet:
-    `player.ts` has none.
+    errors()). A `.riv` dropped on the window asks `drop-modal`: `drop-as-kit` or `drop-as-component`. No pause or seek.
   - `replays.ts`: the recorded streams of `playground/streams/*.jsonl` (the 8 scenarios, `q4-revenue` first, and
     `probe`) and hand-made fixtures (among them `nodes-300` and `showcase`, the six objects of a kit's reference page,
     `showcase.ts`); `player.ts` pushes chunks on a timer scaled by the

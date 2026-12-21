@@ -15,7 +15,7 @@ export async function openKey(page: Page, open = true) {
   if ((await d.evaluate((e: HTMLDetailsElement) => e.open)) !== open) await page.getByTestId('key-toggle').click();
 }
 
-/** The dock's mode menu: Send makes a live request only in «New UI» (Patch is the ready patches). */
+/** The dock's mode menu: «New UI» makes Send stream a new program (Patch sends the program on screen to be patched). */
 export async function useNewUi(page: Page) {
   await page.getByTestId('mode-button').click();
   await page.getByTestId('mode-option-new').click();

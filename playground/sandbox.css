@@ -281,20 +281,26 @@ body{margin:0;background:var(--shell-seam)}
 .mode{display:inline-flex;align-items:center;gap:var(--space-2);height:var(--h-control);padding:0 var(--space-3) 0 var(--space-4);border:0;border-radius:var(--r-control);background:none;color:var(--shell-text-on-table-2);font-weight:var(--fw-medium);white-space:nowrap;flex:none}
 .mode:hover,.mode[aria-expanded=true]{background:var(--shell-table);color:var(--shell-text)}
 .mode .ic{width:12px;height:12px}
-.mpop{top:auto;bottom:calc(100% + 1px);left:0;width:min(480px,calc(100vw - 24px))}
-.mpop button{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:var(--space-5);align-items:center}
+.mpop{top:auto;bottom:calc(100% + 1px);left:var(--space-2);width:min(480px,calc(100vw - 24px))}
+.mpop button{display:grid;grid-template-columns:12px auto minmax(0,1fr);column-gap:var(--space-4);align-items:center;padding-left:var(--space-4)}
+.mpop button::before{content:"";width:6px;height:6px;justify-self:center;border-radius:50%}
+.mpop button[aria-checked=true]{background:var(--shell-raised-2)}
+.mpop button[aria-checked=true]::before{background:var(--shell-accent)}
 .mpop button[aria-checked=true] b{font-weight:var(--fw-bold)}
 .mpop small{color:var(--shell-text-2);font-size:var(--fs-s);overflow:hidden;text-overflow:ellipsis}
 .btn:disabled{opacity:.5;cursor:default}
+.btn.pri:disabled{opacity:1;background:var(--shell-raised);color:var(--shell-text-3)} /* quieter than the live buttons beside it */
 .btn em{font-style:normal;color:var(--shell-text-2)}
 .dock .popover{top:auto;bottom:calc(100% + 1px)}
 .keypop .popover{left:0;right:auto;width:280px}
 .c-play{width:40px;flex:none;justify-content:center}
+.c-play .btn{width:var(--h-control);padding:0}
+.c-play .ic{fill:currentColor}
 .c-tape{flex:1;min-width:120px;padding:0!important}
 .c-cnt{flex:none;width:164px;justify-content:flex-end;gap:var(--space-3);padding:0 var(--space-5)!important;white-space:nowrap;color:var(--shell-text-2)}
 .c-cnt .num{color:var(--shell-text)}
 .c-dev{flex:none}
-.tape{display:flex;flex:1;gap:1px;align-items:stretch;padding:var(--space-4) var(--space-3);background:var(--shell-well);overflow:hidden}
+.tape{display:flex;flex:1;align-self:stretch;gap:1px;padding:var(--space-4) var(--space-3);background:var(--shell-well);overflow:hidden} /* the cell centres: the tape takes its height */
 .tape i{flex:1 1 0;min-width:1px;background:var(--shell-raised-2)}
 .tape i.on{background:var(--shell-accent)}
 .shelf{display:flex;flex-direction:column;gap:var(--space-4);padding:var(--space-4) var(--space-5) var(--space-5);background:var(--shell-panel)}

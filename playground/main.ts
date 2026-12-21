@@ -1,6 +1,7 @@
 // Sandbox (SPEC §7.3): plain HTML around the stage. Replays feed OpenUI Lang into the real Core, no key needed;
 // the Rive host (src/modules/web) draws the scene with a kit from loadKit and takes pointer and text input into Core;
 // the 2D debug renderer is a draw-only toggle. The kit segment and a .riv dropped on the page swap the kit live (U9).
+import { mergeStatements } from '@openuidev/lang-core';
 import { accentOf } from './accent';
 import { parseShare, shareHash } from './share';
 import type { Core, HostEvent, Scene } from '../src/contracts';
@@ -46,6 +47,7 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, testid: string, init?
   return e;
 };
 const CHEVRON = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
+const PLAY = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg>';
 const select = (testid: string, options: string[], value?: string) =>
   el('select', testid, (s) => {
     for (const o of options) s.append(new Option(o, o));
@@ -63,7 +65,7 @@ const speedSel = select('speed-select', SPEEDS.map(String), '1');
 // Diagnostic (X-Ray): ghosts for unresolved references; off by default, `?ghosts=1` turns it on at load.
 const ghostsToggle = el('input', 'ghosts-toggle', (i) => { i.type = 'checkbox'; i.role = 'switch'; i.checked = new URLSearchParams(location.search).get('ghosts') === '1'; });
 const jitter = el('input', 'jitter-toggle', (i) => { i.type = 'checkbox'; });
-const playBtn = el('button', 'play-button', (b) => { b.className = 'btn pri'; b.textContent = 'Play'; b.title = 'Play the scenario again from the start'; });
+const playBtn = el('button', 'play-button', (b) => { b.className = 'btn pri'; b.ariaLabel = 'Play'; b.innerHTML = PLAY; b.title = 'Play the scenario again from the start'; });
 const threeUpBtn = el('button', 'threeup-button', (b) => { b.className = 'btn'; b.textContent = '3-up'; b.ariaPressed = 'false'; });
 const copyBtn = el('button', 'copy-link', (b) => { b.className = 'btn'; b.textContent = 'Copy share link'; });
 const duration = el('span', 'duration'); // a replay's length in ms, or what a live request waits for
@@ -255,7 +257,7 @@ const setMode = (m: Mode) => {
   promptInput.placeholder = m === 'patch' ? 'Ask Claude to patch this UI…' : 'Describe an interface…';
   for (const o of modeMenu.children) o.ariaChecked = String((o as HTMLElement).dataset.mode === m);
 };
-for (const [m, name, hint2] of [['patch', 'Patch', 'Edit this scene in place: ready patches without a key'], ['new', 'New UI', 'Generate a new screen with your own key']] as const) {
+for (const [m, name, hint2] of [['patch', 'Patch', 'Edit this scene in place with your key; ready patches need none'], ['new', 'New UI', 'Generate a new screen with your key']] as const) {
   modeMenu.append(el('button', `mode-option-${m}`, (b) => { b.role = 'menuitemradio'; b.dataset.mode = m; b.append(box('b', '', name), box('small', '', hint2)); b.onclick = () => { setMode(m); modeMenu.hidden = true; modeBtn.ariaExpanded = 'false'; }; }));
 }
 modeBtn.onclick = () => { modeMenu.hidden = !modeMenu.hidden; modeBtn.ariaExpanded = String(!modeMenu.hidden); };
@@ -265,7 +267,7 @@ const patchBtn = el('button', 'patch-button', (b) => { b.className = 'btn pri'; 
 const undoBtn = el('button', 'undo-button', (b) => { b.className = 'btn q'; b.textContent = 'Undo'; b.title = 'Back to the program before the last patch'; b.hidden = true; });
 const addCount = box('em', '', String(SHELF_SPECS.length));
 const addBtn = el('button', 'add-component', (b) => { b.className = 'btn'; b.ariaExpanded = 'false'; b.append('+ .riv Component ', addCount); b.onclick = () => { shelf.el.hidden = !shelf.el.hidden; b.ariaExpanded = String(!shelf.el.hidden); }; });
-const tape = el('div', 'tape', (d) => { d.role = 'progressbar'; d.ariaLabel = 'Stream position'; });
+const tape = el('div', 'tape', (d) => { d.className = 'tape'; d.role = 'progressbar'; d.ariaLabel = 'Stream position'; });
 const chunkCount = el('span', 'chunk-count', (d) => { d.className = 'num'; d.textContent = '0 / 0 chunks'; });
 const dock = box('div', 'dock', shelf.el,
   box('div', 'dk1', box('div', 'cell askw', modeBtn, promptInput, keyPop, liveBtn, modeMenu), box('div', 'cell', patchBtn), box('div', 'cell', undoBtn), box('div', 'cell', addBtn)),
@@ -336,14 +338,18 @@ const paintTape = (rebuild = false) => {
   chunkCount.textContent = total ? `${delivered} / ${total} chunks` : `${delivered} chunks`;
 };
 const resetTape = (t: number) => { delivered = 0; total = t; paintTape(true); };
-// The program on screen as text: set when a whole stream ends; none after a patch (Core holds the merged text). A ready patch needs it as its base.
+// The program on screen as text: set when a stream ends (after a patch, its base merged with it as Core merges it), none
+// while one runs. A ready patch needs it as its base; a live patch sends it.
 let program: string | undefined;
+// Bumped by every run that takes the screen over (a new stream, a ready patch, Undo, an edit): a live answer writes only
+// while its run is the latest.
+let liveRun = 0;
 const undo: string[] = [];
 const PATCH_LABEL: Record<string, string> = { 'show-as-line': 'Show as line', 'q4-revenue-weekly': 'Weekly view' };
 const readyPatch = () => replays.find((r) => r.base !== undefined && r.base === program);
 const refreshDock = () => {
   const r = readyPatch();
-  patchBtn.textContent = r ? `Patch: ${PATCH_LABEL[r.name] ?? r.name}` : 'No ready patch';
+  patchBtn.textContent = r ? `Patch: ${PATCH_LABEL[r.name] ?? r.name}` : undo.length ? 'Patched ✓' : 'No ready patch';
   patchBtn.disabled = !r;
   undoBtn.hidden = !undo.length;
 };
@@ -360,7 +366,7 @@ const onChunk = (text: string) => {
 };
 const onEnd = () => {
   source.dataset.ended = '1';
-  if (base === undefined) program = streamText;
+  program = base === undefined ? streamText : mergeStatements(base, streamText);
   refreshDock();
   errors.replaceChildren(...core!.errors().map((e) => Object.assign(document.createElement('li'), { textContent: `${e.code}: ${e.message}` })));
   showCode();
@@ -369,6 +375,7 @@ const onEnd = () => {
 // ponytail: a reset per keystroke; a debounce if a large program makes typing lag.
 const edit = (text: string) => {
   if (!core || source.dataset.ended !== '1') return;
+  liveRun++;
   const st = core.state();
   base = undefined;
   streamText = text;
@@ -475,6 +482,7 @@ async function setRenderer() {
 
 /** A new run: a fresh Core wired to the page; the previous run's nodes leave, its source and errors are cleared. */
 function start(): Core {
+  liveRun++;
   unsub();
   core = createCore({ ghosts: ghostsToggle.checked, customComponents: componentSpecs });
   const c = core;
@@ -616,6 +624,7 @@ function play() {
 function patch() {
   const r = readyPatch();
   if (!r || !core || program === undefined) return;
+  liveRun++;
   undo.push(program);
   program = undefined;
   base = r.base;
@@ -634,6 +643,7 @@ function patch() {
 undoBtn.onclick = () => {
   const prev = undo.pop();
   if (prev === undefined || !core) return;
+  liveRun++;
   player.stop();
   base = undefined;
   lazySink(core).reset(prev);
@@ -642,11 +652,6 @@ undoBtn.onclick = () => {
   insp.log('Undo', 'back to the program before the patch');
 };
 patchBtn.onclick = patch;
-// Send: New UI is a live request (AC-21). A live patch needs a patch mode in src/modules/llm (none yet): said, not faked.
-const send = () => {
-  if (mode === 'new') return void live();
-  say('Patch by Claude is not available yet: use a ready patch, or switch to New UI for a live request', 'ok');
-};
 
 // Copy link: scenario, kit and `$state` in the hash. A dropped kit is not in the link (its file is not reachable).
 const shared = parseShare(location.hash);
@@ -656,38 +661,60 @@ copyBtn.onclick = () => {
   navigator.clipboard.writeText(url.href).then(() => say('Link copied', 'ok'), () => say(`Copy failed: ${url.href}`, 'error'));
 };
 
-// Live: the provider's text deltas go into Core as replay chunks do. A run started meanwhile (Play, another Send)
-// takes over: this stream is dropped. The first chunk can take seconds, so the bar says what the page waits for.
+// Live (AC-21): the provider's text deltas go into Core as replay chunks do. New UI streams a new program into a new
+// Core; Patch sends the program on screen with the request and applies the changed statements to the same Core, as a
+// ready patch does (Undo goes back). A run started meanwhile takes over: this stream is dropped. The first chunk can
+// take seconds, so the bar says what the page waits for; a patch leaves the screen as it is until then.
 // ponytail: a superseded request is dropped at its next chunk, not aborted; an abort signal in LlmProvider.stream
 // would stop it at once.
 async function live() {
   const key = keyInput.value.trim();
   const prompt = promptInput.value.trim();
   if (!key || !prompt) return say('Live: enter a request and your API key', 'error');
+  const on = mode === 'patch' ? program : undefined; // the program the answer patches
+  if (mode === 'patch' && on === undefined) return say('Patch: wait until the scene on screen has streamed to its end', 'error');
   player.stop();
-  base = undefined;
-  runName = 'live';
-  const c = start();
+  if (on === undefined) { base = undefined; runName = 'live'; }
+  const c = on === undefined ? start() : core!;
+  const run = ++liveRun;
   delete duration.dataset.unit;
   duration.textContent = 'waiting for the model…';
   let chunks = 0;
-  const pacer = createPacer((t) => { if (core === c) { sink(c).push(t); onChunk(t); } }); // network chunks are the jittery ones
+  const pacer = createPacer((t) => { // network chunks are the jittery ones
+    if (liveRun !== run) return;
+    if (on === undefined) sink(c).push(t); else sink(c).applyPatch(t, false);
+    onChunk(t);
+  });
   try {
     const { liveStream } = await import('./live');
-    if (core !== c) return; // taken over while the module loaded: no request goes out
-    for await (const chunk of liveStream(key, prompt, c.registerCustomComponents(componentSpecs))) {
-      if (core !== c) return;
-      if (!chunks++) duration.textContent = 'live';
+    if (liveRun !== run) return; // taken over while the module loaded: no request goes out
+    for await (const chunk of liveStream(key, prompt, c.registerCustomComponents(componentSpecs), on)) {
+      if (liveRun !== run) return;
+      if (!chunks++) {
+        duration.textContent = 'live';
+        if (on !== undefined) { // the patch takes the screen at its first chunk
+          undo.push(on);
+          program = undefined;
+          base = on;
+          runName = 'live';
+          errors.replaceChildren();
+          setText('');
+          insp.log('Patch', prompt);
+          resetTape(0);
+          refreshDock();
+        }
+      }
       pacer.write(chunk);
     }
-    if (core === c && !chunks) say('Live: the model returned nothing', 'error');
+    if (liveRun === run && !chunks) say('Live: the model returned nothing', 'error');
   } catch (e) {
-    if (core === c) say(`Live: ${e instanceof Error ? e.message : String(e)}`.slice(0, 300), 'error');
+    if (liveRun === run) say(`Live: ${e instanceof Error ? e.message : String(e)}`.slice(0, 300), 'error');
   }
-  if (core !== c) return pacer.clear(); // перехватили: недоставленное выбросить
+  if (liveRun !== run) return pacer.clear(); // перехватили: недоставленное выбросить
   duration.textContent = '';
+  if (on !== undefined && !chunks) return; // nothing came: the screen and the dock stay as they were
   pacer.flush(); // ответ оборвался с ошибкой — дошедшее остаётся на странице (AC-21)
-  sink(c).end();
+  if (on === undefined) sink(c).end(); else sink(c).applyPatch('', true);
   onEnd();
 }
 
@@ -808,8 +835,8 @@ import.meta.hot?.on('openui:kit', ({ name }: { name: string }) => {
 });
 
 playBtn.onclick = play;
-liveBtn.onclick = send;
-promptInput.onkeydown = keyInput.onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing) send(); };
+liveBtn.onclick = () => void live();
+promptInput.onkeydown = keyInput.onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing) void live(); };
 xrayBtn.onclick = () => { xray.set(!xray.on); xrayBtn.ariaPressed = String(xray.on); table.classList.toggle('xon', xray.on); panels.forEach(drawPanel); };
 rendererSel.onchange = () => void setRenderer();
 // A shared link: scenario and kit from the hash, values go into the new Core before the first chunk (Core.restoreState).
