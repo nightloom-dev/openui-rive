@@ -4,9 +4,12 @@
 // shadow-inset, shadow-raised): surface-inset, 6 px, round, a warm shadow inside, the fill in accent. Progress is that
 // track, Bar its fill. Arc, Segment and Dot keep the shared drawing (a round mark in the tone, as the chart's line and
 // last point): a track under an Arc would cover the Arc before it in a pie.
+// The runtime draws no Feather on a layout's fill: the shadows are gradients, an inner one a linear gradient down
+// from the top edge, a drop shadow a radial one centered below the thumb.
 import { clear, FILL, K, margin, middle, pad, PILL, SIZES, X, type Ctx, type Key, type Values } from '../../draw.ts';
-import type { Blur } from '../../effects.ts';
+import { paintInto, type Paint } from '../../effects.ts';
 import { DRAW } from '../../primitives.ts';
+import { defs } from '../../riv.ts';
 
 const SHEEN = 0xffffffff; // sheen: the thumb
 const FAINT = 0xff87857d; // ink-faint: the ticks, the thumb's center
@@ -17,32 +20,47 @@ const RAIL = 32; // the row the thumb runs in: the thumb, its focus ring 2 px of
 // ponytail: the kit does not know the step (Slider.value is 0..1), so a tick each tenth, the ends and the half major;
 // ticks per step need the step in KIT.md.
 const TICKS = 11;
+const OPACITY = defs.LinearGradient.props.opacity[0]; // a RadialGradient's too
 
 /** The shade tone at `alpha`: every Atelier shadow is warm. */
 const shade = ({ th }: Ctx, alpha: number) => ((Math.round(alpha * 255) << 24) | (th.shade & 0xffffff)) >>> 0;
 
-/** A fill of the layout's own rounded rect in `color`, blurred by `blur`: a shadow under the fills after it, or an
- * inner shadow over the fills before it. Returns its SolidColor. */
-function coat({ f }: Ctx, parentId: number, color: number, blur: Blur) {
+/** A fill of the layout's own rounded rect in `paint`. Returns the id of its paint (a gradient's opacity is keyed). */
+function coat({ f }: Ctx, parentId: number, paint: Paint) {
   const fill = f.add('Fill', { parentId });
-  const solid = f.add('SolidColor', { parentId: fill, colorValue: color });
-  f.add('Feather', { parentId: fill, strength: blur.strength, offsetX: blur.x ?? 0, offsetY: blur.y ?? 0, inner: !!blur.inner });
-  return solid;
+  const id = f.peek('slot');
+  paintInto(f, fill, paint);
+  return id;
 }
 
-/** shadow-inset over the fills of `id`: 0 1px 2px, shade at 16 %. */
-const sunk = (c: Ctx, id: number) => coat(c, id, shade(c, 0.16), { strength: 2, y: 1, inner: true });
+/** shadow-inset (0 1px 2px, shade at 16 %) over the fills of `id`: dark at the top edge, gone 3 px down. */
+const sunk = (c: Ctx, id: number) => coat(c, id, { kind: 'linear', from: [0, 0], to: [0, 3],
+  stops: [[0, shade(c, 0.16)], [1, clear(shade(c, 0.16))]] });
 
-/** The groove filling `parentId` and its accent fill, `value` in percent of it (the ×100 converter). */
+/** A drop shadow of the thumb in its ring (`size` px square, the thumb in the middle): shade at `alpha`, centered `dy`
+ * px below the thumb, solid to `solid` of `r` and gone at `r`, at `opacity`; the ring's circle clips it. */
+const drop = (c: Ctx, ring: number, size: number, alpha: number, dy: number, r: number, solid: number, opacity: number) =>
+  coat(c, ring, { kind: 'radial', from: [size / 2, size / 2 + dy], to: [size / 2 + r, size / 2 + dy], opacity,
+    stops: [[0, shade(c, alpha)], [solid, shade(c, alpha)], [1, clear(shade(c, alpha))]] });
+
+/** A layout in the row `parentId` that grows by `value` through `converterId` (clamped: value, flipped: 1 - value). */
+function share({ f, bindVm }: Ctx, parentId: number, name: string, converterId: number, style = {}) {
+  const id = f.add('LayoutComponent', { name, parentId, fractionalWidth: 0.5, styleId: f.peek('slot') + 1 });
+  bindVm(K.frac, 'value', converterId);
+  f.add('LayoutComponentStyle', { parentId: id, layoutWidthScaleType: 1, ...style });
+  return id;
+}
+
+/** The groove filling `parentId` and its accent fill: the row [fill, rest] grows by `value` and 1 - `value`, so a
+ * value past 0..1 stays in the groove. */
 function groove(c: Ctx, parentId: number) {
-  const { f, ids, bindVm, fill, tone, ACCENT } = c;
+  const { ids, fill, tone, ACCENT } = c;
   fill(parentId, tone('neutral').tint);
   sunk(c, parentId);
-  const bar = f.add('LayoutComponent', { name: 'fill', parentId, width: 50, styleId: f.peek('slot') + 1 });
-  bindVm(K.width, 'value', ids.percent);
-  f.add('LayoutComponentStyle', { parentId: bar, widthUnitsValue: 2, layoutHeightScaleType: 1, cornerRadiusTL: PILL });
+  const bar = share(c, parentId, 'fill', ids.clamped, { layoutHeightScaleType: 1, cornerRadiusTL: PILL });
   fill(bar, ACCENT);
   sunk(c, bar);
+  share(c, parentId, 'rest', ids.flipped);
 }
 
 export const values: Values = {
@@ -64,7 +82,7 @@ export const values: Values = {
   // groove on both sides, where the rail's padding leaves room for the focus ring. The ring (focus: 2 px, 2 px off the
   // thumb) circles the thumb, not the artboard; pressed and focused light the thumb's center in accent (×1.2).
   Slider: (c) => {
-    const { th, f, ids, artboard, layout, bindVm, fill, stroke, text, interactive, ACCENT, MUTED } = c;
+    const { th, ids, artboard, layout, fill, stroke, text, interactive, ACCENT, MUTED } = c;
     const ab = artboard('Slider', ...SIZES.Slider!);
     const root = layout('slider', ab, { ...FILL, layoutAlignmentType: 3 });
     const body = layout('body', root, { ...FILL, layoutAlignmentType: 3 });
@@ -76,28 +94,24 @@ export const values: Values = {
     const span = THUMB + 2 * out; // the run's height: the thumb in its ring
     const run = layout('run', rail, { layoutWidthScaleType: 1, layoutAlignmentType: 3, ...pad(-out, X, 'margin') },
       { height: span });
-    const spacer = (name: string, converterId: number) => {
-      const id = f.add('LayoutComponent', { name, parentId: run, fractionalWidth: 0.5, styleId: f.peek('slot') + 1 });
-      bindVm(K.frac, 'value', converterId);
-      f.add('LayoutComponentStyle', { parentId: id, layoutWidthScaleType: 1 });
-    };
-    spacer('done', ids.clamped);
+    share(c, run, 'done', ids.clamped);
     const { color: on, width } = th.focus;
+    const size = THUMB + 2 * out - width;
     const ring = layout('ring', run, { cornerRadiusTL: PILL, ...margin(width / 2), ...pad(out - width / 2) },
-      { width: THUMB + 2 * out - width, height: THUMB + 2 * out - width });
+      { width: size, height: size });
+    // shadow-raised (0 4px 10px -3px at 18 %, 0 1px 1px at 10 %) in the 3 px between the thumb and the ring's edge;
+    // hover shows shadow-lifted (lower, wider, 26 %), the system's shadow of a dragged thumb.
+    const raised = drop(c, ring, size, 0.18, 2, size / 2 - 1, 0.6, 1);
+    const lifted = drop(c, ring, size, 0.26, 3, size / 2, 0.55, 0);
     const focusRing = stroke(ring, clear(on), width).color;
     const thumb = layout('thumb', ring, { cornerRadiusTL: PILL, layoutAlignmentType: 4 }, { width: THUMB, height: THUMB });
-    // shadow-raised (0 4px 10px -3px at 18 %, 0 1px 1px at 10 %); hover lifts it (shadow-lifted, 26 %).
-    coat(c, thumb, shade(c, 0.18), { strength: 6, y: 3 });
-    const lifted = coat(c, thumb, clear(shade(c, 0.26)), { strength: 8, y: 4 });
-    coat(c, thumb, shade(c, 0.1), { strength: 1, y: 1 });
     fill(thumb, SHEEN);
     stroke(thumb, STRONG, 1);
     const center = layout('center', thumb, { cornerRadiusTL: PILL }, { width: 6, height: 6 });
     fill(center, FAINT);
     const cue = fill(center, clear(ACCENT)); // focused
     const live = fill(center, clear(ACCENT)); // pressed
-    spacer('rest', ids.flipped);
+    share(c, run, 'rest', ids.flipped);
     // After the run, so under it: an earlier sibling draws over a later one.
     groove(c, layout('groove', rail, { layoutWidthScaleType: 1, cornerRadiusTL: PILL,
       ...pad(-(span + GROOVE) / 2, ['Top'], 'margin') }, { height: GROOVE }));
@@ -113,7 +127,7 @@ export const values: Values = {
     const focus = (v: string): Key => [focusRing, K.color, 'color', v === 'true' ? on : clear(on)];
     return interactive({ root, body, focus, ab }, {
       focused: (v) => [focus(v), lit(cue, v)],
-      hover: (v) => [[lifted, K.color, 'color', v === 'true' ? shade(c, 0.26) : clear(shade(c, 0.26))]],
+      hover: (v) => [[raised, OPACITY, 'double', v === 'true' ? 0 : 1], [lifted, OPACITY, 'double', v === 'true' ? 1 : 0]],
       pressed: (v) => [lit(live, v), ...grown(v)],
     });
   },

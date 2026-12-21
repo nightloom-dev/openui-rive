@@ -2,9 +2,10 @@
 // Each helper adds objects to a RivFile under a parent that takes a Shape (an Artboard or a LayoutComponent).
 import { RivFile } from './riv.ts';
 
-/** A solid color (0xAARRGGBB) or a gradient: `from` and `to` in the Shape's space (radial: center, edge point). */
+/** A solid color (0xAARRGGBB) or a gradient: `from` and `to` in the Shape's space (radial: center, edge point);
+ * `opacity` 0..1 (1 when not set). */
 export type Paint = number | { kind: 'linear' | 'radial'; from: [number, number]; to: [number, number];
-  stops: [position: number, color: number][] };
+  stops: [position: number, color: number][]; opacity?: number };
 
 /** The geometry of a Shape, added under it. */
 export type Geometry = (f: RivFile, shape: number) => void;
@@ -25,7 +26,9 @@ export function paintInto(f: RivFile, parentId: number, paint: Paint) {
   if (typeof paint === 'number') return void f.add('SolidColor', { parentId, colorValue: paint });
   const [startX, startY] = paint.from;
   const [endX, endY] = paint.to;
-  const g = f.add(paint.kind === 'linear' ? 'LinearGradient' : 'RadialGradient', { parentId, startX, startY, endX, endY });
+  const { opacity } = paint;
+  const g = f.add(paint.kind === 'linear' ? 'LinearGradient' : 'RadialGradient', { parentId, startX, startY, endX, endY,
+    ...(opacity === undefined ? {} : { opacity }) });
   for (const [position, colorValue] of paint.stops) f.add('GradientStop', { parentId: g, colorValue, position });
 }
 
