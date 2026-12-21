@@ -11,7 +11,7 @@ import { BLUEPRINT, THEMES } from '../../kits/kitgen/themes.ts';
 import { checkDefs, readHeaders, type Class } from '../../kits/kitgen/check-keys.ts';
 import { clipped, ellipse, filled, glow, innerShadow, rectangle, shadow, stroked } from '../../kits/kitgen/effects.ts';
 import { riveNode } from './rive-node.ts';
-import { defs, encodeRiv, manifest, path, RivFile } from '../../kits/kitgen/riv.ts';
+import { CLOCKWISE, defs, encodeRiv, manifest, path, RivFile } from '../../kits/kitgen/riv.ts';
 
 // Byte layout of the runtime .riv format (rive-runtime runtime_header.hpp, runtime_object_reader.cpp).
 describe('kitgen riv writer', () => {
@@ -389,6 +389,20 @@ describe('kitgen effects', () => {
     f.add('ClippingShape', { parentId: 0, sourceId: 0 });
     expect(f.check()).toEqual([expect.stringContaining('GradientStop: parentId 1'),
       expect.stringContaining('ClippingShape: sourceId 0')]);
+  });
+
+  it('blurs fills by the clockwise rule and refuses a Feather on a Fill of another rule', () => {
+    const f = effects();
+    expect(f.objects.filter((o) => o.kind === 'Fill' && o.props.fillRule === CLOCKWISE)).toHaveLength(3); // shadow, glow, inner
+    const ab = f.add('Artboard', { name: 'Bare', width: 10, height: 10 });
+    const shape = f.add('Shape', { parentId: ab });
+    f.add('Rectangle', { parentId: shape, width: 10, height: 10 });
+    const fills = [f.add('Fill', { parentId: shape }), f.add('Fill', { parentId: shape, fillRule: 1 }),
+      f.add('Fill', { parentId: shape, fillRule: CLOCKWISE })];
+    for (const parentId of fills) f.add('Feather', { parentId, strength: 4 });
+    f.add('Feather', { parentId: f.add('Stroke', { parentId: shape, thickness: 2 }), strength: 4 });
+    expect(f.check()).toEqual([expect.stringContaining(`Feather: feathers Fill ${fills[0]} of fillRule 0`),
+      expect.stringContaining(`Feather: feathers Fill ${fills[1]} of fillRule 1`)]);
   });
 
   it('does not change the manifest: effects are not artboards, view models or tokens', () => {

@@ -72,8 +72,10 @@ silently draw nothing (`RivFile.check`, `refs` in `defs`).
   an offset), `filled` and `stroked` (solid color or linear/radial gradient, `dash` lengths, `blur`), `clipped`
   (ClippingShape), geometry `rectangle` (radii) and `ellipse`. `defs` holds LinearGradient, RadialGradient, GradientStop,
   Feather, DashPath, Dash, Rectangle, Ellipse and ClippingShape; runtime 2.60 loads all of them (`ok: 78 kinds match`).
-  No kit uses them yet; `tests/kits/kitgen.test.ts` opens an artboard with each. Node has no renderer: how they look is
-  not checked there.
+  `tests/kits/kitgen.test.ts` opens an artboard with each. Node has no renderer: how they look is not checked there.
+  The webgl2 renderer draws a Fill with a Feather only by the clockwise fill rule (`fillRule` 2, `CLOCKWISE`; other rules
+  draw nothing): `filled` with `blur` sets it, `RivFile.check()` refuses a feathered Fill without it. A Stroke's Feather
+  draws by any rule.
 - `build.ts`: the kit list and the `kitgen` entry.
 - `check-keys.ts`: checks `defs` against rive-runtime's `include/rive/generated/**/*_base.hpp`, and which kinds take an
   artboard slot against the `claimsArtboardSlot` overrides in the other `include/rive` headers (Component,

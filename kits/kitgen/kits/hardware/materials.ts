@@ -8,7 +8,7 @@
 import { centered, clear, FILL, K, pad, SIZES, type Cond, type Ctx, type Key, type Materials } from '../../draw.ts';
 import { paintInto, stroked, type Geometry, type Paint } from '../../effects.ts';
 import { DRAW } from '../../primitives.ts';
-import { defs } from '../../riv.ts';
+import { CLOCKWISE, defs } from '../../riv.ts';
 
 /** `a` moved towards `b` by `t` (0..1), per channel, alpha included (CSS color-mix in srgb). */
 export const mix = (a: number, b: number, t: number) =>
@@ -84,7 +84,7 @@ function cell(c: Ctx, name: string, parentId: number, radius: number, style = {}
   c.fill(outer, LIP);
   const glass = c.layout('glass', outer, { ...FILL, cornerRadiusTL: radius, ...pad(1, ['Bottom'], 'margin') });
   c.fill(glass, c.surface('inset').bg);
-  const shadow = c.f.add('Fill', { parentId: glass }); // inset 0 1px 3px rgba(0, 0, 0, .9)
+  const shadow = c.f.add('Fill', { parentId: glass, fillRule: CLOCKWISE }); // inset 0 1px 3px rgba(0, 0, 0, .9)
   paintInto(c.f, shadow, alpha(SHADE, 0.9));
   c.f.add('Feather', { parentId: shadow, strength: 3, offsetX: 0, offsetY: 1, inner: true });
   return { outer, glass };

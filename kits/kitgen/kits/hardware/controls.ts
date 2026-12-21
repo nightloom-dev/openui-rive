@@ -7,7 +7,7 @@
 // artboard of its own, laid out with a gap).
 import { centered, clear, FILL, K, middle, pad, PILL, SIZES, type Controls, type Ctx, type Key,
   type Look } from '../../draw.ts';
-import { defs } from '../../riv.ts';
+import { CLOCKWISE, defs } from '../../riv.ts';
 import { filled, stroked, type Geometry } from '../../effects.ts';
 import { alpha, disc, hline, led as statusLed, mix } from './materials.ts';
 
@@ -66,7 +66,7 @@ function keyLooks(c: Ctx): Record<string, KeyLook> {
 
 /** A blurred fill of `parent` (a shadow, a halo, `inner`: an inner shadow); returns its color and its Feather. */
 function feathered(c: Ctx, parent: number, colorValue: number, strength: number, offsetY = 0, inner = false) {
-  const fill = c.f.add('Fill', { parentId: parent });
+  const fill = c.f.add('Fill', { parentId: parent, fillRule: CLOCKWISE }); // the only rule a Feather draws by
   const color = c.f.add('SolidColor', { parentId: fill, colorValue });
   return { color, feather: c.f.add('Feather', { parentId: fill, strength, offsetY, inner }) };
 }
