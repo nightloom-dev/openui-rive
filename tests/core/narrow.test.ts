@@ -301,3 +301,20 @@ describe('ряд Stack без wrap: текст не уже слова, Image н�
     }
   });
 });
+
+// b49.189: SnippetCardItem на 240 — широкий rhs забирал ряд, lhs с основой 0 (w 0 + grow) получал 0: текст IconText w 0, иконка под rhs
+describe('SnippetCardItem @240: широкий rhs не схлопывает lhs', () => {
+  const RHS = ['Text("text", "Wide value 1200000 total")', 'BoldText("number", "1200000", "+12.5%", "metric", "lg")',
+    'Text("number", "$1234567890", "+69.6% vs last month", "metric", "lg")', 'BoldText("number", "1234567890", "", "text", "lg")'];
+  for (const [kn, kit] of KITS) for (const rhs of RHS) it(`${kn}: ${rhs}`, () => {
+    const s = run(`SnippetCardItem("s1", IconText(Icon("star"), "info", "m", "Starred long", "12 items", true, "horizontal"), ${rhs})`, 240, kit);
+    expect(outside(s, 240)).toEqual([]);
+    const m = kit ?? stubKit(), word = (style: string, ws: string[]) => Math.max(...ws.map((x) => m.measure(style, x, Infinity).w));
+    const title = s.nodes.find((n) => n.props.text === 'Starred long')!, sub = s.nodes.find((n) => n.props.text === '12 items')!;
+    expect(title.rect.w).toBeGreaterThanOrEqual(word('label', ['Starred', 'long', 'items']) - 0.5); // колонка текста не уже самого длинного слова
+    expect(sub.rect.w).toBe(title.rect.w);
+    const icon = prim(s, 'Icon')[0]!, right = s.nodes.filter((n) => n.key.startsWith('root.2/'));
+    expect(icon.rect.x + icon.rect.w).toBeLessThanOrEqual(title.rect.x + 0.5);
+    for (const r of right) expect(r.rect.x, r.key).toBeGreaterThanOrEqual(title.rect.x + title.rect.w - 0.5); // rhs правее lhs, без наложения
+  });
+});

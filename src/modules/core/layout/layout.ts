@@ -75,12 +75,12 @@ const height = (v: VNode): number => 1 + Math.max(0, ...(v.children ?? []).map(h
 // контейнер, у которого все дети вне потока (overlay Modal, absolute), без своих размеров не бывает shrink-to-fit по содержимому: растягивать его нельзя — grow ряда сдвинул бы соседей
 const hug = (v: VNode, p?: VNode) => !!v.children && v.style?.w === undefined && !v.children.every((c) => detached(c) || c.style?.absolute) && (p?.style?.dir === 'row' || (v.style?.self ?? p?.style?.align ?? 'stretch') !== 'stretch');
 /** Обрезка по MAX_DEPTH и растяжка глубоких shrink-to-fit контейнеров за один проход снизу вверх: [узел, высота поддерева]. */
-const fit = (v: VNode, st: { hugged: boolean }, d = 1, p?: VNode): [VNode, number] => {
+const fit = (v: VNode, st: { hugged: Set<VNode> }, d = 1, p?: VNode): [VNode, number] => {
   if (d > MAX_DEPTH) return [{ id: v.id, owner: v.owner, primitive: 'Fallback', props: { text: 'nesting too deep' }, text: { style: 'Fallback', text: 'nesting too deep' } }, 1];
   const k = v.children?.map((c) => fit(c, st, d + 1, v)), h = 1 + Math.max(0, ...(k ?? []).filter((_, i) => !detached(v.children![i]!)).map((x) => x[1])); // дети вне потока (overlay/line/at) высоту не дают
   let o = k ? { ...v, children: k.map((x) => x[0]) } : v;
   // ряд: minW 1 — когда текст съел ширину, w 0 + grow даёт ширину 0 — при 0 Yoga считает высоты потомков по другой ширине (egl.34)
-  if (h > (d - 1 + h > TALL ? MAX_H_TALL : MAX_H) && hug(v, p)) { st.hugged = true; o = { ...o, style: p?.style?.dir === 'row' ? { ...v.style, w: 0, ...(v.style?.minW === undefined && v.style?.pad === undefined && { minW: 1 }), grow: v.style?.grow ?? 1 } : { ...v.style, w: '100%' } }; }
+  if (h > (d - 1 + h > TALL ? MAX_H_TALL : MAX_H) && hug(v, p)) { o = { ...o, style: p?.style?.dir === 'row' ? { ...v.style, w: 0, ...(v.style?.minW === undefined && v.style?.pad === undefined && { minW: 1 }), grow: v.style?.grow ?? 1 } : { ...v.style, w: '100%' } }; st.hugged.add(o); }
   return [o, h];
 };
 
@@ -89,10 +89,10 @@ export function layoutScene(root: VNode | null, width: number, kit: Kit): { scen
   const nodes: SceneNode[] = [];
   const handlers = new Map<string, Handlers>();
   if (!root) return { scene: { width, height: 0, nodes }, handlers };
-  const st = { hugged: false }, over = height(root) > MAX_DEPTH;
+  const st = { hugged: new Set<VNode>() }, over = height(root) > MAX_DEPTH;
   const fitted = fit(root, st)[0];
-  if (over || st.hugged) root = fitted;
-  const deep = over ? 'nesting too deep: subtree replaced with Fallback' : st.hugged ? 'nesting too deep: deep auto-width containers stretched' : undefined;
+  if (over || st.hugged.size) root = fitted;
+  const deep = over ? 'nesting too deep: subtree replaced with Fallback' : st.hugged.size ? 'nesting too deep: deep auto-width containers stretched' : undefined;
 
   const cache = new Map<string, { width: number; height: number }>();
   const created: YNode[] = [];
@@ -146,6 +146,7 @@ export function layoutScene(root: VNode | null, width: number, kit: Kit): { scen
     finish();
     return { parts: out, height: y };
   };
+  const longest = (style: string, text: string, sep: RegExp) => Math.max(0, ...text.split(sep).map((w) => measure(style, w, Infinity).width));
   // min-content (openui_rive-0et.64): ширина самого длинного слова текстового листа или колонки без padding из таких листов; undefined — не текст или своя ширина
   const mcMemo = new Map<VNode, number | undefined>(); // рекурсия по глубоким деревьям без кеша квадратична
   const minContent = (v: VNode): number | undefined => {
@@ -157,8 +158,8 @@ export function layoutScene(root: VNode | null, width: number, kit: Kit): { scen
   const minContentOf = (v: VNode): number | undefined => {
     if (v.style?.w === 0 && v.style.grow) return 0; // w 0 + grow: ширина целиком из роста (группа столбцов графика), своего минимума нет
     if (v.style?.w !== undefined) return undefined; // своя ширина (Icon w 2): не текст на естественной ширине
-    if (v.text && !v.children) return v.primitive === 'Text' ? Math.max(0, ...v.text.text.split(/[ \n]+/).map((w) => measure(v.text!.style, w, Infinity).width)) : undefined;
-    if (v.flow) return Math.max(0, ...v.flow.flatMap((r) => r.text!.text.split(/\s+/).map((w) => measure(r.text!.style, w, Infinity).width)));
+    if (v.text && !v.children) return v.primitive === 'Text' ? longest(v.text.style, v.text.text, /[ \n]+/) : undefined;
+    if (v.flow) return Math.max(0, ...v.flow.map((r) => longest(r.text!.style, r.text!.text, /\s+/)));
     if (!v.children) return 0;
     const row = v.style?.dir === 'row', wrapRow = row && !!v.style!.wrap && !v.primitive;
     if (v.primitive !== undefined && v.primitive !== 'Surface') return undefined;
@@ -170,6 +171,28 @@ export function layoutScene(root: VNode | null, width: number, kit: Kit): { scen
     if (row && !wrapRow && (ms as number[]).some((m) => m > 0)) return undefined;
     const body = row && !wrapRow ? toPx(v.style!.gap ?? 0) * Math.max(0, ms.length - 1) : Math.max(0, ...(ms as number[]));
     return pad + body;
+  };
+  // b49.189: min-content по CSS для узла с основой 0 (w 0 + grow) в ряду рядом с соседом естественной ширины (lhs SnippetCardItem, текст IconText):
+  // своя ширина (Icon), самое длинное слово (Number не переносится — весь), сумма ряда без wrap + gap, максимум колонки и wrap-ряда, + padding, не меньше minW.
+  // Без него сосед забирал ряд по своей ширине, а основа 0 получала 0 — текст слева w 0.
+  const floorMemo = new Map<VNode, number>();
+  const floor = (v: VNode): number => {
+    let r = floorMemo.get(v);
+    if (r === undefined) { r = floorOf(v); floorMemo.set(v, r); }
+    return r;
+  };
+  const floorOf = (v: VNode): number => {
+    const s = v.style, min = s?.minW === undefined ? 0 : toPx(s.minW);
+    if (s?.w !== undefined && !(s.w === 0 && s.grow)) return Math.max(min, toPx(s.w)); // своя ширина; % — 0
+    const kids = v.children?.filter((c) => !detached(c)) ?? [];
+    const pad = s?.pad === undefined ? 0 : 2 * toPx(Array.isArray(s.pad) ? s.pad[1] : s.pad);
+    let body = 0;
+    if (kids.length) {
+      const ms = kids.map(floor);
+      body = s?.dir === 'row' && !s.wrap ? ms.reduce((a, m) => a + m, toPx(s.gap ?? 0) * (ms.length - 1)) : Math.max(...ms);
+    } else if (v.flow) body = Math.max(0, ...v.flow.map((r) => longest(r.text!.style, r.text!.text, /\s+/)));
+    else if (v.text) body = v.primitive === 'Number' ? measure(v.text.style, v.text.text, Infinity).width : longest(v.text.style, v.text.text, /[ \n]+/);
+    return Math.max(min, pad + body);
   };
   // Image в ряду: 4 единицы (32 px при space 8) — минимальная читаемая миниатюра, при 6 (48 px) вылезали ряды, помещавшиеся на базе (Image 33 px на 320); без минимума Yoga сжимал до 0×0. Вне ряда минимума нет (0et.34).
   // ponytail: минимум фиксирован — 4 Image + текст на 240 вытесняют текст за край; апгрейд — минимум от доли ряда
@@ -203,12 +226,22 @@ export function layoutScene(root: VNode | null, width: number, kit: Kit): { scen
     const n = Yoga.Node.create(config);
     created.push(n);
     if (v.style) applyStyle(n, v.style, kit.tokens.space);
-    // ряд без wrap: текст (колонка текстовых листов) сжимается, но не уже самого длинного слова; Image — не уже IMAGE_MIN. Ряд с полем (fieldBox 0et.34: w 100%, minW 8) не трогаем: поле сжимается первым, подпись естественной ширины.
-    if (p?.style?.dir === 'row' && !p.style.wrap && v.style?.w === undefined && v.style?.minW === undefined && !p.children!.some((c) => c.style?.w === '100%' && c.style.minW === 8)) {
-      if (v.children?.length === 1 && v.children[0]!.primitive === 'Image' && v.style?.shrink === 1) mined.push([n, IMAGE_MIN * kit.tokens.space, false]);
-      else if (!v.primitive || v.primitive === 'Text') {
-        const mc = minContent(v);
-        if (mc) mined.push([n, mc, v.style?.shrink === undefined]);
+    // ряд без wrap: текст (колонка текстовых листов) сжимается, но не уже самого длинного слова; Image — не уже IMAGE_MIN; основа 0 — не уже floor. Ряд с полем (fieldBox 0et.34: w 100%, minW 8) не трогаем: поле сжимается первым, подпись естественной ширины.
+    if (p?.style?.dir === 'row' && !p.style.wrap && v.style?.minW === undefined && !p.children!.some((c) => c.style?.w === '100%' && c.style.minW === 8)) {
+      // основа 0 (w 0 + grow) рядом с соседом естественной ширины держит floor (b49.189); растянутые AC-6 (hugged) не трогаем: их ширина — обход экспоненты
+      const zero = (c: VNode) => c.style?.w === 0 && !!c.style.grow && c.style.minW === undefined && !st.hugged.has(c);
+      if (v.style?.w === undefined) {
+        if (v.children?.length === 1 && v.children[0]!.primitive === 'Image' && v.style?.shrink === 1) mined.push([n, IMAGE_MIN * kit.tokens.space, false]);
+        else {
+          const mc = v.primitive === undefined || v.primitive === 'Text' ? minContent(v) : undefined;
+          if (mc) mined.push([n, mc, v.style?.shrink === undefined]);
+          // без своего минимума (Number, Tag, Icon): при переполнении из-за соседа с основой 0 сжимается сам (Number обрезается по доступной), а не выталкивает ряд за край
+          else if (v.style?.shrink === undefined && p.children!.some(zero)) mined.push([n, 0, true]);
+        }
+      // shrink 1 при основе 0 раскладку не меняет, нужен закреплению
+      } else if (zero(v) && p.children!.some((c) => c !== v && !detached(c) && c.style?.w === undefined)) {
+        const m = floor(v);
+        if (m) { n.setFlexShrink(1); mined.push([n, m, false]); }
       }
     }
     if (v.text && !v.children?.some((c) => !detached(c))) { // measure только у листьев: Yoga падает на узле с measure и детьми
