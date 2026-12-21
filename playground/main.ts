@@ -425,8 +425,8 @@ const mutations = new Map<string, unknown>();
 let tableWidth = 0;
 new ResizeObserver(() => { if (table.clientWidth !== tableWidth) { tableWidth = table.clientWidth; draw(); panels.forEach(drawPanel); } }).observe(table);
 
-/** What lies under an artboard down to the window's bottom: the table's 12 px, X-Ray's 28 px bar, the 1 px seam and the dock (sandbox.css). */
-const below = () => 13 + (xray.on ? 28 : 0) + dock.offsetHeight;
+/** What lies under an artboard down to the window's bottom: the table's 12 px, X-Ray's bar (28 px a line, 0 hidden), the 1 px seam and the dock (sandbox.css). */
+const below = () => 13 + xray.panel.offsetHeight + dock.offsetHeight;
 
 // Every call waits for Rive, so calls finish in order and the last one matches the select.
 async function setRenderer() {

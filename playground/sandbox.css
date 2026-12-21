@@ -129,12 +129,14 @@ body{margin:0;background:var(--shell-seam)}
 .cv>canvas{display:block}
 .cv>.chart,.cv>.xr{position:absolute;left:0;top:0;pointer-events:none}
 .cv>.xr{right:0;bottom:0;overflow:clip;z-index:5}
-/* X-Ray's line under the artboards (prototype .xbar): the numbers, the chunk scale, the unresolved-slots switch */
-.xbar{display:flex;align-items:center;gap:var(--space-5);height:28px;flex:none;white-space:nowrap;overflow:hidden;
+/* X-Ray's line under the artboards (prototype .xbar): the numbers, the chunk scale, the unresolved-slots switch; a narrow
+   table wraps it into more lines (the switch stays in view), main.ts reads its height */
+.xbar{display:flex;flex-wrap:wrap;align-items:center;gap:0 var(--space-5);min-height:28px;flex:none;white-space:nowrap;overflow:hidden;
  font-size:var(--fs-s);line-height:var(--lh-s);letter-spacing:.01em;color:var(--shell-text-on-table-2)}
 .xbar b{font-weight:var(--fw-medium);color:var(--shell-text)}
 .xbar .num{color:var(--shell-text)}
-.xray-scale{position:relative;flex:0 1 160px;align-self:stretch;margin:var(--space-4) 0;background:var(--shell-well)}
+.xbar>*{flex:none} /* not squeezed (.main * has min-width:0): a part that does not fit goes to the next line */
+.xray-scale{position:relative;flex:0 1 160px;min-width:64px;height:12px;background:var(--shell-well)}
 .xray-scale i{position:absolute;top:0;bottom:0;width:1px;background:var(--shell-accent)}
 .msw{display:inline-flex;align-items:center;gap:var(--space-4);min-height:24px;color:var(--shell-text);cursor:pointer}
 .msw input{appearance:none;position:relative;width:24px;height:14px;margin:0;flex:none;border-radius:var(--r-control);background:var(--shell-raised);cursor:pointer;transition:background-color var(--dur-fast) var(--ease)}
