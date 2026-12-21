@@ -13,7 +13,7 @@ import { argb } from '../src/modules/web/host/chart';
 import { createHost, drawChart, createPacer, createMeasure, createMirror, loadKit, type CustomRegistry, type Host, type KitIcons, type KitMetrics, type KitSource, type LoadedKit } from '../src/modules/web';
 import { createPlayer, replayDuration, SPEEDS } from './player';
 import { getRive } from './probe/rive.ts';
-import { replays } from './replays';
+import { replays, type Replay } from './replays';
 import { drawScene } from '../src/modules/debug';
 import { createOverlay } from './overlay';
 import { syncState, tee, type Sink } from './threeup';
@@ -267,7 +267,7 @@ const patchBtn = el('button', 'patch-button', (b) => { b.className = 'btn pri'; 
 const undoBtn = el('button', 'undo-button', (b) => { b.className = 'btn q'; b.textContent = 'Undo'; b.title = 'Back to the program before the last patch'; b.hidden = true; });
 const addCount = box('em', '', String(SHELF_SPECS.length));
 const addBtn = el('button', 'add-component', (b) => { b.className = 'btn'; b.ariaExpanded = 'false'; b.append('+ .riv Component ', addCount); b.onclick = () => { shelf.el.hidden = !shelf.el.hidden; b.ariaExpanded = String(!shelf.el.hidden); }; });
-const tape = el('div', 'tape', (d) => { d.className = 'tape'; d.role = 'progressbar'; d.ariaLabel = 'Stream position'; });
+const tape = el('div', 'tape', (d) => { d.className = 'tape'; d.role = 'slider'; d.tabIndex = 0; d.ariaLabel = 'Stream position'; d.ariaValueMin = '0'; });
 const chunkCount = el('span', 'chunk-count', (d) => { d.className = 'num'; d.textContent = '0 / 0 chunks'; });
 const dock = box('div', 'dock', shelf.el,
   box('div', 'dk1', box('div', 'cell askw', modeBtn, promptInput, keyPop, liveBtn, modeMenu), box('div', 'cell', patchBtn), box('div', 'cell', undoBtn), box('div', 'cell', addBtn)),
@@ -336,14 +336,25 @@ const paintTape = (rebuild = false) => {
   if (rebuild || tape.childElementCount !== n) tape.replaceChildren(...Array.from({ length: n }, (_, i) => Object.assign(document.createElement('i'), i < delivered ? { className: 'on' } : {})));
   else if (delivered) tape.children[delivered - 1]!.className = 'on';
   chunkCount.textContent = total ? `${delivered} / ${total} chunks` : `${delivered} chunks`;
+  tape.ariaValueMax = String(n);
+  tape.ariaValueNow = String(delivered);
+  tape.ariaValueText = chunkCount.textContent;
 };
 const resetTape = (t: number) => { delivered = 0; total = t; paintTape(true); };
 // The program on screen as text: set when a stream ends (after a patch, its base merged with it as Core merges it), none
 // while one runs. A ready patch needs it as its base; a live patch sends it.
 let program: string | undefined;
-// Bumped by every run that takes the screen over (a new stream, a ready patch, Undo, an edit): a live answer writes only
-// while its run is the latest.
+// Bumped by every run that takes the screen over (a new stream, a ready patch, Undo, an edit, a seek): a live answer
+// writes only while its run is the latest.
 let liveRun = 0;
+// The run on the tape, seekable once all its chunks are known (a replay or ready patch at once, a live answer when it
+// ended); none after Undo or an edit (the screen is no longer a point of it). `paused`: a replay stopped by a seek.
+let scrub: { chunks: string[]; replay?: Replay; whole: boolean } | undefined;
+let paused = false;
+const setPaused = (on: boolean) => {
+  paused = on;
+  playBtn.title = on ? 'Go on from this chunk' : 'Play the scenario again from the start';
+};
 const undo: string[] = [];
 const PATCH_LABEL: Record<string, string> = { 'show-as-line': 'Show as line', 'q4-revenue-weekly': 'Weekly view' };
 const readyPatch = () => replays.find((r) => r.base !== undefined && r.base === program);
@@ -376,6 +387,7 @@ const onEnd = () => {
 const edit = (text: string) => {
   if (!core || source.dataset.ended !== '1') return;
   liveRun++;
+  scrub = undefined;
   const st = core.state();
   base = undefined;
   streamText = text;
@@ -483,6 +495,8 @@ async function setRenderer() {
 /** A new run: a fresh Core wired to the page; the previous run's nodes leave, its source and errors are cleared. */
 function start(): Core {
   liveRun++;
+  scrub = undefined;
+  setPaused(false);
   unsub();
   core = createCore({ ghosts: ghostsToggle.checked, customComponents: componentSpecs });
   const c = core;
@@ -614,17 +628,69 @@ function play() {
   runName = r.name;
   const speed = Number(speedSel.value);
   const c = start();
+  scrub = { chunks: r.chunks.map((x) => x.text), replay: r, whole: true };
   duration.textContent = String(replayDuration(r, speed));
   duration.dataset.unit = 'ms';
   resetTape(r.chunks.length);
   player.play(lazySink(c), r, speed, jitter.checked); // panels may open or close mid-run: read them per call
 }
 
+// Seek (the tape): the run at chunk `k` in the same Core, reset to the text so far (a patch: its base, then the patch so
+// far), so nodes keep their keys and nothing remounts. A replay pauses there; Play goes on from it.
+function seek(k: number) {
+  if (!core || !scrub?.whole) return;
+  const n = scrub.chunks.length;
+  k = Math.max(0, Math.min(n, k));
+  player.stop();
+  liveRun++;
+  const text = scrub.chunks.slice(0, k).join('');
+  const to = sink(core);
+  if (base === undefined) to.reset(text);
+  else {
+    to.reset(base);
+    if (k) to.applyPatch(text, k === n);
+  }
+  streamText = text;
+  delivered = k;
+  paintTape(true);
+  setPaused(scrub.replay !== undefined && k < n);
+  if (k === n) return onEnd();
+  program = undefined;
+  delete source.dataset.ended;
+  errors.replaceChildren();
+  refreshDock();
+  showCode();
+}
+const resume = () => {
+  setPaused(false);
+  liveRun++;
+  player.play({ ...lazySink(core!), reset: () => {} }, scrub!.replay!, Number(speedSel.value), jitter.checked, delivered);
+};
+/** The chunk under the pointer: a cell means «delivered up to and including it»; left of the first cell is chunk 0. */
+const chunkAt = (x: number) => {
+  const r = tape.getBoundingClientRect(), pad = parseFloat(getComputedStyle(tape).paddingLeft);
+  return Math.max(0, Math.min(tape.childElementCount, Math.floor(((x - r.left - pad) / (r.width - 2 * pad)) * tape.childElementCount) + 1));
+};
+tape.onpointerdown = (e) => {
+  if (!scrub?.whole) return;
+  tape.setPointerCapture(e.pointerId);
+  seek(chunkAt(e.clientX));
+};
+tape.onpointermove = (e) => { if (tape.hasPointerCapture(e.pointerId) && chunkAt(e.clientX) !== delivered) seek(chunkAt(e.clientX)); };
+tape.onkeydown = (e) => {
+  const to = { ArrowLeft: delivered - 1, ArrowDown: delivered - 1, ArrowRight: delivered + 1, ArrowUp: delivered + 1, Home: 0, End: tape.childElementCount }[e.key];
+  if (to === undefined || !scrub?.whole) return;
+  e.preventDefault();
+  seek(to);
+};
+
 // Ready patch: the recorded patch goes into the Core on screen (no new Core, no remount); Undo resets it to the program before.
 function patch() {
   const r = readyPatch();
   if (!r || !core || program === undefined) return;
   liveRun++;
+  scrub = { chunks: r.chunks.map((x) => x.text), replay: r, whole: true };
+  setPaused(false);
   undo.push(program);
   program = undefined;
   base = r.base;
@@ -644,6 +710,8 @@ undoBtn.onclick = () => {
   const prev = undo.pop();
   if (prev === undefined || !core) return;
   liveRun++;
+  scrub = undefined;
+  setPaused(false);
   player.stop();
   base = undefined;
   lazySink(core).reset(prev);
@@ -677,12 +745,15 @@ async function live() {
   if (on === undefined) { base = undefined; runName = 'live'; }
   const c = on === undefined ? start() : core!;
   const run = ++liveRun;
+  const taped = { chunks: [] as string[], whole: false };
+  if (on === undefined) scrub = taped;
   delete duration.dataset.unit;
   duration.textContent = 'waiting for the model…';
   let chunks = 0;
   const pacer = createPacer((t) => { // network chunks are the jittery ones
     if (liveRun !== run) return;
     if (on === undefined) sink(c).push(t); else sink(c).applyPatch(t, false);
+    taped.chunks.push(t);
     onChunk(t);
   });
   try {
@@ -693,6 +764,8 @@ async function live() {
       if (!chunks++) {
         duration.textContent = 'live';
         if (on !== undefined) { // the patch takes the screen at its first chunk
+          scrub = taped;
+          setPaused(false);
           undo.push(on);
           program = undefined;
           base = on;
@@ -715,6 +788,7 @@ async function live() {
   if (on !== undefined && !chunks) return; // nothing came: the screen and the dock stay as they were
   pacer.flush(); // ответ оборвался с ошибкой — дошедшее остаётся на странице (AC-21)
   if (on === undefined) sink(c).end(); else sink(c).applyPatch('', true);
+  taped.whole = true;
   onEnd();
 }
 
@@ -834,7 +908,7 @@ import.meta.hot?.on('openui:kit', ({ name }: { name: string }) => {
   void swapTo(name);
 });
 
-playBtn.onclick = play;
+playBtn.onclick = () => (paused ? resume() : play());
 liveBtn.onclick = () => void live();
 promptInput.onkeydown = keyInput.onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing) void live(); };
 xrayBtn.onclick = () => { xray.set(!xray.on); xrayBtn.ariaPressed = String(xray.on); table.classList.toggle('xon', xray.on); panels.forEach(drawPanel); };

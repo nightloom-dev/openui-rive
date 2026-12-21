@@ -22,18 +22,20 @@ export function createPlayer(onChunk: (text: string) => void, onEnd: () => void,
   const stop = () => { timers.forEach(clearTimeout); timers = []; pacer?.clear(); };
   return {
     stop,
-    /** `core` must already be fresh; starts a new run and cancels the previous one. */
-    play(core: Sink, r: Replay, speed: number, jitter = false) {
+    /** `core` must already be fresh, or hold the run's first `from` chunks (a seek on the tape: the run goes on from
+     * there, on the replay's own clock); starts a new run and cancels the previous one. */
+    play(core: Sink, r: Replay, speed: number, jitter = false, from = 0) {
       stop();
-      if (r.base !== undefined) core.reset(r.base);
+      if (r.base !== undefined && !from) core.reset(r.base);
       const patch = r.base !== undefined;
       const deliver = (text: string) => { if (patch) core.applyPatch(text, false); else core.push(text); onChunk(text); };
       pacer = pacing ? createPacer(deliver) : undefined;
-      for (const c of jitter ? jittered(r.chunks) : r.chunks) {
-        timers.push(setTimeout(() => (pacer ? pacer.write(c.text) : deliver(c.text)), c.at / speed));
+      const t0 = from ? r.chunks[from - 1]!.at : 0;
+      for (const c of (jitter ? jittered(r.chunks) : r.chunks).slice(from)) {
+        timers.push(setTimeout(() => (pacer ? pacer.write(c.text) : deliver(c.text)), (c.at - t0) / speed));
       }
       const finish = () => { if (patch) core.applyPatch('', true); else core.end(); onEnd(); };
-      timers.push(setTimeout(() => (pacer ? pacer.drain(finish) : finish()), replayDuration(r, speed)));
+      timers.push(setTimeout(() => (pacer ? pacer.drain(finish) : finish()), replayDuration(r, speed) - t0 / speed));
     },
   };
 }

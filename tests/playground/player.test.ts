@@ -111,6 +111,19 @@ test('pacing: a burst of chunks is spread, nothing lost, the end waits for the l
   expect(paced.end).toHaveBeenCalledOnce();
 });
 
+test('player: a resume from chunk k delivers the rest on the replay clock into the Core as it is (a patch: no reset)', () => {
+  const r = { ...replays[0]!, base: 'root = Stack([])\n', chunks: [{ at: 0, text: 'a' }, { at: 100, text: 'b' }, { at: 300, text: 'c' }] };
+  const calls: string[] = [];
+  const sink = { push: () => {}, end: () => {}, reset: () => calls.push('reset'), applyPatch: (t: string, done: boolean) => calls.push(`patch ${t} ${done}`) };
+  createPlayer(() => {}, () => calls.push('end')).play(sink, r, 2, false, 2);
+  vi.advanceTimersByTime(99); // (300 - 100) / 2: the gap after the last delivered chunk, at speed 2
+  expect(calls).toEqual([]);
+  vi.advanceTimersByTime(1);
+  expect(calls).toEqual(['patch c false']);
+  vi.advanceTimersByTime(replayDuration(r, 2) - 100 / 2 - 100);
+  expect(calls).toEqual(['patch c false', 'patch  true', 'end']);
+});
+
 test('jittered: chunks arrive in bursts at the due time of the last chunk of each group', () => {
   const at = [0, 10, 20, 30, 40, 50, 60, 70].map((a) => ({ at: a, text: 't' }));
   expect(jittered(at).map((c) => c.at)).toEqual([50, 50, 50, 50, 50, 50, 70, 70]);

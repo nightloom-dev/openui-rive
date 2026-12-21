@@ -300,7 +300,8 @@ body{margin:0;background:var(--shell-seam)}
 .c-cnt{flex:none;width:164px;justify-content:flex-end;gap:var(--space-3);padding:0 var(--space-5)!important;white-space:nowrap;color:var(--shell-text-2)}
 .c-cnt .num{color:var(--shell-text)}
 .c-dev{flex:none}
-.tape{display:flex;flex:1;align-self:stretch;gap:1px;padding:var(--space-4) var(--space-3);background:var(--shell-well);overflow:hidden} /* the cell centres: the tape takes its height */
+.tape{display:flex;flex:1;align-self:stretch;gap:1px;padding:var(--space-4) var(--space-3);background:var(--shell-well);overflow:hidden;cursor:pointer;touch-action:none} /* the cell centres: the tape takes its height; press or drag seeks */
+.tape:hover i:not(.on){background:var(--shell-table)}
 .tape i{flex:1 1 0;min-width:1px;background:var(--shell-raised-2)}
 .tape i.on{background:var(--shell-accent)}
 .shelf{display:flex;flex-direction:column;gap:var(--space-4);padding:var(--space-4) var(--space-5) var(--space-5);background:var(--shell-panel)}
