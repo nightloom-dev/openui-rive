@@ -2,10 +2,11 @@
 // (kits/kitgen/design/blueprint: README.md, objects/Button.md, the showcase's #c-button and the tabs of #c-chart).
 // A key is ink and wire, never the accent: a 1 px `line-strong` outline the pen draws on enter, sides that run past
 // the corners as extension lines under the pointer, a 45° hatch at a 5 px pitch while pressed, a dashed outline for a
-// hidden edge (disabled) and a crawling one for what is selected (the active Tab, the selected MenuItem) and focused.
+// hidden edge (disabled) and for what is selected (the active Tab, the selected MenuItem) and focused. The dashes do
+// not crawl as the reference's do: a looping layer would keep the frame from ever settling (as Reduce Motion there).
 // A primitive not here is drawn by primitives.ts from the theme.
 import { centered, clear, FILL, K, margin, middle, pad, PILL, SIZES, X, type Cond, type Controls, type Ctx, type Key,
-  type Look, type Primitive, type Track } from '../../draw.ts';
+  type Look, type Primitive } from '../../draw.ts';
 import { dashed } from '../../effects.ts';
 import { defs } from '../../riv.ts';
 
@@ -19,17 +20,13 @@ const STUB = 4;
 /** px between two hatch lines along an edge. */
 const PITCH = 5;
 const HIDDEN = [3, 3]; // the dashes of a hidden edge (a disabled key)
-const SELECTED = [4, 4]; // the crawling outline of a selected thing
-const FOCUS = [5, 3]; // the crawling focus ring
-/** Frames the crawling dashes take for one period (8 px at 12 px/s, README «Сетка и инструменты»). */
-const CRAWL = 40;
+const SELECTED = [4, 4]; // the dashed outline of a selected thing
+const FOCUS = [5, 3]; // the dashed focus ring
 /** px from the Toggle's box to its focus ring: the 28 px artboard leaves room for 3 of the system's 4. */
 const RING = 3;
 
 const col = (object: number, value: number): Key => [object, K.color, 'color', value];
 const shown = (object: number, on: boolean): Key => [object, K.opacity, 'double', on ? 1 : 0];
-const crawl = (...dashes: number[]): Track[] => dashes.map((object) => ({ object, key: defs.DashPath.props.offset[0],
-  field: 'double', frames: [[0, 0], [CRAWL, -8]] }));
 const ENABLED: Cond = { prop: 'disabled', is: false };
 const DISABLED: Cond = { prop: 'disabled', is: true };
 
@@ -74,20 +71,20 @@ function key(c: Ctx, name: Primitive, o: { ink: number; bg?: number; outline?: n
   align: object }) {
   const { th, f, control, layout, fill, stroke, text, padX, RUN_STYLES, SPACE, INK } = c;
   const k = control(name, { flexDirectionValue: 0 });
-  const ring = dashed(f, k.ring, FOCUS);
+  dashed(f, k.ring, FOCUS);
   const bg = fill(k.body, o.bg ?? clear(INK));
   const veil = fill(k.body, clear(th.veil.hover));
   const line = o.outline === undefined ? undefined : stroke(k.body, o.outline, th.border);
   const trim = line && f.add('TrimPath', { parentId: line.stroke, end: 1, modeValue: 1 });
   const rim = stroke(k.body, clear(INK), th.border);
-  const rimDash = dashed(f, rim.stroke, o.dash);
+  dashed(f, rim.stroke, o.dash);
   const rows = o.ext ? [extensions(c, k.body, false)] : [];
   const face = layout('face', k.body, { ...FILL, ...pad(SPACE, X) }, { clip: true });
   padX();
   const h = hatch(c, face, INK);
   const label = text(layout('label', face, FILL), 'label', RUN_STYLES[name]!, o.ink, o.align);
   if (o.ext) rows.push(extensions(c, k.body, true));
-  return { k, ring, bg, veil, line, trim, rim: rim.color, rimDash, rows, hatch: h, label: label.color };
+  return { k, bg, veil, line, trim, rim: rim.color, rows, hatch: h, label: label.color };
 }
 
 /** States of a selectable key's look (`prop`: active, selected): label and dashed rim; `hoverInk` lifts the label of
@@ -142,11 +139,10 @@ export const controls: Controls = {
         pressed: enabledOnly('pressed', (on) => [shown(b.hatch.shape, on === 'true')]),
       },
       enter: [[[], [{ object: b.trim!, key: defs.TrimPath.props.end[0], field: 'double', frames: [[0, 0], [th.motion.enter, 1]] }]]],
-      loop: crawl(b.ring),
     } satisfies Look;
   },
   // A tab is a ghost key (objects/Button.md «Вкладки»): ink-muted text, ink when active or under the pointer; the active
-  // one is framed by crawling dashes.
+  // one is framed by dashes.
   Tab: (c) => {
     const { enabledOnly, MUTED } = c;
     const t = key(c, 'Tab', { ink: MUTED, ext: true, dash: SELECTED, align: centered });
@@ -158,11 +154,10 @@ export const controls: Controls = {
         hover: enabledOnly('hover', (on) => t.rows.map((r) => shown(r, on === 'true'))),
         pressed: enabledOnly('pressed', (on) => [shown(t.hatch.shape, on === 'true')]),
       },
-      loop: crawl(t.ring, t.rimDash),
     };
   },
   // A row of a menu: no extension lines (the rows touch), the 7 % ink veil under the pointer, the hatch when pressed,
-  // crawling dashes round the selected one.
+  // dashes round the selected one.
   MenuItem: (c) => {
     const { th, enabledOnly, INK } = c;
     const m = key(c, 'MenuItem', { ink: INK, dash: SELECTED, align: middle });
@@ -174,7 +169,6 @@ export const controls: Controls = {
         hover: enabledOnly('hover', (on) => [col(m.veil, on === 'true' ? th.veil.hover : clear(th.veil.hover))]),
         pressed: enabledOnly('pressed', (on) => [shown(m.hatch.shape, on === 'true')]),
       },
-      loop: crawl(m.ring, m.rimDash),
     };
   },
   // The box is drawn like a key: a line-strong outline, ink under the pointer and when checked, the ink mark (the switch
@@ -185,7 +179,7 @@ export const controls: Controls = {
     const k = control('Toggle', { layoutAlignmentType: 3, gapHorizontal: SPACE, gapHorizontalUnitsValue: 1 });
     const well = layout('well', k.body, { layoutWidthScaleType: 2, layoutHeightScaleType: 2, ...pad(RING), ...margin(-RING) });
     const ring = stroke(well, clear(th.focus.color), th.focus.width);
-    const ringDash = dashed(f, ring.stroke, FOCUS);
+    dashed(f, ring.stroke, FOCUS);
     const [w, r, p, m, mr] = toggle('checkbox');
     const track = layout('track', well, { ...pad(p), cornerRadiusTL: r }, { width: w, height: 16 });
     const press = fill(track, clear(th.veil.pressed));
@@ -222,7 +216,6 @@ export const controls: Controls = {
           ['rest', [ENABLED, { prop: 'checked', is: false }, { prop: 'hover', is: false }], look(LINE_STRONG, clear(FAINT), MUTED, INK)]],
         pressed: enabledOnly('pressed', (on) => [col(press, on === 'true' ? th.veil.pressed : clear(th.veil.pressed))]),
       },
-      loop: crawl(ringDash),
     };
   },
   // A label on the sheet: a 1 px outline inside the rect, no fill when neutral (line, ink-muted text), the tone's

@@ -108,21 +108,20 @@ describe('Blueprint Button', () => {
     expect(look('primary', { disabled: true }).color(label)).toBe(FAINT);
   });
 
-  it('the pen draws the outline on enter; the focus ring is dashed and crawls', () => {
+  it('the pen draws the outline on enter; the focus ring is dashed', () => {
     const trim = d.kids(outline.stroke, 'TrimPath')[0]!;
     expect(d.look.enter?.[0]?.[1].map((t) => [t.object, t.frames.at(-1)![1]])).toEqual([[trim, 1]]);
     const ring = d.strokes(d.look.root)[0]!;
     expect(ring.dashed).toBe(true);
     expect(d.at({ ...all[0]!, focused: true }).color(ring.paint)).toBe(th.focus.color);
     expect(d.at({ ...all[0]!, focused: false }).color(ring.paint)).toBe(clear(th.focus.color));
-    expect(d.look.loop?.map((t) => t.object)).toEqual(d.kids(ring.stroke, 'DashPath'));
   });
 });
 
 describe.each([['Tab', 'active'], ['MenuItem', 'selected']] as const)('Blueprint %s', (name, prop) => {
   const d = drawn(name);
   const rim = d.strokes(d.named('body')).find((s) => s.dashed)!;
-  it(`a crawling dashed ink frame round the ${prop} one, ink-faint when disabled; the hatch when pressed`, () => {
+  it(`a dashed ink frame round the ${prop} one, ink-faint when disabled; the hatch when pressed`, () => {
     for (const on of bools) for (const hover of bools) for (const pressed of bools) for (const disabled of bools) {
       const vm = { [prop]: on, hover, pressed, disabled, focused: false };
       const s = d.at(vm);
@@ -130,7 +129,6 @@ describe.each([['Tab', 'active'], ['MenuItem', 'selected']] as const)('Blueprint
       expect(s.color(rim.paint)! >>> 24, JSON.stringify(vm)).toBe(on ? 0xff : 0);
       expect(s.opacity(d.named('hatch')), JSON.stringify(vm)).toBe(pressed && !disabled ? 1 : 0);
     }
-    expect(d.look.loop?.map((t) => t.object)).toContain(d.kids(rim.stroke, 'DashPath')[0]);
   });
 });
 
@@ -164,6 +162,12 @@ describe('Blueprint Tag', () => {
     expect(d.at({ tone: 'negative' }).color(bg!)).toBe(th.tones.negative!.tint);
     expect(d.at({ tone: 'negative' }).color(edge.paint)).toBe(th.tones.negative!.mark);
   });
+});
+
+// A looping layer keeps the frame from ever settling (a focused or selected key would redraw for ever, e2e AC-15
+// waits for a still frame): the dashes stand still.
+it.each(['Button', 'Tab', 'MenuItem', 'Toggle', 'Tag'] as const)('Blueprint %s has no looping layer', (name) => {
+  expect(drawn(name).look.loop).toBeUndefined();
 });
 
 describe('Blueprint kit in the runtime', () => {
