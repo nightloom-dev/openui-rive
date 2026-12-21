@@ -63,6 +63,9 @@ embeds its own; Noto Sans is in the probe kit and the demo components) and the i
 with `bindable`, events) for the LLM prompt. They are not kits: one artboard each, no tokens, the same embedded font.
 `kitgen/components.ts` writes them (`npm run kitgen`; `Rating` and `Gauge` export the artboard size and the centers of
 the press targets). A press runs a listener that writes a number into the view model (`rating` 1..5, `value`
-0/25/50/75/100); the look follows the view model through range converters. `tests/kits/components.test.ts` loads them
+0/25/50/75/100); the look follows the view model through range converters. Both sit on their own dark panel, the same
+on every kit. Rating (288×48): a one-line caption (an ellipsis past 96 px) and five stars, outlined, gold up to
+`rating`. Gauge (200×120): caption, the value and its unit as two runs of one text (`40%`), a bar, and five labelled
+tiles 0/25/50/75/100; the tile nearest the value is lit in the accent (a tie goes up: 37.5 lights 50). `tests/kits/components.test.ts` loads them
 in the real runtime in Node (`tests/kits/rive-node.ts`, no renderer), presses the targets and reads the value back;
 it also compares the committed files with the generator output byte for byte.

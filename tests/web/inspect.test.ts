@@ -8,10 +8,10 @@ import { riveNode } from '../kits/rive-node';
 const DIR = new URL('../../kits/components/', import.meta.url);
 const bytes = (n: string) => new Uint8Array(readFileSync(new URL(n, DIR)));
 const ratingSidecar: Partial<CustomComponentSpec> = {
-  description: 'Row of five dots that light up to show a score from 0 to 5.',
+  description: 'Row of five stars that turn gold to show a score from 0 to 5.',
   props: [
     { name: 'rating', type: 'number', bindable: true, description: 'Score from 0 to 5.' },
-    { name: 'label', type: 'string', description: 'Caption left of the dots.' },
+    { name: 'label', type: 'string', description: 'Caption left of the stars.' },
   ],
 };
 
@@ -26,7 +26,7 @@ describe('inspectRivComponent on the real runtime', () => {
       { name: 'label', type: 'string', description: expect.stringContaining('Caption') },
     ].map((p) => expect.objectContaining(p)));
     expect(spec!.props.find((p) => p.name === 'label')!.bindable).toBeUndefined();
-    expect(spec!.description).toContain('five dots');
+    expect(spec!.description).toContain('five stars');
     const ab = file.artboardByName('Rating');
     expect(spec!.aspectRatio).toBeCloseTo(ab.width / ab.height);
     expect(spec!.defaultHeight).toBe(ab.height);

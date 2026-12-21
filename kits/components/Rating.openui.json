@@ -1,8 +1,8 @@
 {
   "name": "Rating",
   "artboard": "Rating",
-  "description": "Row of five dots that light up to show a score from 0 to 5; pressing dot N sets the score to N.",
-  "aspectRatio": 5,
+  "description": "One-line caption and five stars that turn gold up to a score from 0 to 5; pressing star N sets the score to N.",
+  "aspectRatio": 6,
   "defaultHeight": 48,
   "props": [
     {
@@ -10,13 +10,13 @@
       "type": "number",
       "bindable": true,
       "defaultValue": 0,
-      "description": "Score from 0 to 5; pressing a dot writes it back."
+      "description": "Score from 0 to 5; pressing a star writes it back."
     },
     {
       "name": "label",
       "type": "string",
       "defaultValue": "Rating",
-      "description": "Caption shown to the left of the dots."
+      "description": "Caption on one line to the left of the stars."
     }
   ],
   "events": []

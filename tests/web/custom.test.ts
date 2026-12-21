@@ -1,5 +1,5 @@
 // The host's `Custom` node on the real Rive runtime (Node: no canvas, so the renderer and `draw` are stubs; the state
-// machine, view model and pointer path are the runtime's own). Rating.riv: a press on dot N writes `rating` = N.
+// machine, view model and pointer path are the runtime's own). Rating.riv: a press on star N writes `rating` = N.
 import { readFileSync } from 'node:fs';
 import type { File, RiveCanvas, ViewModelInstance } from '@rive-app/webgl2-advanced';
 import { expect, test } from 'vitest';
@@ -58,12 +58,13 @@ async function setup(opts: { focused?: string; reducedMotion?: boolean } = {}, r
   return { host, events, vmis, reported, emit: (e: (typeof reported)[number]) => queue.push(e), pointer, registry, file, draws: () => draws };
 }
 
-const custom = (rect = { x: 0, y: 0, w: 480, h: 96 }, props: SceneNode['props'] = { rating: 0, label: 'Q' }, component = 'Rating'): Scene =>
-  ({ width: 480, height: 96, nodes: [{ key: 'r', primitive: 'Custom', rect, z: 0, props, custom: { component, artboard: component } }] });
+const W = RATING.width * 2, H = RATING.height * 2; // the artboard at scale 2
+const custom = (rect = { x: 0, y: 0, w: W, h: H }, props: SceneNode['props'] = { rating: 0, label: 'Q' }, component = 'Rating'): Scene =>
+  ({ width: W, height: H, nodes: [{ key: 'r', primitive: 'Custom', rect, z: 0, props, custom: { component, artboard: component } }] });
 
-test('a press on a Rating dot, scaled by Fit.contain into a larger rect, becomes vmChange', async () => {
+test('a press on a Rating star, scaled by Fit.contain into a larger rect, becomes vmChange', async () => {
   const { host, events, pointer, draws } = await setup();
-  host.setScene(custom()); // artboard 240×48 in 480×96: scale 2
+  host.setScene(custom()); // artboard in a rect twice its size: scale 2
   host.frame(0.016);
   expect(draws()).toBe(1);
   const [x, y] = RATING.centers[2]!;
@@ -85,7 +86,7 @@ test('a press on a Custom node closes menus and blurs the focused field like a p
 
 test('Fit.contain: a wide rect centres the artboard, a press in the empty side misses', async () => {
   const { host, events, pointer } = await setup();
-  host.setScene(custom({ x: 0, y: 0, w: 600, h: 96 })); // scale 2, 480 px wide, 60 px margin each side
+  host.setScene(custom({ x: 0, y: 0, w: W + 120, h: H })); // scale 2, 60 px margin each side
   host.frame(0.016);
   const [x, y] = RATING.centers[3]!;
   pointer('pointerdown', 10, y * 2); // margin
@@ -124,8 +125,8 @@ test('a Rive Event of the state machine becomes vmEvent with its properties', as
 });
 
 test('a synchronous Core reaction to vmEvent (setScene) cannot delete instances the frame is still drawing', async () => {
-  const { host, events, emit, draws } = await setup({}, 'Rating.riv', 'Rating', (h) => h.setScene({ width: 480, height: 96, nodes: [] }));
-  const two = (): Scene => ({ width: 480, height: 96, nodes: ['r', 's'].map((key) => ({ ...custom().nodes[0]!, key })) });
+  const { host, events, emit, draws } = await setup({}, 'Rating.riv', 'Rating', (h) => h.setScene({ width: W, height: H, nodes: [] }));
+  const two = (): Scene => ({ width: W, height: H, nodes: ['r', 's'].map((key) => ({ ...custom().nodes[0]!, key })) });
   host.setScene(two());
   host.frame(0.016);
   const before = draws();
