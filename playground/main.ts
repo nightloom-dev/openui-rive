@@ -203,7 +203,7 @@ keyPop.append(el('summary', 'key-toggle', (s) => { s.textContent = 'Key'; s.titl
   box('div', 'popover', box('span', 'mute', 'Anthropic key for live requests, kept in memory for this tab only.'), keyInput));
 const bar = box('header', 'top', brand, scnBox, box('div', 'cell kits', kitSeg),
   box('div', 'cell view', threeUpBtn, xrayBtn), box('div', 'cell fill'), teleCell, testsBtn, box('div', 'cell cta-c', codeBtn));
-const sheet = box('div', 'sheet art', stage, riveStage);
+const sheet = box('div', 'sheet art', stage, riveStage, chartLayer); // the chart layer beside the Rive canvas, in the sheet (b49.157)
 // The stage (prototype .panes, .ab): artboards on the table, each under its label line; one, or three in 3-up.
 const stageTag = box('div', 'ptag');
 const single = box('div', 'ab', stageTag, sheet);

@@ -16,6 +16,7 @@ describe('Hardware kit', () => {
     // ADR-0021 п.4 (b49.157): the chart style as string fields
     expect([inst.string('chartArea')?.value, inst.string('chartGrid')?.value]).toEqual([HARDWARE.chartArea, HARDWARE.chartGrid]);
     expect(HARDWARE.chartArea && HARDWARE.chartGrid).toBeTruthy();
+    expect([inst.number('chartLine')?.value, inst.number('chartGlow')?.value ?? null]).toEqual([Math.fround(1.6), 4]); // the reference's chart-stroke (f32 in .riv), glow radius (x6j)
     expect(read).toEqual(HARDWARE.chart);
     expect(read[0]).toBe(HARDWARE.tones.accent!.mark);
     expect(inst.number('springStiffness')!.value).toBe(1500);

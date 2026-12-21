@@ -41,7 +41,8 @@ export interface HostOptions {
    *  `vmEvent`; what Core wrote itself is never sent back. */
   custom?: CustomRegistry;
   /** v1 (ADR-0019): a 2D canvas the caller lays over the Rive canvas (same CSS box, `pointer-events: none`). `Chart`
-   *  nodes are drawn on it; without it they are not drawn (no error). */
+   *  nodes are drawn on it; without it they are not drawn (no error). A line or area is live (b49.177): a pulse runs it
+   *  every LIVE_PERIOD s on the layer's own rAF clock (none for reducedMotion), the pointer gets a visor. */
   chartLayer?: HTMLCanvasElement;
   /** v1 (ADR-0021 п.4): a 2D canvas the caller lays under the Rive canvas (same CSS box, `pointer-events: none`). The host
    *  paints the kit's page on it: `Tokens.bg` and the pattern `Tokens.backdrop`, again only when the size, the scroll,
@@ -408,7 +409,19 @@ export function createHost(
   let sceneAt = new Map<string, number>(); // key -> index in the scene (draw order within one z); exiting keys are absent:
   // an exiting instance is drawn after every node of its z (reorder), so it counts as after the Chart
   let layerDirty = false; // something is drawn on the layer: it is cleared once when the last Chart goes (ADR-0019 §1)
+  // Live layer of the charts (b49.177): a clock on its own rAF, not the host's frames, so the settled frame e2e waits for
+  // and stats() never depend on it. It runs while a line or area is drawn (never for reducedMotion); a hidden tab gets no
+  // frames, so there it stands too. The host frame draws the layer at the clock's time and the pointer's place (the visor).
+  let chartT = 0, chartTs: number | undefined, chartRaf = 0, chartWanted = false;
+  let chartPointer: { x: number; y: number } | undefined; // CSS px on the canvas (onLivePointer)
+  const chartTick = (ts: number) => {
+    chartT += chartTs === undefined ? 0 : Math.min(ts - chartTs, 100) / 1000; // back from a hidden tab: on from where it stood
+    chartTs = ts;
+    chartRaf = chartWanted ? requestAnimationFrame(chartTick) : 0;
+    if (!chartRaf) chartTs = undefined;
+  };
   function paintCharts(w: number, h: number, sy: number, dt: number) {
+    chartWanted = false;
     if (!charts.length && !layerDirty) return;
     const ctx = chartLayer!.getContext('2d');
     if (!ctx) return;
@@ -451,7 +464,10 @@ export function createHost(
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       const into = { x: d.x / dpr, y: d.y / dpr, w: d.w / dpr, h: d.h / dpr }, colors = tokens.chart ?? CHART_COLORS;
       if (c.morph) drawChartMorph(ctx, c.morph.from, c.node.chart!, c.morph.p.x, into, colors, tokens);
-      else drawChart(ctx, c.node.chart!, into, colors, tokens);
+      else {
+        chartWanted ||= !reduced && c.node.chart!.kind !== 'bar';
+        drawChart(ctx, c.node.chart!, into, colors, tokens, reduced ? { hover: chartPointer } : { t: chartT, hover: chartPointer });
+      }
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.restore();
       ctx.save();
@@ -467,6 +483,7 @@ export function createHost(
       }
       ctx.restore();
     }
+    if (chartWanted && !chartRaf && typeof requestAnimationFrame === 'function') chartRaf = requestAnimationFrame(chartTick);
   }
 
   // Impulses (ADR-0021 п.5, pulse.ts): a wave on the backdrop and the trigger `pulse` (KIT.md) of every Surface that has it,
@@ -547,17 +564,16 @@ export function createHost(
     liveTs = liveRaf ? ts : 0;
   }
   const onLivePointer = (e: PointerEvent) => {
-    if (e.pointerType === 'touch') return; // ponytail: no cursor on touch; Hardware's lamp at a touch point is skipped
-    if (e.type === 'pointerleave') pageLive!.inside = false; // the cursor eases out where it was
-    else {
-      const b = canvas.getBoundingClientRect();
-      Object.assign(pageLive!, { x: e.clientX - b.left, y: e.clientY - b.top, inside: true });
-    }
+    const b = canvas.getBoundingClientRect(), leave = e.type === 'pointerleave';
+    chartPointer = leave ? undefined : { x: e.clientX - b.left, y: e.clientY - b.top }; // the chart's visor
+    if (!pageLive || e.pointerType === 'touch') return; // ponytail: no cursor on touch; Hardware's lamp at a touch point is skipped
+    if (leave) pageLive.inside = false; // the cursor eases out where it was
+    else Object.assign(pageLive, { x: e.clientX - b.left, y: e.clientY - b.top, inside: true });
     moved = true;
     if (backdropAt.length) wakeLive();
   };
   const livePointer = ['pointermove', 'pointerleave'] as const;
-  if (pageLive) for (const type of livePointer) canvas.addEventListener(type, onLivePointer as EventListener);
+  if (pageLive || chartLayer) for (const type of livePointer) canvas.addEventListener(type, onLivePointer as EventListener);
 
   // The text is whole once the stream is over or all words are shown (reveal 1: no more rewrites).
   function stepReveal(inst: Inst, dt: number) {
@@ -990,6 +1006,7 @@ export function createHost(
     destroy() {
       rive.cancelAnimationFrame(raf);
       if (liveRaf) cancelAnimationFrame(liveRaf);
+      if (chartRaf) cancelAnimationFrame(chartRaf);
       for (const type of livePointer) canvas.removeEventListener(type, onLivePointer as EventListener);
       canvas.removeEventListener('wheel', onWheel);
       canvas.removeEventListener('touchstart', onTouchStart);

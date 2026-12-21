@@ -13,6 +13,11 @@
   password restarts from bullets on refocus. Echo matching assumes Core
   stores input as is (no trim). The sandbox's 2D renderer is draw-only (`playground.md`).
   The host sets `Input.caretX`, `selX`, `selW` (KIT.md): `kit.runWidth` of the text before the caret / selection; with a selection `caretX` is 0.
+- Chart, live (`host/chart.ts`, b49.177): every 3 s a light pulse runs along each line to its last point, which answers in
+  the kit's way (rings for a `hatch` kit, a flash for a `chartGlow` kit, else a beat); the pointer over the Rive canvas
+  draws a visor and the value of the nearest point. `chartGlow` r: strokes of 2r and 0.9r at low alpha under the line, no
+  blur. The pulse has its own rAF loop, not the host's frames: `stats()` and the settled frame e2e waits for stay still;
+  the loop stops with no line chart, in a hidden tab (a step is at most 100 ms) and on reducedMotion (still frame, visor).
 
 ## Живой фон (b49.176)
 

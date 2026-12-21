@@ -298,7 +298,9 @@
     "backdropInk": "color",
     "backdrop": "enum",
     "chartArea": "string",
-    "chartGrid": "string"
+    "chartGrid": "string",
+    "chartLine": "number",
+    "chartGlow": "number"
   },
   "stream": {
     "phase": "enum",

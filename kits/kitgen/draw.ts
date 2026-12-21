@@ -29,6 +29,9 @@ export type Theme = {
    *  none, the host draws the plain look of ADR-0019. */
   chartArea?: 'gradient' | 'hatch';
   chartGrid?: 'dashed' | 'dotted';
+  /** Width of the Chart line and its phosphor glow, CSS px (`KitTokens.chartLine`/`chartGlow`): number fields of `Tokens`. */
+  chartLine?: number;
+  chartGlow?: number;
   /** Text.style sizes; the Tag and Fallback runs use `caption`, Number `h1`, the controls `label`. */
   type: Record<string, TextStyle>;
   /** Default values of the global `Tokens` view model. */

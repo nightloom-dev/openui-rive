@@ -27,6 +27,9 @@ Source of truth for names. SPEC sections 4.2, 4.3, 6.4. `kits/kit-lint.ts` parse
   `KitTokens.chartArea`/`chartGrid`): the fill under a line chart and the grid of the plot; a kit with either also gets a dot
   on the last value of each line. Absent or an unknown value: the plain chart. kitgen: atelier gradient + dashed, blueprint
   hatch + dotted, hardware gradient + dotted (its reference graticule is solid hairlines, which the contract has no value for).
+- Optional numbers `chartLine` and `chartGlow` in `Tokens` (ADR-0021 п.4, `KitTokens.chartLine`/`chartGlow`, CSS px): the width
+  of a chart line and the radius of a phosphor glow around it (a 2r haze and a 0.9r halo, no blur). Absent, zero or negative:
+  the host's 2 px line, no glow. kitgen: atelier 1.75, blueprint 1.5, hardware 1.6 with glow 4 (its beam of 3.6 and 8 px).
 - Assumption (Atelier, b49.116): the design system has no warning color; kitgen takes amber `#8a5a00` (5.7:1 on the card,
   4.8:1 on the inset). The one font file is Geist-Regular; `label` (the text of controls) is 14/20 as the brand book sets
   button text in text-body, `caption` is 12/16. kitgen has one `Tokens.radius` (14), so `Surface` `inset`, `Input` and

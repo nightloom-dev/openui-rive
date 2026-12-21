@@ -78,6 +78,11 @@ function readTokens(...files: (File | null)[]): KitTokens {
     // ADR-0021 п.4: the chart style, string fields; a value the host does not know is no style.
     out.chartArea ??= pick(inst.string('chartArea')?.value, ['gradient', 'hatch'] as const);
     out.chartGrid ??= pick(inst.string('chartGrid')?.value, ['dashed', 'dotted'] as const);
+    // ADR-0021 п.4 (x6j): the line width and phosphor glow, CSS px; zero, negative or absent: not the kit's
+    for (const k of ['chartLine', 'chartGlow'] as const) {
+      const v = inst.number(k)?.value;
+      if (out[k] === undefined && v !== undefined && v > 0) out[k] = v;
+    }
     inst.unref();
   }
   return out;

@@ -20,6 +20,7 @@ describe('Atelier kit', () => {
     // ADR-0021 п.4 (b49.157): the chart style as string fields
     expect([inst.string('chartArea')?.value, inst.string('chartGrid')?.value]).toEqual([ATELIER.chartArea, ATELIER.chartGrid]);
     expect(ATELIER.chartArea && ATELIER.chartGrid).toBeTruthy();
+    expect([inst.number('chartLine')?.value, inst.number('chartGlow')?.value ?? null]).toEqual([1.75, null]); // the reference's chart-stroke (x6j)
     expect(read).toEqual(ATELIER.chart);
     expect(read[0]).toBe(ATELIER.tones.accent!.mark);
     expect(inst.number('springStiffness')!.value).toBe(150);

@@ -33,6 +33,7 @@ export const BLUEPRINT: Theme = {
   chart: [BP_ACCENT, BP_INK, 0xffa3e8d8, 0xffb79cf2, 0xffe06a8c, 0xff4678b8],
   bg: BP_BACKDROP, backdrop: 'grid', backdropInk: BP_INK, // the millimetre grid and rulers of `.bp-backdrop`
   chartArea: 'hatch', chartGrid: 'dotted', // the reference: 45° hatch under the line, a 1-5 dotted grid
+  chartLine: 1.5, // tokens.json chart-stroke
   ink: BP_INK, paper: BP_BACKDROP, line: 0x80f1f4ee, muted: 0xff9bb2cb, shade: 0xff04162c,
   tones: {
     neutral: { mark: 0xff9bb2cb, tint: 0xff061f3b }, accent: { mark: BP_ACCENT, tint: 0xff3a4442 },
@@ -77,6 +78,7 @@ export const ATELIER: Theme = {
   chart: [A_ACCENT, 0xff081c34, 0xff20a2a2, 0xff5b2a9e, 0xffc4560e, 0xff353535],
   bg: 0xfff3f0e9, backdrop: 'dots', backdropInk: A_INK, // the page token `backdrop`: warm paper under ink micro-dots
   chartArea: 'gradient', chartGrid: 'dashed', // the reference: accent fading to nothing under the line, a 2-4 dashed grid
+  chartLine: 1.75, // tokens.json chart-stroke
   ink: A_INK, paper: A_SURFACE, line: A_LINE, muted: 0xff5f5d55, shade: 0xff3c2d14,
   tones: {
     neutral: { mark: 0xff5f5d55, tint: A_INSET }, accent: { mark: A_ACCENT, tint: 0xffdfe2f7 },
@@ -128,6 +130,8 @@ export const HARDWARE: Theme = {
   // the reference: the phosphor glow fades down from the trace; its screen graticule is solid hairlines, which the
   // contract has no value for: dotted is the nearer of the two
   chartArea: 'gradient', chartGrid: 'dotted',
+  // the beam: chart-stroke 1.6 px, then the phosphor of the reference's scope: a 3.6 px glow and an 8 px haze (radius 4)
+  chartLine: 1.6, chartGlow: 4,
   ink: HW_INK, paper: HW_BACKDROP, line: 0x24ecebe6, muted: 0xffa4a39d, shade: 0xff000000,
   tones: {
     neutral: { mark: 0xffa4a39d, tint: HW_INSET }, accent: { mark: HW_ACCENT, tint: 0xff402b1d },
