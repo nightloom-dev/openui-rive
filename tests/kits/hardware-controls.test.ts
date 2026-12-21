@@ -69,11 +69,11 @@ describe('Hardware Toggle', () => {
     expect(shown('radio')).toEqual({ lever: false, cell: true, round: true });
   });
 
-  it('checked throws the lever to the other side and lights the LEDs in positive', () => {
+  it('checked throws the lever (its shadow and shine too) to the other side and lights the LEDs in positive', () => {
     const lever = (v: string) =>
-      [named('shaft'), named('tip')].map((id) => values(look.switches!.checked!(v), id, SCALE_X)[0]);
-    expect(lever('true')).toEqual([-1, -1]);
-    expect(lever('false')).toEqual([1, 1]);
+      ['shaft', 'tip', 'cast', 'shine'].map((n) => values(look.switches!.checked!(v), named(n), SCALE_X)[0]);
+    expect(lever('true')).toEqual([-1, -1, -1, -1]);
+    expect(lever('false')).toEqual([1, 1, 1, 1]);
     expect(colors(look.switches!.checked!('true'))).toContain(th.tones.positive!.mark >>> 0);
     expect(colors(look.switches!.checked!('false'))).not.toContain(th.tones.positive!.mark >>> 0);
   });

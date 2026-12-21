@@ -8,7 +8,7 @@
 import { centered, clear, FILL, K, middle, pad, PILL, SIZES, type Controls, type Ctx, type Key,
   type Look } from '../../draw.ts';
 import { defs } from '../../riv.ts';
-import type { Geometry } from '../../effects.ts';
+import { filled, stroked, type Geometry } from '../../effects.ts';
 import { alpha, disc, hline, led as statusLed, mix } from './materials.ts';
 
 const KEY = 0xff2a2b2e;
@@ -33,6 +33,11 @@ const BLUR = defs.Feather.props.strength[0];
 const SCALE_X = defs.Shape.props.scaleX[0];
 
 const on = (v: string) => v === 'true';
+/** A regular hexagon about (0, 0), `r` px to its corners, a corner on +x (the toggle's nut). */
+const hex = (r: number): Geometry => (f, shape) => {
+  const p = f.add('PointsPath', { parentId: shape, isClosed: true });
+  for (let i = 0; i < 6; i++) f.add('StraightVertex', { parentId: p, x: r * Math.cos(i * Math.PI / 3), y: r * Math.sin(i * Math.PI / 3) });
+};
 // One line: a label a hair wider than its room (the LED takes some) overflows its box instead of wrapping.
 const oneLine = { ...centered, wrapValue: 1 };
 const oneLineLeft = { ...middle, wrapValue: 1 };
@@ -158,30 +163,43 @@ export const controls: Controls = {
     const { f, INK } = c;
     const positive = c.mark('positive');
     const ctl = c.control('Toggle', { layoutAlignmentType: 3, gapHorizontal: 9, gapHorizontalUnitsValue: 1 });
-    const [W, H, LEVER] = [32, 16, 10];
+    // The reference's switch (a 44 × 26 svg in a 36 px control) at 2/3, for a 24 px row: a round inset plate, a hex
+    // nut with its bore, the lever (its cast shadow, the shaft, the tip with a shine) seen from the front, its tip
+    // ±sin(0.66) · 21.5 px off the pivot.
+    const S = 2 / 3;
+    const [W, H, REACH, TIP] = [44 * S, 26 * S, Math.sin(0.66) * 21.5 * S, 4.6 * 2 * S];
     // kind's first value is checkbox: the cell shows, the lever waits
-    const lever = c.layout('lever', ctl.body, { layoutAlignmentType: 3, gapHorizontal: 6, gapHorizontalUnitsValue: 1,
+    const lever = c.layout('lever', ctl.body, { layoutAlignmentType: 3, gapHorizontal: 9, gapHorizontalUnitsValue: 1,
       displayValue: 1 },
-      { width: W + 6 + 5, height: H });
-    const plate = c.layout('plate', lever, { cornerRadiusTL: H / 2, layoutAlignmentType: 4 }, { width: W, height: H });
-    c.fill(plate, INSET);
-    c.stroke(plate, alpha(SHEEN, 0.08), 1);
-    const plateVeil = veil(c, plate);
-    const nut = c.layout('nut', plate, { cornerRadiusTL: PILL }, { width: 11, height: 11 });
-    c.fill(nut, mix(KEY, SHEEN, 0.09));
-    c.stroke(nut, alpha(SHADE, 0.75), 1.2);
-    // The lever's paths are drawn about its pivot, the middle of the nut: a flip of scaleX throws it over.
-    const arm = (name: string, geometry: Geometry) => {
-      const shape = f.add('Shape', { name, parentId: plate, x: W / 2, y: H / 2 });
+      { width: W + 9 + 5, height: H });
+    const plate = c.layout('plate', lever, {}, { width: W, height: H });
+    // Sibling Shapes under a layout draw the first added on top: the lever first, the plate last.
+    // The lever's paths are drawn about its pivot, the middle of the nut: a flip of scaleX throws it over, its blend
+    // through 0 is the dead point, where the lever looks shortest.
+    const at = { x: W / 2, y: H / 2 };
+    const arm = (name: string, geometry: Geometry, dy = 0) => {
+      const shape = f.add('Shape', { name, parentId: plate, x: at.x, y: at.y + dy });
       geometry(f, shape);
       return shape;
     };
-    const shaft = arm('shaft', hline(-LEVER));
-    f.add('SolidColor', { parentId: f.add('Stroke', { parentId: shaft, thickness: 4, cap: 1 }),
-      colorValue: mix(INK, SHADE, 0.3) });
-    const tip = arm('tip', disc(7, -LEVER - 3.5, -3.5));
+    const line = (shape: number, thickness: number, colorValue: number) =>
+      f.add('SolidColor', { parentId: f.add('Stroke', { parentId: shape, thickness, cap: 1 }), colorValue });
+    const shine = arm('shine', disc(3.2 * S, -REACH + 1.2 * S - 1.6 * S, -1.4 * S - 1.6 * S));
+    c.fill(shine, alpha(SHEEN, 0.75));
+    const tip = arm('tip', disc(TIP, -REACH - TIP / 2, -TIP / 2));
     c.fill(tip, INK);
     c.stroke(tip, mix(INK, SHADE, 0.5), 1);
+    const shaft = arm('shaft', hline(-REACH));
+    line(shaft, 5 * S, mix(INK, SHADE, 0.3));
+    const cast = arm('cast', hline(-REACH), 2.5 * S);
+    line(cast, 6 * S, alpha(SHADE, 0.6));
+    const round = (d: number) => disc(d, -d / 2, -d / 2);
+    filled(f, plate, round(TIP), mix(KEY, SHADE, 0.7), at);
+    const nut = filled(f, plate, hex(8.5 * S), mix(KEY, SHEEN, 0.09), at);
+    c.stroke(nut, alpha(SHADE, 0.75), 1.2);
+    stroked(f, plate, round(24 * S - 1), alpha(SHEEN, 0.08), 1, at);
+    const face = filled(f, plate, round(24 * S), INSET, at);
+    const plateVeil = veil(c, face);
     const status = led(c, lever, 5, 1);
     const cell = c.layout('cell', ctl.body, { cornerRadiusTL: 3, layoutAlignmentType: 4 },
       { width: 16, height: 16 });
@@ -194,7 +212,7 @@ export const controls: Controls = {
       hover: (x) => [plateVeil.hover(x), cellVeil.hover(x)], pressed: (x) => [plateVeil.pressed(x), cellVeil.pressed(x)],
       kind: (k) => [[lever + 1, K.display, 'uint', k === 'switch' ? 0 : 1], [cell + 1, K.display, 'uint', k === 'switch' ? 1 : 0],
         [cell + 1, K.radius, 'double', k === 'radio' ? PILL : 3]],
-      checked: (x) => [[shaft, SCALE_X, 'double', on(x) ? -1 : 1], [tip, SCALE_X, 'double', on(x) ? -1 : 1],
+      checked: (x) => [...[cast, shaft, tip, shine].map((id): Key => [id, SCALE_X, 'double', on(x) ? -1 : 1]),
         ...status.lit(0, positive, on(x) ? 1 : 0), ...lamp.lit(0, positive, on(x) ? 1 : 0),
         [t.color, K.color, 'color', on(x) ? INK : c.MUTED]],
     });
