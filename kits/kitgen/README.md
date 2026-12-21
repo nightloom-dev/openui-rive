@@ -69,11 +69,12 @@ silently draw nothing (`RivFile.check`, `refs` in `defs`).
   one glyph of the embedded Lucide subset (`fonts/lucide/`, second font asset), `name` the glyph, `size` bound to the
   font size, `tone` the ink. Drawn pixels are not checked in Node (the runtime there has no renderer).
 - `effects.ts`: helpers for kit code (ADR-0021): `shadow`, `innerShadow`, `glow` (a copy of the shape with a Feather and
-  an offset), `filled` and `stroked` (solid color or linear/radial gradient, `dash` lengths, `blur`), `clipped`
+  an offset), `filled` and `stroked` (solid color or linear/radial gradient, `dash` lengths, `blur`), `layoutFill` (a
+  paint of a layout's own rounded box: it keeps the size the host gives), `clipped`
   (ClippingShape), geometry `rectangle` (radii) and `ellipse`. `defs` holds LinearGradient, RadialGradient, GradientStop,
-  Feather, DashPath, Dash, Rectangle, Ellipse and ClippingShape; runtime 2.60 loads all of them (`ok: 78 kinds match`).
-  No kit uses them yet; `tests/kits/kitgen.test.ts` opens an artboard with each. Node has no renderer: how they look is
-  not checked there.
+  Feather, DashPath, Dash, Rectangle, Ellipse and ClippingShape; runtime 2.60 loads all of them (`ok: 78 kinds match`),
+  but draws nothing for a paint with a Feather (b49.164: Atelier draws its shadows as gradient bands);
+  `tests/kits/kitgen.test.ts` opens an artboard with each. Node has no renderer: how they look is not checked there.
 - `build.ts`: the kit list and the `kitgen` entry.
 - `check-keys.ts`: checks `defs` against rive-runtime's `include/rive/generated/**/*_base.hpp`, and which kinds take an
   artboard slot against the `claimsArtboardSlot` overrides in the other `include/rive` headers (Component,

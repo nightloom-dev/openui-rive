@@ -48,6 +48,12 @@ export function filled(f: RivFile, parentId: number, geometry: Geometry, paint: 
   return shape;
 }
 
+/** A Fill of a LayoutComponent's own (rounded) box in `paint`: unlike a Shape of fixed geometry, it keeps the size the
+ *  host gives the artboard (a gradient's points are in the layout's space, from its top left corner). */
+export function layoutFill(f: RivFile, layoutId: number, paint: Paint) {
+  paintInto(f, f.add('Fill', { parentId: layoutId }), paint);
+}
+
 /** An outline of `geometry` with `paint`; `dash` = [dash, gap, ...] lengths in px; `blur` blurs it. */
 export function stroked(f: RivFile, parentId: number, geometry: Geometry, paint: Paint, thickness: number,
   opts: { x?: number; y?: number; dash?: number[]; dashOffset?: number; blur?: Blur } = {}): number {
