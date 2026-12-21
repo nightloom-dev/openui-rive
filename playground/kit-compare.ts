@@ -2,8 +2,8 @@
 // kits/kitgen/design/<kit>/showcase/index.html (file://) beside the sandbox playing `showcase` with kits/<kit>.riv, both at
 // 1280 px in headless Chromium, no network. Writes .longhaul/tmp/kit-compare/<kit>/<Object>.png (reference left, ours
 // right, one height, captions) and all.png (the whole page against the whole scene); prints the paths.
-import { existsSync } from 'node:fs';
-import { mkdir } from 'node:fs/promises';
+import { existsSync, statSync } from 'node:fs';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
 import { createServer } from 'vite';
@@ -27,16 +27,31 @@ await mkdir(out, { recursive: true });
 const WAIT_MS = 1500; // the entrance animations of both pages
 const server = await createServer({ server: { port: 0, strictPort: false }, logLevel: 'error' });
 await server.listen();
-// WebGL2 without a GPU: SwiftShader, as in playwright.config.ts
-const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+// WebGL2 on the machine's GPU when it has one (SwiftShader on 12 parallel workers took all 18 CPU threads);
+// KIT_COMPARE_GL=swiftshader or no /dev/dri/renderD128: SwiftShader, as in playwright.config.ts.
+const gpu = process.env.KIT_COMPARE_GL !== 'swiftshader' && existsSync('/dev/dri/renderD128');
+const browser = await chromium.launch({ args: gpu ? ['--use-angle=gl-egl', '--ignore-gpu-blocklist', '--enable-gpu']
+  : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 try {
-  const ref = await browser.newPage({ viewport: { width: 1280, height: 900 } });
-  await ref.goto(reference.href);
-  await ref.evaluate(() => document.fonts.ready);
-  await ref.waitForTimeout(WAIT_MS);
-  const refShots = [];
-  for (const o of picked) refShots.push(await ref.locator(`#${o.section}`).screenshot());
-  const refAll = only ? undefined : await ref.screenshot({ fullPage: true }); // now: its Live numbers move every 3 s
+  // The reference does not change: its frames are cached in .longhaul/tmp/kit-compare/ref/<kit>/, newer than the page.
+  const cache = fileURLToPath(new URL(`.longhaul/tmp/kit-compare/ref/${kit}/`, root));
+  await mkdir(cache, { recursive: true });
+  const since = statSync(reference).mtimeMs;
+  const cached = async (name: string) => existsSync(`${cache}${name}.png`) && statSync(`${cache}${name}.png`).mtimeMs > since
+    ? readFile(`${cache}${name}.png`) : undefined;
+  const refShots: Buffer[] = [];
+  for (const o of picked) { const b = await cached(o.name); if (b) refShots.push(b); }
+  let refAll: Buffer | undefined = only ? undefined : await cached('all');
+  if (refShots.length < picked.length || (!only && !refAll)) {
+    const ref = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+    await ref.goto(reference.href);
+    await ref.evaluate(() => document.fonts.ready);
+    await ref.waitForTimeout(WAIT_MS);
+    refShots.length = 0;
+    for (const o of picked) { const b = await ref.locator(`#${o.section}`).screenshot(); refShots.push(b); await writeFile(`${cache}${o.name}.png`, b); }
+    if (!only) { const b = await ref.screenshot({ fullPage: true }); refAll = b; await writeFile(`${cache}all.png`, b); } // its Live numbers move every 3 s
+    await ref.close();
+  }
 
   // Tall enough for the whole scene on the canvas: nothing scrolls, a card's scene rect is its place on the page.
   const ours = await browser.newPage({ viewport: { width: 1280, height: 2400 } });
