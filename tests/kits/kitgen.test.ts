@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { lintManifest, parseKitMd, TOKEN_FIELDS } from '../../kits/kit-lint.ts';
 import { buttonKit } from '../../kits/kitgen/button.ts';
 import { FONT, kitFiles, themeFont } from '../../kits/kitgen/build.ts';
-import { PRIMITIVES } from '../../kits/kitgen/draw.ts';
+import { PRIMITIVES, type Draw, type Key, type Look } from '../../kits/kitgen/draw.ts';
 import { DRAW } from '../../kits/kitgen/primitives.ts';
 import { themeKit } from '../../kits/kitgen/theme.ts';
 import { BLUEPRINT, THEMES } from '../../kits/kitgen/themes.ts';
@@ -516,6 +516,16 @@ describe('kitgen: a kit draws primitives its own way (ADR-0021 p.3)', () => {
     expect(own.length).toBe(1 + PRIMITIVES.length);
     expect(['head', ...PRIMITIVES].filter((_, n) => !own[n]!.equals(base[n]!))).toEqual(['Divider']);
     expect(kit.manifest).toEqual(themeKit(BLUEPRINT, font).manifest);
+  });
+
+  it('blueprint Select: open shows its own rim, the later layer invalid does not key it back', () => {
+    let look: Look | undefined;
+    const Select: Draw = (c) => (look = BLUEPRINT.draw!.Select!(c));
+    themeKit({ ...BLUEPRINT, draw: { ...BLUEPRINT.draw, Select } }, readFileSync(themeFont(BLUEPRINT.font!.file)));
+    const { open, invalid } = look!.switches!;
+    const keyed = (keys: Key[]) => keys.map(([object, key]) => `${object}:${key}`);
+    expect(open!('true')).not.toEqual(open!('false'));
+    expect(keyed(open!('true')).filter((k) => keyed(invalid!('false')).includes(k))).toEqual([]);
   });
 
   it('refuses a drawing that does not make its own artboard', () => {
