@@ -70,9 +70,10 @@ silently draw nothing (`RivFile.check`, `refs` in `defs`).
   font size, `tone` the ink. Drawn pixels are not checked in Node (the runtime there has no renderer).
 - `effects.ts`: helpers for kit code (ADR-0021): `shadow`, `innerShadow`, `glow` (a copy of the shape with a Feather and
   an offset), `filled` and `stroked` (solid color or linear/radial gradient, `dash` lengths, `blur`), `dashed` (dashes
-  a Stroke already made, of a shape or a layout), `clipped` (ClippingShape), geometry `rectangle` (radii) and `ellipse`.
-  `defs` holds LinearGradient, RadialGradient, GradientStop, Feather, DashPath, Dash, Rectangle, Ellipse and
-  ClippingShape; runtime 2.60 loads all of them (`ok: 78 kinds match`). Blueprint's fields use `dashed`;
+  a Stroke already made, of a shape or a layout), `layoutFill` (a paint of a layout's own rounded box: it keeps the size
+  the host gives), `clipped` (ClippingShape), geometry `rectangle` (radii) and `ellipse`. `defs` holds LinearGradient,
+  RadialGradient, GradientStop, Feather, DashPath, Dash, Rectangle, Ellipse and ClippingShape; runtime 2.60 loads all of
+  them (`ok: 78 kinds match`). Blueprint's fields use `dashed`; Atelier draws its shadows as gradient bands (b49.164);
   `tests/kits/kitgen.test.ts` opens an artboard with each. Node has no renderer: how they look is not checked there.
 - `build.ts`: the kit list and the `kitgen` entry.
 - `check-keys.ts`: checks `defs` against rive-runtime's `include/rive/generated/**/*_base.hpp`, and which kinds take an

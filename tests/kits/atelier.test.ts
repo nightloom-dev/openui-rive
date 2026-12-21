@@ -1,6 +1,10 @@
 // b49.116 (AC-30, ADR-0019): the Atelier kit — chart1…chart6 in Tokens read by the real runtime, contrast, font.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { themeFont } from '../../kits/kitgen/build.ts';
+import { K, type Draw, type Look } from '../../kits/kitgen/draw.ts';
+import { defs } from '../../kits/kitgen/riv.ts';
+import { themeKit } from '../../kits/kitgen/theme.ts';
 import { ATELIER } from '../../kits/kitgen/themes.ts';
 import { contrast, lstar } from './color.ts';
 import { openArtboard, riveNode } from './rive-node.ts';
@@ -37,6 +41,45 @@ describe('Atelier kit', () => {
     expect(m.styles.caption).toMatchObject({ size: 12, lineHeight: 16 });
     expect(m.advances['Ж']).toBeGreaterThan(0); // Geist has Cyrillic
     expect(m.styles.code.size).toBe(13);
+  });
+
+  // b49.164: Atelier draws Surface itself. `inset` is a sunk cell (radius-md, not the card's Tokens.radius); the card's
+  // highlight, hairline and contact band show on card and modal only, the hairline on the clipped `rim` (so the round
+  // corners cut its outer half too); no Feather: runtime 2.60 draws nothing for one.
+  it('Surface: card and modal carry the rim and its hairline, inset is a sunk cell of radius-md, no Feather', () => {
+    let look: Look | undefined;
+    const styles = new Map<number, string>(); // a layout's style id → the layout's name
+    let radius = NaN;
+    let feathers = -1;
+    const strokeOn: { name?: string; clip?: boolean }[] = []; // the layouts that carry a Stroke
+    const Surface: Draw = (c) => {
+      const start = c.f.objects.length;
+      look = ATELIER.draw!.Surface!(c);
+      const added = c.f.objects.slice(start);
+      let id = -1; // slot ids from the artboard (0) on, in file order
+      const byId = new Map<number, { name?: string; clip?: boolean }>();
+      for (const [n, o] of added.entries()) {
+        if ((defs[o.kind] as { id?: string }).id !== 'slot') continue;
+        id++;
+        const { name } = o.props as { name?: string };
+        if (o.kind === 'LayoutComponent' && name) styles.set(id + 1, name);
+        byId.set(id, o.props as { name?: string; clip?: boolean });
+        if (o.kind === 'Stroke') strokeOn.push(byId.get((o.props as { parentId: number }).parentId)!);
+        if (name === 'cell') radius = (added[n + 1]!.props as { cornerRadiusTL?: number }).cornerRadiusTL!;
+      }
+      feathers = added.filter((o) => o.kind === 'Feather').length;
+      return look;
+    };
+    const font = (file: string) => readFileSync(themeFont(file));
+    themeKit({ ...ATELIER, draw: { ...ATELIER.draw, Surface } }, font(ATELIER.font!.file), font(ATELIER.mono!.file));
+    const shown = (variant: string) => Object.fromEntries(look!.switches!.variant!(variant)
+      .filter(([, key]) => key === K.display).map(([style, , , display]) => [styles.get(style), display === 0]));
+    for (const v of ['card', 'modal']) expect(shown(v), v).toEqual({ rim: true, cell: false });
+    expect(shown('inset')).toEqual({ rim: false, cell: true });
+    for (const v of ['panel', 'header', 'clear']) expect(shown(v), v).toEqual({ rim: false, cell: false });
+    expect(radius).toBe(10);
+    expect(strokeOn.map(({ name, clip }) => [name, clip === true])).toEqual([['rim', true], ['cell', false]]);
+    expect(feathers).toBe(0);
   });
 });
 
