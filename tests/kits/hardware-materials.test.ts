@@ -21,13 +21,28 @@ describe('Hardware Surface', () => {
     expect(shown('clear')).toEqual({ module: false, inset: false });
   });
 
-  it('the status LED lights in the tone color with its halo; neutral leaves it dark', () => {
-    expect(led('neutral').length).toBeGreaterThan(0);
-    expect(led('neutral').every((v) => v >>> 24 === 0)).toBe(true);
+  it('the status LED lights in the tone color with its halo; a neutral module is lit green, a neutral cell dark', () => {
+    const green = th.tones.positive!.mark >>> 0;
+    const grey = th.tones.neutral!.mark & 0xffffff;
+    expect(led('neutral')).toContain(green);
+    expect(led('neutral')).toContain(alpha(green, 0.54));
+    expect(led('neutral').filter((v) => (v & 0xffffff) === grey).every((v) => v >>> 24 === 0)).toBe(true);
     for (const t of ['accent', 'positive', 'negative', 'warning']) {
       const mark = th.tones[t]!.mark >>> 0;
       expect(led(t), t).toContain(mark);
       expect(led(t), t).toContain(alpha(mark, 0.54));
+    }
+  });
+
+  it('the LED flares on enter, patched and pulse, and is out again before the frame a host settles on (30)', () => {
+    for (const tracks of [look.enter![0]![1], look.patched!, look.pulse!]) {
+      const lights = tracks.filter((t) => t.key === K.opacity);
+      expect(lights.length).toBeGreaterThan(0);
+      for (const { frames } of lights) {
+        expect(Math.max(...frames.map(([, v]) => v))).toBeGreaterThan(0);
+        expect(frames.at(-1)![1]).toBe(0);
+        expect(frames.at(-1)![0]).toBeLessThanOrEqual(30);
+      }
     }
   });
 });

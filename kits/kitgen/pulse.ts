@@ -1,7 +1,7 @@
 // Surface.pulse (ADR-0021 п.5, KIT.md): the host fires it when an impulse's wave reaches the card. Each kit answers in
 // its own material (kits/kitgen/design/<kit>/showcase): Atelier's paper lights up along its contour, Blueprint's sheet
-// gets a run of dashes along it, Hardware's module dims for a moment (a sag of the supply). The answer is drawn on a
-// layer over the card, so the kit's materials.ts stays as it is.
+// gets a run of dashes along it, Hardware's module dims for a moment (a sag of the supply; its LED's flare is the
+// look's own `pulse`, materials.ts). The answer is drawn on a layer over the card.
 import { clear, K, type Ctx, type Draw, type Track } from './draw.ts';
 import { dashed } from './effects.ts';
 import { defs } from './riv.ts';
@@ -9,14 +9,15 @@ import { defs } from './riv.ts';
 /** Draws the answer on `over` (a layout over the whole card) and returns its tracks. */
 type Answer = (c: Ctx, over: number) => Track[];
 
-/** `draw` of a Surface with an answer to `pulse`. `radius`: the corners of the layer over the card (Tokens.radius). */
+/** `draw` of a Surface with an answer to `pulse`, played with the look's own `pulse` tracks. `radius`: the corners of
+ * the layer over the card (Tokens.radius). */
 export const withPulse = (draw: Draw, answer: Answer, radius?: number): Draw => (c) => {
   const look = draw(c);
   // The card's root lays out in a row: the layer is as wide as the root and pulled back over it by its own width, so
   // it takes no room and lies over everything the card drew before it.
   const over = c.layout('pulse', look.root, { layoutHeightScaleType: 1, widthUnitsValue: 2, marginLeft: -100,
     marginLeftUnitsValue: 2, cornerRadiusTL: radius ?? c.th.tokens.radius }, { width: 100 });
-  return { ...look, pulse: answer(c, over) };
+  return { ...look, pulse: [...(look.pulse ?? []), ...answer(c, over)] };
 };
 
 const color = (object: number, ...frames: [number, number][]): Track => ({ object, key: K.color, field: 'color', frames });
