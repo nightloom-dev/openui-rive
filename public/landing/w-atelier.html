@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="en" data-kit="atelier">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>openui-rive hero · atelier world</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="kits/atelier/tokens.css">
+<link rel="stylesheet" href="kits/atelier/bundle.css">
+<link rel="stylesheet" href="world.css">
+<link rel="stylesheet" href="sections.css">
+</head>
+<body>
+<!-- One world of the hero: the whole first screen drawn by one kit. index.html stacks the three worlds,
+     keeps their state in step and reveals one through another. Markup is the same in every world;
+     world.js mounts the kit's own objects onto it. -->
+<main class="page" id="page">
+<div class="hero" id="top" data-sec>
+
+  <section class="pitch" aria-label="openui-rive">
+    <p class="eyebrow" data-t="label muted">openui-rive · a Rive renderer for OpenUI Lang 1.0</p>
+    <h1 id="h1"><span>Stream OpenUI directly into any .riv file</span></h1>
+    <p class="lede" data-t="body muted">openui-rive draws streamed OpenUI Lang on one Rive canvas. Look, motion, physics, sound and new widgets all live in a .riv file a designer exports, with no code. Drop one into the response while it is still being written.</p>
+    <div class="cta">
+      <a id="cta" data-b="primary" href="../" target="_top">Open Studio</a>
+      <button id="npm" data-b="secondary" type="button" aria-label="Copy the install command"><span class="npm-t">npm i openui-rive</span></button>
+    </div>
+
+    <div class="tray" id="tray">
+      <p class="tray-h" data-t="label muted"><span id="tray-hint">Drag a file into the response</span></p>
+      <div class="files" id="files">
+        <button class="file" type="button" data-file="atelier" data-kind="kit"><i class="file-g"></i><span class="file-n">atelier.riv</span><span class="file-m">World · 246 KB</span><i class="file-s"></i></button>
+        <button class="file" type="button" data-file="blueprint" data-kind="kit"><i class="file-g"></i><span class="file-n">blueprint.riv</span><span class="file-m">World · 188 KB</span><i class="file-s"></i></button>
+        <button class="file" type="button" data-file="hardware" data-kind="kit"><i class="file-g"></i><span class="file-n">hardware.riv</span><span class="file-m">World · 412 KB</span><i class="file-s"></i></button>
+        <button class="file" type="button" data-file="gauge" data-kind="comp"><i class="file-g"></i><span class="file-n">gauge.riv</span><span class="file-m">Component · 18 KB</span><i class="file-s"></i></button>
+        <div class="file file--own" id="own"><i class="file-g"></i><span class="file-n">Your own .riv</span><span class="file-m">Drop it anywhere on this page</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="resp" id="resp" aria-label="Live AI response">
+    <div class="resp-h">
+      <span data-t="label muted" id="resp-who">Claude · streaming OpenUI Lang</span>
+      <span data-t="label muted" id="resp-kit">atelier.riv</span>
+    </div>
+    <div class="scene" id="scene">
+
+      <section class="cell" id="c-number" data-card="number">
+        <div class="cell-head" data-icon="number"><span class="name" data-t="label" id="hero-label">MRR in 12 months</span><span data-t="label muted" id="live">Live</span></div>
+        <div class="hero-n"><span id="n-hero"></span></div>
+        <div class="stats">
+          <div class="stat" data-inset><span data-t="label muted">Today</span><span id="n-now"></span></div>
+          <div class="stat" data-inset><span data-t="label muted">Clients</span><span id="n-clients"></span></div>
+        </div>
+      </section>
+
+      <section class="cell" id="c-chart" data-card="chart">
+        <div class="cell-head" data-icon="chart"><span class="name" data-t="label">Forecast</span>
+          <div id="tabs" aria-label="Metric"><button aria-pressed="true">Revenue</button><button aria-pressed="false">Clients</button><button aria-pressed="false">Profit</button></div>
+        </div>
+        <div id="chart"></div>
+      </section>
+
+      <section class="cell" id="c-slider" data-card="slider">
+        <div class="cell-head" data-icon="slider"><span class="name" data-t="label">Growth per month</span></div>
+        <div class="slider-w"><div id="s-growth"></div></div>
+      </section>
+
+      <section class="cell" id="c-text" data-card="text">
+        <div class="cell-head" data-icon="text"><span class="name" data-t="label">Summary</span><span id="tag-write" class="tag">Done</span></div>
+        <p id="t-summary"></p>
+      </section>
+
+      <section class="cell" id="c-gauge" data-card="gauge" hidden>
+        <div class="cell-head" data-icon="surface"><span class="name" data-t="label">Churn risk</span><span data-t="label muted">gauge.riv</span></div>
+        <div class="gauge" id="gauge"></div>
+      </section>
+
+    </div>
+    <div class="slot" id="slot" aria-hidden="true"><span id="slot-t">Drop to load</span></div>
+  </section>
+
+</div>
+
+<!-- 1 · the stream on the scroll wheel -->
+<section class="sec sec--pin" id="s-scrub" data-sec aria-label="Streaming">
+  <div class="pin"><div class="sec-in">
+    <div class="sec-copy">
+      <p data-t="label muted">Streaming</p>
+      <h2 data-t="display">Scroll to rewind the answer.</h2>
+      <p data-t="body muted">This screen is an AI response and your scroll wheel is its clock. Scroll down and it arrives chunk by chunk, with no grey placeholders. Scroll up and it un-arrives. Type in the field as soon as it shows up, then keep going: nothing you entered is reset.</p>
+      <div class="readout" data-inset>
+        <span data-t="label muted">Chunk</span><span id="sc-n"></span><span data-t="label muted" id="sc-of"></span>
+        <span class="tag" id="sc-tag">Waiting</span>
+      </div>
+      <div class="meter" aria-hidden="true"><i id="sc-bar"></i></div>
+    </div>
+    <div class="sec-screen" id="scrub-screen">
+      <section class="cell" id="c-scrub" data-card="scrub">
+        <div class="cell-head sn" id="sc-head" data-icon="text"><span class="name" data-t="label">Plan</span></div>
+        <p class="sn" id="sc-title"></p>
+        <p class="sn" id="sc-body"></p>
+        <label class="sn field" id="sc-field"><span data-t="label muted">Workspace name</span><input id="f-ws" type="text" autocomplete="off" spellcheck="false" placeholder="Type here, then keep scrolling"></label>
+        <div class="sn stack" id="sc-seats"><div class="split"><span data-t="label muted">Seats</span><span id="n-seats"></span></div><div id="s-seats"></div></div>
+        <div class="sn" id="sc-bill"><div id="tabs-bill" aria-label="Billing"><button aria-pressed="true">Monthly</button><button aria-pressed="false">Yearly</button></div></div>
+        <div class="sn split" id="sc-price"><span data-t="label muted">Total per month</span><span id="n-price"></span></div>
+        <div class="sn keys" id="sc-keys"><button data-btn="primary">Upgrade</button><button data-btn="ghost">Compare plans</button></div>
+        <p class="sn" id="sc-note"></p>
+      </section>
+    </div>
+  </div></div>
+</section>
+
+<!-- 2 · a patch touches only what it names -->
+<section class="sec" id="s-patch" data-sec aria-label="Patches">
+  <div class="sec-in">
+    <div class="sec-copy">
+      <p data-t="label muted">Patches</p>
+      <h2 data-t="display">Ask for a change. Only that changes.</h2>
+      <p data-t="body muted">When someone asks the model to adjust a screen, openui-rive patches the nodes the answer names and leaves the rest alone. A chart that changes type does not blink: its bars flow into the new shape.</p>
+      <div class="keys" id="p-keys">
+        <button data-btn="secondary" data-p="pl" aria-pressed="false">Show as line</button>
+        <button data-btn="secondary" data-p="pt" aria-pressed="false">Add a target at 120</button>
+        <button data-btn="secondary" data-p="pq" aria-pressed="false">Group by quarter</button>
+        <button data-btn="ghost" data-p="px" aria-pressed="false">X-Ray</button>
+      </div>
+      <pre class="code" data-inset id="p-diff" aria-label="The patch, as OpenUI Lang"></pre>
+      <div class="readout"><span data-t="label muted">Nodes touched by the last patch</span><span id="p-touched"></span><span data-t="label muted">of 6</span></div>
+    </div>
+    <div class="sec-screen" id="patch-screen">
+      <section class="cell" id="c-patch" data-card="patch" data-x="board">
+        <div class="cell-head" data-icon="chart"><span class="name" data-t="label" data-x="title">Revenue, $k</span><span data-t="label muted" id="p-sub" data-x="range">Monthly</span></div>
+        <div class="stats">
+          <div class="stat" data-inset data-x="k1"><span data-t="label muted">Revenue this year</span><span id="p-n1"></span></div>
+          <div class="stat" data-inset data-x="k2"><span data-t="label muted">Best month</span><span id="p-n2"></span></div>
+        </div>
+        <div id="p-chart" data-x="chart"></div>
+      </section>
+      <div class="xr" id="p-xr" aria-hidden="true"></div>
+    </div>
+  </div>
+</section>
+
+<!-- 3 · the designer changes the file, the app's code stays -->
+<section class="sec" id="s-seat" data-sec aria-label="Design">
+  <div class="sec-in">
+    <div class="sec-copy">
+      <p data-t="label muted">Design</p>
+      <h2 data-t="display">Change the spring. Leave the code alone.</h2>
+      <p data-t="body muted">A designer opens the .riv in the Rive Editor, changes a curve or a corner and exports. The running screen picks the file up in place: what you typed stays, and the app is the same three lines.</p>
+      <div class="rev" id="rev">
+        <div class="rev-h"><i class="rev-dot"></i><b id="rev-file">atelier.riv</b><span>Inspector</span><em id="rev-dirty" hidden>edited</em></div>
+        <label class="rev-r"><span>Bounce</span><input type="range" id="rev-e" min="0" max="160" step="5" value="100"><output id="rev-e-o">100%</output></label>
+        <label class="rev-r"><span id="rev-r-l">Corner radius</span><input type="range" id="rev-r" min="0" max="26" step="1" value="14"><output id="rev-r-o"></output></label>
+        <label class="rev-r"><span>Accent hue</span><input type="range" id="rev-h" min="0" max="359" step="1" value="230"><output id="rev-h-o"><i></i></output></label>
+        <div class="rev-f"><span id="rev-status">Nothing to export</span><button type="button" class="rev-b rev-b--q" id="rev-reset">Reset</button><button type="button" class="rev-b" id="rev-export" disabled>Export .riv</button></div>
+      </div>
+    </div>
+    <div class="sec-screen" id="seat-screen">
+      <section class="cell" id="c-seat" data-card="seat">
+        <div class="cell-head" data-icon="button"><span class="name" data-t="label">Invite your team</span><span class="tag" id="seat-tag">atelier.riv</span></div>
+        <label class="field"><span data-t="label muted">Email</span><input id="f-mail" type="text" inputmode="email" autocomplete="off" spellcheck="false" placeholder="Type something. It survives the export."></label>
+        <div id="tabs-role" aria-label="Role"><button aria-pressed="true">Viewer</button><button aria-pressed="false">Editor</button><button aria-pressed="false">Admin</button></div>
+        <div class="stack"><div class="split"><span data-t="label muted">Invites</span><span id="n-inv"></span></div><div id="s-inv"></div></div>
+        <div class="keys"><button data-btn="primary">Send invites</button><button data-btn="secondary">Copy link</button><button data-btn="ghost">Skip</button></div>
+      </section>
+      <pre class="code" data-inset id="app-code" aria-label="The app's code"></pre>
+    </div>
+  </div>
+</section>
+
+<!-- 4 · claims you can run -->
+<section class="sec" id="s-proof" data-sec aria-label="Proof">
+  <div class="sec-in sec-in--stack">
+    <div class="sec-copy sec-copy--wide">
+      <p data-t="label muted">Proof</p>
+      <h2 data-t="display">Do not trust the numbers. Run them.</h2>
+    </div>
+    <div class="proofs">
+      <section class="cell" id="c-stress" data-card="stress">
+        <div class="cell-head" data-icon="chart"><span class="name" data-t="label">300 live nodes</span><button data-btn="secondary" data-size="sm" id="st-run"><span>Stream 300 nodes</span></button></div>
+        <div class="fleet" id="fleet" aria-hidden="true"></div>
+        <div class="stats">
+          <div class="stat" data-inset><span data-t="label muted">Average FPS</span><span id="st-avg"></span></div>
+          <div class="stat" data-inset><span data-t="label muted">Lowest</span><span id="st-min"></span></div>
+        </div>
+        <p data-t="label muted" id="st-note">300 nodes, 45 of them updated on every frame.</p>
+      </section>
+      <section class="cell" id="c-keys" data-card="keys">
+        <div class="cell-head" data-icon="button"><span class="name" data-t="label">Keyboard and screen readers</span><button data-btn="secondary" data-size="sm" id="fo-walk">Walk the focus</button></div>
+        <p data-t="body muted">Every control takes Tab, the arrows and Enter, and announces a name and a value. Try the three below.</p>
+        <div class="stack" id="fo-zone">
+          <div id="s-vol"></div>
+          <div id="tabs-fo" aria-label="Range"><button aria-pressed="true">Day</button><button aria-pressed="false">Week</button><button aria-pressed="false">Month</button></div>
+          <div class="keys"><button data-btn="primary" id="fo-save">Save</button></div>
+        </div>
+        <div class="stat" data-inset aria-live="polite"><span data-t="label muted">Focus is on</span><span class="fo" id="fo-name">nothing yet</span></div>
+      </section>
+      <section class="cell" id="c-spec" data-card="spec">
+        <div class="cell-head" data-icon="number"><span class="name" data-t="label">OpenUI Lang 1.0</span></div>
+        <div class="split"><span id="n-conf"></span><span data-t="label muted">of 71 conformance tests pass</span></div>
+        <div class="tests" id="tests" aria-hidden="true"></div>
+        <div class="stats">
+          <div class="stat" data-inset><span data-t="label muted">Components</span><span class="fo">82 of 82</span></div>
+          <div class="stat" data-inset><span data-t="label muted">Automated scenarios</span><span class="fo">100,000+</span></div>
+        </div>
+        <p data-t="label muted"><a class="lnk" href="../" target="_top">See the report in Studio</a></p>
+      </section>
+    </div>
+  </div>
+</section>
+
+<!-- 5 · ship: five lines, and the three files side by side -->
+<section class="sec" id="s-ship" data-sec aria-label="Ship">
+  <div class="sec-in">
+    <div class="sec-copy">
+      <p data-t="label muted">Ship</p>
+      <h2 data-t="display">Five lines to put it in your product.</h2>
+      <p data-t="body muted">The file name in the second line is live. Change it and the page changes with it.</p>
+      <div class="cta">
+        <a id="cta2" data-btn="primary" href="../" target="_top">Open Studio</a>
+        <button id="npm2" data-btn="secondary" data-copy type="button" aria-label="Copy the install command"><span class="npm-t">npm i openui-rive</span></button>
+      </div>
+    </div>
+    <div class="sec-screen">
+      <pre class="code code--snip" data-inset id="snip" aria-label="Install snippet"></pre>
+    </div>
+  </div>
+  <div class="three">
+    <p data-t="label muted">One response, three files, one state. Drag any slider.</p>
+    <div class="three-row" id="three"></div>
+  </div>
+</section>
+
+<!-- the footer -->
+<footer class="foot" id="foot" data-sec>
+  <div class="foot-in">
+    <div class="foot-top">
+      <div class="foot-brand">
+        <a class="foot-logo" href="#top" aria-label="openui-rive, back to the top"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="1.75" y="1.75" width="16.5" height="16.5" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M5 13.5c2.2 0 2.5-7 5-7s2.8 7 5 7" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg><span>openui-rive</span></a>
+        <p data-t="body muted">A Rive renderer for OpenUI Lang 1.0. The model writes the interface, a .riv file decides everything else.</p>
+        <div class="cta">
+          <a data-btn="primary" data-size="sm" href="../" target="_top">Open Studio</a>
+          <button data-btn="secondary" data-size="sm" data-copy type="button" aria-label="Copy the install command"><span class="npm-t">npm i openui-rive</span></button>
+        </div>
+      </div>
+      <nav class="foot-cols" aria-label="Site">
+        <div class="foot-col">
+          <p data-t="label muted">Product</p>
+          <a class="fl" href="../" target="_top">Studio</a>
+          <a class="fl" href="#top">Worlds</a>
+          <a class="fl" href="#s-scrub">Streaming</a>
+          <a class="fl" href="#s-patch">Patches</a>
+          <a class="fl" href="#s-proof">Proof</a>
+        </div>
+        <div class="foot-col">
+          <p data-t="label muted">Developers</p>
+          <a class="fl" href="#s-ship">Quick start</a>
+          <a class="fl" href="#">Documentation</a>
+          <a class="fl" href="#">API reference</a>
+          <a class="fl" href="#">npm</a>
+          <a class="fl" href="#">GitHub</a>
+          <a class="fl" href="#">Changelog</a>
+        </div>
+        <div class="foot-col">
+          <p data-t="label muted">Designers</p>
+          <a class="fl" href="#s-seat">Design workflow</a>
+          <a class="fl" href="#">Kit files</a>
+          <a class="fl" href="#">Custom components</a>
+          <a class="fl" href="https://rive.app/community/" target="_blank" rel="noopener">Rive Community</a>
+        </div>
+        <div class="foot-col">
+          <p data-t="label muted">Ecosystem</p>
+          <a class="fl" href="https://www.openui.com" target="_blank" rel="noopener">OpenUI Lang</a>
+          <a class="fl" href="https://rive.app" target="_blank" rel="noopener">Rive</a>
+          <a class="fl" href="#">Discord</a>
+          <a class="fl" href="#">X</a>
+        </div>
+      </nav>
+    </div>
+    <div class="foot-bar">
+      <span data-t="label muted">© 2026 openui-rive</span>
+      <a class="fl fl--s" href="#">License</a>
+      <a class="fl fl--s" href="#">Privacy</a>
+      <a class="fl fl--s" href="#">Terms</a>
+      <span class="foot-sp"></span>
+      <span data-t="label muted">Drawn by</span>
+      <div class="foot-files chips">
+        <button class="file" type="button" data-file="atelier" data-kind="kit" data-any><i class="file-g"></i><span class="file-n">atelier.riv</span><span class="file-m"></span><i class="file-s"></i></button>
+        <button class="file" type="button" data-file="blueprint" data-kind="kit" data-any><i class="file-g"></i><span class="file-n">blueprint.riv</span><span class="file-m"></span><i class="file-s"></i></button>
+        <button class="file" type="button" data-file="hardware" data-kind="kit" data-any><i class="file-g"></i><span class="file-n">hardware.riv</span><span class="file-m"></span><i class="file-s"></i></button>
+      </div>
+      <a class="fl fl--s" href="#top">Back to top</a>
+    </div>
+    <p class="foot-mark" aria-hidden="true">openui-rive</p>
+  </div>
+</footer>
+
+<!-- the files follow you down the page -->
+<div class="dockf chips" id="dockf" aria-label="World files">
+  <button class="file" type="button" data-file="atelier" data-kind="kit" data-any><i class="file-g"></i><span class="file-n">atelier.riv</span><span class="file-m"></span><i class="file-s"></i></button>
+  <button class="file" type="button" data-file="blueprint" data-kind="kit" data-any><i class="file-g"></i><span class="file-n">blueprint.riv</span><span class="file-m"></span><i class="file-s"></i></button>
+  <button class="file" type="button" data-file="hardware" data-kind="kit" data-any><i class="file-g"></i><span class="file-n">hardware.riv</span><span class="file-m"></span><i class="file-s"></i></button>
+</div>
+</main>
+<script src="model.js"></script>
+<script src="kits/atelier/bundle.js"></script>
+<script src="world.js"></script>
+<script src="sections.js"></script>
+</body>
+</html>

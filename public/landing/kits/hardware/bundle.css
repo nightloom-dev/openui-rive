@@ -1,0 +1,597 @@
+/* Hardware Live: component styles.
+   Colours, radii, spacing, shadows and sizes come from tokens.css.
+   Mechanics and light live in bundle.js (Hardware.motion); only clocked light lives here:
+   the breath of the status LEDs, the strobe of a module switching on, the blink of the cursor. */
+
+@property --hw-hover { syntax: "<number>"; inherits: true; initial-value: 0; }
+
+:root {
+  color-scheme: dark;
+  --hw-ease-out: cubic-bezier(.2, .8, .2, 1);
+  --hw-dur-fade: 160ms;
+  --hw-breath: 4200ms;  /* one breath of a status LED; Hardware.light writes it */
+  --hw-e: 1;            /* energy: Hardware.setEnergy writes it */
+  --hw-rail: 1;         /* the supply of a module, 0…1: a sag dims every LED and display inside it */
+}
+
+body {
+  margin: 0;
+  background: var(--backdrop);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+/* ───────────────────────── Surface ───────────────────────── */
+
+.hw-backdrop {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background:
+    radial-gradient(120% 70% at 22% -10%, color-mix(in srgb, var(--glow) 5%, transparent), transparent 70%),
+    linear-gradient(180deg, color-mix(in srgb, var(--sheen) 2.5%, var(--backdrop)), var(--backdrop) 40%, color-mix(in srgb, var(--shade) 30%, var(--backdrop)));
+}
+.hw-backdrop::after { /* the grain of bead-blasted metal */
+  content: "";
+  position: absolute;
+  z-index: -2;
+  inset: 0;
+  opacity: .5;
+  background-image: url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.1' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+  pointer-events: none;
+}
+/* the lamp: a pool of light on the chassis under the cursor */
+.hw-lamp {
+  position: fixed;
+  z-index: -2;
+  left: 0; top: 0;
+  width: 900px; height: 900px;
+  margin: -450px 0 0 -450px;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--glow) 7%, transparent), color-mix(in srgb, var(--glow) 2.5%, transparent) 45%, transparent);
+  opacity: 0;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+/* the backplane: traces around the modules, drawn by Hardware on a canvas */
+.hw-field { position: absolute; z-index: -1; left: 0; top: 0; pointer-events: none; }
+.hw-field--fixed { position: fixed; width: 100vw; height: 100vh; }
+
+.hw-card {
+  position: relative;
+  isolation: isolate;
+  border-radius: var(--radius-lg);
+  padding: var(--space-6);
+}
+.hw-card::before { /* the body: matte face, a chamfer lit from above, two shadows */
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: inherit;
+  border: 1.5px solid transparent;
+  background:
+    repeating-linear-gradient(90deg, color-mix(in srgb, var(--sheen) 1%, transparent) 0 1px, transparent 1px 3px) padding-box,
+    linear-gradient(180deg, color-mix(in srgb, var(--sheen) 4%, var(--surface)), var(--surface) 28%, color-mix(in srgb, var(--shade) 16%, var(--surface))) padding-box,
+    linear-gradient(180deg, color-mix(in srgb, var(--sheen) 22%, var(--surface)), color-mix(in srgb, var(--sheen) 7%, var(--surface)) 22%, color-mix(in srgb, var(--shade) 55%, var(--surface))) border-box;
+  box-shadow: var(--shadow-contact), var(--shadow-ambient);
+  pointer-events: none;
+}
+/* the lamp on this module: a wide soft sheen on the face, a sharp glint that slides along the chamfer */
+.hw-card__lamp { position: absolute; z-index: -1; inset: 0; border-radius: inherit; opacity: var(--hw-la, 0); pointer-events: none; }
+.hw-card__lamp > b { position: absolute; inset: 0; border-radius: inherit; }
+.hw-card__lamp > b:first-child { background: radial-gradient(460px circle at var(--hw-mx, 50%) var(--hw-my, 0%), color-mix(in srgb, var(--glow) 6%, transparent), transparent 72%); }
+.hw-card__lamp > b:last-child {
+  padding: 1.5px;
+  background: radial-gradient(260px circle at var(--hw-mx, 50%) var(--hw-my, 0%), color-mix(in srgb, var(--sheen) 80%, transparent), color-mix(in srgb, var(--sheen) 18%, transparent) 45%, transparent 78%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+.hw-card::after { /* an impulse born here: the contour flashes once */
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -1px;
+  border-radius: inherit;
+  padding: 2px;
+  background: var(--accent);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  opacity: 0;
+  pointer-events: none;
+}
+.hw-card.is-pulse::after { animation: hw-contour 640ms var(--hw-ease-out); }
+@keyframes hw-contour { 0% { opacity: calc(.95 * min(1, var(--hw-e))); } 100% { opacity: 0; } }
+.hw-led.hw-card__led { position: absolute; left: 9px; top: 9px; --led: 5px; }
+/* a module the model has not reached yet: a blank plate, nothing printed, nothing lit */
+.hw-card.is-off > :not(.hw-card__lamp) { visibility: hidden; }
+.hw-card.is-off::before { filter: brightness(.72); }
+/* a module that has just been switched on: its contents strobe in, one after another */
+.hw-card.is-born > :not(.hw-card__lamp):not(.hw-card__led) { animation: hw-strobe 300ms steps(1, end) both; }
+.hw-card.is-born > :nth-child(4) { animation-delay: 60ms; }
+.hw-card.is-born > :nth-child(5) { animation-delay: 120ms; }
+.hw-card.is-born > :nth-child(6) { animation-delay: 180ms; }
+.hw-card.is-born > :nth-child(n+7) { animation-delay: 240ms; }
+@keyframes hw-strobe { 0% { opacity: 0; } 25% { opacity: 1; } 45% { opacity: .3; } 62% { opacity: 1; } 100% { opacity: 1; } }
+
+.hw-inset {
+  position: relative;
+  border-radius: var(--radius-md);
+  padding: var(--space-4);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--shade) 45%, var(--surface-inset)), var(--surface-inset));
+  box-shadow: var(--shadow-inset);
+}
+/* glass catches the lamp */
+.hw-glare {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(150px circle at var(--hw-mx, 50%) var(--hw-my, -100px), color-mix(in srgb, var(--glow) 11%, transparent), color-mix(in srgb, var(--glow) 3%, transparent) 50%, transparent 75%);
+  opacity: var(--hw-la, 0);
+  pointer-events: none;
+}
+
+/* the generation core: a signal on the traces */
+.hw-core { position: fixed; left: 0; top: 0; z-index: 60; width: 0; height: 0; opacity: 0; pointer-events: none; will-change: transform, opacity; }
+.hw-core i {
+  position: absolute;
+  left: -3px; top: -3px;
+  width: 6px; height: 6px;
+  border-radius: 1.5px;
+  background: color-mix(in srgb, var(--sheen) 70%, var(--accent));
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 55%, transparent), 0 0 12px 4px color-mix(in srgb, var(--accent) 45%, transparent);
+}
+.hw-core.is-beat i { animation: hw-core-beat 300ms var(--hw-ease-out); }
+@keyframes hw-core-beat { from { box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent) 70%, transparent), 0 0 22px 9px color-mix(in srgb, var(--accent) 60%, transparent); } }
+
+/* ───────────────────────── LED ─────────────────────────
+   A lens with a light behind it. --c is its colour, --lv its level 0…1. A status LED breathes; warning and negative pulse. */
+
+.hw-led {
+  --c: var(--accent);
+  position: relative;
+  display: inline-block;
+  flex: none;
+  width: var(--led, 6px);
+  height: var(--led, 6px);
+  border-radius: 50%;
+  background: #040404;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--sheen) 9%, transparent), 0 1px 0 color-mix(in srgb, var(--sheen) 7%, transparent);
+  vertical-align: middle;
+}
+.hw-led::before { /* the light */
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(circle at 42% 36%, color-mix(in srgb, var(--sheen) 65%, var(--c)), var(--c) 62%);
+  opacity: calc(var(--lv, 0) * var(--hw-rail, 1));
+}
+.hw-led::after { /* its halo on the panel */
+  content: "";
+  position: absolute;
+  inset: calc(var(--led, 6px) * -1);
+  border-radius: 50%;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--c) 60%, transparent), color-mix(in srgb, var(--c) 16%, transparent) 55%, transparent);
+  opacity: calc(var(--lv, 0) * var(--hw-rail, 1) * .9);
+  pointer-events: none;
+}
+.hw-led[data-status]:not([data-status="off"]) { --lv: 1; will-change: opacity; }
+.hw-led[data-status="positive"] { --c: var(--positive); animation: hw-breathe var(--hw-breath) ease-in-out infinite; }
+.hw-led[data-status="accent"] { --c: var(--accent); animation: hw-breathe var(--hw-breath) ease-in-out infinite; }
+.hw-led[data-status="warning"] { --c: var(--warning); animation: hw-pulse 1200ms ease-in-out infinite; }
+.hw-led[data-status="negative"] { --c: var(--negative); animation: hw-alarm 1400ms linear infinite; }
+.hw-led[data-status="busy"] { --c: var(--accent); animation: hw-busy 780ms steps(1, end) infinite; }
+@keyframes hw-breathe { 0%, 100% { opacity: 1; } 50% { opacity: calc(1 - .34 * min(1, var(--hw-e))); } }
+@keyframes hw-pulse { 0%, 100% { opacity: 1; } 50% { opacity: calc(1 - .8 * min(1, var(--hw-e))); } }
+@keyframes hw-alarm { 0%, 9% { opacity: 1; } 10%, 19% { opacity: calc(1 - .85 * min(1, var(--hw-e))); } 20%, 29% { opacity: 1; } 30%, 100% { opacity: calc(1 - .85 * min(1, var(--hw-e))); } }
+@keyframes hw-busy { 0% { opacity: 1; } 12% { opacity: .2; } 24% { opacity: 1; } 31% { opacity: .2; } 55% { opacity: 1; } 68% { opacity: .2; } 80% { opacity: 1; } 88% { opacity: .2; } }
+/* self-test: every LED of a module shows white for a moment */
+.hw-led.is-test { --c: var(--ink) !important; --lv: 1 !important; animation: none; opacity: 1; }
+/* an event: the halo jumps and settles */
+.hw-led.is-flare::after { animation: hw-flare 560ms var(--hw-ease-out); }
+@keyframes hw-flare { 0% { inset: calc(var(--led, 6px) * -2.6); opacity: 1; } }
+
+/* ───────────────────────── Text ───────────────────────── */
+
+.hw-text { margin: 0; color: var(--ink); text-wrap: pretty; }
+.hw-text.text-label, .hw-text.text-title, .hw-text.text-display { text-transform: uppercase; }
+.hw-text.text-label, .hw-text.text-title { font-variation-settings: "wdth" 87.5; }
+.hw-text.text-display { font-variation-settings: "wdth" 75; text-wrap: balance; }
+.hw-text.text-title { text-wrap: balance; }
+.hw-text--muted { color: var(--ink-muted); }
+.hw-text--faint { color: var(--ink-faint); } /* 24px and up only */
+/* silkscreen is paint: it has no motion. A finished text switches on line by line. */
+.hw-text .hw-line { display: block; animation: hw-strobe 300ms steps(1, end) both; animation-delay: calc(var(--i, 0) * 70ms); }
+/* mode "display": the text of the stream, lit, behind glass, with a block cursor */
+.hw-text--display {
+  position: relative;
+  display: block;
+  padding: 12px 14px 13px;
+  border-radius: var(--radius-md);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--shade) 45%, var(--surface-inset)), var(--surface-inset));
+  box-shadow: var(--shadow-inset);
+  color: color-mix(in srgb, var(--ink) calc(var(--hw-rail, 1) * 100%), var(--surface-inset));
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 21px;
+  font-weight: 400;
+  font-variation-settings: "wdth" 87.5;
+  letter-spacing: 0;
+  text-transform: none;
+  text-wrap: wrap;
+}
+/* a streamed token arrives over-bright and settles */
+.hw-token { animation: hw-token 460ms var(--hw-ease-out) both; }
+@keyframes hw-token { 0% { color: var(--accent); text-shadow: 0 0 9px color-mix(in srgb, var(--accent) 80%, transparent); } }
+.hw-tail { display: inline-block; width: .62em; height: 1.2em; margin-left: 2px; vertical-align: -.24em; background: var(--accent); box-shadow: 0 0 10px 1px color-mix(in srgb, var(--accent) 50%, transparent); }
+.hw-tail.is-idle { animation: hw-blink 500ms steps(1, end) infinite; }
+@keyframes hw-blink { 50% { opacity: 0; } }
+/* the Live mark: an LED before a label */
+.hw-live { margin-right: 8px; vertical-align: 1px; }
+/* mode "tag": a label with an LED */
+.hw-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 22px;
+  padding: 0 9px 0 8px;
+  border-radius: var(--radius-sm);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--shade) 45%, var(--surface-inset)), var(--surface-inset));
+  box-shadow: var(--shadow-inset);
+  color: var(--ink-muted);
+  font: 500 10.5px/1 var(--font-mono);
+  font-variation-settings: "wdth" 87.5;
+  letter-spacing: .07em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+/* ───────────────────────── Number ───────────────────────── */
+
+.hw-num {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--space-3);
+  row-gap: var(--space-2);
+  max-width: 100%;
+  white-space: nowrap;
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-variation-settings: "wdth" 87.5;
+  line-height: 1.1;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.hw-num__value { position: relative; display: inline-flex; align-items: flex-end; }
+.hw-num__int, .hw-num__frac { display: inline-flex; align-items: flex-end; }
+.hw-num--bezel .hw-num__value { /* its own window: dark glass in a recess */
+  padding: .2em .26em .2em .2em;
+  border-radius: var(--radius-md);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--shade) 45%, var(--surface-inset)), var(--surface-inset));
+  box-shadow: var(--shadow-inset);
+}
+.hw-seg { display: block; flex: none; height: 1em; width: .709em; overflow: visible; }
+.hw-seg--point { width: .273em; }
+.hw-seg--gap { display: block; flex: none; width: max(.22em, 6px); height: 1em; }
+.hw-seg--mark { position: relative; }
+.hw-seg--mark::after { content: ""; position: absolute; left: 30%; bottom: -.04em; width: .09em; height: .2em; background: var(--ink); transform: skewX(-12deg); opacity: var(--hw-rail, 1); }
+.hw-seg__ghost { fill: color-mix(in srgb, var(--ink) 5.5%, transparent); }
+.hw-seg__rail { opacity: var(--hw-rail, 1); }
+.hw-seg__lit polygon { fill: color-mix(in srgb, var(--accent) calc(var(--hot, 0) * 100%), var(--ink)); }
+.hw-seg__halo { opacity: calc(.11 + .5 * var(--hot, 0)); }
+.hw-seg__halo polygon { fill: none; stroke: color-mix(in srgb, var(--accent) calc(var(--hot, 0) * 100%), var(--ink)); stroke-width: 10; stroke-linejoin: round; }
+.hw-seg__mains { animation: hw-mains 2300ms ease-in-out infinite; }
+@keyframes hw-mains { 50% { opacity: calc(1 - .045 * min(1, var(--hw-e))); } }
+.hw-num__affix { font-size: .56em; font-weight: 500; line-height: 1; padding: 0 .12em .02em; color: color-mix(in srgb, var(--ink) calc(var(--hw-rail, 1) * 100%), var(--surface-inset)); white-space: pre; }
+.hw-num__affix:empty, .hw-num__unit:empty { display: none; }
+.hw-num__unit { margin-left: .5em; padding-bottom: .04em; font-size: max(10px, .3em); font-weight: 500; line-height: 1; font-variation-settings: "wdth" 87.5; letter-spacing: .07em; text-transform: uppercase; color: var(--ink-muted); white-space: pre; }
+.hw-num.number-md .hw-num__unit, .hw-num.number-sm .hw-num__unit { font-size: 10px; }
+
+.hw-delta { align-self: center; font-variant-numeric: tabular-nums; }
+.hw-delta__arrow { width: 7px; height: 7px; flex: none; fill: currentColor; }
+.hw-delta[data-dir="down"] .hw-delta__arrow { transform: rotate(180deg); }
+.hw-delta[data-dir="flat"] .hw-delta__arrow { display: none; }
+
+/* ───────────────────────── Button ─────────────────────────
+   A key: a cap over a side wall. --hw-kt is its travel, 0 up to 1 down; the wall and the cast shadow collapse with it. */
+
+.hw-btn {
+  --hw-kt: 0;
+  --travel: var(--key-travel);
+  --hw-bx: 50%;
+  --hw-by: -40%;
+  --wall: var(--key-side);
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  height: var(--control-md);
+  padding: 0 16px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--ink);
+  font: 500 11.5px/1 var(--font-mono);
+  font-variation-settings: "wdth" 87.5;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  transition: color var(--hw-dur-fade) var(--hw-ease-out);
+}
+.hw-btn--sm { height: var(--control-sm); padding: 0 var(--space-3); font-size: 10.5px; }
+.hw-btn:focus-visible, .hw-slider__cap:focus-visible, .hw-knob__cap:focus-visible, .hw-toggle:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+.hw-btn:not([data-hw-live]):not(:disabled):active { transform: translateY(var(--travel)); --hw-kt: 1; }
+.hw-btn:disabled { cursor: not-allowed; color: var(--ink-faint); --hw-kt: 1; transform: translateY(var(--travel)); }
+.hw-btn .hw-icon { width: 15px; height: 15px; }
+.hw-btn__led { --led: 5px; margin-right: 1px; }
+
+.hw-btn--primary, .hw-btn--secondary {
+  box-shadow:
+    inset 0 1px 0 var(--edge),
+    0 calc((1 - var(--hw-kt)) * var(--travel)) 0 var(--wall),
+    0 calc((1 - var(--hw-kt)) * var(--travel) + 1px) 0 color-mix(in srgb, var(--shade) 75%, transparent),
+    0 calc((1 - var(--hw-kt)) * 8px + 1px) calc((1 - var(--hw-kt)) * 11px + 1px) -2px color-mix(in srgb, var(--shade) 65%, transparent);
+}
+.hw-btn--primary { /* the light key: one per screen */
+  --edge: color-mix(in srgb, var(--sheen) 90%, transparent);
+  --wall: color-mix(in srgb, var(--shade) 42%, var(--ink));
+  background: linear-gradient(180deg, color-mix(in srgb, var(--sheen) 45%, var(--ink)), var(--ink) 50%, color-mix(in srgb, var(--shade) 12%, var(--ink)));
+  color: var(--on-ink);
+}
+.hw-btn--primary:disabled { color: color-mix(in srgb, var(--on-ink) 78%, var(--ink)); background: color-mix(in srgb, var(--shade) 52%, var(--ink)); --edge: color-mix(in srgb, var(--sheen) 18%, transparent); }
+.hw-btn--primary::before { /* the lamp on the cap */
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(60px circle at var(--hw-bx) var(--hw-by), color-mix(in srgb, var(--sheen) 80%, transparent), transparent 75%);
+  opacity: var(--hw-hover);
+  transition: --hw-hover 240ms var(--hw-ease-out);
+  pointer-events: none;
+}
+.hw-btn--primary:not(:disabled):hover::before { --hw-hover: 1; }
+.hw-btn--primary .hw-led { background: color-mix(in srgb, var(--shade) 80%, var(--ink)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--shade) 30%, transparent); }
+.hw-btn--secondary {
+  --edge: color-mix(in srgb, var(--sheen) 14%, transparent);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--sheen) 7%, var(--key)), var(--key) 55%, color-mix(in srgb, var(--shade) 14%, var(--key)));
+}
+.hw-btn--secondary::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(70px circle at var(--hw-bx) var(--hw-by), color-mix(in srgb, var(--sheen) 10%, transparent), transparent 75%);
+  opacity: var(--hw-hover);
+  transition: --hw-hover 240ms var(--hw-ease-out);
+  pointer-events: none;
+}
+.hw-btn--secondary:not(:disabled):hover::before { --hw-hover: 1; }
+.hw-btn--ghost { /* flush with the panel: a membrane key with 1.2 px of travel */
+  --travel: 1.2px;
+  color: var(--ink-muted);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.hw-btn--ghost:not(:disabled):hover { color: var(--ink); box-shadow: inset 0 0 0 1px var(--line-strong); }
+.hw-btn--ghost.is-pressed, .hw-btn--ghost:not(:disabled):active { background: color-mix(in srgb, var(--shade) 30%, transparent); box-shadow: var(--shadow-inset); }
+/* an armed key: its LED breathes, ready */
+.hw-btn[data-sheen] .hw-led { animation: hw-breathe 2400ms ease-in-out infinite; }
+
+/* Toggle: a lever on a nut, an LED and a silkscreen label */
+.hw-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  height: var(--control-md);
+  padding: 0 2px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--ink-muted);
+  font: 500 10.5px/1 var(--font-mono);
+  font-variation-settings: "wdth" 87.5;
+  letter-spacing: .07em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: pan-y;
+}
+.hw-toggle--sm { height: var(--control-sm); }
+.hw-toggle[aria-checked="true"] { color: var(--ink); }
+.hw-toggle__sw { width: 44px; height: 26px; flex: none; overflow: visible; }
+.hw-toggle__plate { fill: var(--surface-inset); stroke: color-mix(in srgb, var(--sheen) 8%, transparent); stroke-width: 1; }
+.hw-toggle__nut { fill: color-mix(in srgb, var(--sheen) 9%, var(--key)); stroke: color-mix(in srgb, var(--shade) 75%, transparent); stroke-width: 1.2; stroke-linejoin: round; }
+.hw-toggle__bore { fill: color-mix(in srgb, var(--shade) 70%, var(--key)); }
+.hw-toggle__cast { stroke: color-mix(in srgb, var(--shade) 60%, transparent); stroke-width: 6; stroke-linecap: round; }
+.hw-toggle__shaft { stroke: color-mix(in srgb, var(--shade) 30%, var(--ink)); stroke-width: 5; stroke-linecap: round; }
+.hw-toggle__tip { fill: var(--ink); stroke: color-mix(in srgb, var(--shade) 50%, var(--ink)); stroke-width: 1; }
+.hw-toggle__shine { fill: var(--sheen); opacity: .75; }
+.hw-toggle__led { --led: 5px; }
+.hw-toggle__label:empty { display: none; }
+
+/* Tabs: interlocked keys in one bay; the one that is in sits 2 px down with its LED on */
+.hw-tabs {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 3px 3px calc(3px + var(--key-travel));
+  border-radius: calc(var(--radius-md) + 3px);
+  background: var(--surface-inset);
+  box-shadow: var(--shadow-inset);
+}
+.hw-tabs__tab { color: var(--ink-muted); }
+.hw-tabs__tab[aria-pressed="true"] { color: var(--ink); }
+.hw-tabs__tab:not([aria-pressed="true"]):hover { color: var(--ink); }
+
+/* ───────────────────────── Slider ───────────────────────── */
+
+.hw-slider { position: relative; width: 100%; user-select: none; -webkit-user-select: none; }
+.hw-slider__rail { position: relative; height: 32px; cursor: pointer; touch-action: pan-y; }
+.hw-slider__rail::before { content: ""; position: absolute; inset: -8px 0; }
+.hw-slider__slot { /* milled into the panel */
+  position: absolute;
+  left: 0; right: 0; top: 50%;
+  height: var(--slider-track);
+  margin-top: calc(var(--slider-track) / -2);
+  border-radius: var(--radius-full);
+  background: var(--surface-inset);
+  box-shadow: var(--shadow-inset);
+}
+.hw-slider__cap { /* the cap: ribbed sides, a light pipe across the middle */
+  position: absolute;
+  left: 0; top: 50%;
+  width: var(--slider-thumb);
+  height: 30px;
+  margin: -15px 0 0 calc(var(--slider-thumb) / -2);
+  border-radius: var(--radius-sm);
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--sheen) 14%, transparent), transparent 30%, color-mix(in srgb, var(--shade) 30%, transparent)),
+    linear-gradient(90deg, color-mix(in srgb, var(--shade) 35%, var(--key)), color-mix(in srgb, var(--sheen) 12%, var(--key)) 22%, var(--key) 50%, color-mix(in srgb, var(--sheen) 12%, var(--key)) 78%, color-mix(in srgb, var(--shade) 35%, var(--key)));
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--sheen) 20%, transparent), var(--shadow-raised);
+  cursor: grab;
+  touch-action: none;
+  will-change: transform;
+}
+.hw-slider__cap::after {
+  content: "";
+  position: absolute;
+  left: 50%; top: 4px; bottom: 4px;
+  width: 2px;
+  margin-left: -1px;
+  border-radius: 1px;
+  background: color-mix(in srgb, var(--accent) calc((.2 + .8 * var(--lv, .3)) * var(--hw-rail, 1) * 100%), #040404);
+  box-shadow: 0 0 6px color-mix(in srgb, var(--accent) calc(var(--lv, .3) * var(--hw-rail, 1) * 70%), transparent);
+}
+.hw-slider.is-pointer .hw-slider__cap:focus-visible { outline: none; }
+.hw-slider.is-dragging .hw-slider__cap { cursor: grabbing; box-shadow: inset 0 1px 0 color-mix(in srgb, var(--sheen) 20%, transparent), var(--shadow-lifted); }
+/* the ladder: one LED per mark, lit up to the cap; the brightest dot is the peak */
+.hw-slider__ladder { position: relative; height: 16px; margin-top: 2px; pointer-events: none; }
+.hw-slider__ladder i {
+  position: absolute;
+  top: 2px;
+  width: 2px; height: 5px;
+  margin-left: -1px;
+  border-radius: 1px;
+  background: color-mix(in srgb, var(--accent) calc(var(--lv, 0) * var(--hw-rail, 1) * 100%), color-mix(in srgb, var(--ink) 16%, var(--surface)));
+  box-shadow: 0 0 5px color-mix(in srgb, var(--accent) calc(var(--lv, 0) * var(--hw-rail, 1) * 75%), transparent);
+}
+.hw-slider__ladder i.is-major { height: 8px; }
+/* the readout rides on the cap; it wakes under the hand */
+.hw-slider__bubble {
+  position: absolute;
+  left: 0; bottom: 100%;
+  margin-bottom: 9px;
+  padding: 5px 7px 5px 6px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-inset);
+  box-shadow: var(--shadow-inset);
+  opacity: 0;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+.hw-slider__bubble .hw-num { display: flex; }
+
+/* mode "knob": an encoder with a ring of LEDs */
+.hw-knob { width: 64px; flex: none; }
+.hw-knob__body { position: relative; width: 64px; height: 64px; cursor: grab; touch-action: none; }
+.hw-knob.is-dragging .hw-knob__body { cursor: grabbing; }
+.hw-knob__ring { position: absolute; inset: 0; pointer-events: none; }
+.hw-knob__ring i {
+  position: absolute;
+  width: 3px; height: 3px;
+  margin: -1.5px 0 0 -1.5px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--accent) calc(var(--lv, 0) * var(--hw-rail, 1) * 100%), color-mix(in srgb, var(--ink) 16%, var(--surface)));
+  box-shadow: 0 0 6px 1px color-mix(in srgb, var(--accent) calc(var(--lv, 0) * var(--hw-rail, 1) * 70%), transparent);
+}
+.hw-knob__cap {
+  position: absolute;
+  inset: 11px;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 50% 30%, color-mix(in srgb, var(--sheen) 13%, var(--key)), var(--key) 55%, color-mix(in srgb, var(--shade) 30%, var(--key)));
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--sheen) 18%, transparent), 0 0 0 1px color-mix(in srgb, var(--shade) 80%, transparent), 0 3px 0 var(--key-side), 0 8px 12px -2px color-mix(in srgb, var(--shade) 70%, transparent);
+  will-change: transform;
+}
+.hw-knob__cap::after { /* the pointer of the knob */
+  content: "";
+  position: absolute;
+  left: 50%; top: 4px;
+  width: 2px; height: 10px;
+  margin-left: -1px;
+  border-radius: 1px;
+  background: color-mix(in srgb, var(--accent) calc((.25 + .75 * var(--lv, .3)) * var(--hw-rail, 1) * 100%), #040404);
+  box-shadow: 0 0 6px color-mix(in srgb, var(--accent) calc(var(--lv, .3) * var(--hw-rail, 1) * 70%), transparent);
+}
+
+/* ───────────────────────── LineChart ───────────────────────── */
+
+.hw-chart {
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+  border-radius: var(--radius-md);
+  background:
+    radial-gradient(120% 90% at 50% 40%, color-mix(in srgb, var(--accent) 3%, transparent), transparent 70%),
+    linear-gradient(180deg, color-mix(in srgb, var(--shade) 45%, var(--surface-inset)), var(--surface-inset));
+  box-shadow: var(--shadow-inset);
+  font-family: var(--font-mono);
+  touch-action: pan-y;
+}
+.hw-chart canvas { display: block; width: 100%; opacity: calc(.12 + .88 * var(--hw-rail, 1)); }
+.hw-chart__dot { position: absolute; left: 0; top: 0; --led: 6px; margin: -3px 0 0 -3px; pointer-events: none; }
+
+/* ───────────────────────── Icons ─────────────────────────
+   Panel pictograms. One part of each is an LED: it blinks slowly at rest and three times faster
+   when the cursor is over the parent. */
+
+.hw-icon {
+  --hw-icon-t: 1;
+  width: 18px; height: 18px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: square;
+  stroke-linejoin: miter;
+  overflow: visible;
+}
+:hover > .hw-icon, .hw-icon:hover { --hw-icon-t: .35; }
+.hw-icon .hw-i-live { stroke: var(--accent); }
+.hw-icon .hw-i-pip, .hw-icon .hw-i-block { fill: var(--accent); stroke: none; }
+.hw-i-pip { animation: hw-i-breathe calc(3.2s * var(--hw-icon-t)) ease-in-out infinite; }
+.hw-i-block { animation: hw-i-blink calc(1.6s * var(--hw-icon-t)) steps(1, end) infinite; }
+.hw-i-seg { animation: hw-i-blink calc(2.4s * var(--hw-icon-t)) steps(1, end) infinite; }
+.hw-i-rung { animation: hw-i-run calc(2.4s * var(--hw-icon-t)) steps(1, end) infinite; }
+.hw-i-r2 { animation-delay: calc(-1.6s * var(--hw-icon-t)); }
+.hw-i-r3 { animation-delay: calc(-.8s * var(--hw-icon-t)); }
+.hw-icon .hw-i-bolt { fill: currentColor; stroke: none; animation: hw-i-breathe calc(2.6s * var(--hw-icon-t)) ease-in-out infinite; }
+@keyframes hw-i-breathe { 50% { opacity: .35; } }
+@keyframes hw-i-blink { 50% { opacity: .15; } }
+@keyframes hw-i-run { 0% { opacity: 1; } 34% { opacity: .2; } }
+
+/* energy at zero: everything clocked comes to rest too */
+.hw-calm .hw-led, .hw-calm .hw-icon *, .hw-calm .hw-seg__mains, .hw-calm .hw-btn[data-sheen] .hw-led { animation: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .hw-led, .hw-led::after, .hw-icon *, .hw-seg__mains, .hw-text .hw-line, .hw-token, .hw-tail, .hw-card.is-born > *, .hw-card.is-pulse::after,
+  .hw-core i, .hw-btn[data-sheen] .hw-led { animation: none !important; }
+  .hw-btn, .hw-btn::before { transition: none; }
+}
