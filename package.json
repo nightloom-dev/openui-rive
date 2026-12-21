@@ -1,6 +1,6 @@
 {
   "name": "openui-rive",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "OpenUI Lang 1.0 renderer core: streams OpenUI Lang text into a flat scene with stable node keys, ghosts and Yoga layout plus the Rive host: `openui-rive/web` (`mount`, `<openui-rive>`)",
   "keywords": [
     "openui",
