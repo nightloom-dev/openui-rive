@@ -61,8 +61,10 @@ silently draw nothing (`RivFile.check`, `refs` in `defs`).
   (the base and default kit: milk lines on Prussian blue, card outlines draw themselves on enter, square corners, a
   stiff wire spring; JetBrains Mono), `atelier` (warm paper, ink buttons, an eased enter, a soft spring; Geist, JetBrains
   Mono for `code`), `hardware` (a dark tactile instrument, LED tones, a tight spring with a micro rebound; Martian
-  Mono). All 21 primitives each (kit-lint full mode in `tests/kits`); `textScale` stays 1, the type scale is in the
-  styles and `metrics.json`. e2e `ac-15-themes`.
+  Mono; a module's status LED burns green while `neutral`, shows white for 3 frames on enter and flares on enter,
+  `patched` and `pulse`, no breathing: a looping layer would keep the scene from settling). All 21 primitives each
+  (kit-lint full mode in `tests/kits`); `textScale` stays 1, the type scale is in the styles and `metrics.json`. e2e
+  `ac-15-themes`.
 - `components.ts`: the demo components `kits/components/Rating.riv` and `Gauge.riv` with their `.openui.json` sidecars
   (not kits: one artboard each); exports the sizes and press centers the tests use.
 - `icons.ts`: the icon table. Every kit gets the optional artboard `Icon` (KIT.md, "Optional artboards"): one text run of

@@ -3,9 +3,10 @@
 // A primitive not here is drawn by primitives.ts from the theme.
 // Everything stays inside the artboard rect (the host draws an instance in its rect, the e2e bounds the painted area):
 // the module's ambient shadow (0 18px 30px -14px) falls under the rect, so only its 1 px contact shadow is drawn.
-// Not drawn (no looping layer on a material: a scene with one would never settle): the breathing of the status LED.
+// Not drawn (no looping layer on a material: a scene with one would never settle): the breathing of the status LED;
+// it burns steady and answers the module's events instead (enter, `patched`, `pulse`: `flare`).
 // The lamp (sheen and glint under the cursor) is deferred by ADR-0021 p.7.
-import { centered, clear, FILL, K, pad, SIZES, type Cond, type Ctx, type Key, type Materials } from '../../draw.ts';
+import { centered, clear, FILL, K, pad, SIZES, type Cond, type Ctx, type Key, type Materials, type Track } from '../../draw.ts';
 import { paintInto, stroked, type Geometry, type Paint } from '../../effects.ts';
 import { DRAW } from '../../primitives.ts';
 import { CLOCKWISE, defs } from '../../riv.ts';
@@ -46,9 +47,10 @@ export const disc = (d: number, x = 0, y = 0): Geometry => (f, shape) => {
   }
 };
 
-/** A shape of `geometry` at (x, y) under `parentId`, filled with `paint`; returns its gradient stops' ids. */
-function lit(c: Ctx, parentId: number, geometry: Geometry, x: number, y: number, paint: Paint) {
-  const shape = c.f.add('Shape', { parentId, x, y });
+/** A shape of `geometry` at (x, y) under `parentId`, filled with `paint`; returns its gradient stops' ids. `props`: the
+ * Shape's own (opacity). */
+function lit(c: Ctx, parentId: number, geometry: Geometry, x: number, y: number, paint: Paint, props = {}) {
+  const shape = c.f.add('Shape', { parentId, x, y, ...props });
   geometry(c.f, shape);
   const fill = c.f.add('Fill', { parentId: shape });
   const gradient = c.f.peek('slot');
@@ -57,16 +59,17 @@ function lit(c: Ctx, parentId: number, geometry: Geometry, x: number, y: number,
 }
 
 /** The LED of .hw-led at (x, y), `d` px: the light behind a lens and its halo on the panel, lit in the tone's color
- * (neutral: off). `lens`: the dark lens with its rim, seen while off (on a module; on black glass it would not show). */
+ * (neutral: off). `lens`: the dark lens with its rim, seen while off (on a module; on black glass it would not show).
+ * Sibling Shapes draw the first added on top: the light, the rim, the lens, then the halo under them. */
 export function led(c: Ctx, parentId: number, x: number, y: number, d: number, lens = true) {
-  const halo = lit(c, parentId, disc(3 * d), x - d, y - d, { kind: 'radial', from: [1.5 * d, 1.5 * d],
-    to: [3 * d, 1.5 * d], stops: [[0, 0], [0.55, 0], [1, 0]] });
-  if (lens) {
-    lit(c, parentId, disc(d), x, y, 0xff040404);
-    stroked(c.f, parentId, disc(d - 1), alpha(SHEEN, 0.09), 1, { x: x + 0.5, y: y + 0.5 });
-  }
   const light = lit(c, parentId, disc(d), x, y, { kind: 'radial', from: [0.42 * d, 0.36 * d], to: [d, d],
     stops: [[0, 0], [0.62, 0]] });
+  if (lens) {
+    stroked(c.f, parentId, disc(d - 1), alpha(SHEEN, 0.09), 1, { x: x + 0.5, y: y + 0.5 });
+    lit(c, parentId, disc(d), x, y, 0xff040404);
+  }
+  const halo = lit(c, parentId, disc(3 * d), x - d, y - d, { kind: 'radial', from: [1.5 * d, 1.5 * d],
+    to: [3 * d, 1.5 * d], stops: [[0, 0], [0.55, 0], [1, 0]] });
   const color = (id: number, value: number, on: boolean): Key =>
     [id, defs.GradientStop.props.colorValue[0], 'color', on ? value : clear(value)];
   return (t: string): Key[] => {
@@ -74,6 +77,36 @@ export function led(c: Ctx, parentId: number, x: number, y: number, d: number, l
     const on = t !== 'neutral';
     return [...[alpha(tone, 0.54), alpha(tone, 0.144), clear(tone)].map((v, i) => color(halo[i]!, v, on)),
       ...[mix(tone, SHEEN, 0.65), tone].map((v, i) => color(light[i]!, v, on))];
+  };
+}
+
+const SCALE_X = defs.Shape.props.scaleX[0];
+const SCALE_Y = defs.Shape.props.scaleY[0];
+
+/** The events of the status LED of `led` at (x, y), `d` px, added before it so they draw over it (Surface.md "Данные",
+ * "Рождение"):
+ * - on enter the self-test: the light shows white (ink) for 3 frames, then the flare;
+ * - a flare (.hw-led.is-flare): the halo jumps 2.6 LEDs out and shrinks back into the LED as it fades.
+ * Both rest at opacity 0. Returns the tone keys of the flare and the tracks of enter, `patched` and `pulse`. */
+function flare(c: Ctx, parentId: number, x: number, y: number, d: number) {
+  const testId = c.f.peek('slot');
+  lit(c, parentId, disc(d), x, y, c.th.ink, { opacity: 0 });
+  const r = d / 2 + 2.6 * d;
+  const flareId = c.f.peek('slot');
+  const halo = lit(c, parentId, disc(2 * r, -r, -r), x + d / 2, y + d / 2, { kind: 'radial', from: [0, 0], to: [r, 0],
+    stops: [[0, 0], [0.55, 0], [1, 0]] }, { opacity: 0 });
+  const track = (object: number, key: number, ...frames: [number, number][]): Track =>
+    ({ object, key, field: 'double', frames });
+  // `at`: the frame it jumps, `peak` its opacity, `until` the frame it is gone (an enter settles in 30 frames).
+  const flash = (at: number, peak: number, until: number) => [
+    track(flareId, K.opacity, [0, 0], ...(at ? [[at, 0]] as [number, number][] : []), [at + 1, peak], [until, 0]),
+    ...[SCALE_X, SCALE_Y].map((k) => track(flareId, k, [0, 1], [at + 1, 1], [until, 0.5]))];
+  return {
+    tone: (t: string): Key[] => [alpha(c.mark(t), 0.6), alpha(c.mark(t), 0.16), clear(c.mark(t))]
+      .map((v, i) => [halo[i]!, defs.GradientStop.props.colorValue[0], 'color', v]),
+    enter: [track(testId, K.opacity, [0, 0], [2, 0], [3, 1], [5, 1], [6, 0]), ...flash(5, 1, 29)],
+    patched: flash(0, 1, 24),
+    pulse: flash(4, 0.7, 30),
   };
 }
 
@@ -98,7 +131,8 @@ export function paintGlass(c: Ctx, id: number) {
 export const materials: Materials = {
   // A cast module (card, panel, modal, header): a 1 px contact shadow, the chamfer lit from above (a gradient under a
   // face 1.5 px in), the matte face (a gradient and brushed strokes), the status LED in its corner. `inset`: a recessed
-  // cell, its LED only when toned. `clear`: nothing. `tone` is the LED: status colors live only in LEDs.
+  // cell, its LED only when toned. `clear`: nothing. `tone` is the LED: status colors live only in LEDs; a neutral
+  // module's LED is the power lamp, lit `positive` green. The module's LED flares on enter, `patched` and `pulse`.
   Surface: (c) => {
     const { f, artboard, layout, bindVm, fill, surface } = c;
     const ab = artboard('Surface', ...SIZES.Surface!);
@@ -118,14 +152,18 @@ export const materials: Materials = {
     paintInto(f, f.add('Fill', { parentId: face }), { kind: 'linear', from: [0, 0], to: [0, DEPTH],
       stops: [[0, mix(card, SHEEN, 0.04)], [0.28, card], [1, mix(card, SHADE, 0.16)]] });
     stroked(f, face, hline(GRAIN_W), alpha(SHEEN, 0.02), GRAIN, { y: GRAIN / 2, dash: [1, 2] });
+    const events = flare(c, face, LED_AT - BEVEL, LED_AT - BEVEL, LED);
     const moduleLed = led(c, face, LED_AT - BEVEL, LED_AT - BEVEL, LED);
     const inset = cell(c, 'inset', plate, CELL, { displayValue: 1 });
     const insetLed = led(c, inset.glass, LED_AT, LED_AT, LED, false);
     const shows = (id: number, on: boolean): Key => [id + 1, K.display, 'uint', on ? 0 : 1];
     return { root, switches: {
       variant: (v) => [shows(module, !['inset', 'clear'].includes(v)), shows(inset.outer, v === 'inset')],
-      tone: (t) => [...moduleLed(t), ...insetLed(t)],
-    } };
+      tone: (t) => {
+        const lamp = t === 'neutral' ? 'positive' : t;
+        return [...moduleLed(lamp), ...events.tone(lamp), ...insetLed(t)];
+      },
+    }, enter: [[[], events.enter]], patched: events.patched, pulse: events.pulse };
   },
   // Silkscreen in ink; `caption` (descriptions, hints) in ink-muted, as the reference prints secondary text. Uppercase,
   // tracking and the narrow cut of label and titles are not drawn (no text transform in the runtime).

@@ -55,7 +55,7 @@ Source of truth for names. SPEC sections 4.2, 4.3, 6.4. `kits/kit-lint.ts` parse
   So is `pulse` (trigger) on `Surface` (ADR-0021 п.5): the host fires it when an impulse's wave reaches the card (at once
   in the card a press or a value change was born in, later by distance in the others, never under Reduce Motion); the
   generated kits answer in their material (Atelier: light along the contour; Blueprint: dashes run along it; Hardware:
-  the module dims).
+  the module dims and its status LED flares).
 - Artboards are built on Rive Layouts and stretch to any rect (`Fit.Layout`). No fixed size, no scale-to-fit.
 - Size rule: the host sets the artboard rect from the scene; the kit never reports its own size.
   Exception 1: `Text` height is read by `measure()` (SPEC 6.3), so the `Text` artboard should hug its content
