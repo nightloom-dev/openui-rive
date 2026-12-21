@@ -395,9 +395,11 @@ const sheetStyle = getComputedStyle(sheet), sheetPad = { top: 0, right: 0, botto
 const followScroll = () => {
   const shown = host ? riveStage : stage;
   const { width, height } = shown.style;
-  // Every frame: the layout can move the stage (the bar wraps, the window is resized).
-  Object.assign(mirrorBox.style, { left: `${shown.offsetLeft}px`, top: `${shown.offsetTop}px`, width, height });
-  xray.place({ left: `${shown.offsetLeft}px`, top: `${shown.offsetTop}px`, width, height });
+  // Every frame: the layout can move the stage (the bar wraps, the window is resized, the table scrolls). The overlays
+  // are absolute with no positioned ancestor: page coordinates of the stage's box.
+  const box = shown.getBoundingClientRect(), x = box.left + scrollX, y = box.top + scrollY;
+  Object.assign(mirrorBox.style, { left: `${x}px`, top: `${y}px`, width, height });
+  xray.place({ left: `${x}px`, top: `${y}px`, width, height });
   xray.layer.style.display = panels.length ? 'none' : ''; // 3-up: each artboard has its own boxes
   for (const p of panels) p.xin.style.transform = `translateY(${-p.host.stats().scrollY}px)`;
   mirror.setScroll(host?.stats().scrollY ?? 0);
@@ -408,7 +410,7 @@ const followScroll = () => {
   for (const l of [chartLayer, backdropLayer]) {
     l.hidden = !host || panels.length > 0;
     const m = l === backdropLayer ? sheetPad : undefined;
-    Object.assign(l.style, { left: `${riveStage.offsetLeft - (m?.left ?? 0)}px`, top: `${riveStage.offsetTop - (m?.top ?? 0)}px` });
+    Object.assign(l.style, { left: `${x - (m?.left ?? 0)}px`, top: `${y - (m?.top ?? 0)}px` });
   }
   requestAnimationFrame(followScroll);
 };

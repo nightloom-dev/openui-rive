@@ -72,8 +72,10 @@ test('AC-15 themes: each kit holds the KIT.md view models and Tokens of its own 
     const name = KITS[i]!;
     expect(k.names, name).toEqual(r[0]!.names);
     expect([...k.globals].sort(), name).toEqual(['Stream', 'Tokens']);
-    expect(Object.keys(k.tokens), name).toEqual(TOKEN_FIELDS);
-    expect(k.tokens, name).toEqual(THEME[name]!.tokens);
+    // the numeric Tokens: KIT.md's fields, then the chart line's width and glow where the theme has them (float32 in the file)
+    const stroke = (['chartLine', 'chartGlow'] as const).filter((f) => THEME[name]![f] !== undefined);
+    expect(Object.keys(k.tokens), name).toEqual([...TOKEN_FIELDS, ...stroke]);
+    expect(k.tokens, name).toEqual({ ...THEME[name]!.tokens, ...Object.fromEntries(stroke.map((f) => [f, expect.closeTo(THEME[name]![f]!, 5)])) });
     k.artboards.forEach(([vm, sm, props], j) => {
       const artboard = SCENE[j]![0];
       const states = kit[artboard]!.interactive ? ['hover', 'pressed', 'focused', 'disabled'] : [];

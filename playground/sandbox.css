@@ -326,7 +326,7 @@ body{margin:0;background:var(--shell-seam)}
 /* Wide window: the inspector stays in view and the source scrolls inside it; the sheet reaches the window's bottom. */
 @media (min-width:961px){
   body{display:grid;grid-template-rows:auto minmax(0,1fr);grid-template-columns:minmax(0,1fr);height:100vh;overflow:hidden} /* grid, not flex: a flex column would shrink a tall page to the window; the column never grows to 3-up's artboards */
-  .main{min-height:0}
+  .main{min-height:0;grid-template-rows:minmax(0,1fr)} /* one row the height of the window: the table scrolls inside it */
   .sheet{padding-bottom:0}
   .toast{left:calc((100vw - var(--iw, clamp(360px,29vw,420px))) / 2)}
   .main.col{grid-template-columns:minmax(0,1fr) 44px}
