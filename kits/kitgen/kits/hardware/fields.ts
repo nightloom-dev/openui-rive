@@ -4,7 +4,7 @@
 import { clear, FILL, K, pad, SIZES, type Ctx, type Fields, type Key, type Track } from '../../draw.ts';
 import { innerShadow, paintInto, rectangle } from '../../effects.ts';
 import { DRAW } from '../../primitives.ts';
-import { defs, type RivFile } from '../../riv.ts';
+import { CLOCKWISE, defs, type RivFile } from '../../riv.ts';
 import { alpha, CELL, cell, led, paintGlass, SHADE } from './materials.ts';
 
 // The segment glyph (Number.md: seven bevelled bars on a 60 × 100 cell, slanted 5°): H px tall, W wide, bars T thick,
@@ -143,7 +143,7 @@ export const fields: Fields = {
       for (const [key, converterId] of binds) bindVm(key, 'value', converterId);
       polygons(f, id, polys);
       if (halo) {
-        const glow = f.add('Fill', { parentId: id });
+        const glow = f.add('Fill', { parentId: id, fillRule: CLOCKWISE }); // a Feather draws only by clockwise
         paintInto(f, glow, alpha(color, 0.45));
         f.add('Feather', { parentId: glow, strength: 3, offsetX: 0, offsetY: 0, inner: false });
       }
