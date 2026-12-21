@@ -13,12 +13,15 @@ const pixel = (page: Page, x: number, y: number) => page.evaluate(([x, y]) => {
 async function open(page: Page, kit: string) {
   await page.goto(`/?kit=${kit}`);
   await page.evaluate(() => window.sandbox.then((s) => s.swapped()));
+  // The layer is the canvas box, which grows with the streamed scene: the probed pixels are on it once the replay is whole.
+  await expect(page.getByTestId('source')).toHaveAttribute('data-ended', '1', { timeout: 60_000 });
   await expect.poll(() => page.evaluate(() => window.sandbox.then((s) => s.kit?.kit.tokens.backdrop))).toBe(kit === 'hardware' ? 'metal' : 'grid');
   await expect(page.getByTestId('backdrop-layer')).toBeVisible();
   await expect.poll(() => pixel(page, 300, 150).then((p) => p[3])).toBe(255); // painted
 }
 
 test('AC-30: under Hardware the page is dark; under Blueprint it has grid lines', async ({ page }) => {
+  test.setTimeout(120_000);
   await open(page, 'hardware');
   const [r, g, b] = await pixel(page, 300, 150);
   expect(Math.max(r!, g!, b!)).toBeLessThan(48);
