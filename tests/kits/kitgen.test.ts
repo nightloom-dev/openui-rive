@@ -447,7 +447,7 @@ describe('kitgen output', () => {
     // Full mode: every artboard, hover/pressed/focused/disabled on the interactive ones, Image.src an image, Tokens.
     expect(lintManifest(kit.manifest, contract, true)).toEqual([]);
     expect(interactive.filter((name) => contract[name]?.interactive)).toEqual(interactive);
-    expect(Object.keys(kit.manifest.tokens ?? {}).filter((k) => !/^chart\d+$/.test(k) && !(k in PAGE))).toEqual(TOKEN_FIELDS); // chart1…chartN: ADR-0019
+    expect(Object.keys(kit.manifest.tokens ?? {}).filter((k) => !/^chart(\d+|Area|Grid)$/.test(k) && !(k in PAGE))).toEqual(TOKEN_FIELDS); // chart1…chartN: ADR-0019
     expect(kit.manifest.tokens).toMatchObject(PAGE); // the page under the canvas: ADR-0021 п.4
     expect(Object.keys(kit.metrics.styles)).toEqual(['h1', 'h2', 'h3', 'body', 'caption', 'label', 'code', 'Tag',
       'Fallback', 'Number', ...interactive]);
@@ -457,7 +457,7 @@ describe('kitgen output', () => {
     const contract = parseKitMd(readFileSync(new URL('../../kits/KIT.md', import.meta.url), 'utf8'));
     const font = readFileSync(FONT);
     // the base kit without chart colors and without its page
-    const base = themeKit({ ...BLUEPRINT, chart: undefined, bg: undefined, backdrop: undefined, backdropInk: undefined }, font);
+    const base = themeKit({ ...BLUEPRINT, chart: undefined, bg: undefined, backdrop: undefined, backdropInk: undefined, chartArea: undefined, chartGrid: undefined }, font);
     expect(Object.keys(base.manifest.tokens ?? {})).toEqual(TOKEN_FIELDS);
     expect(Object.keys(THEMES)).toEqual(['blueprint', 'atelier', 'hardware']);
     expect(Object.values(THEMES).map((t) => t.backdrop)).toEqual(['grid', 'dots', 'metal']);
@@ -465,10 +465,12 @@ describe('kitgen output', () => {
     for (const [name, theme] of Object.entries(THEMES)) {
       const kit = themeKit(theme, font, theme.mono ? readFileSync(themeFont(theme.mono.file)) : undefined);
       expect(lintManifest(kit.manifest, contract, true), name).toEqual([]);
-      // same names and props as the base kit; a theme with `chart` adds the color fields chart1…chartN to Tokens
+      // same names and props as the base kit; a theme with `chart` adds the color fields chart1…chartN to Tokens, one with a
+      // chart style the string fields chartArea/chartGrid (ADR-0021 п.4)
       const chart = Object.fromEntries((theme.chart ?? []).map((_, i) => [`chart${i + 1}`, 'color']));
+      const style = Object.fromEntries((['chartArea', 'chartGrid'] as const).filter((k) => theme[k]).map((k) => [k, 'string']));
       // and one with `bg` adds the page: bg, backdropInk and the enum backdrop (ADR-0021 п.4)
-      expect(kit.manifest, name).toEqual({ ...base.manifest, tokens: { ...base.manifest.tokens, ...chart, ...(theme.bg === undefined ? {} : PAGE) } });
+      expect(kit.manifest, name).toEqual({ ...base.manifest, tokens: { ...base.manifest.tokens, ...chart, ...(theme.bg === undefined ? {} : PAGE), ...style } });
       expect(Object.keys(theme.tokens), name).toEqual(TOKEN_FIELDS);
       expect(Object.keys(kit.metrics.styles), name).toEqual(Object.keys(base.metrics.styles));
       // measure() reads the theme's own type scale: same styles, other sizes.

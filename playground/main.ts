@@ -57,7 +57,6 @@ const riveStage = el('canvas', 'rive-stage', (c) => { c.hidden = true; c.style.p
 const backdropLayer = el('canvas', 'backdrop-layer', (c) => { Object.assign(c.style, { position: 'absolute', pointerEvents: 'none' }); });
 // ADR-0019: Chart is drawn on a 2D canvas laid over the Rive canvas (same box).
 const chartLayer = el('canvas', 'chart-layer', (c) => { Object.assign(c.style, { position: 'absolute', pointerEvents: 'none' }); });
-document.body.append(chartLayer);
 const rendererSel = select('renderer-select', ['rive', '2d']);
 const speedSel = select('speed-select', SPEEDS.map(String), '1');
 // Diagnostic (X-Ray): ghosts for unresolved references; off by default, `?ghosts=1` turns it on at load.

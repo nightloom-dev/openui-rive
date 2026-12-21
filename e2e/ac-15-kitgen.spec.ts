@@ -79,7 +79,7 @@ test('AC-15 kitgen: the Atelier file holds the KIT.md view models, enums and Tok
   expect(errors).toEqual([]);
   expect(r.names).toEqual([...CASES.map(([name]) => name), 'Icon']); // Icon: host-drawn, after the 21 primitives
   expect(r.globals.sort()).toEqual(['Stream', 'Tokens']);
-  expect(r.tokens).toEqual([...TOKEN_FIELDS, 'chart1', 'chart2', 'chart3', 'chart4', 'chart5', 'chart6', 'bg', 'backdropInk', 'backdrop']); // ADR-0019: the kit's chart palette; ADR-0021 п.4: its page
+  expect(r.tokens).toEqual([...TOKEN_FIELDS, 'chart1', 'chart2', 'chart3', 'chart4', 'chart5', 'chart6', 'bg', 'backdropInk', 'backdrop', 'chartArea', 'chartGrid']); // ADR-0019: the kit's chart palette; ADR-0021 п.4: its page
   const enumValues = Object.fromEntries(r.enums.map((e) => [e.name, e.values]));
   r.artboards.forEach((structure, i) => {
     const name = CASES[i]![0];

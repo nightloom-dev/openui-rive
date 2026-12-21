@@ -93,3 +93,30 @@ test('AC-11 sandbox: q4-revenue plays on Rive, instances only for new keys, canv
   expect(again).toMatchObject({ instances: 0, exiting: r.nodes - r.steps.at(-1)!.charts });
   expect(errors).toEqual([]);
 });
+
+// b49.157 (the Pages probe, Hardware): the table (.canvas) scrolls the sheet with the Rive canvas in it. The chart layer
+// lay in the body at the canvas's offset and stayed where the chart was, over what scrolled under it; it lies over the
+// canvas wherever the table scrolls it, and so does the DOM mirror.
+test('AC-11 sandbox: the chart layer and the DOM mirror stay over the Rive canvas when the table scrolls', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 }); // wide: the body holds the window, the table scrolls inside it
+  await page.goto('/?kit=hardware');
+  await page.evaluate(() => window.sandbox);
+  await expect(page.getByTestId('rive-stage')).toBeVisible();
+  // Tops in viewport px after two frames: the sandbox places its overlays once a frame.
+  const tops = () => page.evaluate(() => new Promise<Record<'stage' | 'layer' | 'mirror', number>>((done) =>
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      const top = (id: string) => document.querySelector(`[data-testid="${id}"]`)!.getBoundingClientRect().top;
+      done({ stage: top('rive-stage'), layer: top('chart-layer'), mirror: top('mirror-box') });
+    }))));
+  const before = await tops();
+  expect(before.layer).toBeCloseTo(before.stage, 0);
+  await page.evaluate(() => {
+    const table = document.querySelector<HTMLElement>('.canvas')!;
+    table.append(Object.assign(document.createElement('div'), { style: 'flex:none;height:2000px' })); // taller than the window
+    table.scrollTop = 120;
+  });
+  const after = await tops();
+  expect(after.stage).toBeCloseTo(before.stage - 120, 0);
+  expect(after.layer).toBeCloseTo(after.stage, 0);
+  expect(after.mirror).toBeCloseTo(after.stage, 0);
+});

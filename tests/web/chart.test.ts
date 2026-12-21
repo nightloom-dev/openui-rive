@@ -2,7 +2,7 @@
 import { expect, test } from 'vitest';
 import type { ChartPayload, Scene, SceneNode } from '../../src/contracts';
 import { drawScene } from '../../src/modules/debug';
-import { CHART_COLORS, createHost, drawChart, loadKit } from '../../src/modules/web';
+import { CHART_COLORS, createHost, drawChart, drawChartMorph, loadKit } from '../../src/modules/web';
 import { lum } from '../kits/color.ts';
 import { fakeRive } from './fake-rive';
 import { recorder, type Call } from './recorder';
@@ -172,6 +172,18 @@ test('host: scroll moves the chart by scrollY * dpr on the layer', async () => {
   const tops = bars(r.calls).map((c) => c.args[1]! + c.args[3]!);
   expect(tops).toHaveLength(2); // drawn at all: without the scroll shift the chart stays below the view
   for (const b of tops) expect(b).toBeCloseTo(40 + 50);
+  // scrolled on past it (b49.157, the Pages probe): the frame clears the whole layer and draws nothing, no line stays behind
+  canvas.dispatchEvent(Object.assign(new Event('wheel', { cancelable: true }), { deltaY: 200, deltaMode: 0 }));
+  r.calls.length = 0;
+  host.frame(0);
+  expect(r.calls.filter((c) => c.op === 'clearRect').map((c) => c.args)).toEqual([[0, 0, 400, 200]]);
+  expect(r.calls.filter((c) => ['rect', 'stroke', 'fill', 'arc'].includes(c.op))).toEqual([]);
+  // a destroyed host leaves no frame on the layer for whatever the page shows next
+  canvas.dispatchEvent(Object.assign(new Event('wheel', { cancelable: true }), { deltaY: -200, deltaMode: 0 }));
+  host.frame(0);
+  r.calls.length = 0;
+  host.destroy();
+  expect(r.calls.filter((c) => c.op === 'clearRect').map((c) => c.args)).toEqual([[0, 0, 400, 200]]);
 });
 
 test('host: the layer is cleared once when the last Chart goes, then left alone', async () => {
@@ -236,6 +248,95 @@ test('loadKit reads chart1…chart6 from Tokens; a kit without all six leaves th
   expect(own.kit.tokens.chart).toEqual(six);
   const part = await loadKit(f.rive, { riv: f.riv({ name: 'b', artboards: ['Fallback'], tokens: { chart: six.slice(0, 3) } }), metrics });
   expect(part.kit.tokens.chart).toBeUndefined();
+});
+
+// Kit style (ADR-0021 п.4, b49.157): the recorder keeps what the number filter drops (dash arrays, gradient stops).
+function styled() {
+  const r = recorder(), dashes: number[][] = [], stops: [number, string][] = [], grads: number[][] = [];
+  Object.assign(r.ctx, {
+    setLineDash: (d: number[]) => void dashes.push(d),
+    createLinearGradient: (...a: number[]) => (grads.push(a), { addColorStop: (o: number, c: string) => void stops.push([o, c]), toString: () => 'gradient' }),
+  });
+  return { ...r, dashes, stops, grads };
+}
+const line3 = chart({ kind: 'line', variant: 'linear', labels: ['a', 'b', 'c'], series: [{ name: 's', values: [0, 4, 2] }] });
+
+test('kit style off: a line has no grid, no fill under it, no end mark (the plain look of ADR-0019)', () => {
+  const r = styled();
+  drawChart(r.ctx, line3, R, [0xff00ff00]);
+  expect(r.dashes).toEqual([]);
+  expect(r.grads).toEqual([]);
+  expect(r.calls.filter((c) => ['fill', 'arc', 'clip'].includes(c.op))).toEqual([]);
+});
+
+test('kit style gradient: the fill under a line fades from its highest point to nothing at the baseline, under the stroke', () => {
+  const r = styled();
+  drawChart(r.ctx, line3, R, [0xff00ff00], { chartArea: 'gradient' });
+  expect(r.grads).toEqual([[0, R.y, 0, R.y + R.h]]); // value 4 is the top of the rect, 0 the baseline
+  expect(r.stops).toEqual([[0, 'rgba(0,255,0,0.16)'], [1, 'rgba(0,255,0,0)']]);
+  const fill = r.calls.findIndex((c) => c.op === 'fill' && c.fill === 'gradient');
+  expect(fill).toBeGreaterThanOrEqual(0);
+  expect(fill).toBeLessThan(r.calls.findIndex((c) => c.op === 'stroke'));
+});
+
+test('kit style hatch: 45° lines every 6√2 px of x + y, clipped to the area under the line, stronger than a flat fill', () => {
+  const r = styled();
+  drawChart(r.ctx, line3, R, [0xff00ff00], { chartArea: 'hatch' });
+  const clip = r.calls.findIndex((c) => c.op === 'clip');
+  const hatch = r.calls.slice(clip, r.calls.findIndex((c, i) => i > clip && c.op === 'stroke') + 1);
+  expect(clip).toBeGreaterThanOrEqual(0);
+  expect(hatch.at(-1)!.stroke).toBe('rgba(0,255,0,0.24)');
+  const from = hatch.filter((c) => c.op === 'moveTo').map((c) => c.args), to = hatch.filter((c) => c.op === 'lineTo').map((c) => c.args);
+  expect(from.length).toBeGreaterThan(5);
+  from.forEach(([x, y], i) => {
+    const [x1, y1] = to[i]!;
+    expect(x1! - x!).toBeCloseTo(y! - y1!); // x + y stays: 45°, rising to the right
+    if (i) expect(x! + y! - (from[i - 1]![0]! + from[i - 1]![1]!)).toBeCloseTo(6 * Math.SQRT2);
+  });
+  expect(r.calls.some((c) => c.op === 'fill' && c.fill.endsWith(',0.16)'))).toBe(false); // the hatch, not a flat fill
+});
+
+test.each([['dashed', [2, 4]], ['dotted', [1, 5]]] as const)('kit grid %s: four lines across the value axis, dash %j', (kind, dash) => {
+  const r = styled();
+  drawChart(r.ctx, line3, R, undefined, { chartGrid: kind });
+  expect(r.dashes).toEqual([dash]);
+  const lines = r.calls.slice(0, r.calls.findIndex((c) => c.op === 'stroke')).filter((c) => c.op === 'moveTo' || c.op === 'lineTo');
+  expect(lines.map((c) => c.args)).toEqual([1, 2, 3, 4].flatMap((k) => [[R.x, R.y + R.h - (R.h * k) / 4], [R.x + R.w, R.y + R.h - (R.h * k) / 4]]));
+  const h = styled();
+  drawChart(h.ctx, chart({ horizontal: true }), R, undefined, { chartGrid: kind });
+  expect(h.calls.find((c) => c.op === 'moveTo')!.args).toEqual([R.x + R.w / 4, R.y]); // bars along x: the grid stands
+});
+
+test('kit end mark: a dot on the last value of each series, past a trailing null, in the series colour', () => {
+  const r = styled();
+  drawChart(r.ctx, chart({ kind: 'line', variant: 'linear', labels: ['a', 'b', 'c'], series: [{ name: 's', values: [0, 4, null] }, { name: 't', values: [1, 1, 2] }] }), R, [0xffff0000, 0xff0000ff], { chartGrid: 'dotted' });
+  const arcs = r.calls.filter((c) => c.op === 'arc');
+  expect(arcs.map((c) => c.args.slice(0, 3))).toEqual([[R.x + (1.5 / 3) * R.w, R.y, 3.5], [R.x + (2.5 / 3) * R.w, R.y + R.h / 2, 3.5]]);
+  expect(r.calls.filter((c) => c.op === 'fill').map((c) => c.fill)).toEqual(['rgba(255,0,0,1)', 'rgba(0,0,255,1)']);
+});
+
+test('morph keeps the kit style: grid, the fill under a line, the end mark', () => {
+  const r = styled();
+  drawChartMorph(r.ctx, line3, { ...line3, series: [{ name: 's', values: [4, 0, 2] }] }, 0.5, R, [0xff00ff00], { chartArea: 'gradient', chartGrid: 'dashed' });
+  expect(r.dashes).toEqual([[2, 4]]);
+  expect(r.stops[0]).toEqual([0, 'rgba(0,255,0,0.16)']);
+  expect(r.calls.filter((c) => c.op === 'arc').map((c) => c.args.slice(0, 2))).toEqual([[R.x + (2.5 / 3) * R.w, R.y + R.h / 2]]);
+});
+
+test('loadKit reads chartArea and chartGrid from Tokens, drops a value it does not know; the host draws by them', async () => {
+  const f = fakeRive();
+  const metrics = { unitsPerEm: 1000, advances: {}, fallback: 500, styles: {} };
+  const kit = await loadKit(f.rive, { riv: f.riv({ name: 'b', artboards: ['Fallback'], tokens: { chartArea: 'hatch', chartGrid: 'dotted' } }), metrics });
+  expect([kit.kit.tokens.chartArea, kit.kit.tokens.chartGrid]).toEqual(['hatch', 'dotted']);
+  const odd = await loadKit(f.rive, { riv: f.riv({ name: 'b', artboards: ['Fallback'], tokens: { chartArea: 'stripes', chartGrid: 'solid' } as object }), metrics });
+  expect([odd.kit.tokens.chartArea, odd.kit.tokens.chartGrid]).toEqual([undefined, undefined]);
+  const r = styled();
+  const layer = { width: 0, height: 0, style: {}, getContext: () => r.ctx } as unknown as HTMLCanvasElement;
+  const host = createHost(f.canvas as unknown as HTMLCanvasElement, { rive: f.rive, kit, dpr: 1, chartLayer: layer });
+  host.setScene(sceneWith([{ ...plot, chart: line3 }]));
+  host.frame(0);
+  expect(r.dashes).toEqual([[1, 5]]);
+  expect(r.calls.some((c) => c.op === 'clip')).toBe(true); // the hatch
 });
 
 async function staggered(reducedMotion: boolean) {

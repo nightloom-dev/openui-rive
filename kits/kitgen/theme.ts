@@ -94,6 +94,7 @@ export function themeKit(th: Theme, font: Uint8Array, mono?: Uint8Array): KitOut
   const chartProps = (th.chart ?? []).map((_, i) => f.add('ViewModelPropertyColor', { name: `chart${i + 1}` }));
   const colorProps = (['bg', 'backdropInk'] as const).flatMap((name) => th[name] === undefined ? [] : [{ id: f.add('ViewModelPropertyColor', { name }), value: th[name] }]);
   const backdropProp = th.backdrop && f.add('ViewModelPropertyEnumCustom', { name: 'backdrop', enumId: backdropEnum });
+  const chartStyle = (['chartArea', 'chartGrid'] as const).flatMap((name) => (th[name] ? [[f.add('ViewModelPropertyString', { name }), th[name]] as const] : []));
   const streamVm = f.add('ViewModel', { name: 'Stream', viewModelType: 2 });
   const phase = f.add('ViewModelPropertyEnumCustom', { name: 'phase', enumId: phaseEnum });
   const rate = f.add('ViewModelPropertyNumber', { name: 'tokenRate' });
@@ -135,6 +136,7 @@ export function themeKit(th: Theme, font: Uint8Array, mono?: Uint8Array): KitOut
   th.chart?.forEach((propertyValue, i) => f.add('ViewModelInstanceColor', { viewModelPropertyId: chartProps[i]!, propertyValue }));
   for (const { id, value } of colorProps) f.add('ViewModelInstanceColor', { viewModelPropertyId: id, propertyValue: value });
   if (backdropProp) f.add('ViewModelInstanceEnum', { viewModelPropertyId: backdropProp, propertyValue: BACKDROPS.indexOf(th.backdrop!) });
+  for (const [viewModelPropertyId, propertyValue] of chartStyle) f.add('ViewModelInstanceString', { viewModelPropertyId, propertyValue });
 
   const c = context(th, f, { font: fontId, mono: monoId, icons: iconFontId, tokens: tokensVm, T, percent, clamped,
     flipped, holeSize, countUp }, vms, kit);

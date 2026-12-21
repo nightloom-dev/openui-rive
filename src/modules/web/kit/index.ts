@@ -45,6 +45,8 @@ function artboardNames(file: File): Set<string> {
   return names;
 }
 
+const pick = <T extends string>(v: string | undefined, of: readonly T[]) => (of as readonly string[]).includes(v ?? '') ? (v as T) : undefined;
+
 // Tokens merge per field: active kit, then base kit, then defaults.
 // ponytail: values are read once at load; re-read on a token change if the host animates them.
 function readTokens(...files: (File | null)[]): KitTokens {
@@ -73,6 +75,9 @@ function readTokens(...files: (File | null)[]): KitTokens {
       const c = Array.from({ length: 6 }, (_, i) => inst.color(`chart${i + 1}`)?.value);
       if (c.every((v) => v !== undefined)) out.chart = c.map((v) => v! >>> 0);
     }
+    // ADR-0021 п.4: the chart style, string fields; a value the host does not know is no style.
+    out.chartArea ??= pick(inst.string('chartArea')?.value, ['gradient', 'hatch'] as const);
+    out.chartGrid ??= pick(inst.string('chartGrid')?.value, ['dashed', 'dotted'] as const);
     inst.unref();
   }
   return out;

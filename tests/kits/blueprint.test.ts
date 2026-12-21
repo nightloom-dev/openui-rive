@@ -13,6 +13,9 @@ describe('Blueprint kit', () => {
     const file = await rive.load(new Uint8Array(readFileSync(kit('blueprint.riv'))));
     const inst = file.viewModelByName('Tokens')!.defaultInstance();
     const read = [1, 2, 3, 4, 5, 6].map((i) => inst.color(`chart${i}`)!.value >>> 0);
+    // ADR-0021 п.4 (b49.157): the chart style as string fields
+    expect([inst.string('chartArea')?.value, inst.string('chartGrid')?.value]).toEqual([BLUEPRINT.chartArea, BLUEPRINT.chartGrid]);
+    expect(BLUEPRINT.chartArea && BLUEPRINT.chartGrid).toBeTruthy();
     expect(read).toEqual(BLUEPRINT.chart);
     expect(read[0]).toBe(BLUEPRINT.tones.accent!.mark);
     expect(inst.number('springStiffness')!.value).toBe(520);

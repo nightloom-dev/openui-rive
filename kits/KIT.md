@@ -23,6 +23,10 @@ Source of truth for names. SPEC sections 4.2, 4.3, 6.4. `kits/kit-lint.ts` parse
   `backdropInk`, enum `backdrop` (enum `Backdrop`: dots, grid, metal). The host paints `bg` with the pattern in the ink on
   a layer below the canvas; a kit without `bg` gets the base kit's page whole. kitgen writes them for atelier (dots),
   blueprint (grid) and hardware (metal).
+- Optional strings `chartArea` (`gradient` | `hatch`) and `chartGrid` (`dashed` | `dotted`) in `Tokens` (ADR-0021 п.4,
+  `KitTokens.chartArea`/`chartGrid`): the fill under a line chart and the grid of the plot; a kit with either also gets a dot
+  on the last value of each line. Absent or an unknown value: the plain chart. kitgen: atelier gradient + dashed, blueprint
+  hatch + dotted, hardware gradient + dotted (its reference graticule is solid hairlines, which the contract has no value for).
 - Assumption (Atelier, b49.116): the design system has no warning color; kitgen takes amber `#8a5a00` (5.7:1 on the card,
   4.8:1 on the inset). The one font file is Geist-Regular; `label` (the text of controls) is 14/20 as the brand book sets
   button text in text-body, `caption` is 12/16. kitgen has one `Tokens.radius` (14), so `Surface` `inset`, `Input` and
