@@ -14,8 +14,9 @@ import { COMPONENT_NAMES } from './components-list.ts';
 const ROOT = resolve(fileURLToPath(import.meta.url), '../..');
 
 export const COMPONENT_SCENARIOS = [
-  { name: 'gauge-forecast', prompt: 'A revenue forecast with a Gauge. In one Card, side by side: a Gauge for the growth assumption (label "Growth", unit "%", bound to a $growth variable that starts at 40), a TextContent with the forecast revenue computed from $growth (1200 * (1 + $growth / 100)), and a line chart of the monthly forecast. Keep it compact; no @ToAssistant.' },
-  { name: 'rating-feedback', prompt: 'A feedback card: a Rating bound to a $score variable (starts at 0), a TextContent that shows "Your score: " and $score, and a Button "Send feedback" that sends the score to the assistant with @ToAssistant.' },
+  { name: 'gauge-forecast', prompt: 'A revenue forecast with a Gauge. One Card in two floors. Top, a wrapping row of three equal columns: a Gauge for the growth assumption (label "Growth", unit "%", bound to a $growth variable that starts at 40), then two compact KPIs, each a small caption over a large value: "Forecast revenue", "$" + 1200 * (1 + $growth / 100) rounded + "k", and "December run-rate", "$" + 100 * (1 + $growth / 100) rounded + "k / mo". Below, full width: a line chart of the monthly forecast. No @ToAssistant.' },
+  { name: 'rating-feedback', prompt: 'A feedback card: a Rating bound to a $score variable (starts at 0, label "Rating"), a large TextContent reacting to $score ("Tap a star to rate" at 0, else "<score> / 5 · " and a word per score, e.g. "Great!" for 4), and a compact Buttons row with a primary "Send feedback" that sends the score to the assistant with @ToAssistant.' },
+  { name: 'status-mascot', prompt: 'An "Agent Status" card: a StatusMascot whose mood is a $mood variable (starts at "idle"), a small TextContent with the mood, and a Buttons row Idle, Happy, Thinking, Alert that set $mood with @Set; the button of the current mood is primary. No @ToAssistant.' },
 ];
 
 export const componentSpecs = (): CustomComponentSpec[] =>

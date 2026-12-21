@@ -1,2 +1,2 @@
-/** The demo .riv components the replays use (kits/components); StatusMascot has no replay, so it stays out of the prompt. */
-export const COMPONENT_NAMES = ['Gauge', 'Rating'];
+/** The demo .riv components of kits/components, each with its replay: the shelf's cards and what Core and the prompt know. */
+export const COMPONENT_NAMES = ['Gauge', 'Rating', 'StatusMascot'];

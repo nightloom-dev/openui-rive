@@ -4,7 +4,7 @@ import library from '../../spec/openui-library.json';
 import type { CoreError } from '../../src/contracts';
 import { createCore } from '../../src/index';
 import { buildSystemPrompt } from '../../src/modules/llm/prompt';
-import { SHELF_SPECS } from '../../playground/components';
+import { COMPONENT_SPECS } from '../../playground/components';
 import { codeLines, diffLines, highlight, parseValue, promptFragment, usedIn, widthAt } from '../../playground/inspector';
 import { signatureOf } from '../../playground/shelf';
 
@@ -53,7 +53,7 @@ describe('Code tab lines', () => {
 
 describe('Spec & .riv', () => {
   it('"What Claude sees" quotes the system prompt: the custom signatures and the standard ones in use', () => {
-    const gauge = SHELF_SPECS.find((s) => s.name === 'Gauge')!;
+    const gauge = COMPONENT_SPECS.find((s) => s.name === 'Gauge')!;
     const prompt = buildSystemPrompt(createCore({ customComponents: [gauge] }).registerCustomComponents([]));
     const f = promptFragment(prompt, ['Gauge'], usedIn('root = Stack([g])\ng = Gauge(50)'));
     const lines = f.split('\n');

@@ -25,7 +25,8 @@ export interface Shelf {
   add(spec: CustomComponentSpec): void;
 }
 
-/** `onPick`: a card was clicked; `onDrop`: files landed on the drop zone. The info panel shows the picked card. */
+/** `onPick`: a card was clicked; `onDrop`: files landed on the drop zone. The cards and the zone share one row; the info
+ *  panel under them shows the picked card in two columns: its view model, its LibrarySpec line. */
 export function createShelf(specs: CustomComponentSpec[], onPick: (spec: CustomComponentSpec) => void, onDrop: (files: File[]) => void): Shelf {
   const mk = <K extends keyof HTMLElementTagNameMap>(tag: K, testid: string, className: string, text = '') => {
     const e = document.createElement(tag);
@@ -36,18 +37,25 @@ export function createShelf(specs: CustomComponentSpec[], onPick: (spec: CustomC
   const el = mk('section', 'shelf', 'shelf');
   const cards = mk('div', 'shelf-cards', 'cards');
   const zone = mk('div', 'riv-drop', 'drop', 'Drop any .riv');
-  const info = mk('pre', 'shelf-info', 'info');
+  const vm = mk('pre', 'shelf-vm', '');
+  const sig = mk('pre', 'shelf-sig', '');
+  const info = mk('div', 'shelf-info', 'info');
+  info.append(vm, sig);
   info.hidden = true;
   zone.addEventListener('dragover', (e) => { e.preventDefault(); e.stopPropagation(); });
   zone.addEventListener('drop', (e) => { e.preventDefault(); e.stopPropagation(); onDrop([...(e.dataTransfer?.files ?? [])]); }); // not the window's kit drop
-  const h = mk('h2', 'shelf-title', '', '.riv Components');
-  el.append(h, cards, zone, info);
+  const row = document.createElement('div');
+  row.className = 'row';
+  row.append(mk('h2', 'shelf-title', '', '.riv Components'), cards, zone);
+  el.append(row, info);
+  const title = (text: string) => Object.assign(document.createElement('b'), { textContent: text });
   const add = (spec: CustomComponentSpec) => {
     const b = mk('button', `shelf-card-${spec.name}`, 'btn card', `${spec.name}.riv`);
     b.title = spec.description ?? '';
     b.onclick = () => {
       info.hidden = false;
-      info.textContent = `${spec.name}.riv · view model\n${schemaText(spec) || '(no properties)'}\n\nLibrarySpec\n${signatureOf(spec)}`;
+      vm.replaceChildren(title(`${spec.name}.riv · view model`), `\n${schemaText(spec) || '(no properties)'}`);
+      sig.replaceChildren(title('LibrarySpec'), `\n${signatureOf(spec)}`);
       onPick(spec);
     };
     cards.querySelector(`[data-testid="${b.dataset.testid}"]`)?.remove();
