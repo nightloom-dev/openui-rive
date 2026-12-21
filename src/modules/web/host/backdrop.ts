@@ -1,15 +1,15 @@
 // The page under the Rive canvas (ADR-0021 п.4): the kit's `Tokens.bg` and the pattern `Tokens.backdrop` in the colour
 // `Tokens.backdropInk`, drawn with Canvas 2D on a layer below the canvas. The shapes follow the kits' showcases
-// (kits/kitgen/design/<kit>/showcase/bundle.js); the cursor and the idle motion come with `live` (b49.176), the impulses
-// do not (b49.158).
+// (kits/kitgen/design/<kit>/showcase/bundle.js); the cursor and the idle motion come with `live` (b49.176), impulse
+// waves: pulse.ts (b49.158).
 import type { KitTokens, Rect } from '../../../contracts';
 import { argb } from './chart';
 
 type Ctx = CanvasRenderingContext2D;
 
-const DOT = 22; // dots: pitch and size of the ink micro-dots
+export const DOT = 22; // dots: pitch and size of the ink micro-dots
 const DOT_SIZE = 1.5;
-const GRID = 8; // grid: the millimetre cell, every MAJOR-th line heavier, the rulers RULER wide
+export const GRID = 8; // grid: the millimetre cell, every MAJOR-th line heavier, the rulers RULER wide
 const MAJOR = 5;
 const RULER = 18;
 const RING = 8; // metal: the trace is milled RING px around a module, its corners cut by CHAMFER
@@ -176,25 +176,27 @@ function metal(ctx: Ctx, bg: number, ink: number, { w, h, top }: BackdropView, m
   }
   if (!modules.length) return;
   ctx.lineJoin = ctx.lineCap = 'round';
-  const trace = (dy: number) => {
-    ctx.beginPath();
-    for (const m of modules) {
-      const x = m.x - RING, y = m.y - RING - top + dy, x1 = x + m.w + 2 * RING, y1 = y + m.h + 2 * RING, r = CHAMFER;
-      ctx.moveTo(x + r, y); ctx.lineTo(x1 - r, y); ctx.lineTo(x1, y + r); ctx.lineTo(x1, y1 - r);
-      ctx.lineTo(x1 - r, y1); ctx.lineTo(x + r, y1); ctx.lineTo(x, y1 - r); ctx.lineTo(x, y + r); ctx.closePath();
-    }
-  };
-  trace(0); // the groove and its lower lip
+  tracePath(ctx, modules, top, 0); // the groove and its lower lip
   ctx.lineWidth = 3;
   ctx.strokeStyle = 'rgba(0,0,0,0.55)';
   ctx.stroke();
-  trace(1.5);
+  tracePath(ctx, modules, top, 1.5);
   ctx.lineWidth = 1;
   ctx.strokeStyle = argb(ink, 0.05);
   ctx.stroke();
   if (!live?.on) return;
   ctx.strokeStyle = light(220, [[0, 0.3], [1, 0]]);
   ctx.stroke();
+}
+
+/** A new path of the metal's traces: RING px around every module, corners cut by CHAMFER, scrolled by `top`, moved by `dy`. */
+export function tracePath(ctx: Ctx, modules: readonly Rect[], top: number, dy: number) {
+  ctx.beginPath();
+  for (const m of modules) {
+    const x = m.x - RING, y = m.y - RING - top + dy, x1 = x + m.w + 2 * RING, y1 = y + m.h + 2 * RING, r = CHAMFER;
+    ctx.moveTo(x + r, y); ctx.lineTo(x1 - r, y); ctx.lineTo(x1, y + r); ctx.lineTo(x1, y1 - r);
+    ctx.lineTo(x1 - r, y1); ctx.lineTo(x + r, y1); ctx.lineTo(x, y1 - r); ctx.lineTo(x, y + r); ctx.closePath();
+  }
 }
 
 /** Matte grain: a `size`² tile of light specks (alpha ≤ 0.09), the same on every run. `make` gives a blank canvas. */

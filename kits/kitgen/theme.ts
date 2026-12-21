@@ -79,7 +79,8 @@ export function themeKit(th: Theme, font: Uint8Array, mono?: Uint8Array): KitOut
   for (const name of PRIMITIVES) {
     const types: Record<string, string> = { ...spec(name).props,
       ...(spec(name).interactive ? { hover: 'boolean', pressed: 'boolean', focused: 'boolean', disabled: 'boolean' } : {}),
-      enter: 'trigger', exit: 'trigger', patched: 'trigger', ...(REVEALS.includes(name) ? { reveal: 'number' } : {}) };
+      enter: 'trigger', exit: 'trigger', patched: 'trigger', ...(REVEALS.includes(name) ? { reveal: 'number' } : {}),
+      ...(name === 'Surface' ? { pulse: 'trigger' } : {}) }; // the host's impulses (KIT.md); a kit may not answer
     const id = f.add('ViewModel', { name: `${name}VM` });
     const P: Record<string, number> = {};
     for (const [prop, type] of Object.entries(types)) {
@@ -196,6 +197,11 @@ function stateMachine(f: RivFile, ab: number, vm: Vm,
   layers.push(['patch', [{ anim: animation('idle', 1, []) },
     { anim: animation('patched', until(FLASH, look.patched ?? []), [dip, ...(look.patched ?? [])]),
       when: [{ prop: 'patched', is: 'fired' }], then: 0 }]]);
+  if (look.pulse) {
+    const frames = Math.max(...look.pulse.flatMap((t) => t.frames.map(([frame]) => frame)));
+    layers.push(['pulse', [{ anim: animation('idle', 1, []) },
+      { anim: animation('pulse', frames, look.pulse), when: [{ prop: 'pulse', is: 'fired' }], then: 0 }]]);
+  }
   if (look.loop) {
     const frames = Math.max(...look.loop.flatMap((t) => t.frames.map(([frame]) => frame)));
     layers.push(['loop', [{ anim: animation('loop', frames, look.loop, true) }]]);

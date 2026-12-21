@@ -49,6 +49,10 @@ Source of truth for names. SPEC sections 4.2, 4.3, 6.4. `kits/kit-lint.ts` parse
   and, on `Text` and `Surface`, `reveal` (0..1, how much of the node is shown; the kits fade the text and the card's
   plate with it; a fresh instance reads 0, so a host that sees `reveal` sets it to 1 when it does not drive it).
   Both are optional: a kit without them is valid, the host skips them silently; kit-lint only checks their type.
+  So is `pulse` (trigger) on `Surface` (ADR-0021 п.5): the host fires it when an impulse's wave reaches the card (at once
+  in the card a press or a value change was born in, later by distance in the others, never under Reduce Motion); the
+  generated kits answer in their material (Atelier: light along the contour; Blueprint: dashes run along it; Hardware:
+  the module dims).
 - Artboards are built on Rive Layouts and stretch to any rect (`Fit.Layout`). No fixed size, no scale-to-fit.
 - Size rule: the host sets the artboard rect from the scene; the kit never reports its own size.
   Exception 1: `Text` height is read by `measure()` (SPEC 6.3), so the `Text` artboard should hug its content

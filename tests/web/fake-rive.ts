@@ -8,7 +8,7 @@ export interface Draw { from: string; label: string; w: number; h: number; tx: n
  * `sm`: each artboard has a state machine `SM`, with or without pointer listeners, and the VM booleans of an interactive
  * artboard (KIT.md).
  */
-export interface FakeFile { name: string; artboards: string[]; triggers?: boolean; tokens?: Partial<KitTokens>; sm?: 'listeners' | 'none'; numbers?: string[]; patched?: boolean; stream?: boolean; strings?: string[] }
+export interface FakeFile { name: string; artboards: string[]; triggers?: boolean; tokens?: Partial<KitTokens>; sm?: 'listeners' | 'none'; numbers?: string[]; patched?: boolean; pulse?: boolean; stream?: boolean; strings?: string[] }
 
 export function fakeRive() {
   const draws: Draw[] = [];
@@ -34,7 +34,7 @@ export function fakeRive() {
     delete() {},
   };
   const files = new Map<Uint8Array, unknown>();
-  const file = ({ name: fileName, artboards, triggers = true, tokens = {}, sm, numbers = [], patched, stream, strings = [] }: FakeFile) => {
+  const file = ({ name: fileName, artboards, triggers = true, tokens = {}, sm, numbers = [], patched, pulse, stream, strings = [] }: FakeFile) => {
     const props = [
       { name: 'label', type: 'string' },
       { name: 'name', type: 'string' },
@@ -42,6 +42,7 @@ export function fakeRive() {
       ...(triggers ? ['enter', 'exit'].map((name) => ({ name, type: 'trigger' })) : []),
       ...(sm ? ['hover', 'pressed', 'focused', 'disabled'].map((name) => ({ name, type: 'boolean' })) : []),
       ...(patched ? [{ name: 'patched', type: 'trigger' }] : []),
+      ...(pulse ? [{ name: 'pulse', type: 'trigger' }] : []),
       ...numbers.map((name) => ({ name, type: 'number' })),
     ];
     const artboard = (name: string) => {

@@ -9,6 +9,7 @@ import type { LoadedKit } from '../kit/index';
 import { drawBackdrop, grainTile, type BackdropLive } from './backdrop';
 import { drawChart, drawChartMorph, canMorph, CHART_COLORS } from './chart';
 import { diffScene, nodeMatrix, overlaps, snap, toLocal, turnedBounds } from './diff';
+import { CARD_POWER, cardSpeed, drawWaves, reachIn, waveLife, type Impulse, type Wave } from './pulse';
 import { stepSpring } from './spring';
 import { revealWords, wordCount } from './reveal';
 
@@ -44,7 +45,8 @@ export interface HostOptions {
   chartLayer?: HTMLCanvasElement;
   /** v1 (ADR-0021 п.4): a 2D canvas the caller lays under the Rive canvas (same CSS box, `pointer-events: none`). The host
    *  paints the kit's page on it: `Tokens.bg` and the pattern `Tokens.backdrop`, again only when the size, the scroll,
-   *  the kit or (for `metal`, whose traces go around the cards) the scene changes. A kit without `bg` leaves it clear. */
+   *  the kit or (for `metal`, whose traces go around the cards) the scene changes, and every frame while an impulse's wave
+   *  runs over it (ADR-0021 п.5, pulse.ts). A kit without `bg` leaves it clear. */
   backdropLayer?: HTMLCanvasElement;
 }
 
@@ -467,10 +469,33 @@ export function createHost(
     }
   }
 
-  let backdropAt: unknown[] = []; // what the backdrop was painted for: w, h, dpr, sy, kit, (metal) scene
+  // Impulses (ADR-0021 п.5, pulse.ts): a wave on the backdrop and the trigger `pulse` (KIT.md) of every Surface that has it,
+  // when the wave reaches it: at once for the one it is born in (only a `pulse` impulse), later for the others (from
+  // CARD_POWER). `from` and `gap`: one source sends at most one impulse per `gap` s (a drag, a counting Number, a stream).
+  let waves: Wave[] = [];
+  let due: { inst: Inst; at: number }[] = [];
+  const quietUntil = new Map<string, number>();
+  function emit(i: Impulse, from?: string, gap = 0) {
+    if (reduced) return; // the kits: under Reduce Motion no impulse is sent
+    if (from !== undefined) {
+      if ((quietUntil.get(from) ?? -Infinity) > clock) return;
+      quietUntil.set(from, clock + gap);
+    }
+    if (backdropLayer && waveLife(tokens.backdrop, i.power) > 0) waves = [...waves.slice(-17), { ...i, t: clock }];
+    if (i.quiet) return;
+    for (const inst of pool.values()) {
+      if (inst.node.primitive !== 'Surface' || inst.types.get('pulse') !== 'trigger') continue;
+      const wait = reachIn(i, inst.node.rect, cardSpeed(tokens));
+      if (wait === 0 ? i.pulse : i.power > CARD_POWER) due.push({ inst, at: clock + wait });
+    }
+  }
+  const mid = (r: Rect) => ({ x: r.x + r.w / 2, y: r.y + r.h / 2 });
+
+  let backdropAt: unknown[] = []; // what the backdrop was painted for: w, h, dpr, sy, kit, (metal) scene, wave clock
   let grain: CanvasPattern | null | undefined; // the metal's noise, made on first use
   function paintBackdrop(w: number, h: number, sy: number) {
-    const at = [w, h, dpr, sy, tokens, tokens.backdrop === 'metal' && scene];
+    waves = waves.filter((v) => clock - v.t < waveLife(tokens.backdrop, v.power));
+    const at = [w, h, dpr, sy, tokens, tokens.backdrop === 'metal' && scene, waves.length && clock]; // a frame after the last wave: painted clean
     if (at.every((v, i) => v === backdropAt[i])) return;
     backdropAt = at;
     drawBackdropLayer();
@@ -494,7 +519,9 @@ export function createHost(
     // ponytail: the traces go around the cards' target rects, so while a card springs they show where it lands.
     const cards = metal ? scene!.nodes.filter((n) => n.primitive === 'Surface' && (n.props.variant === 'card' || n.props.variant === 'panel')) : [];
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    drawBackdrop(ctx, tokens, { w: w / dpr, h: h / dpr, top: sy / dpr }, cards.map((n) => n.rect), grain, pageLive);
+    const view = { w: w / dpr, h: h / dpr, top: sy / dpr }, modules = cards.map((n) => n.rect);
+    drawBackdrop(ctx, tokens, view, modules, grain, pageLive);
+    if (waves.length) drawWaves(ctx, tokens, view, waves, clock, modules);
   }
 
   // The live page (b49.176): the cursor and the idle motion of the backdrop on the layer's own rAF loop, so host frames,
@@ -552,6 +579,10 @@ export function createHost(
       reorder();
     }
     if (!scene) return;
+    if (due.some((p) => p.at - clock <= 1e-9)) { // the wave reached these Surfaces
+      for (const p of due) if (p.at - clock <= 1e-9 && live(p.inst)) p.inst.vmi!.trigger('pulse').trigger();
+      due = due.filter((p) => p.at - clock > 1e-9);
+    }
     dpr = fixedDpr ?? window.devicePixelRatio;
     fit();
     scrollBy(0); // the scene may have shrunk
@@ -692,7 +723,9 @@ export function createHost(
     if (press.value === value) return;
     press.value = value;
     core!.dispatch({ type: 'change', key: i.node.key, value });
+    emit({ ...thumb(i.node.rect, value), power: 0.14, kind: 'data' }, i.node.key, 0.14); // a step: weak, the backdrop only
   };
+  const thumb = (r: Rect, value: number) => ({ x: r.x + value * r.w, y: r.y + r.h / 2 });
 
   // Focus moved (Tab in the mirror) to a node not fully in the viewport: a hidden one scrolls to the middle, a
   // clipped one that fits scrolls just enough to show it whole. A press is on a drawn node.
@@ -754,6 +787,7 @@ export function createHost(
       core!.dispatch({ type: 'dismiss' });
       if (fk !== null) core!.dispatch({ type: 'blur', key: fk });
     }
+    if (!h) emit({ x: x / dpr, y: y / dpr + scrollY, power: 0.3, kind: 'ui', quiet: true }); // a ring dropped on the backdrop
     if (h) {
       const { key, role } = h.i.node;
       hover(h.i, x, y, e.pointerId);
@@ -768,7 +802,7 @@ export function createHost(
   };
   const onPointerUp = (e: PointerEvent) => {
     if (press?.id !== e.pointerId) return;
-    const { i } = press;
+    const { i, value: press0 } = press;
     press = null;
     if (live(i)) {
       const [x, y] = point(e);
@@ -776,7 +810,12 @@ export function createHost(
       i.sm?.pointerUp(p.x, p.y, e.pointerId);
       if (!i.listens) flag(i, 'pressed', false);
       // A click is a press and release on the same node; a slider drags, an Input takes focus only.
-      if (hitAt(x, y)?.i === i && i.node.role && i.node.role !== 'slider' && i.node.role !== 'input') core!.dispatch({ type: 'click', key: i.node.key });
+      const { role, rect } = i.node;
+      if (hitAt(x, y)?.i === i && role && role !== 'slider' && role !== 'input') {
+        core!.dispatch({ type: 'click', key: i.node.key });
+        emit({ ...mid(rect), kind: 'ui', ...(role === 'tab' ? { power: 0.3 } : { power: 0.45, pulse: true }) });
+      }
+      if (role === 'slider') emit({ ...thumb(rect, press0), power: 0.4, kind: 'ui', pulse: true }); // let go
     }
     syncFocus();
   };
@@ -884,14 +923,21 @@ export function createHost(
         const inst = pool.get(node.key);
         if (inst?.entry && inst.entry !== registry?.get(node.custom?.component ?? '')) respawnCustom(node, inst);
       }
+      let grew = false;
       if (next.stream) {
-        const grew = next.stream.phase === 'streaming' && next !== scene;
+        grew = next.stream.phase === 'streaming' && next !== scene;
         if (grew) { chunks++; lastChunk = clock; }
         phase = next.stream.phase === 'streaming' && !grew && phase === 'stalled' ? 'stalled' : next.stream.phase;
       }
+      const born: [Impulse, string, number][] = [];
       for (const { node, props } of d.update) {
         const inst = pool.get(node.key);
         if (!inst) continue;
+        // A Number that changed: power by how much (the kits' Number); the card it stands in lights up from 1 %.
+        const prev = Number(inst.node.props.value), rel = Math.abs(Number(node.props.value) - prev) / Math.max(Math.abs(prev), 1e-9);
+        if (node.primitive === 'Number' && rel > 0) {
+          born.push([{ ...mid(node.rect), power: Math.min(0.12 + rel * 5, 0.6), kind: 'data', pulse: rel > 0.01 }, node.key, 0.26]);
+        }
         const was = String(inst.node.props.text ?? '');
         inst.node = node;
         if ('text' in props && streaming() && canReveal(inst)) { // grown text keeps what is shown; a rewrite starts over
@@ -907,6 +953,10 @@ export function createHost(
         if (inst?.types.get('patched') === 'trigger' && (!was?.justPatched || d.update.some((u) => u.node === node))) inst.vmi!.trigger('patched').trigger();
       }
       for (const node of d.enter) spawn(node, true);
+      // A chunk: an impulse where the model writes (the last node it added, else the last it changed); the backdrop only.
+      const writes = d.enter.at(-1) ?? d.update.at(-1)?.node;
+      if (grew && writes) born.push([{ ...mid(writes.rect), power: 0.2, kind: 'stream', quiet: true }, '\0stream', 0.26]);
+      for (const [i, from, gap] of born) emit(i, from, gap);
       // A Select that opened (open false -> true): its menu is the MenuItems right after it (Core). Scrolled to in `frame`.
       next.nodes.forEach((n, k) => {
         if (n.primitive !== 'Select' || n.props.open !== true || nodes.get(n.key)?.props.open === true) return;
