@@ -6,7 +6,7 @@ import type { ChartPayload, Core, HostEvent, Rect, Scene, SceneNode } from '../.
 import { createTextField } from '../input/text';
 import type { CustomRegistry } from '../kit/inspect';
 import type { LoadedKit } from '../kit/index';
-import { drawBackdrop, grainTile } from './backdrop';
+import { drawBackdrop, grainTile, type BackdropLive } from './backdrop';
 import { drawChart, drawChartMorph, canMorph, CHART_COLORS } from './chart';
 import { diffScene, nodeMatrix, overlaps, snap, toLocal, turnedBounds } from './diff';
 import { stepSpring } from './spring';
@@ -132,6 +132,12 @@ const RATE_TAU_S = 0.3; // EMA time constant
 
 /** Streaming `Text` shows this many words per second (word reveal, reveal.ts). */
 const REVEAL_WORDS_PER_S = 40;
+
+/** The live backdrop: idle repaints (Atelier's field breathes at 15 fps, Blueprint's calibration line runs at 30), the
+ *  cursor's strength easing in and out. */
+const IDLE_MS: Partial<Record<string, number>> = { dots: 66, grid: 33 };
+const LAMP_UP_S = 0.16;
+const LAMP_DOWN_S = 0.5;
 
 const REDUCED_ENTER_S = 1; // longer than any kit's enter (KIT.md: a short fade+scale)
 
@@ -461,13 +467,17 @@ export function createHost(
     }
   }
 
-  let backdropAt: unknown[] = []; // what the backdrop was painted for
+  let backdropAt: unknown[] = []; // what the backdrop was painted for: w, h, dpr, sy, kit, (metal) scene
   let grain: CanvasPattern | null | undefined; // the metal's noise, made on first use
   function paintBackdrop(w: number, h: number, sy: number) {
-    const layer = backdropLayer!, metal = tokens.backdrop === 'metal';
-    const at = [w, h, dpr, sy, tokens, metal && scene];
+    const at = [w, h, dpr, sy, tokens, tokens.backdrop === 'metal' && scene];
     if (at.every((v, i) => v === backdropAt[i])) return;
     backdropAt = at;
+    drawBackdropLayer();
+    wakeLive();
+  }
+  function drawBackdropLayer() {
+    const [w, h, dpr, sy] = backdropAt as [number, number, number, number], layer = backdropLayer!, metal = tokens.backdrop === 'metal';
     const ctx = layer.getContext('2d');
     if (!ctx) return;
     if (layer.width !== w || layer.height !== h) {
@@ -484,8 +494,43 @@ export function createHost(
     // ponytail: the traces go around the cards' target rects, so while a card springs they show where it lands.
     const cards = metal ? scene!.nodes.filter((n) => n.primitive === 'Surface' && (n.props.variant === 'card' || n.props.variant === 'panel')) : [];
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    drawBackdrop(ctx, tokens, { w: w / dpr, h: h / dpr, top: sy / dpr }, cards.map((n) => n.rect), grain);
+    drawBackdrop(ctx, tokens, { w: w / dpr, h: h / dpr, top: sy / dpr }, cards.map((n) => n.rect), grain, pageLive);
   }
+
+  // The live page (b49.176): the cursor and the idle motion of the backdrop on the layer's own rAF loop, so host frames,
+  // stats() and the settled Rive frame never wait for it. rAF stands while the tab is hidden; the loop stops when the page
+  // has nothing left to move (no pattern; metal with the lamp out). reducedMotion: the static page only.
+  const pageLive: BackdropLive | undefined = backdropLayer && !reduced ? { x: 0, y: 0, inside: false, on: 0, t: 0 } : undefined;
+  let liveRaf = 0, liveTs = 0, livePaint = -Infinity, moved = false;
+  const wakeLive = () => {
+    if (pageLive && !liveRaf && typeof requestAnimationFrame === 'function') liveRaf = requestAnimationFrame(liveTick);
+  };
+  function liveTick(ts: number) {
+    const dt = liveTs ? (ts - liveTs) / 1000 : 0, want = pageLive!.inside ? 1 : 0, was = pageLive!.on;
+    pageLive!.on += (want - was) * (1 - Math.exp(-dt / (want > was ? LAMP_UP_S : LAMP_DOWN_S))); // a lamp: on fast, out slow
+    if (Math.abs(want - pageLive!.on) < 0.01) pageLive!.on = want;
+    const idle = tokens.bg === undefined ? undefined : IDLE_MS[tokens.backdrop!]; // the page moves by itself this often
+    if (moved || pageLive!.on !== was || (idle !== undefined && ts - livePaint >= idle)) {
+      pageLive!.t = ts / 1000;
+      drawBackdropLayer();
+      livePaint = ts;
+      moved = false;
+    }
+    liveRaf = idle !== undefined || pageLive!.on !== want ? requestAnimationFrame(liveTick) : 0;
+    liveTs = liveRaf ? ts : 0;
+  }
+  const onLivePointer = (e: PointerEvent) => {
+    if (e.pointerType === 'touch') return; // ponytail: no cursor on touch; Hardware's lamp at a touch point is skipped
+    if (e.type === 'pointerleave') pageLive!.inside = false; // the cursor eases out where it was
+    else {
+      const b = canvas.getBoundingClientRect();
+      Object.assign(pageLive!, { x: e.clientX - b.left, y: e.clientY - b.top, inside: true });
+    }
+    moved = true;
+    if (backdropAt.length) wakeLive();
+  };
+  const livePointer = ['pointermove', 'pointerleave'] as const;
+  if (pageLive) for (const type of livePointer) canvas.addEventListener(type, onLivePointer as EventListener);
 
   // The text is whole once the stream is over or all words are shown (reveal 1: no more rewrites).
   function stepReveal(inst: Inst, dt: number) {
@@ -894,6 +939,8 @@ export function createHost(
     stats: () => ({ instances: pool.size, exiting: exiting.length, created, drawn, scrollY }),
     destroy() {
       rive.cancelAnimationFrame(raf);
+      if (liveRaf) cancelAnimationFrame(liveRaf);
+      for (const type of livePointer) canvas.removeEventListener(type, onLivePointer as EventListener);
       canvas.removeEventListener('wheel', onWheel);
       canvas.removeEventListener('touchstart', onTouchStart);
       canvas.removeEventListener('touchmove', onTouchMove);
