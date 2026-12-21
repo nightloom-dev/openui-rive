@@ -226,7 +226,8 @@ export function context(th: Theme, f: RivFile, ids: Ids, vms: Map<string, Vm>, k
   };
   /** An interactive artboard: `root` fades on enter/exit, takes the pointer and draws the focus ring inside the
    * artboard edge (root is inset by half the ring's width, the stroke is centered on its edge); `body`, focus.gap px
-   * in from the artboard edge, dims when disabled. Corners: `radius`, or Tokens.radius when not set. */
+   * in from the artboard edge, dims when disabled; `ring` is the ring's Stroke. Corners: `radius`, or Tokens.radius when
+   * not set. */
   const control = (name: string, style = {}, radius?: number) => {
     const ab = artboard(name, ...SIZES[name]!);
     const corners = () => (radius === undefined ? token(K.radius, 'radius') : undefined);
@@ -234,11 +235,11 @@ export function context(th: Theme, f: RivFile, ids: Ids, vms: Map<string, Vm>, k
     const root = layout(name.toLowerCase(), ab, { ...FILL, ...margin(width / 2), ...pad(gap - width / 2),
       cornerRadiusTL: radius ?? th.tokens.radius });
     corners();
-    const ring = stroke(root, clear(on), width).color;
+    const ring = stroke(root, clear(on), width);
     const body = layout('body', root, { ...FILL, cornerRadiusTL: radius ?? th.tokens.radius, ...style });
     corners();
-    const focus = (v: string): Key => [ring, K.color, 'color', v === 'true' ? on : clear(on)];
-    return { root, body, focus, ab };
+    const focus = (v: string): Key => [ring.color, K.color, 'color', v === 'true' ? on : clear(on)];
+    return { root, body, focus, ab, ring: ring.stroke };
   };
   /** Hover and press tint `target` with veils drawn over its fill. */
   const veils = (target: number) => {
@@ -269,7 +270,7 @@ export function context(th: Theme, f: RivFile, ids: Ids, vms: Map<string, Vm>, k
     th, f, ids, RUN_STYLES: runStyles(th), SPACE: th.tokens.space!,
     INK: th.ink, PAPER: th.paper, LINE: th.line, MUTED: th.muted, ACCENT: mark('accent'),
     tone, mark, ink, line, scrim, surface, button, toggle, spec,
-    artboard, layout, token, bindVm, fill, stroke, run, text, padX, toned, control, veils, interactive,
+    artboard, layout, token, bindVm, fill, stroke, run, text, padX, toned, control, veils, enabledOnly, interactive,
     /** The primitive `artboard` started last, its artboard and view model. */
     get current() { return current; }, get ab() { return ab; }, get vm() { return vm; },
   };

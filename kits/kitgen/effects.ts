@@ -52,12 +52,17 @@ export function stroked(f: RivFile, parentId: number, geometry: Geometry, paint:
   geometry(f, shape);
   const stroke = f.add('Stroke', { parentId: shape, thickness });
   paintInto(f, stroke, paint);
-  if (opts.dash) {
-    const dashes = f.add('DashPath', { parentId: stroke, offset: opts.dashOffset ?? 0, offsetIsPercentage: false });
-    for (const length of opts.dash) f.add('Dash', { parentId: dashes, length, lengthIsPercentage: false });
-  }
+  if (opts.dash) dashed(f, stroke, opts.dash, opts.dashOffset);
   if (opts.blur) feather(f, stroke, opts.blur);
   return shape;
+}
+
+/** Dashes any Stroke (a layout's too): `dash` = [dash, gap, ...] lengths in px. Returns the DashPath, whose `offset`
+ * an animation may key (a crawling outline). */
+export function dashed(f: RivFile, stroke: number, dash: number[], offset = 0): number {
+  const dashes = f.add('DashPath', { parentId: stroke, offset, offsetIsPercentage: false });
+  for (const length of dash) f.add('Dash', { parentId: dashes, length, lengthIsPercentage: false });
+  return dashes;
 }
 
 /** A shadow: a copy of the shape in `color`, blurred by `blur` and moved by (dx, dy). Add it before the shape. */
