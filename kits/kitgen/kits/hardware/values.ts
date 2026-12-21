@@ -22,14 +22,16 @@ const HOT = 0.5; // the white in a peak, a beam's core and an LED's hot spot (sh
 // ponytail: a rect over GRID px long draws no ticks past it.
 const GRID = 1600;
 // The fader (240 × 48, in a page 4 × space = 32 px tall): the label row, the rail with the slot and the cap, the ladder
-// under the slot.
-const LABEL = 12; // the label's row: its 16 px line overflows it, so the slot sits 12 px down (the host gives 32 px)
+// under the slot. All of it fits 32 px: the cap clears the label's line, the ladder ends at the bottom edge.
+const LABEL = 10; // the label's row: its line (firstLine 13.7 px of the 11/16 label) overflows it, its bottom at 11.8
 const CAP = [12, 16] as const; // the cap's face; KEY_SIDE adds 2 px under it
 const DROP = 2;
+const CLEAR = 12.5; // the cap's top, under the label's line
 const RING = 1 + 4; // the focus ring around the cap: 2 px wide, 3 px off it (outline-offset), its outer edge on the knob's
 const SLOT = 6; // --slider-track, and 1 px of lit lip under it
 const PITCH = 6; // px between the ladder's ticks; every MAJOR-th tick is taller
 const MAJOR = 5;
+const TICK = [4, 6] as const; // the ladder's tick and major tick, 1 px under the slot's lip (the reference: 5 and 8)
 const REST = 0.62; // the ladder's brightness at rest (Slider.md "Покой"); under the cursor 1
 const PIPE = [0.44, 0.76]; // the cap's light pipe at rest and under the cursor: .2 + .8 × lv, lv .3 and .7
 
@@ -99,13 +101,14 @@ export const values: Values = {
     const body = layout('body', root, { ...FILL, flexDirectionValue: 1 });
     const rail = layout('rail', body, { ...FILL, flexDirectionValue: 0 });
     // The slot: inset glass with its lit lip under it, as one gradient (the slot's height is fixed).
-    const slot = layout('slot', rail, { layoutWidthScaleType: 1, layoutAlignmentType: 3, cornerRadiusTL: SLOT / 2 },
-      { height: SLOT + 1 });
+    const [w, h] = CAP;
+    // The cap is centered on the slot: the slot's top is (h + DROP - SLOT - 1) / 2 under the cap's.
+    const slot = layout('slot', rail, { layoutWidthScaleType: 1, layoutAlignmentType: 3, cornerRadiusTL: SLOT / 2,
+      ...pad(CLEAR + (h + DROP - SLOT - 1) / 2 - LABEL, ['Top'], 'margin') }, { height: SLOT + 1 });
     painted(c, slot, { kind: 'linear', from: [0, 0], to: [0, SLOT + 1], stops: [[0, mix(c.surface('inset').bg, SHADE, 0.9)],
       [0.4, c.surface('inset').bg], [SLOT / (SLOT + 1), c.surface('inset').bg], [SLOT / (SLOT + 1), alpha(SHEEN, 0.055)]] });
     const { rest } = split(c, slot);
     // The knob is the cap and the room of its focus ring: the ring is the knob's stroke, 1 px in from its flex box.
-    const [w, h] = CAP;
     const knob = layout('knob', slot, { cornerRadiusTL: 3 + RING - 1, flexDirectionValue: 0, ...pad(1, undefined, 'margin'),
       ...pad(RING - 1) }, { width: w + 2 * (RING - 1), height: h + DROP + 2 * (RING - 1) });
     const ring = c.stroke(knob, clear(th.focus.color), th.focus.width);
@@ -125,10 +128,10 @@ export const values: Values = {
     const scale = layout('scale', ladder, { ...FILL }, { clip: true });
     const off = mix(c.surface('card').bg, c.INK, 0.16);
     const tick = (parentId: number, color: number) => [
-      leds(c, parentId, color, 5, [2, PITCH - 2], { y: 3 + 5 / 2 }),
-      leds(c, parentId, color, 8, [2, PITCH * MAJOR - 2], { y: 3 + 8 / 2 })];
+      leds(c, parentId, color, TICK[0], [2, PITCH - 2], { y: 1 + TICK[0] / 2 }),
+      leds(c, parentId, color, TICK[1], [2, PITCH * MAJOR - 2], { y: 1 + TICK[1] / 2 })];
     const { lit, rest: unlit } = split(c, layer(c, scale, 'on'));
-    const haze = painted(c, lit, { kind: 'linear', from: [0, 0], to: [0, 14], stops: [[0, clear(ACCENT)],
+    const haze = painted(c, lit, { kind: 'linear', from: [0, 0], to: [0, 2 * (1 + TICK[1] / 2)], stops: [[0, clear(ACCENT)],
       [0.45, alpha(ACCENT, 0.08)], [1, clear(ACCENT)]] });
     const on = tick(lit, mix(off, ACCENT, REST));
     unlit();

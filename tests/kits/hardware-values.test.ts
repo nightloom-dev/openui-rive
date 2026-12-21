@@ -1,10 +1,12 @@
 // b49.170 (AC-30, ADR-0021 p.3): Hardware's own Slider, Progress, Bar, Segment and Dot after the reference
 // (kits/kitgen/design/hardware): what the view model's values light, read off the drawing's look. The kit file is
 // checked against the generator by kitgen.test.ts, the pixels by `npm run kit-compare -- hardware`.
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { K } from '../../kits/kitgen/draw.ts';
 import { HARDWARE as th } from '../../kits/kitgen/themes.ts';
 import { drawn } from './hardware-drawn.ts';
+import { openArtboard, riveNode } from './rive-node.ts';
 
 const ACCENT = th.tones.accent!.mark >>> 0;
 const TONES = ['accent', 'positive', 'negative', 'warning'];
@@ -34,6 +36,20 @@ describe('Hardware Slider', () => {
 
   it('the lit LEDs are drawn over the dim ones (the earlier sibling layout is on top)', () => {
     expect(named('on')).toBeLessThan(named('off'));
+  });
+
+  // b49.187: the cap rose into the label's line and covered its letters.
+  it.each([[320, 32], [240, 48]])('the cap stands under the label\'s line (real runtime, %i×%i)', async (w, h) => {
+    const o = await openArtboard(await riveNode(), readFileSync('kits/hardware.riv'), 'Slider');
+    o.ab.width = w;
+    o.ab.height = h;
+    o.step();
+    const top = (n: string) => o.ab.node(n).worldTransform().ty;
+    // The label's row is from its top to the rail; its line (firstLine tall, metrics.ts) is centered in it.
+    const { firstLine } = JSON.parse(readFileSync('kits/hardware.metrics.json', 'utf8')).styles.label;
+    const lineBottom = (top('label') + top('rail') + firstLine) / 2;
+    expect(top('face')).toBeGreaterThan(lineBottom);
+    o.dispose();
   });
 });
 
