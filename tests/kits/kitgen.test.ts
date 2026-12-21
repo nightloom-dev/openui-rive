@@ -507,9 +507,11 @@ describe('kitgen: a kit draws primitives its own way (ADR-0021 p.3)', () => {
 
   it('a primitive the kit draws changes only its artboard; the rest is the shared drawing', () => {
     const font = readFileSync(themeFont(BLUEPRINT.font!.file));
-    const base = artboards(themeKit(BLUEPRINT, font).riv);
+    // Blueprint without its own drawing: every artboard is the shared one, then only Divider is the kit's.
+    const shared = { ...BLUEPRINT, draw: {} };
+    const base = artboards(themeKit(shared, font).riv);
     const red = 0xffff0000;
-    const kit = themeKit({ ...BLUEPRINT, draw: { Divider: ({ toned }) => toned('Divider', () => red) } }, font);
+    const kit = themeKit({ ...shared, draw: { Divider: ({ toned }) => toned('Divider', () => red) } }, font);
     const own = artboards(kit.riv);
     expect(own.length).toBe(1 + PRIMITIVES.length);
     expect(['head', ...PRIMITIVES].filter((_, n) => !own[n]!.equals(base[n]!))).toEqual(['Divider']);
