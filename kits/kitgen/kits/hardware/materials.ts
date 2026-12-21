@@ -11,9 +11,9 @@ import { DRAW } from '../../primitives.ts';
 import { defs } from '../../riv.ts';
 
 /** `a` moved towards `b` by `t` (0..1), per channel, alpha included (CSS color-mix in srgb). */
-const mix = (a: number, b: number, t: number) =>
+export const mix = (a: number, b: number, t: number) =>
   [24, 16, 8, 0].reduce((out, s) => out + Math.round(((a >>> s) & 255) * (1 - t) + ((b >>> s) & 255) * t) * 2 ** s, 0);
-const alpha = (c: number, a: number) => ((c & 0xffffff) | (Math.round(a * 255) << 24)) >>> 0;
+export const alpha = (c: number, a: number) => ((c & 0xffffff) | (Math.round(a * 255) << 24)) >>> 0;
 const SHEEN = 0xffffffff;
 const SHADE = 0xff000000;
 const MODULE = 10; // radius-lg
@@ -28,20 +28,21 @@ const GRAIN_W = 1600;
 const LED = 5; // the module's status LED, 9 px from its corner
 const LED_AT = 9;
 
-/** A straight line of `length` px along x: a path without a turn, so its dashes do not come back over themselves. */
-const hline = (length: number): Geometry => (f, shape) => {
+/** A straight line of `length` px along x (negative: leftwards): a path without a turn, so its dashes do not come back
+ * over themselves. */
+export const hline = (length: number): Geometry => (f, shape) => {
   const p = f.add('PointsPath', { parentId: shape, isClosed: false });
   for (const x of [0, length]) f.add('StraightVertex', { parentId: p, x, y: 0 });
 };
 
-/** A circle `d` px across, its box at (0, 0). Under a layout an Ellipse takes the layout's size (Rive sizes parametric
+/** A circle `d` px across, its box at (x, y). Under a layout an Ellipse takes the layout's size (Rive sizes parametric
  * paths to their layout), a path of points keeps its own. ponytail: a 32-gon, smooth up to ~40 px; a Node parent in
  * riv.ts would let an Ellipse stay. */
-const disc = (d: number): Geometry => (f, shape) => {
+export const disc = (d: number, x = 0, y = 0): Geometry => (f, shape) => {
   const p = f.add('PointsPath', { parentId: shape, isClosed: true });
   for (let i = 0; i < 32; i++) {
     const a = (i / 32) * 2 * Math.PI;
-    f.add('StraightVertex', { parentId: p, x: (d / 2) * (1 + Math.cos(a)), y: (d / 2) * (1 + Math.sin(a)) });
+    f.add('StraightVertex', { parentId: p, x: x + (d / 2) * (1 + Math.cos(a)), y: y + (d / 2) * (1 + Math.sin(a)) });
   }
 };
 
@@ -57,7 +58,7 @@ function lit(c: Ctx, parentId: number, geometry: Geometry, x: number, y: number,
 
 /** The LED of .hw-led at (x, y), `d` px: the light behind a lens and its halo on the panel, lit in the tone's color
  * (neutral: off). `lens`: the dark lens with its rim, seen while off (on a module; on black glass it would not show). */
-function led(c: Ctx, parentId: number, x: number, y: number, d: number, lens = true) {
+export function led(c: Ctx, parentId: number, x: number, y: number, d: number, lens = true) {
   const halo = lit(c, parentId, disc(3 * d), x - d, y - d, { kind: 'radial', from: [1.5 * d, 1.5 * d],
     to: [3 * d, 1.5 * d], stops: [[0, 0], [0.55, 0], [1, 0]] });
   if (lens) {
