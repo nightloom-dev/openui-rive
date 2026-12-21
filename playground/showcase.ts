@@ -11,6 +11,9 @@ export const OBJECTS = [
   { name: 'LineChart', section: 'c-chart', key: 'chartCard' },
 ];
 
+/** Label of the card's disabled Button (kit-compare sets `disabled` on it). */
+export const DISABLED = 'Disabled';
+
 // The page's data and texts: 1 284 clients at $38 growing 4.5 % a month, 12 months; its bento as two rows.
 const months = `["Сейчас", ${Array.from({ length: 12 }, (_, i) => `"${i + 1} мес"`).join(', ')}]`;
 const head = (name: string, ...rest: string[]) => `Stack([TextContent("${name}", "small-heavy")${rest.map((r) => `, ${r}`).join('')}], "row", "m", "center", "between")`;
@@ -26,8 +29,9 @@ export const SHOWCASE = [
   `profit = LineChart(${months}, [Series("Прибыль", [12251, 13612, 15035, 16521, 18075, 19698, 21395, 23167, 25020, 26956, 28979, 31093, 33302])], "linear")\n`,
   `sliderCard = Card([${head('Slider')}, TextContent("Рост в месяц · линейка, губка и выноска", "small"), Slider("growth", "continuous", 0, 12, 0.1, [4.5], "Рост в месяц, процентов"), ${head('Горизонт · шаг в месяц', 'Text("number", "12 мес", null, null, "md")')}, Slider("months", "discrete", 1, 12, 1, [12], "Горизонт прогноза, месяцев")])\n`,
   'bottom = Stack([buttonCard, textCard, surfaceCard], "row", "m", "stretch", "start", true)\n',
-  // ponytail: Core's Button has no size and no disabled (buttons.ts): Small and Disabled differ from Secondary and Primary by their labels only
-  `buttonCard = Card([${head('Button')}, Buttons([Button("Primary", null, "primary"), Button("Secondary", null, "secondary"), Button("Ghost", null, "tertiary"), Button("Small", null, "secondary", null, "small"), Button("Disabled", null, "primary", null, "small")]), TextContent("Подведите курсор: выносные линии уходят за углы ещё до наведения. Нажатие заливает клавишу штриховкой под 45°, при отпускании штриховка стекает, а перо обходит контур.", "small")])\n`,
+  // ponytail: Core's Button has no size (buttons.ts): Small differs from Secondary by its label only. OpenUI's Button has
+  // no disabled: kit-compare marks the Button labelled DISABLED disabled on the scene.
+  `buttonCard = Card([${head('Button')}, Buttons([Button("Primary", null, "primary"), Button("Secondary", null, "secondary"), Button("Ghost", null, "tertiary"), Button("Small", null, "secondary", null, "small"), Button("${DISABLED}", null, "primary", null, "small")]), TextContent("Подведите курсор: выносные линии уходят за углы ещё до наведения. Нажатие заливает клавишу штриховкой под 45°, при отпускании штриховка стекает, а перо обходит контур.", "small")])\n`,
   `textCard = Card([${head('Text')}, TextContent("Сводка", "large-heavy"), TextContent("При росте 4,5% в месяц выручка через 12 месяцев дойдёт до $82 745. Это +70% к сегодняшним $48 792."), ${head('Текст приходит по токену', 'Button("Переписать", null, "tertiary", null, "small")')}])\n`,
   `surfaceCard = Card([${head('Surface')}, TextContent("Лист на сетке: контур защёлкнут в её линии, по углам приводочные кресты. Наведите курсор: кресты повернутся, встанут размеры, по периметру поползёт пунктир. Чужой импульс лист встречает пробегом пунктира по контуру.", "small"), Card([TextContent("Inset: скрытая линия", "small"), Button("Импульс", null, "secondary", null, "small")], "sunk", "row", "m", "center", "between")])\n`,
 ];

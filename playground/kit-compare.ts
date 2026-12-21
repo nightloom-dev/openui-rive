@@ -7,7 +7,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
 import { createServer } from 'vite';
-import { OBJECTS } from './showcase.ts';
+import { DISABLED, OBJECTS } from './showcase.ts';
 
 const argv = process.argv.slice(2);
 const at = argv.indexOf('--object');
@@ -59,6 +59,18 @@ try {
   await ours.waitForSelector('[data-testid="source"][data-ended="1"]', { timeout: 60_000 });
   await ours.evaluate(() => window.sandbox.then((s) => s.swapped()));
   if (await ours.getByTestId(`kit-${kit}`).getAttribute('aria-checked') !== 'true') throw new Error(`the sandbox did not swap to ${kit}`);
+  // The reference's Disabled key: OpenUI's Button has no `disabled`, so the scene's Button labelled DISABLED gets it here,
+  // as a disabled control gets it from Core (KIT.md: `SceneNode.props.disabled`); the sandbox's later layouts keep it.
+  await ours.evaluate(async (label) => {
+    const s = await window.sandbox;
+    const core = s.core()!;
+    const layout = core.layout;
+    core.layout = (w) => {
+      const scene = layout(w);
+      return { ...scene, nodes: scene.nodes.map((n) => n.primitive === 'Button' && n.props.label === label ? { ...n, props: { ...n.props, disabled: true } } : n) };
+    };
+    s.host()?.setScene(core.layout(document.querySelector('[data-testid="rive-stage"]')!.getBoundingClientRect().width));
+  }, DISABLED);
   await ours.evaluate(() => document.fonts.ready);
   await ours.waitForTimeout(WAIT_MS);
   const { stage, rects } = await ours.evaluate(async (keys) => {
