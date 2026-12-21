@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { ATELIER } from '../../kits/kitgen/themes.ts';
 import { contrast, lstar } from './color.ts';
-import { riveNode } from './rive-node.ts';
+import { openArtboard, riveNode } from './rive-node.ts';
 
 const kit = (name: string) => new URL(`../../kits/${name}`, import.meta.url);
 
@@ -37,5 +37,42 @@ describe('Atelier kit', () => {
     expect(m.styles.caption).toMatchObject({ size: 12, lineHeight: 16 });
     expect(m.advances['Ж']).toBeGreaterThan(0); // Geist has Cyrillic
     expect(m.styles.code.size).toBe(13);
+  });
+});
+
+// b49.165 (ADR-0021): the keys of the controls family, driven in the real runtime (Node draws nothing: positions only).
+describe('Atelier controls', () => {
+  const open = async (name: string, w: number, h: number) => {
+    const o = await openArtboard(await riveNode(), new Uint8Array(readFileSync(kit('atelier.riv'))), name);
+    o.ab.width = w;
+    o.ab.height = h;
+    const settle = () => { for (let i = 0; i < 60; i++) o.step(); };
+    settle();
+    return { ...o, settle, at: (node: string) => o.ab.node(node).worldTransform() };
+  };
+
+  it.each([['Button', 3, 40], ['Tab', 2, 32], ['MenuItem', 2, 36]] as const)(
+    '%s: a press brings the top of the key down %i px, release brings it back',
+    async (name, sink, h) => {
+      const o = await open(name, 160, h);
+      const idle = o.at('face').ty;
+      o.vmi.boolean('pressed').value = true;
+      o.settle();
+      expect(o.at('face').ty - idle).toBeCloseTo(sink, 5);
+      o.vmi.boolean('pressed').value = false;
+      o.settle();
+      expect(o.at('face').ty).toBeCloseTo(idle, 5);
+      o.dispose();
+    });
+
+  it('Toggle switch: the knob travels to the far end of the track when checked', async () => {
+    const o = await open('Toggle', 160, 24);
+    o.vmi.enum('kind').value = 'switch';
+    o.settle();
+    const off = o.at('mark').tx;
+    o.vmi.boolean('checked').value = true;
+    o.settle();
+    expect(o.at('mark').tx - off).toBeGreaterThan(8);
+    o.dispose();
   });
 });
