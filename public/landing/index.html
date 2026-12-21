@@ -1,0 +1,663 @@
+<!DOCTYPE html>
+<html lang="en" data-kit="atelier">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OpenUI Rive</title>
+<link rel="icon" href="data:,">
+<meta name="description" content="OpenUI Rive: a Rive WebGL2 renderer for OpenUI Lang 1.0 with hot-swappable .riv kits (Atelier, Blueprint, Hardware), streaming patches, and custom Rive components.">
+<style>
+/* openui-rive landing · hero. The page itself is the Studio's grey shell: one bar above, one dock below,
+   and between them a world drawn entirely by the loaded kit. Shell colours and type are the Studio's;
+   the single accent takes the hue of the kit on stage. One dark shell by choice. */
+@font-face { font-family: "Recursive"; src: url("fonts/Recursive_VF.woff2") format("woff2"); font-weight: 300 1000; font-display: swap; }
+@property --key-h { syntax: '<number>'; inherits: true; initial-value: 268; }
+@property --key-c { syntax: '<number>'; inherits: true; initial-value: .12; }
+:root { color-scheme: dark;
+  --seam: #1A1A1A; --well: #222222; --panel: #2A2A2A; --raised: #343434; --raised-2: #3D3D3D; --table: #474747;
+  --text: #EDEDED; --text-2: #A3A3A3; --text-3: #7A7A7A;
+  --pass: oklch(0.80 0.15 150); --fail: oklch(0.72 0.17 25);
+  --key-h: 268; --key-c: 0.13;
+  --accent: oklch(0.80 clamp(0.08, var(--key-c), 0.13) var(--key-h));
+  --literal: oklch(0.80 0.07 calc(var(--key-h) + 180));
+  --sans: "MONO" 0, "CASL" 0, "CRSV" 0; --mono: "MONO" 1, "CASL" 0, "CRSV" 0;
+  --f: "Recursive", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --bar: 40px; --ease: cubic-bezier(0.2, 0, 0, 1);
+  transition: --key-h 400ms var(--ease), --key-c 400ms var(--ease); }
+:root[data-kit="atelier"] { --key-h: 268; --key-c: 0.13; --world: #f3f0e9; }
+:root[data-kit="blueprint"] { --key-h: 75; --key-c: 0.13; --world: #0b2f55; }
+:root[data-kit="hardware"] { --key-h: 52; --key-c: 0.13; --world: #0e0f10; }
+*, *::before, *::after { box-sizing: border-box; min-width: 0; }
+html, body { height: 100%; }
+body { margin: 0; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 1px; overflow: hidden; background: var(--seam); color: var(--text);
+  font: 400 13px/18px var(--f); font-variation-settings: var(--sans); -webkit-font-smoothing: antialiased; }
+button { font: inherit; font-variation-settings: inherit; color: inherit; cursor: pointer; }
+a { color: inherit; }
+[hidden] { display: none !important; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.num, .mono { font-variation-settings: var(--mono); }
+.ic { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.bar { display: flex; gap: 1px; background: var(--seam); position: relative; z-index: 5; overflow: hidden; }
+.bar > * { flex: none; }
+.bar > .fill { flex: 1 1 0; padding: 0; }
+.cell { display: flex; align-items: center; gap: 8px; min-height: var(--bar); padding: 0 12px; background: var(--panel); white-space: nowrap; }
+.brand { text-decoration: none; }
+.brand svg { width: 20px; height: 20px; flex: none; }
+.brand b { font-weight: 550; }
+.brand span { color: var(--text-2); }
+.seg { padding: 0; gap: 0; align-items: stretch; }
+.seg button { position: relative; display: flex; align-items: center; gap: 8px; padding: 0 12px; border: 0; background: none; color: var(--text-2); transition: background-color 80ms var(--ease), color 80ms var(--ease); }
+.seg button:hover { background: var(--raised); color: var(--text); }
+.seg button[aria-checked="true"] { color: var(--text); font-weight: 550; }
+.seg button[aria-checked="true"]::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--text); }
+.seg button:focus-visible { outline-offset: -2px; }
+.seg i { width: 10px; height: 10px; flex: none; outline: 1px solid var(--seam); }
+.tele { gap: 16px; font-size: 12px; line-height: 16px; letter-spacing: .01em; color: var(--text-2); }
+.tele .p { display: inline-flex; align-items: center; gap: 4px; }
+.tele b { font-weight: 550; color: var(--text); transition: color 140ms var(--ease); }
+.tele b.chg { color: var(--accent); transition: none; }
+.tele .ok { width: 12px; height: 12px; color: var(--pass); stroke-width: 2; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 28px; padding: 0 10px; border: 0; border-radius: 3px; background: var(--raised); color: var(--text); font-weight: 550; text-decoration: none; white-space: nowrap; transition: background-color 80ms var(--ease); }
+.btn:hover { background: var(--raised-2); }
+.btn:active { background: var(--table); }
+.btn.pri { background: #EDEDED; color: #1A1A1A; }
+.btn.pri:hover { background: #fff; }
+.btn.q { background: none; color: var(--text-2); }
+.btn.q:hover, .btn.q[aria-pressed="true"] { background: var(--raised); color: var(--text); }
+.btn .on-i, .btn[aria-pressed="true"] .off-i { display: none; }
+.btn[aria-pressed="true"] .on-i { display: block; }
+@media (max-width: 1400px) { .brand span { display: none; } }
+@media (max-width: 1160px) { .tele .lb { display: none; } }
+@media (max-width: 980px) { .tests, .tele .p:not(.keep) { display: none; } .seg button span { display: none; } .seg button { padding: 0 10px; } }
+@media (max-width: 620px) { .snd span, .tele, .top-cta { display: none; } }
+</style>
+<header class="bar" id="top">
+  <a class="cell brand" href="#top" aria-label="openui-rive"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="1.75" y="1.75" width="16.5" height="16.5" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M5 13.5c2.2 0 2.5-7 5-7s2.8 7 5 7" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg><b>openui-rive</b><span>Rive renderer for OpenUI Lang 1.0</span></a>
+  <div class="cell seg" id="kits" role="radiogroup" aria-label="World on stage">
+    <button role="radio" data-kit="atelier" aria-checked="true"><i style="background:#f3f0e9"></i><span>Atelier</span></button>
+    <button role="radio" data-kit="blueprint" aria-checked="false"><i style="background:#0b2f55"></i><span>Blueprint</span></button>
+    <button role="radio" data-kit="hardware" aria-checked="false"><i style="background:#0e0f10"></i><span>Hardware</span></button>
+  </div>
+  <div class="cell fill"></div>
+  <div class="cell tele" aria-label="Telemetry">
+    <span class="p keep" title="Scene nodes recreated since the stream started"><span class="lb">Remounts</span><svg class="ic ok" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><b class="num" id="tRem">0</b></span>
+    <span class="p keep" title="Frames per second"><b class="num" id="tFps">60</b><span>FPS</span></span>
+    <span class="p" title="Last world swap: drop to first frame"><span class="lb">Hot-swap</span><b class="num" id="tHs">–</b><span>ms</span></span>
+  </div>
+  <div class="cell tele tests" title="OpenUI Lang 1.0 conformance tests passed · LibrarySpec components registered">
+    <span class="p"><svg class="ic ok" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><b class="num">71/71</b></span>
+    <span class="p"><svg class="ic ok" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><b class="num">82/82</b></span>
+  </div>
+  <div class="cell"><button class="btn q snd" id="snd" aria-pressed="false" title="Sound: the Hardware world clicks and ticks">
+    <svg class="ic off-i" viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4zM22 9l-6 6M16 9l6 6"/></svg><svg class="ic on-i" viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4zM15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg><span>Sound</span></button></div>
+  <div class="cell top-cta"><a class="btn pri" id="studio" href="../" target="_top">Open Studio</a></div>
+</header>
+
+<style>
+.stage { position: relative; overflow: hidden; background: var(--world); transition: background-color 500ms; }
+.world { position: absolute; left: 0; top: 0; width: 100%; height: 100%; border: 0; transform-origin: 0 0; visibility: hidden; background: transparent; }
+.world.is-on { visibility: visible; }
+.fx { position: absolute; inset: 0; z-index: 10; overflow: hidden; pointer-events: none; }
+.ring { position: absolute; left: 0; top: 0; border-radius: 50%; border: 1.5px solid var(--c); box-shadow: 0 0 34px 3px var(--c), inset 0 0 34px 3px var(--c); opacity: 0; will-change: transform, width, height, opacity; }
+.ghost { position: absolute; left: 0; top: 0; opacity: 0; transition: opacity 260ms; will-change: transform; }
+.ghost.is-on { opacity: 1; }
+.ghost svg { display: block; width: 22px; height: 26px; overflow: visible; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .45)); transform-origin: 3px 2px; transition: transform 90ms; }
+.ghost.is-down svg { transform: scale(.86); }
+.ghost span { position: absolute; left: 20px; top: 22px; padding: 1px 7px; border-radius: 3px; background: var(--seam); color: var(--text); font-size: 11px; line-height: 16px; letter-spacing: .02em; white-space: nowrap; box-shadow: 0 0 0 1px rgba(255, 255, 255, .14); }
+.toasts { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); display: grid; gap: 8px; justify-items: center; width: min(620px, calc(100% - 32px)); pointer-events: none; }
+.toast { display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 6px 6px 6px 12px; border: 1px solid var(--seam); border-radius: 4px; background: var(--raised); color: var(--text); box-shadow: 0 8px 24px rgb(0 0 0 / .35); pointer-events: auto; transition: opacity 200ms; }
+.toast b { font-weight: 550; }
+.toast.out { opacity: 0; }
+.toast:not(:has(.btn)) { padding-right: 12px; }
+.osdrop { position: absolute; inset: 10px; z-index: 11; display: grid; place-items: center; border: 1.5px dashed var(--accent); border-radius: 6px; background: rgb(0 0 0 / .45); color: var(--text); font-size: 16px; font-weight: 550; pointer-events: none; opacity: 0; transition: opacity 120ms; }
+.osdrop.is-on { opacity: 1; }
+</style>
+<main class="stage" id="stage" aria-label="Hero">
+  <iframe class="world" id="w-atelier" src="w-atelier.html" title="The hero in the Atelier world"></iframe>
+  <iframe class="world" id="w-blueprint" src="w-blueprint.html" title="The hero in the Blueprint world" tabindex="-1"></iframe>
+  <iframe class="world" id="w-hardware" src="w-hardware.html" title="The hero in the Hardware world" tabindex="-1"></iframe>
+  <div class="fx" id="fx" aria-hidden="true">
+    <div class="ring" id="ring"></div>
+    <div class="ghost" id="ghost"><svg viewBox="0 0 22 26"><path d="M3 2v19l5.2-4.6 3.3 7.6 3.2-1.4-3.3-7.5H18z" fill="#fff" stroke="#111" stroke-width="1.4" stroke-linejoin="round"/></svg><span>demo</span></div>
+  </div>
+  <div class="osdrop" id="osdrop">Drop your .riv</div>
+  <div class="toasts" id="toasts" aria-live="polite"></div>
+</main>
+
+<style>
+.dock .cell { font-size: 12px; line-height: 16px; letter-spacing: .01em; }
+.dock > .c-tape { flex: 1 1 160px; padding: 0; align-items: stretch; min-width: 90px; background: var(--well); }
+.c-tape canvas { display: block; width: 100%; height: var(--bar); }
+.c-cnt { color: var(--text-2); width: 118px; justify-content: flex-end; }
+.c-cnt b { font-weight: 400; color: var(--text); }
+.dock > .c-code { flex: 3 1 320px; background: var(--well); gap: 10px; overflow: hidden; font-size: 13px; line-height: 20px; font-variation-settings: var(--mono); }
+.c-code .ln { color: var(--text-3); flex: none; width: 2ch; text-align: right; }
+.c-code .tx { overflow: hidden; text-overflow: ellipsis; color: var(--text); }
+.c-code .tx.new { animation: type 300ms steps(28) both; }
+@keyframes type { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+.c-code.patch { box-shadow: inset 2px 0 var(--accent); }
+.t-v { color: var(--accent); } .t-k { font-weight: 550; } .t-s { color: var(--literal); } .t-p { color: var(--text-2); } .t-c { color: var(--text-3); font-variation-settings: "MONO" 1, "CASL" 0, "CRSV" 0, "slnt" -10; }
+.dock > .c-spec { flex: 1 1 250px; color: var(--text-2); overflow: hidden; }
+.c-spec b { font-weight: 550; color: var(--text); }
+.c-spec .sig { overflow: hidden; text-overflow: ellipsis; font-variation-settings: var(--mono); }
+.dock > .c-spec.flash { flex: 8 1 560px; background: var(--raised); color: var(--text); box-shadow: inset 0 -2px var(--accent); }
+.dot { width: 6px; height: 6px; flex: none; background: var(--text-3); }
+.dot.live { background: var(--accent); }
+@media (max-width: 1100px) { .c-spec { display: none; } }
+@media (max-width: 760px) { .c-cnt, .dock > .c-tape { display: none; } .dock > .c-code { flex-basis: 200px; } }
+</style>
+<footer class="bar dock">
+  <div class="cell"><button class="btn q" id="demoBtn" aria-pressed="true" title="The demo cursor plays the hero by itself. Click anything and it steps aside."><svg class="ic" viewBox="0 0 24 24"><path d="M5 3v15l4.2-3.7 2.7 6.2 2.6-1.1-2.7-6.1H17z"/></svg><span id="demoLbl">Demo on</span></button></div>
+  <div class="cell c-tape" title="The stream, one cell per chunk"><canvas id="tape" aria-hidden="true"></canvas></div>
+  <div class="cell c-cnt"><i class="dot" id="liveDot"></i><span><b class="num" id="cnt">0</b> chunks</span></div>
+  <div class="cell c-code" id="codeCell" aria-label="OpenUI Lang, the line being streamed"><span class="ln num" id="codeLn">1</span><span class="tx" id="codeTx"></span></div>
+  <div class="cell c-spec" id="spec"><span id="specTx"><b class="num">82</b> components in Claude's prompt</span></div>
+</footer>
+
+<script src="model.js"></script>
+<script>
+(function () {
+  'use strict';
+  var W = window, D = document, M = W.HeroModel;
+  function $(id) { return D.getElementById(id); }
+  function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
+  function esc(s) { return String(s).replace(/[&<>]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]; }); }
+  var STUDIO = $('studio').href;
+  var KITS = ['atelier', 'blueprint', 'hardware'];
+  var ACC = { atelier: '#2b4bf2', blueprint: '#ffb224', hardware: '#ff7a1a' };
+  var mq = W.matchMedia('(prefers-reduced-motion: reduce)'), reduced = mq.matches;
+  var root = D.documentElement, stage = $('stage');
+
+  /* the page owns the state; the worlds only show it */
+  var S = { g: 4.5, h: 12, clients: 1284, metric: 0, gauge: false, churn: 20, kit: 'atelier',
+    seats: 12, yearly: false, ws: '', pl: false, pt: false, pq: false, px: false, mail: '', role: 0, inv: 5 };
+  var frames = {}, ready = {}, scale = 1, started = false;
+  KITS.forEach(function (k) { frames[k] = { el: $('w-' + k) }; });
+
+  function post(kit, m) { m.src = 'hero'; try { frames[kit].el.contentWindow.postMessage(m, '*'); } catch (err) {} }
+  function bc(m) { KITS.forEach(function (k) { var c = {}; for (var x in m) c[x] = m[x]; post(k, c); }); }
+
+  /* ───────── stage: each world is laid out at a desktop size and scaled to fit ───────── */
+  function layout() {
+    var w = stage.clientWidth, h = stage.clientHeight;
+    /* shrink to fit a small window; grow a little on a large one so the hero still fills it */
+    scale = w >= 900 ? Math.min(1.3, Math.max(Math.min(1, w / 1240, h / 690), Math.min(w / 1500, h / 800))) : 1;
+    KITS.forEach(function (k) {
+      var f = frames[k].el;
+      f.style.width = (w / scale) + 'px'; f.style.height = (h / scale) + 'px';
+      f.style.transform = scale === 1 ? '' : 'scale(' + scale + ')';
+    });
+    tapeSize();
+  }
+
+  /* ───────── telemetry: measured here, not claimed ───────── */
+  var fps = { n: 0, t: performance.now(), v: 60 };
+  function tele(id, v) { var n = $(id); if (n.textContent === String(v)) return; n.textContent = v; n.classList.add('chg'); W.setTimeout(function () { n.classList.remove('chg'); }, 320); }
+  (function meter(t) {
+    fps.n++;
+    if (t - fps.t >= 500) { fps.v = Math.round(fps.n * 1000 / (t - fps.t)); fps.n = 0; fps.t = t; $('tFps').textContent = fps.v; }
+    W.requestAnimationFrame(meter);
+  })(performance.now());
+
+  /* ───────── the stream tape and the line of OpenUI Lang being written ───────── */
+  var tape = $('tape'), tctx = tape.getContext('2d'), cells = [], chunks = 0, tw = 0, th = 0, tdirty = false;
+  function tapeSize() {
+    var r = tape.getBoundingClientRect(), d = Math.min(2, W.devicePixelRatio || 1);
+    tw = r.width; th = r.height; tape.width = Math.max(1, Math.round(tw * d)); tape.height = Math.max(1, Math.round(th * d));
+    tctx.setTransform(d, 0, 0, d, 0, 0); tapeDraw();
+  }
+  function tapeDraw() {
+    tdirty = false;
+    if (!tw) return;
+    var cs = W.getComputedStyle(root), acc = cs.getPropertyValue('--accent').trim() || '#aab';
+    tctx.clearRect(0, 0, tw, th);
+    var cw = 7, n = Math.floor(tw / cw), from = Math.max(0, cells.length - n);
+    for (var i = from; i < cells.length; i++) {
+      var c = cells[i], x = (i - from) * cw, hh = c === 't' ? th * 0.42 : c === 'u' ? th * 0.7 : th;
+      tctx.fillStyle = c === 't' ? '#7A7A7A' : c === 'u' ? '#A3A3A3' : c === 'r' ? '#EDEDED' : acc;
+      tctx.fillRect(x, th - hh, cw - 1, hh);
+    }
+  }
+  /* t: a text token, u: a node of the UI, p: a patch, r: a .riv */
+  function chunk(kind) {
+    cells.push(kind); if (cells.length > 600) cells.splice(0, 200);
+    chunks++; $('cnt').textContent = chunks;
+    if (!tdirty) { tdirty = true; W.requestAnimationFrame(tapeDraw); }
+  }
+  function hl(line) {
+    return esc(line).replace(/(\/\/.*$)|("(?:[^"\\]|\\.)*"?)|(\$[A-Za-z_]\w*)|\b([A-Z][A-Za-z]+)(?=\()|([()\[\]{},=:])/g, function (m, c, s, v, k, p) {
+      return c ? '<span class="t-c">' + c + '</span>' : s ? '<span class="t-s">' + s + '</span>' : v ? '<span class="t-v">' + v + '</span>' : k ? '<span class="t-k">' + k + '</span>' : '<span class="t-p">' + p + '</span>';
+    });
+  }
+  var lineNo = 0;
+  function codeLine(text, o) {
+    o = o || {};
+    if (!o.same) lineNo++;
+    var tx = $('codeTx');
+    $('codeLn').textContent = lineNo;
+    tx.innerHTML = hl(text);
+    $('codeCell').classList.toggle('patch', !!o.patch);
+    if (!o.same && !reduced) { tx.classList.remove('new'); void tx.offsetWidth; tx.classList.add('new'); }
+  }
+  var specT = 0;
+  function specRest() { $('spec').classList.remove('flash'); $('specTx').innerHTML = '<b class="num">82</b> components' + (S.gauge ? ' <b class="num">+ 1</b> from gauge.riv' : '') + ' in Claude\u2019s prompt'; }
+  function specFlash(html, ms) { W.clearTimeout(specT); $('spec').classList.add('flash'); $('specTx').innerHTML = html; specT = W.setTimeout(specRest, ms || 5200); }
+
+  function toast(html, ms) {
+    var t = D.createElement('div'); t.className = 'toast'; t.innerHTML = '<span>' + html + '</span>';
+    $('toasts').appendChild(t);
+    W.setTimeout(function () { t.classList.add('out'); W.setTimeout(function () { t.remove(); }, 220); }, ms || 5200);
+  }
+
+  /* ───────── the summary: tokens go to all three worlds at once, so any of them can take over mid-sentence ───────── */
+  var stream = { on: false, toks: [], i: 0, t: 0, full: '', shown: '' };
+  function sleep(ms) { return new Promise(function (r) { W.setTimeout(r, reduced ? 0 : ms); }); }
+  function rewrite(rate) {
+    W.clearTimeout(stream.t); W.clearTimeout(rwT);
+    stream.full = M.sentence(S);
+    if (reduced) { stream.on = false; bc({ type: 'text', full: stream.full }); codeLine('note = Text("' + stream.full.slice(0, 64) + '\u2026")', { same: started }); return; }
+    stream.toks = stream.full.split(/(\s+)/).filter(Boolean); stream.i = 0; stream.shown = ''; stream.on = true;
+    $('liveDot').classList.add('live');
+    bc({ type: 'tok', op: 'begin' });
+    lineNo = S.gauge ? 14 : 12;
+    (function next() {
+      if (stream.i >= stream.toks.length) { stream.on = false; $('liveDot').classList.remove('live'); bc({ type: 'tok', op: 'end', full: stream.full }); return; }
+      var t = stream.toks[stream.i++], space = /^\s+$/.test(t);
+      bc({ type: 'tok', op: 'push', t: t });
+      stream.shown += t;
+      if (!space) { chunk('t'); if (atTop) codeLine('note = Text("' + (stream.shown.length > 58 ? '\u2026' + stream.shown.slice(-57) : stream.shown), { same: true }); }
+      stream.t = W.setTimeout(next, space ? 0 : 1000 / (rate || 14) * (0.55 + Math.random() * 0.9));
+    })();
+  }
+  var rwT = 0;
+  function rewriteSoon(ms) { W.clearTimeout(rwT); rwT = W.setTimeout(function () { rewrite(); }, ms); }
+
+  /* the world on screen hears every change at once; the two behind it get theirs a few times a second,
+     and always before one of them is revealed */
+  var lag = {}, lagT = 0, prevKit = null;
+  function flush() { W.clearTimeout(lagT); lagT = 0; KITS.forEach(function (k) { if (lag[k]) { post(k, { type: 'state', state: lag[k] }); lag[k] = null; } }); }
+  function setState(n, from) {
+    for (var k in n) S[k] = n[k];
+    KITS.forEach(function (k) {
+      if (k === from) return;
+      if (k === S.kit || (swapping && k === prevKit)) { post(k, { type: 'state', state: n }); return; }
+      lag[k] = lag[k] || {}; for (var x in n) lag[k][x] = n[x];
+    });
+    if (!lagT) lagT = W.setTimeout(flush, 240);
+  }
+
+  /* ───────── the build: the response arrives line by line, a card per node ───────── */
+  function program() {
+    var rev = M.series(S, 0), d = (rev[12] / rev[0] - 1) * 100;
+    return [
+      ['// MRR forecast \u00b7 OpenUI Lang 1.0'],
+      ['$growth = ' + S.g],
+      ['root = Stack([kpi, drive, plot, note])'],
+      ['kpi = Card([mrr, facts])'],
+      ['mrr = Stat("MRR in 12 months", ' + rev[12] + ', "+' + d.toFixed(1) + '%", "$")'],
+      ['facts = Stack([today, clients], "row")'],
+      ['today = Stat("Today", ' + rev[0] + ', "", "$")'],
+      ['clients = Stat("Clients by then", ' + M.series(S, 1)[12] + ')', 'number'],
+      ['drive = Slider("Growth per month", $growth, {min: 0, max: 12, step: 0.1, unit: "%"})', 'slider'],
+      ['plot = LineChart(revenue, {x: "mo"})'],
+      ['revenue = Series("Revenue, $", [' + rev.slice(0, 5).join(', ') + ', \u2026])', 'chart'],
+      ['note = Text("', 'text']
+    ];
+  }
+  var live = 0, building = true;
+  function liveOn() {
+    building = false;
+    W.clearInterval(live);
+    live = W.setInterval(function () {
+      if (D.hidden || reduced) return;
+      S.clients = clamp(S.clients + Math.round((Math.random() - 0.45) * 16), 1200, 1380);
+      bc({ type: 'tick', clients: S.clients });
+    }, 3000);
+  }
+  function build() {
+    var p = program(), chain = Promise.resolve();
+    if (reduced) { p.forEach(function () { chunk('u'); }); lineNo = 11; rewrite(); liveOn(); return Promise.resolve(); }
+    bc({ type: 'reset' });
+    chain = chain.then(function () { return sleep(300); });
+    p.forEach(function (ln) {
+      chain = chain.then(function () {
+        codeLine(ln[0]); chunk('u');
+        if (!ln[1]) return sleep(170);
+        if (ln[1] === 'text') { bc({ type: 'born', card: 'text' }); return sleep(420).then(function () { rewrite(8.5); building = false; }); }
+        bc({ type: 'born', card: ln[1] });
+        return sleep(ln[1] === 'chart' ? 760 : 520);
+      });
+    });
+    return chain.then(liveOn);
+  }
+
+  /* ───────── the wave: a new world is revealed from the point the file landed ───────── */
+  var ring = $('ring'), swapping = false, ptr = { x: null, y: null, t: 0 };
+  function markKit() {
+    root.setAttribute('data-kit', S.kit);
+    [].forEach.call($('kits').children, function (b) { var on = b.getAttribute('data-kit') === S.kit; b.setAttribute('aria-checked', on); b.tabIndex = on ? 0 : -1; });
+    KITS.forEach(function (k) { frames[k].el.tabIndex = k === S.kit ? 0 : -1; });
+    if (!tdirty) { tdirty = true; W.setTimeout(tapeDraw, 450); }
+  }
+  /* x, y: where it starts, in the world's own pixels */
+  function swap(to, x, y) {
+    if (to === S.kit || swapping || !ready[to]) return Promise.resolve(false);
+    swapping = true;
+    var from = S.kit, A = frames[from].el, B = frames[to].el, t0 = performance.now();
+    var w = stage.clientWidth / scale, h = stage.clientHeight / scale, R = Math.hypot(Math.max(x, w - x), Math.max(y, h - y)) + 24;
+    prevKit = from; flush();
+    S.kit = to; markKit(); root.setAttribute('data-kit', from);
+    post(to, { type: 'active', on: true, x: ptr.x, y: ptr.y });
+    A.style.zIndex = 2; B.style.zIndex = 3;
+    chunk('r');
+    function finish() {
+      B.style.clipPath = ''; B.style.willChange = ''; A.classList.remove('is-on'); ring.style.opacity = 0;
+      post(from, { type: 'active', on: false });
+      swapping = false; root.setAttribute('data-kit', to);
+      if (snd && to !== 'hardware' && !sndTold) { sndTold = true; toast('Sound belongs to the Hardware world. Drop <b>hardware.riv</b> to hear it.'); }
+    }
+    if (reduced) { B.classList.add('is-on'); finish(); tele('tHs', Math.max(1, Math.round(performance.now() - t0))); return Promise.resolve(true); }
+    B.style.willChange = 'clip-path';
+    B.style.clipPath = 'circle(0px at ' + x + 'px ' + y + 'px)';
+    B.classList.add('is-on');
+    post(from, { type: 'impulse', x: x, y: y, power: 1 });
+    post(to, { type: 'impulse', x: x, y: y, power: 1 });
+    ring.style.setProperty('--c', ACC[to]);
+    return new Promise(function (done) {
+      W.requestAnimationFrame(function () { W.requestAnimationFrame(function () {
+        tele('tHs', Math.max(1, Math.round(performance.now() - t0)));
+        root.setAttribute('data-kit', to);
+        var s0 = performance.now(), dur = 1050;
+        (function step() {
+          var p = clamp((performance.now() - s0) / dur, 0, 1), e = 1 - Math.pow(1 - p, 2.6), r = R * e, rs = r * scale;
+          B.style.clipPath = 'circle(' + r.toFixed(1) + 'px at ' + x + 'px ' + y + 'px)';
+          ring.style.width = ring.style.height = (rs * 2).toFixed(1) + 'px';
+          ring.style.transform = 'translate3d(' + (x * scale - rs).toFixed(1) + 'px,' + (y * scale - rs).toFixed(1) + 'px,0)';
+          ring.style.opacity = (0.9 * Math.pow(1 - p, 1.4)).toFixed(3);
+          if (p < 1) W.requestAnimationFrame(step); else { finish(); done(true); }
+        })();
+      }); });
+    });
+  }
+
+  function addGauge(x, y) {
+    if (S.gauge) return;
+    S.gauge = true;
+    chunk('r');
+    specFlash('<span class="sig"><b>+ Gauge</b>(value: $binding&lt;number&gt;, label: string, opts?: {warn, danger}) \u2192 zone</span>', 6500);
+    post(S.kit, { type: 'impulse', x: x, y: y, power: 0.7 });
+    if (reduced) { bc({ type: 'gauge', on: true }); rewrite(); return; }
+    lineNo = 12;
+    codeLine('$churn = ' + S.churn, { patch: true }); chunk('p');
+    W.setTimeout(function () {
+      codeLine('churn = Gauge($churn, "Churn risk", {warn: 40, danger: 70})', { patch: true }); chunk('p');
+      bc({ type: 'gauge', on: true });
+      rewriteSoon(900);
+    }, 380);
+  }
+  function onDrop(file, x, y) {
+    if (file === 'gauge') addGauge(x, y);
+    else if (KITS.indexOf(file) > -1) swap(file, x, y);
+  }
+
+  /* ───────── the demo cursor ───────── */
+  var CANCEL = {};
+  var ghost = { el: $('ghost'), x: 60, y: 60, on: false, drag: false };
+  function ghostPaint() { ghost.el.style.transform = 'translate3d(' + (ghost.x * scale - 3).toFixed(1) + 'px,' + (ghost.y * scale - 2).toFixed(1) + 'px,0)'; }
+  function ghostShow(on) { ghost.on = on; ghost.el.classList.toggle('is-on', on); if (!on) ghost.el.classList.remove('is-down'); }
+  function ghostPress(d) { ghost.el.classList.toggle('is-down', d); }
+  var demo = { on: !reduced, id: 0, t: 0, round: 0 };
+  function check(id) { if (id !== demo.id || !demo.on) throw CANCEL; }
+  function nap(id, ms) { return new Promise(function (res, rej) { W.setTimeout(function () { try { check(id); res(); } catch (e) { rej(e); } }, ms); }); }
+  function until(id, fn, max) {
+    var t0 = performance.now();
+    return new Promise(function (res, rej) { (function poll() { try { check(id); } catch (e) { rej(e); return; } if (fn() || performance.now() - t0 > max) res(); else W.setTimeout(poll, 60); })(); });
+  }
+  /* glide to a point of the world; each() is told where the cursor is on the way */
+  function glide(id, x, y, ms, each) {
+    var x0 = ghost.x, y0 = ghost.y, t0 = performance.now(), dist = Math.hypot(x - x0, y - y0), bow = Math.min(46, dist * 0.12);
+    return new Promise(function (res, rej) {
+      (function step() {
+        try { check(id); } catch (e) { rej(e); return; }
+        var p = clamp((performance.now() - t0) / ms, 0, 1), e = p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2, s = Math.sin(Math.PI * e) * bow;
+        ghost.x = x0 + (x - x0) * e - (y - y0) / (dist || 1) * s; ghost.y = y0 + (y - y0) * e + (x - x0) / (dist || 1) * s;
+        ghostPaint();
+        if (performance.now() - ptr.t > 1200) post(S.kit, { type: 'ghost', x: ghost.x, y: ghost.y });
+        if (each) each(p);
+        if (p < 1) W.requestAnimationFrame(step); else res();
+      })();
+    });
+  }
+  var mid = 0, pend = {};
+  function measure(id) {
+    return new Promise(function (res, rej) {
+      var n = ++mid; pend[n] = function (r) { try { check(id); } catch (e) { rej(e); return; } if (r) res(r); else rej(CANCEL); };
+      post(S.kit, { type: 'measure', id: n });
+      W.setTimeout(function () { if (pend[n]) { var f = pend[n]; delete pend[n]; f(null); } }, 900);
+    });
+  }
+  function dragFile(id, file, where) {
+    return measure(id).then(function (r) {
+      var f = r.files[file]; if (!f) return;
+      var sx = f.x + f.w * 0.62, sy = f.y + f.h * 0.56, to = where(r);
+      return glide(id, sx, sy, 720).then(function () { return nap(id, 120); }).then(function () {
+        ghostPress(true); ghost.drag = true; post(S.kit, { type: 'gdrag', phase: 'grab', file: file, x: sx, y: sy });
+        return nap(id, 170);
+      }).then(function () {
+        return glide(id, to.x, to.y, 1150, function () { post(S.kit, { type: 'gdrag', phase: 'move', x: ghost.x, y: ghost.y }); });
+      }).then(function () { return until(id, to.when || function () { return true; }, 2600); }).then(function () { return nap(id, 140); }).then(function () {
+        ghostPress(false); ghost.drag = false; post(S.kit, { type: 'gdrag', phase: 'drop', x: to.x, y: to.y });
+      });
+    });
+  }
+  function moveSlider(id, vals) {
+    return measure(id).then(function (r) {
+      var g = r.slider, X = function (v) { return g.x0 + (g.x1 - g.x0) * (v - g.min) / (g.max - g.min); }, chain;
+      chain = glide(id, X(S.g), g.y, 700).then(function () { ghostPress(true); codeLine('$growth = ' + S.g, { patch: true }); lineNo = 2; return nap(id, 140); });
+      vals.forEach(function (v) {
+        chain = chain.then(function () {
+          var from = S.g;
+          return glide(id, X(v), g.y, 950, function (p) {
+            var e = p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2, val = Math.round((from + (v - from) * e) * 10) / 10;
+            if (val !== S.g) { setState({ g: val }); lineNo = 2; codeLine('$growth = ' + val, { same: true, patch: true }); chunk('p'); }
+          }).then(function () { return nap(id, 220); });
+        });
+      });
+      return chain.then(function () { ghostPress(false); rewrite(); });
+    });
+  }
+  function turnGauge(id, vals) {
+    return measure(id).then(function (r) {
+      var g = r.gauge; if (!g) return;
+      var at = function (v) { var a = (g.a0 + (g.a1 - g.a0) * v / 100 - 90) * Math.PI / 180; return { x: g.cx + g.r * Math.cos(a), y: g.cy + g.r * Math.sin(a) }; };
+      var p0 = at(S.churn), chain = glide(id, p0.x, p0.y, 700).then(function () { ghostPress(true); return nap(id, 140); });
+      vals.forEach(function (v) {
+        chain = chain.then(function () {
+          var from = S.churn, t0 = performance.now(), ms = 1250;
+          return new Promise(function (res, rej) {
+            (function step() {
+              try { check(id); } catch (e) { rej(e); return; }
+              var p = clamp((performance.now() - t0) / ms, 0, 1), e = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2, val = Math.round(from + (v - from) * e), q = at(from + (v - from) * e);
+              ghost.x = q.x; ghost.y = q.y; ghostPaint();
+              if (val !== S.churn) { setState({ churn: val }); lineNo = 12; codeLine('$churn = ' + val, { same: true, patch: true }); chunk('p'); }
+              if (p < 1) W.requestAnimationFrame(step); else res();
+            })();
+          }).then(function () { return nap(id, 420); });
+        });
+      });
+      return chain.then(function () { ghostPress(false); rewrite(); });
+    });
+  }
+  function midStream() { return stream.on ? stream.i / stream.toks.length > 0.3 : !building; }
+  var NEXT = { atelier: 'hardware', hardware: 'blueprint', blueprint: 'atelier' };
+  function onText(r) { return { x: r.text.x + r.text.w * 0.58, y: r.text.y + r.text.h * 0.5, when: midStream }; }
+  function onChart(r) { return { x: r.chart.x + r.chart.w * 0.5, y: r.chart.y + r.chart.h * 0.55, when: midStream }; }
+  function onGaugeSpot(r) { return { x: r.scene.x + r.scene.w * 0.82, y: r.text.y + r.text.h * 0.5 }; }
+  function selfDrop(id, file) {
+    return measure(id).then(function (r) { var f = r.files[file]; if (f) onDrop(file, f.x + f.w / 2, f.y + f.h / 2); });
+  }
+  function playNarrow(id) {
+    return until(id, midStream, 6000).then(function () { return selfDrop(id, NEXT[S.kit]); })
+      .then(function () { return until(id, function () { return !swapping && !stream.on; }, 9000); }).then(function () { return nap(id, 2200); })
+      .then(function () { if (!S.gauge) return selfDrop(id, 'gauge'); setState({ g: Math.round((2.5 + Math.random() * 6) * 10) / 10 }); rewrite(); })
+      .then(function () { return nap(id, 900); }).then(function () { demo.round++; return playNarrow(id); });
+  }
+  function play(id) {
+    var c = Promise.resolve();
+    function then(fn) { c = c.then(function () { check(id); return fn(); }); }
+    if (stage.clientWidth < 900) return playNarrow(id);
+    ghostShow(true); ghostPaint();
+    /* a world swapped in the middle of a sentence */
+    if (!stream.on && !building) then(function () { return demo.round % 2 || !S.gauge ? moveSlider(id, demo.round % 4 < 2 ? [7.6, 6.1] : [2.4, 4.5]) : turnGauge(id, S.churn > 40 ? [16] : [62, 34]); });
+    then(function () { return dragFile(id, NEXT[S.kit], demo.round % 2 ? onChart : onText); });
+    then(function () { return until(id, function () { return !swapping; }, 2500); });
+    then(function () { return until(id, function () { return !stream.on; }, 9000); });
+    then(function () { return nap(id, 900); });
+    /* a file that teaches the model a new component */
+    if (!S.gauge) {
+      then(function () { return dragFile(id, 'gauge', onGaugeSpot); });
+      then(function () { return nap(id, 1700); });
+      then(function () { return turnGauge(id, [64, 18]); });
+      then(function () { return until(id, midStream, 5000); });
+      then(function () { return dragFile(id, NEXT[S.kit], onChart); });
+      then(function () { return until(id, function () { return !swapping && !stream.on; }, 9000); });
+    }
+    then(function () { return nap(id, 1300); });
+    return c.then(function () { demo.round++; return play(id); });
+  }
+  /* the cursor plays only on the first screen; further down the page belongs to the reader */
+  var atTop = true;
+  function demoGo(delay) {
+    W.clearTimeout(demo.t);
+    if (!demo.on || !atTop) return;
+    var id = ++demo.id;
+    demo.t = W.setTimeout(function () { if (atTop) play(id).catch(function (e) { if (e !== CANCEL) throw e; }); }, delay || 0);
+  }
+  function demoHold() {
+    demo.id++; W.clearTimeout(demo.t);
+    if (ghost.drag) { ghost.drag = false; post(S.kit, { type: 'gdrag', phase: 'cancel' }); }
+    ghostShow(false);
+  }
+  function demoSet(on) {
+    demo.on = on && !reduced;
+    $('demoBtn').setAttribute('aria-pressed', demo.on); $('demoLbl').textContent = demo.on ? 'Demo on' : 'Demo off';
+    if (demo.on) demoGo(300); else demoHold();
+  }
+  $('demoBtn').addEventListener('click', function () { demoSet(!demo.on); });
+
+  /* a person who clicks takes the controls; the demo comes back after a quiet while */
+  function took() { if (!demo.on) return; demoHold(); demoGo(11000); }
+
+  /* ───────── messages from the worlds ───────── */
+  var snd = false, sndTold = false, remounts = {};
+  W.addEventListener('message', function (e) {
+    var m = e.data;
+    if (!m || m.src !== 'world' || !frames[m.kit] || e.source !== frames[m.kit].el.contentWindow) return;
+    switch (m.type) {
+      case 'ready': ready[m.kit] = true; begin(); break;
+      case 'rects': if (pend[m.id]) { var f = pend[m.id]; delete pend[m.id]; f(m.r); } break;
+      case 'input':
+        if (m.kit !== S.kit && !swapping) break;
+        var n = {}; n[m.key] = m.value; setState(n, m.kit);
+        if (m.key === 'g') { lineNo = 2; codeLine('$growth = ' + m.value, { same: true, patch: true }); chunk('p'); }
+        if (m.key === 'churn') { lineNo = 12; codeLine('$churn = ' + m.value, { same: true, patch: true }); chunk('p'); }
+        if (m.key === 'g' || m.key === 'churn') rewriteSoon(1100);
+        break;
+      case 'change': rewrite(); break;
+      case 'drop': onDrop(m.file, m.x, m.y); break;
+      case 'user':
+        if (m.kit !== S.kit && !swapping) break;
+        ptr.x = m.x; ptr.y = m.y; ptr.t = performance.now();
+        if (m.ev === 'pointerdown' || m.ev === 'keydown') took();
+        break;
+      case 'own': own(m); break;
+      case 'scroll':
+        if (m.kit !== S.kit) break;
+        setState({ scroll: { sec: m.sec, f: m.f } }, m.kit);
+        if ((m.y < 60) !== atTop) { atTop = m.y < 60; if (atTop) demoGo(2500); else demoHold(); }
+        break;
+      case 'code':
+        if (m.kit !== S.kit) break;
+        lineNo = m.same ? m.ln : m.ln - 1; codeLine(m.text, { same: m.same, patch: m.patch }); chunk(m.patch ? 'p' : 'u');
+        break;
+      case 'remounts': remounts[m.kit + (m.part || '')] = m.n; var rs = 0; for (var rk in remounts) rs += remounts[rk]; tele('tRem', rs); break;
+      case 'sound': if (m.kit === 'hardware') { snd = m.on; $('snd').setAttribute('aria-pressed', snd); if (snd && S.kit !== 'hardware' && !sndTold) { sndTold = true; toast('Sound belongs to the Hardware world. Drop <b>hardware.riv</b> to hear it.'); } } break;
+    }
+  });
+
+  /* ───────── a real .riv from the desktop ───────── */
+  function kb(n) { return n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB'; }
+  function own(m) {
+    took();
+    if (!m.ok) { toast('<b>' + esc(m.name) + '</b> does not start with the Rive header, so it was not read. Export a .riv from the Rive editor and drop that.', 7000); return; }
+    bc({ type: 'own', ok: true, name: m.name, meta: 'Rive ' + m.ver + ' \u00b7 ' + kb(m.size) });
+    if (m.x != null) post(S.kit, { type: 'impulse', x: m.x, y: m.y, power: 0.8 });
+    chunk('r');
+    var t = D.createElement('div'); t.className = 'toast';
+    t.innerHTML = '<span><b>' + esc(m.name) + '</b> \u00b7 Rive ' + esc(m.ver) + ' \u00b7 ' + kb(m.size) + '. Open it in Studio to add it as a component.</span><a class="btn pri" target="_blank" rel="noopener">Open Studio</a>';
+    t.querySelector('a').href = STUDIO;
+    $('toasts').appendChild(t);
+    W.setTimeout(function () { t.classList.add('out'); W.setTimeout(function () { t.remove(); }, 220); }, 12000);
+  }
+  function hasFiles(e) { var t = e.dataTransfer && e.dataTransfer.types; return !!t && [].indexOf.call(t, 'Files') > -1; }
+  var osT = 0;
+  W.addEventListener('dragover', function (e) {
+    if (!hasFiles(e)) return;
+    e.preventDefault(); $('osdrop').classList.add('is-on'); W.clearTimeout(osT); osT = W.setTimeout(function () { $('osdrop').classList.remove('is-on'); }, 200);
+  });
+  W.addEventListener('drop', function (e) {
+    if (!hasFiles(e)) return;
+    e.preventDefault(); $('osdrop').classList.remove('is-on');
+    var f = e.dataTransfer.files && e.dataTransfer.files[0]; if (!f) return;
+    f.slice(0, 24).arrayBuffer().then(function (buf) {
+      var b = new Uint8Array(buf), ok = b[0] === 82 && b[1] === 73 && b[2] === 86 && b[3] === 69, p = 4, v = [0, 0];
+      for (var k = 0; k < 2 && ok; k++) { var s = 0; while (p < b.length) { var c = b[p++]; v[k] |= (c & 127) << s; if (!(c & 128)) break; s += 7; } }
+      own({ name: f.name, size: f.size, ok: ok, ver: v[0] + '.' + v[1] });
+    }, function () { own({ name: f.name, size: f.size, ok: false }); });
+  });
+
+  /* ───────── the shell's own controls ───────── */
+  $('kits').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    took();
+    var r = b.getBoundingClientRect(), s = stage.getBoundingClientRect();
+    swap(b.getAttribute('data-kit'), (r.left + r.width / 2 - s.left) / scale, 0);
+  });
+  $('kits').addEventListener('keydown', function (e) {
+    var d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0; if (!d) return;
+    e.preventDefault();
+    var to = KITS[(KITS.indexOf(S.kit) + d + 3) % 3], b = $('kits').querySelector('[data-kit="' + to + '"]');
+    b.focus(); b.click();
+  });
+  $('snd').addEventListener('click', function () { post('hardware', { type: 'sound', on: !snd }); });
+  D.addEventListener('pointerdown', function (e) { if (e.isTrusted && !e.target.closest('#demoBtn')) took(); }, true);
+
+  /* ───────── go ───────── */
+  function begin() {
+    if (started || !ready.atelier) return;
+    if (!(ready.blueprint && ready.hardware) && performance.now() < 4000) return;
+    started = true;
+    layout();
+    KITS.forEach(function (k) { post(k, { type: 'active', on: k === S.kit, first: true }); });
+    frames[S.kit].el.classList.add('is-on');
+    markKit(); specRest();
+    build();
+    /* the cursor sets off while the response is still being built, so its first drop lands mid-sentence */
+    demoGo(2900);
+  }
+  W.setTimeout(begin, 4100);
+  /* a world that finished loading before this script ran is asked again */
+  var ping = W.setInterval(function () { if (started) { W.clearInterval(ping); return; } KITS.forEach(function (k) { if (!ready[k]) post(k, { type: 'ping' }); }); }, 250);
+  W.addEventListener('resize', layout);
+  if (mq.addEventListener) mq.addEventListener('change', function (e) { reduced = e.matches; if (reduced) demoSet(false); });
+  layout();
+})();
+</script>
+</body>
+</html>
