@@ -105,13 +105,45 @@ body{margin:0;background:var(--shell-seam)}
 
 /* ===== stage: the scene sits on a table, as an artboard ===== */
 .main{--iw:clamp(360px,29vw,420px);display:grid;grid-template-columns:minmax(0,1fr) var(--iw);gap:1px;background:var(--shell-seam)}
-.canvas{display:flex;flex-direction:column;align-items:center;gap:var(--space-5);padding:20px 20px 0;overflow-x:auto;background:var(--shell-table);align-self:stretch}
-/* The stage is 720 px, less in a narrow window (main.ts); the sheet around it carries the kit's colour (set with the canvas's). */
-.sheet{width:768px;max-width:100%;padding:16px 24px 24px;background:#fff;box-shadow:0 0 0 1px var(--shell-seam)}
+.canvas{display:flex;flex-direction:column;padding:0 12px 12px;overflow:auto;background:var(--shell-table);align-self:stretch}
+/* the grid on the table shows only in X-Ray */
+.canvas.xon{background-image:linear-gradient(var(--shell-raised-2) 1px,transparent 1px),linear-gradient(90deg,var(--shell-raised-2) 1px,transparent 1px);background-size:16px 16px;background-position:-1px -1px}
+/* artboards side by side (prototype .panes, .ab): a 28px label line over each; in 3-up they keep their width and the table scrolls */
+.panes{flex:1 0 auto;display:flex;justify-content:safe center;gap:12px}
+.ab{display:flex;flex-direction:column}
+.three .ab{flex:none}
+.ab>.ptag{display:flex;align-items:center;gap:var(--space-4);height:28px;flex:none;padding:0;border:0;background:none;overflow:hidden;white-space:nowrap;text-align:left;
+ font:var(--fs-s)/var(--lh-s) var(--m);font-variation-settings:var(--font-mono-axes);letter-spacing:.01em;color:var(--shell-text-on-table-2)}
+.ab>.ptag b{font-weight:var(--fw-regular);color:var(--shell-text)}
+.ab>.ptag .act{width:6px;height:6px;background:var(--shell-accent);flex:none}
+.ab.on>.ptag b,.ab.on>.ptag>span{color:var(--shell-text);font-weight:var(--fw-medium)}
+.ab>.ptag:focus-visible{outline-offset:-2px}
+/* the artboard: a 1px seam edge, no shadow; in 3-up the active one gets a 2px accent ring 2px out */
+.art{flex:1 0 auto;box-shadow:0 0 0 1px var(--shell-seam)}
+.three .ab.on>.art{outline:2px solid var(--shell-accent);outline-offset:2px}
+/* The stage is 720 px, less in a narrow window (main.ts: SHELL_PADDING); the sheet around it carries the kit's colour (set with the canvas's),
+   32 px at the sides as the prototype's .pane */
+.sheet{width:784px;max-width:100%;padding:16px 32px 24px;background:#fff}
 .sheet canvas{display:block}
-.threeup{display:flex;gap:12px;min-width:0}
-.threeup .panel{padding:8px 12px 16px;box-shadow:0 0 0 1px var(--shell-seam);font:var(--fs-s)/var(--lh-s) var(--m);text-transform:uppercase;color:var(--shell-text-on-table-2)}
-.threeup canvas{display:block}
+.three .art{padding:16px} /* PANEL_PAD in main.ts */
+.cv{position:relative;width:max-content}
+.cv>canvas{display:block}
+.cv>.chart,.cv>.xr{position:absolute;left:0;top:0;pointer-events:none}
+.cv>.xr{right:0;bottom:0;overflow:clip;z-index:5}
+/* X-Ray's line under the artboards (prototype .xbar): the numbers, the chunk scale, the unresolved-slots switch; a narrow
+   table wraps it into more lines (the switch stays in view), main.ts reads its height */
+.xbar{display:flex;flex-wrap:wrap;align-items:center;gap:0 var(--space-5);min-height:28px;flex:none;white-space:nowrap;overflow:hidden;
+ font-size:var(--fs-s);line-height:var(--lh-s);letter-spacing:.01em;color:var(--shell-text-on-table-2)}
+.xbar b{font-weight:var(--fw-medium);color:var(--shell-text)}
+.xbar .num{color:var(--shell-text)}
+.xbar>*{flex:none} /* not squeezed (.main * has min-width:0): a part that does not fit goes to the next line */
+.xray-scale{position:relative;flex:0 1 160px;min-width:64px;height:12px;background:var(--shell-well)}
+.xray-scale i{position:absolute;top:0;bottom:0;width:1px;background:var(--shell-accent)}
+.msw{display:inline-flex;align-items:center;gap:var(--space-4);min-height:24px;color:var(--shell-text);cursor:pointer}
+.msw input{appearance:none;position:relative;width:24px;height:14px;margin:0;flex:none;border-radius:var(--r-control);background:var(--shell-raised);cursor:pointer;transition:background-color var(--dur-fast) var(--ease)}
+.msw input::after{content:"";position:absolute;top:3px;left:3px;width:8px;height:8px;border-radius:1px;background:var(--shell-text-2);transition:transform var(--dur-fast) var(--ease),background-color var(--dur-fast) var(--ease)}
+.msw input:checked{background:var(--shell-text)}
+.msw input:checked::after{transform:translateX(10px);background:var(--shell-seam)}
 
 /* ===== inspector (prototype .insp): tabs Code, $state, Spec & .riv; a drag handle on the left edge, a 44 px rail when collapsed ===== */
 .insp{position:relative;display:flex;flex-direction:column;gap:1px;min-height:0;background:var(--shell-seam)}
@@ -221,17 +253,20 @@ body{margin:0;background:var(--shell-seam)}
 .cp.u{color:var(--shell-text);background:var(--shell-raised-2)}
 .cp small{color:var(--shell-text-3)}
 
-/* X-Ray (AC-33): the panel in the inspector; the boxes over the canvas are styled inline by xray.ts. */
-.xray-panel{display:flex;flex-direction:column;gap:var(--space-2);padding:var(--space-5);background:var(--shell-well);font:var(--fs-s)/var(--lh-s) var(--m)}
-.xray-row{display:flex;justify-content:space-between;color:var(--shell-text-2)}
-.xray-value{color:var(--shell-text)}
-.xray-scale{position:relative;height:14px;border:1px solid var(--shell-seam)}
-.xray-extra{margin-top:var(--space-3)}
-.src-lit,.xray-box.xray-lit{background:var(--shell-accent-wash)}
+/* X-Ray (AC-33) boxes over the canvas (prototype .xb): a double line reads on light and dark artboards; a Ghost is an unresolved slot */
+.xb{position:absolute;box-sizing:border-box;box-shadow:inset 0 0 0 1px var(--overlay-in),0 0 0 1px var(--overlay-out)}
+.xb b{position:absolute;top:1px;left:1px;display:flex;gap:var(--space-3);align-items:center;max-width:calc(100% - 2px);overflow:hidden;padding:0 var(--space-2);white-space:nowrap;
+ background:var(--shell-seam);color:var(--shell-text);font:var(--fw-regular) var(--fs-s)/var(--lh-s) var(--m);font-variation-settings:var(--font-mono-axes);letter-spacing:.01em}
+.xb i{font-style:normal;color:var(--shell-text-2)}
+.xb.hot{box-shadow:inset 0 0 0 2px var(--overlay-in),0 0 0 1px var(--overlay-out);z-index:2}
+.xb.hot b{background:var(--shell-inverse);color:var(--shell-on-inverse)}
+.xb.hot i{color:var(--shell-on-inverse)}
+.xb.unres b::before{content:"×";color:var(--shell-fail)}
+.src-lit{background:var(--shell-accent-wash)}
 
 /* ===== dock: two rows of cells under the canvas; the shelf is a row above them and pushes the canvas up ===== */
-.col{display:flex;flex-direction:column;gap:1px;min-width:0;background:var(--shell-seam)}
-.col>.canvas{flex:1 1 auto;min-height:0}
+.stage{display:flex;flex-direction:column;gap:1px;min-width:0;background:var(--shell-seam)}
+.stage>.canvas{flex:1 1 auto;min-height:0}
 .dock{display:grid;gap:1px;background:var(--shell-seam)}
 .dk1,.dk2{display:flex;gap:1px;background:var(--shell-seam)}
 .dk1{flex-wrap:wrap}
@@ -290,9 +325,9 @@ body{margin:0;background:var(--shell-seam)}
 
 /* Wide window: the inspector stays in view and the source scrolls inside it; the sheet reaches the window's bottom. */
 @media (min-width:961px){
-  body{display:grid;grid-template-rows:auto minmax(0,1fr);height:100vh;overflow:hidden} /* grid, not flex: a flex column would shrink a tall page to the window */
+  body{display:grid;grid-template-rows:auto minmax(0,1fr);grid-template-columns:minmax(0,1fr);height:100vh;overflow:hidden} /* grid, not flex: a flex column would shrink a tall page to the window; the column never grows to 3-up's artboards */
   .main{min-height:0}
-  .sheet{min-height:100%;padding-bottom:0}
+  .sheet{padding-bottom:0}
   .toast{left:calc((100vw - var(--iw, clamp(360px,29vw,420px))) / 2)}
   .main.col{grid-template-columns:minmax(0,1fr) 44px}
   .main.col .insp>:not(.rail){display:none}
@@ -309,9 +344,22 @@ body{margin:0;background:var(--shell-seam)}
   .main{grid-template-columns:minmax(0,1fr)}
   .rsz,.rail,.colb{display:none!important}
   .ed{max-height:60vh}
-  .canvas{padding:12px 12px 0}
+  .canvas.three{scroll-snap-type:x mandatory;scroll-padding-inline:12px} /* 3-up: one artboard per swipe */
+  .three .ab{scroll-snap-align:start}
 }
+@media (max-width:640px){
+  .askw input,.srch input,.kvr .vv{font-size:16px} /* no zoom on focus (iOS) */
+  .askw{flex-basis:100%}
+  .dk1>.cell:not(.askw){flex:1 1 auto;justify-content:center}
+  .dk1>.cell:not(.askw) .btn{flex:1}
+  .top .scn{max-width:220px}
+  .brand,.sq,.xbar .hint,.top>.tests,.tele .p:not(:first-child){display:none}
+  .seg button{padding:0 var(--space-4)}
+  .c-cnt{width:auto}
+}
+@media (pointer:coarse){.btn,.lnk,.mode,.settings summary{min-height:44px}.itabs{height:44px}}
 @media (prefers-reduced-motion:reduce){
+  :root{--dur-fast:0ms;--dur:0ms;--dur-theme:0ms}
   .source *::after,.source::after{animation:none}
-  .top *,.main *{transition:none!important}
+  .top *,.main *,.modal *,.top *::after,.main *::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:0s!important;transition-delay:0s!important}
 }

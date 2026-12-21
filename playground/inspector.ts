@@ -86,7 +86,6 @@ export interface InspectorOptions {
   main: HTMLElement; // the grid whose second column is the inspector
   source: HTMLElement; // `<pre data-testid=source>`: one `.L` per line, its text content is the shown program
   errors: HTMLElement;
-  xrayPanel: HTMLElement;
   extra: Node[]; // the hint, at the end of Spec & .riv
   core(): Core | undefined;
   file(): string;
@@ -115,7 +114,7 @@ export function createInspector(o: InspectorOptions) {
   ta.setAttribute('autocapitalize', 'off');
   ta.oninput = () => o.onEdit(ta.value);
   const edm = mk('div', 'edm', source, ta), ed = mk('div', 'ed', edm);
-  const pCode = mk('div', 'ipanel', mk('div', 'ibar', file, stat), o.xrayPanel, ed, errors,
+  const pCode = mk('div', 'ipanel', mk('div', 'ibar', file, stat), ed, errors,
     mk('div', 'ifoot', mk('span', '', 'Edit any line once the stream ends: the scene updates in place, with no remount.')));
   let shown: Line[] = [];
   let disp = '';
@@ -262,6 +261,9 @@ export function createInspector(o: InspectorOptions) {
       const s = source.querySelector<HTMLElement>('.strm');
       if (s && follow) ensureVis(s);
     },
+    /** Fold into the rail (true) or open (false); 3-up folds it while it is open. */
+    collapse: setCol,
+    get collapsed() { return main.classList.contains('col'); },
     /** Core changed: the visible tab follows it. */
     refresh() { if (main.classList.contains('col')) return; if (tab === 'state') renderState(); if (tab === 'spec') renderSpec(); },
   };

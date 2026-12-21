@@ -43,8 +43,8 @@ here is part of the npm package.
     `prompt-fragment` (the system prompt's signature lines), the LibrarySpec groups `spec-list` with `spec-filter`, the
     hint; the Gallery and Conformance report links sit under every tab. The left edge `insp-resize` sets the width (320 px to min(760 px, 60 %), double click resets);
     from 961 px `insp-collapse` folds it into the 44 px rail `insp-rail`.
-  - `sandbox.css`: the shell's tokens ("Монтажный стол", font Recursive), the top bar, the sheet under the canvas in the kit's colour on the table, the inspector, the modals. It
-    styles the shell's own classes only: the DOM mirror and the host's text field sit in the body and keep the browser's defaults. From 961 px the inspector stands beside the stage, below that under it.
+  - `sandbox.css`: the shell's tokens ("Монтажный стол", font Recursive) and layout. It
+    styles the shell's own classes only: the DOM mirror and the host's text field sit in the body and keep the browser's defaults. From 961 px the inspector stands beside the stage.
 - Host page, `/playground/host/index.html` (`?kit=<url>`): the host on contract scenes, `window.hostPage` (e2e AC-9,
   AC-11, AC-19).
 - Kit loader page, `/playground/kit/index.html`: `window.kitPage`, `loadKit` results as plain data (e2e AC-13).
@@ -60,6 +60,14 @@ here is part of the npm package.
 - Bench, `/playground/bench/index.html` and `npm run bench`: first Core's bench tests (`vitest run bench`), then
   `bench/run.ts`: N nodes scrolling on the host in headed Chromium 1223, a JSON report; `--swap` times the kit swaps
   in the sandbox (AC-12, AC-13). Without that Chromium (or `CHROMIUM=<path>`) the page part is skipped with exit 0.
+
+## Studio
+
+Stage per `docs/design/studio`. Artboards `.ab` on the table `.canvas`, a label `.ptag` over each;
+nothing between body and the Rive stage is positioned (overlays place by `offsetLeft/Top`). 3-up: the
+active kit has the accent ring, `threeup-tag-<kit>` makes a kit active, an open inspector folds into the rail.
+X-Ray: table grid, `.xb` boxes, the `.xbar` strip (`xray-panel`, `ghosts-toggle`); code ↔ box on the active one only.
+Adaptive per prototype :807-843 (≤960, ≤640, `pointer: coarse`, reduced motion).
 
 ## Depends on
 
