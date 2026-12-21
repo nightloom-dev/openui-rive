@@ -34,7 +34,7 @@ const iconsOf = import.meta.glob<KitIcons>('../kits/*.icons.json', { import: 'de
 
 // CSS px, independent of the canvas backing store (which is scaled by devicePixelRatio).
 const SCENE_WIDTH = 720;
-const SHELL_PADDING = 72; // .canvas 2 × 12 px + .sheet 2 × 24 px (sandbox.css)
+const SHELL_PADDING = 88; // .canvas 2 × 12 px + .sheet 2 × 32 px (sandbox.css)
 const sceneWidth = () => Math.min(SCENE_WIDTH, table.clientWidth - SHELL_PADDING);
 const stage = document.querySelector<HTMLCanvasElement>('canvas#stage')!; // 2D debug
 

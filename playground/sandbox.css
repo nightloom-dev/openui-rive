@@ -121,8 +121,9 @@ body{margin:0;background:var(--shell-seam)}
 /* the artboard: a 1px seam edge, no shadow; in 3-up the active one gets a 2px accent ring 2px out */
 .art{flex:1 0 auto;box-shadow:0 0 0 1px var(--shell-seam)}
 .three .ab.on>.art{outline:2px solid var(--shell-accent);outline-offset:2px}
-/* The stage is 720 px, less in a narrow window (main.ts); the sheet around it carries the kit's colour (set with the canvas's). */
-.sheet{width:768px;max-width:100%;padding:16px 24px 24px;background:#fff}
+/* The stage is 720 px, less in a narrow window (main.ts: SHELL_PADDING); the sheet around it carries the kit's colour (set with the canvas's),
+   32 px at the sides as the prototype's .pane */
+.sheet{width:784px;max-width:100%;padding:16px 32px 24px;background:#fff}
 .sheet canvas{display:block}
 .three .art{padding:16px} /* PANEL_PAD in main.ts */
 .cv{position:relative;width:max-content}
