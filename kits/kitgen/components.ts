@@ -33,6 +33,19 @@ export const GAUGE = { width: 200, height: 120, values: [0, 25, 50, 75, 100],
 
 export const MASCOT = { width: 96, height: 72, moods: ['idle', 'happy', 'alert', 'thinking'] };
 const MOOD_COLORS = [0xff4c8dff, 0xff3ccf7a, 0xffff5a5f, 0xfff5b301];
+type Line = [number, number][];
+const dot = (x: number, y: number, h = 2): Line => [[x, y - h / 2], [x, y + h / 2]];
+// Eyes and mouth of each mood, stroked lines on a face of radius 23 centered at 0, 0 (thinking's mouth is three
+// dots of their own).
+const FACES: Record<string, Line[]> = {
+  idle: [dot(-8, -4), dot(8, -4), [[-7, 8], [7, 8]]],
+  happy: [[[-11, -3], [-8, -7], [-5, -3]], [[5, -3], [8, -7], [11, -3]],
+    [-9, -6, -3, 0, 3, 6, 9].map((x) => [x, Math.round((5 + 5 * (1 - (x / 9) ** 2)) * 100) / 100])],
+  alert: [dot(-8, -4, 6), dot(8, -4, 6), [[-12, -11], [-5, -13]], [[5, -13], [12, -11]],
+    [0, 1, 2, 3, 4, 5, 6, 7, 8].map((k) => [Math.round(Math.sin(k * Math.PI / 4) * 350) / 100,
+      9 + Math.round(Math.cos(k * Math.PI / 4) * 350) / 100])],
+  thinking: [dot(-4, -8), dot(10, -8), [[-12, -12], [-6, -14]]],
+};
 
 /** The shape of `Partial<CustomComponentSpec>` (src/contracts): the host merges it into what it reads from the .riv. */
 type Sidecar = { name: string; artboard: string; description: string; aspectRatio: number; defaultHeight: number;
@@ -233,8 +246,9 @@ function gauge(font: Uint8Array): Component {
     events: [] } };
 }
 
-/** A face that follows `mood` (enum, one color per value) inside a ring that shows while `focusField` is true. The
- * look is state machine layers: any-state transitions on the VM value, one keyframe each. Nothing writes back. */
+/** A face that follows `mood` (enum): its color, eyes and mouth per value; alert pulses, thinking's mouth is three
+ * dots that light in turn (looping animations). A ring around it shows while `focusField` is true. The look is state
+ * machine layers: any-state transitions on the VM value, one animation each. Nothing writes back. */
 function mascot(font: Uint8Array): Component {
   const props: PropDef[] = [['mood', 'enum', 0], ['focusField', 'boolean', false]];
   const c = begin(font, 'StatusMascot', props, MASCOT.moods);
@@ -243,25 +257,61 @@ function mascot(font: Uint8Array): Component {
   const ab = f.add('Artboard', { name: 'StatusMascot', width: MASCOT.width, height: MASCOT.height, styleId: 1,
     viewModelId: vm });
   f.add('LayoutComponentStyle', { parentId: ab });
-  const root = layout(c, 'root', ab, { ...FILL, ...pad(8), cornerRadiusTL: 8, linkCornerRadius: true });
+  const root = layout(c, 'root', ab, { ...FILL, layoutAlignmentType: 4, cornerRadiusTL: 8, linkCornerRadius: true });
   fill(c, root, PAPER);
-  const ring = layout(c, 'ring', root, { ...pad(6), cornerRadiusTL: 28, linkCornerRadius: true },
-    { width: 56, height: 56, opacity: 0 });
-  fill(c, ring, GOLD);
-  const face = layout(c, 'face', ring, { cornerRadiusTL: 22, linkCornerRadius: true }, { width: 44, height: 44 });
+  stroke(c, root, EDGE);
+  // Shapes are not laid out: they stand at the center of the 60 px box, which the root centers.
+  const box = layout(c, 'stage', root, {}, { width: 60, height: 60 });
+  const shape = (name: string, opacity: number) => f.add('Shape', { name, parentId: box, x: 30, y: 30, opacity });
+  const circle = (parentId: number, d: number) =>
+    f.add('Ellipse', { parentId, width: d, height: d, originX: 0.5, originY: 0.5 });
+  const ring = shape('ring', 0);
+  circle(ring, 56);
+  stroke(c, ring, INK, 2);
+  const lines = (name: string, opacity: number, paths: Line[]) => {
+    const s = shape(name, opacity);
+    for (const points of paths) {
+      const p = f.add('PointsPath', { parentId: s });
+      for (const [x, y] of points) f.add('StraightVertex', { parentId: p, x, y });
+    }
+    return s;
+  };
+  const features = MASCOT.moods.map((m, i) => lines(m, i ? 0 : 1, FACES[m]!));
+  for (const s of features) stroke(c, s, PAPER, 3);
+  const typing = [-6, 0, 6].map((x, k) => {
+    const s = lines(`typing${k}`, 0, [dot(x, 8, 0.5)]);
+    stroke(c, s, PAPER, 4);
+    return s;
+  });
+  // Sibling shapes draw in reverse order: the face, added last, lies under its features.
+  const face = shape('face', 1);
+  circle(face, 46);
   const faceColor = fill(c, face, MOOD_COLORS[0]!);
-  const key = (object: number, propertyKey: number, field: 'KeyFrameColor' | 'KeyFrameDouble', value: number) => {
-    const anim = f.add('LinearAnimation', { name: `k${object}-${value}`, fps: 60, duration: 1 });
-    f.add('KeyedObject', { objectId: object });
-    f.add('KeyedProperty', { propertyKey });
-    f.add(field, { frame: 0, value });
+
+  type Track = [object: number, key: number, field: 'KeyFrameColor' | 'KeyFrameDouble', frames: [number, number][]];
+  const COLOR = defs.SolidColor.props.colorValue[0];
+  const animation = (name: string, frames: number, tracks: Track[]) => {
+    const anim = f.add('LinearAnimation', { name, fps: 60, duration: frames, loopValue: frames > 1 ? 1 : undefined });
+    for (const [objectId, propertyKey, field, keys] of tracks) {
+      f.add('KeyedObject', { objectId });
+      f.add('KeyedProperty', { propertyKey });
+      keys.forEach(([frame, value], k) =>
+        f.add(field, { frame, value, ...(k < keys.length - 1 ? { interpolationType: 1 } : {}) }));
+    }
     return anim;
   };
+  const moodAnimation = (m: string, i: number) => {
+    const color: Track = [faceColor, COLOR, 'KeyFrameColor', m === 'alert'
+      ? [[0, MOOD_COLORS[i]!], [24, 0xffffa3a5], [48, MOOD_COLORS[i]!]] : [[0, MOOD_COLORS[i]!]]];
+    const shown = features.map((s, k): Track => [s, OPACITY, 'KeyFrameDouble', [[0, k === i ? 1 : 0]]]);
+    const dots = typing.map((s, k): Track => [s, OPACITY, 'KeyFrameDouble', m === 'thinking'
+      ? [[0, 0.45], [8 + 12 * k, 1], [26 + 12 * k, 0.45], [60, 0.45]] : [[0, 0]]]);
+    return animation(`mood-${m}`, m === 'alert' ? 48 : m === 'thinking' ? 60 : 1, [color, ...shown, ...dots]);
+  };
   const layers: [string, number, string, number, number][] = [
-    ...MASCOT.moods.map((m, i) => ['mood', key(faceColor, defs.SolidColor.props.colorValue[0], 'KeyFrameColor',
-      MOOD_COLORS[i]!), 'enum', i, i] as [string, number, string, number, number]),
-    ...[0, 1].map((v) => ['focusField', key(ring, OPACITY, 'KeyFrameDouble', v), 'boolean', v, v] as
-      [string, number, string, number, number])];
+    ...MASCOT.moods.map((m, i) => ['mood', moodAnimation(m, i), 'enum', i, i] as [string, number, string, number, number]),
+    ...[0, 1].map((v) => ['focusField', animation(`focus-${v}`, 1, [[ring, OPACITY, 'KeyFrameDouble', [[0, v]]]]),
+      'boolean', v, v] as [string, number, string, number, number])];
   f.add('StateMachine', { name: 'SM' });
   for (const prop of ['mood', 'focusField']) {
     const states = layers.filter(([p]) => p === prop);
@@ -283,7 +333,7 @@ function mascot(font: Uint8Array): Component {
   }
   return { riv: f.bytes(), sidecar: { name: 'StatusMascot',
     artboard: 'StatusMascot',
-    description: 'Round face that shows a status: mood idle, happy, alert or thinking recolors it; focusField lights a ring around it.',
+    description: 'Round face that shows a status: mood idle (calm, blue), happy (smiling, green), alert (wide-eyed, pulsing red) or thinking (eyes up, typing dots, amber); focusField lights a ring around it.',
     aspectRatio: MASCOT.width / MASCOT.height, defaultHeight: MASCOT.height,
     props: [{ name: 'mood', type: 'enum', enumValues: MASCOT.moods, defaultValue: 'idle', description: 'One of idle, happy, alert, thinking.' },
       { name: 'focusField', type: 'boolean', defaultValue: false, description: 'True while a form field has focus: lights the ring.' }],

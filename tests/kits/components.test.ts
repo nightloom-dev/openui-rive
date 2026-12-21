@@ -96,7 +96,7 @@ describe('demo components', () => {
     expect(types(o.vm)).toMatchObject({ mood: 'enumType', focusField: 'boolean' });
     const mood = o.vmi.enum('mood');
     expect(mood.value).toBe('idle');
-    // The state machine enters the state of the new value (names of the keyed animations: k<object>-<value>).
+    // The state machine enters the state of the new value (animations `mood-<value>` and `focus-<value>`).
     const settle = () => Array.from({ length: 12 }, () => {
       o.step();
       return Array.from({ length: o.sm.stateChangedCount() }, (_, i) => o.sm.stateChangedNameByIndex(i));

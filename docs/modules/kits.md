@@ -59,7 +59,7 @@ embeds its own; Noto Sans is in the probe kit and the demo components) and the i
 
 ## Demo components
 
-`kits/components/`: `Rating.riv`, `Gauge.riv` and `StatusMascot.riv` (`mood` enum idle/happy/alert/thinking and `focusField` boolean, read only: a face that recolors and a ring; no listeners), each with a sidecar `<Name>.openui.json` (`Partial<CustomComponentSpec>`: name, artboard, description, aspectRatio, defaultHeight, props
+`kits/components/`: `Rating.riv`, `Gauge.riv` and `StatusMascot.riv` (`mood` enum idle/happy/alert/thinking and `focusField` boolean, read only, no listeners: a face whose color, eyes and mouth follow the mood, alert pulses and thinking types three dots in a loop; a ring for focusField), each with a sidecar `<Name>.openui.json` (`Partial<CustomComponentSpec>`: name, artboard, description, aspectRatio, defaultHeight, props
 with `bindable`, events) for the LLM prompt. They are not kits: one artboard each, no tokens, the same embedded font.
 `kitgen/components.ts` writes them (`npm run kitgen`; `Rating` and `Gauge` export the artboard size and the centers of
 the press targets). A press runs a listener that writes a number into the view model (`rating` 1..5, `value`
