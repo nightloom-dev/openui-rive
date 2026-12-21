@@ -83,7 +83,8 @@ describe('Atelier kit', () => {
     expect(shown('inset')).toEqual({ rim: false, cell: true });
     for (const v of ['panel', 'header', 'clear']) expect(shown(v), v).toEqual({ rim: false, cell: false });
     expect(radius).toBe(10);
-    expect(strokeOn.map(({ name, clip }) => [name, clip === true])).toEqual([['rim', true], ['cell', false]]);
+    // `pulse`: the light of Surface.pulse (kits/kitgen/pulse.ts), over the card and clear until the trigger.
+    expect(strokeOn.map(({ name, clip }) => [name, clip === true])).toEqual([['rim', true], ['cell', false], ['pulse', false]]);
     expect(feathers).toBe(0);
   });
 });

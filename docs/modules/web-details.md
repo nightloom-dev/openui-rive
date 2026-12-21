@@ -40,3 +40,22 @@
 - Modal trap (Scrim with a `role`): only nodes above it keep a Tab stop, Tab wraps. A press a Scrim swallows sends `blur`.
 - Scroll: `mirror.setScroll(host.stats().scrollY)` (every frame; container clipped to the canvas): `translateY(-y)`.
 - Not done: element rotation, exit animations.
+
+## Импульсы
+
+ADR-0021 п.5, `host/pulse.ts`. Событие хоста — импульс `{ x, y, power, kind }` (сцена, px; `kind` `ui` | `data` | `stream`),
+силы — как в showcase китов:
+
+- нажатие и отпускание на узле с ролью (click): 0.45 `ui` из центра узла, `pulse` (отвечает и карточка, в которой он
+  родился); `tab` — 0.3 без `pulse`. Отпускание слайдера — 0.4 `ui` у бегунка, `pulse`. Шаг слайдера — 0.14 `data`, не
+  чаще раза в 140 мс. Нажатие мимо узлов — 0.3 `ui`, тихий (только фон).
+- `Number`, сменивший `value`: `data`, сила `min(0.12 + 5·rel, 0.6)` (`rel` — доля изменения), `pulse` от 1 %, не чаще
+  раза в 260 мс на узел. Чанк стрима: 0.2 `stream` в центре последнего вошедшего (иначе изменённого) узла, тихий, не чаще
+  раза в 260 мс.
+- Волна на слое фона (есть `backdropLayer`): `dots` — кольцо в поле точек (1.7 с), `grid` — фронт переобводки сетки
+  (пока не дойдёт до `110 + 1000·power` px), `metal` — всплеск по трассам вокруг карточек (1.5 с). `ui` — `backdropInk`,
+  `data`/`stream` — акцент (`chart[0]`: у трёх китов это accent). Пока волна жива, слой перерисовывается каждый кадр;
+  после — один чистый кадр.
+- `Surface` с триггером `pulse` (KIT.md) получает его, когда волна дошла: своя карточка — сразу (только `pulse`), другие —
+  при силе > 0.18, через `расстояние до ближайшей точки карточки / скорость` (900 px/с у `grid`, 1100 у прочих). Тихий
+  импульс карточек не трогает. `reducedMotion`: импульсов нет вовсе.
