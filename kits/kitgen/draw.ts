@@ -258,7 +258,7 @@ export function context(th: Theme, f: RivFile, ids: Ids, vms: Map<string, Vm>, k
     ['true', [{ prop, is: true }, { prop: 'disabled', is: false }], keys('true')],
     ['disabled', [{ prop, is: true }, { prop: 'disabled', is: true }], keys('false')],
   ];
-  const interactive = ({ root, body, focus, ab }: ReturnType<typeof control>,
+  const interactive = ({ root, body, focus, ab }: Pick<ReturnType<typeof control>, 'root' | 'body' | 'focus' | 'ab'>,
     { hover, pressed, ...switches }: ReturnType<typeof veils> & Look['switches'], layers?: Look['layers']): Look => ({
     root, listen: ab,
     switches: { focused: (on) => [focus(on)],
