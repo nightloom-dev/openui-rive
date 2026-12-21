@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# Clean-machine smoke check: npm i, npm run build, npm run dev, GET / -> 200, all within LIMIT seconds.
+# Run from a fresh clone:  scripts/judge-check        (LIMIT=120 JUDGE_PORT=5199 to override)
+set -uo pipefail
+cd "$(dirname "$0")/.."
+LIMIT=${LIMIT:-120}
+PORT=${JUDGE_PORT:-5199}
+export DO_NOT_TRACK=1                              # lang-core postinstall telemetry
+export npm_config_cache=$(mktemp -d)               # cold npm cache, simulating a clean machine
+LOG=$(mktemp)
+START=$SECONDS
+DEV_PID=
+
+fail() { echo "FAIL: $*" >&2; summary "FAIL: $*"; exit 1; }
+summary() { [ -n "${GITHUB_STEP_SUMMARY:-}" ] && echo "judge-check: $*" >> "$GITHUB_STEP_SUMMARY"; return 0; }
+cleanup() { [ -n "$DEV_PID" ] && kill -- -"$DEV_PID" 2>/dev/null; rm -rf "$npm_config_cache" "$LOG"; }
+trap cleanup EXIT
+
+npm i --no-audit --no-fund || fail "npm i"
+echo "npm i done at $((SECONDS - START)) s"
+npm run build || fail "npm run build"
+echo "build done at $((SECONDS - START)) s"
+
+setsid npm run dev -- --port "$PORT" --strictPort >"$LOG" 2>&1 &
+DEV_PID=$!
+while :; do
+  code=$(curl -s -o /dev/null -w '%{http_code}' "http://localhost:$PORT/" || true)
+  [ "$code" = 200 ] && break
+  kill -0 "$DEV_PID" 2>/dev/null || { cat "$LOG"; fail "dev server exited"; }
+  [ $((SECONDS - START)) -gt "$LIMIT" ] && { cat "$LOG"; fail "no 200 on / within ${LIMIT} s (last code: $code)"; }
+  sleep 0.5
+done
+T=$((SECONDS - START))
+echo "install + build + dev up, GET / = 200: ${T} s (limit ${LIMIT} s)"
+[ "$T" -le "$LIMIT" ] || fail "took ${T} s, limit ${LIMIT} s"
+summary "OK, ${T} s from the start of npm i to the first 200 on / (limit ${LIMIT} s)"
