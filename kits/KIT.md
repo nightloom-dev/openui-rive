@@ -56,6 +56,17 @@ Source of truth for names. SPEC sections 4.2, 4.3, 6.4. `kits/kit-lint.ts` parse
   in the card a press or a value change was born in, later by distance in the others, never under Reduce Motion); the
   generated kits answer in their material (Atelier: light along the contour; Blueprint: dashes run along it; Hardware:
   the module dims and its status LED flares).
+- Optional bent Slider (`KitTokens.slider`, host `sag.ts`): the `Slider` VM may carry the boolean `bent`. The host sets it
+  while it draws the Slider itself, bent toward the pointer that drags it and springing back after the release (never
+  from keys, never under Reduce Motion), and clears it once that is over; meanwhile the kit hides its straight track,
+  ticks and thumb and keeps its label (the generated kits fade them over `switchMs`). The host bends only a Slider that
+  also names four points (empty Shapes; it reads their world position in artboard px): `bendFrom` and `bendTo` (the ends
+  of the track's center line), `bendThumb` (the thumb's center at the current value), `bendTicks` (the top middle of
+  the first tick; the ticks are symmetric to the track), and only with the `Tokens` colors `sliderTrack`, `sliderFill`,
+  `sliderTick`, `sliderKnob`, `sliderInk` (the track, its fill, the ticks, the thumb's face, the needle and the value
+  bubble) and numbers `sliderLine`, `sliderKnobW`, `sliderKnobH` (px: the track's thickness, the thumb's size), all or
+  none (kit-lint). Without them the kit's Slider is drawn as always. kitgen writes all of it for atelier, blueprint and
+  hardware.
 - Artboards are built on Rive Layouts and stretch to any rect (`Fit.Layout`). No fixed size, no scale-to-fit.
 - Size rule: the host sets the artboard rect from the scene; the kit never reports its own size.
   Exception 1: `Text` height is read by `measure()` (SPEC 6.3), so the `Text` artboard should hug its content

@@ -27,7 +27,8 @@ export const Slider: ComponentFn = (el, ctx) => {
   const check = ctx.check?.(el, value); // видимое значение (с defaultValue), а не сырое поле
   return {
     id: '', primitive: 'Slider', role: 'slider', label: label || name, style: fieldBox(4), error: check?.error,
-    props: { value: span ? clamp01((value - min) / span) : 0, label },
+    // min/max/step: единицы поля для хоста (баббл значения изогнутого Slider, KIT.md `Slider.bent`); кит их не читает
+    props: { value: span ? clamp01((value - min) / span) : 0, label, min, max: min + span, step },
     on: name ? { blur: check?.touch, change: (v) => {
       check?.touch();
       if (typeof v !== 'number' || !Number.isFinite(v)) return;

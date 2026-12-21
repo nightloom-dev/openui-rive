@@ -63,7 +63,7 @@ export const values: Values = {
   // them the ruler: the scale (beam and ticks) and, over it, the travel (amber span, moving jaw) start at the fixed
   // jaw. Enter: the pen draws the beam and the ticks as it passes, the jaw travels out, the leader comes last.
   Slider: (c) => {
-    const { th, f, artboard, layout, fill, stroke, text, surface, interactive, RUN_STYLES, INK, MUTED, ACCENT } = c;
+    const { th, f, artboard, layout, fill, stroke, text, marker, surface, interactive, RUN_STYLES, INK, MUTED, ACCENT } = c;
     const ab = artboard('Slider', ...SIZES.Slider!);
     const root = layout('slider', ab, FILL);
     const body = layout('body', root, { ...FILL, flexDirectionValue: 0 });
@@ -84,8 +84,8 @@ export const values: Values = {
 
     const stem = sliding(c, 'stem', body, { layoutHeightScaleType: 1 });
     stem.before();
-    const leader = layout('leader', layout('at', stem.row, { layoutHeightScaleType: 1 }, { width: J }),
-      { layoutHeightScaleType: 1 }, { width: 1, opacity: LEADER });
+    const lead = layout('at', stem.row, { layoutHeightScaleType: 1 }, { width: J });
+    const leader = layout('leader', lead, { layoutHeightScaleType: 1 }, { width: 1, opacity: LEADER });
     fill(leader, INK);
     stem.after();
     appear(stem.row, 18);
@@ -102,6 +102,7 @@ export const values: Values = {
       paddingTopUnitsValue: 1 });
     fill(layout('span', done, { layoutWidthScaleType: 1 }, { height: 2 }), ACCENT);
     const jaw = layout('jaw', travel.row, {}, { width: J, height: R });
+    marker('bendThumb', jaw, 5.5, 8); // the middle of the jaw's outline (JAW at x 0.5, y CY + 0.5)
     // Focus: a dashed frame around the jaw (the reference's ants, standing). Paths are points: a parametric path
     // (Rectangle, Ellipse) in a Shape under a layout takes the layout's size.
     const ants = f.add('Shape', { name: 'ants', parentId: jaw, x: 0.5, y: CY + 0.5 });
@@ -127,6 +128,7 @@ export const values: Values = {
     { height: R });
     const beam = layout('beam', scale, { widthUnitsValue: 2 }, { width: 100, height: 1 });
     fill(beam, STRONG);
+    marker('bendFrom', beam, 0, 0.5); // the bend (KIT.md Slider.bent): the beam's center line
     tracks.push({ object: beam, key: K.width, field: 'double', frames: [[0, 0], [14, 100]] });
     const ticks = layout('ticks', scale, { layoutWidthScaleType: 1, marginTop: 2, marginTopUnitsValue: 1 }, { height: 6 });
     for (let i = 0; i < TICKS; i++) {
@@ -134,6 +136,9 @@ export const values: Values = {
       const long = i % 4 === 0 || i === TICKS - 1;
       const tick = layout('tick', ticks, {}, { width: 1, height: long ? 6 : 3 });
       fill(tick, long ? MUTED : FAINT);
+      // the first tick's top; the last one's right edge ends the beam, whose center line is 2.5 px above the ticks
+      if (i === 0) marker('bendTicks', tick, 0.5, 0);
+      if (i === TICKS - 1) marker('bendTo', tick, 1, -2.5);
       const at = 1 + Math.round((13 * i) / (TICKS - 1));
       tracks.push({ object: tick, key: K.height, field: 'double', frames: [[0, 0], [at, 0], [at + 1, long ? 6 : 3]] });
     }
@@ -150,6 +155,8 @@ export const values: Values = {
       // Pressed, the jaw is wet: a heavier white outline, the index mark in amber.
       pressed: (v): Key[] => [[edge.color, K.color, 'color', on(v) ? WET : INK], [edge.stroke, K.thickness, 'double', on(v) ? 2 : 1],
         [mark.color, K.color, 'color', on(v) ? ACCENT : MUTED]],
+      // the host draws the ruler bent and the leader would miss the jaw; the callout with the label stays
+      bent: (v): Key[] => [ruler, lead].map((o) => [o, K.opacity, 'double', on(v) ? 0 : 1]),
     });
     return { ...look, enter: [[[], tracks]] };
   },

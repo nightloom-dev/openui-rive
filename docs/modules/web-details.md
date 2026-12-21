@@ -15,9 +15,13 @@
   The host sets `Input.caretX`, `selX`, `selW` (KIT.md): `kit.runWidth` of the text before the caret / selection; with a selection `caretX` is 0.
 - Chart, live (`host/chart.ts`, b49.177): every 3 s a light pulse runs along each line to its last point, which answers in
   the kit's way (rings for a `hatch` kit, a flash for a `chartGlow` kit, else a beat); the pointer over the Rive canvas
-  draws a visor and the value of the nearest point. `chartGlow` r: strokes of 2r and 0.9r at low alpha under the line, no
-  blur. The pulse has its own rAF loop, not the host's frames: `stats()` and the settled frame e2e waits for stay still;
-  the loop stops with no line chart, in a hidden tab (a step is at most 100 ms) and on reducedMotion (still frame, visor).
+  draws a visor and the value of the nearest point. The pulse has its own rAF loop, not the host's frames: `stats()` and
+  the settled frame e2e waits for stay still; it stops with no line chart, in a hidden tab (step ≤ 100 ms) and on
+  reducedMotion (still frame, visor).
+- Slider sag (`host/sag.ts`, KIT.md `Slider.bent`): a held Slider (kit with `bent`, marks, `KitTokens.slider`) is drawn
+  on the chart layer: the track bends `clamp(pointer y − track y, ±14)` px at the thumb, ticks grow near it, a bubble
+  shows the value (`min`/`max`/`step` as Core rounds, else %) tilted by speed. Kit spring; on release back to 0, `bent`
+  off, 0.12 s fade. Later nodes cut out as for a Chart. Not for reducedMotion, keys, no layer.
 
 ## Живой фон (b49.176)
 

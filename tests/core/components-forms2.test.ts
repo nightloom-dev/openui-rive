@@ -106,7 +106,7 @@ describe('Slider', () => {
     flat.on!.change!('x');
     expect(fields.get('/s')).toEqual([5]);
     expect(renderElement(sl({ min: 9, max: 1 }), ctx).props!.value).toBe(0);
-    expect(renderElement(sl({ min: undefined, max: undefined, variant: 'discr' }), ctx).props).toEqual({ value: 0, label: '' });
+    expect(renderElement(sl({ min: undefined, max: undefined, variant: 'discr' }), ctx).props).toEqual({ value: 0, label: '', min: 0, max: 0, step: 0 });
     expect(renderElement(sl({ variant: 'constructor', step: 3, max: 10 }), ctx).on!.change!(0.5)).toBeUndefined();
     expect(fields.get('/s')).toEqual([5]);
   });

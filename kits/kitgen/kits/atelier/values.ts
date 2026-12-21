@@ -83,7 +83,7 @@ export const values: Values = {
   // groove on both sides, where the rail's padding leaves room for the focus ring. The ring (focus: 2 px, 2 px off the
   // thumb) circles the thumb, not the artboard; pressed and focused light the thumb's center in accent (×1.2).
   Slider: (c) => {
-    const { th, ids, artboard, layout, fill, stroke, text, interactive, ACCENT, MUTED } = c;
+    const { th, ids, artboard, layout, fill, stroke, text, marker, interactive, ACCENT, MUTED } = c;
     const ab = artboard('Slider', ...SIZES.Slider!);
     const root = layout('slider', ab, { ...FILL, layoutAlignmentType: 3 });
     const body = layout('body', root, { ...FILL, layoutAlignmentType: 3 });
@@ -108,16 +108,23 @@ export const values: Values = {
     const thumb = layout('thumb', ring, { cornerRadiusTL: PILL, layoutAlignmentType: 4 }, { width: THUMB, height: THUMB });
     fill(thumb, SHEEN);
     stroke(thumb, STRONG, 1);
+    marker('bendThumb', thumb, THUMB / 2, THUMB / 2);
     const center = layout('center', thumb, { cornerRadiusTL: PILL }, { width: 6, height: 6 });
     fill(center, FAINT);
     const cue = fill(center, clear(ACCENT)); // focused
     const live = fill(center, clear(ACCENT)); // pressed
     share(c, run, 'rest', ids.flipped);
     // After the run, so under it: an earlier sibling draws over a later one.
-    groove(c, layout('groove', rail, { layoutWidthScaleType: 1, cornerRadiusTL: PILL,
-      ...pad(-(span + GROOVE) / 2, ['Top'], 'margin') }, { height: GROOVE }));
+    const track = layout('groove', rail, { layoutWidthScaleType: 1, cornerRadiusTL: PILL,
+      ...pad(-(span + GROOVE) / 2, ['Top'], 'margin') }, { height: GROOVE });
+    groove(c, track);
+    // The bend (KIT.md Slider.bent): the groove's center line from end to end; the right end is a 0 px item after
+    // [fill, rest].
+    marker('bendFrom', track, 0, GROOVE / 2);
+    marker('bendTo', layout('end', track, {}, { width: 0, height: 0 }), 0, GROOVE / 2);
     const ticks = layout('ticks', rail, { layoutWidthScaleType: 1, ...pad(THUMB / 2 - 0.5, X),
       ...pad(span / 2 - GROOVE / 2 - 3, ['Top'], 'margin') }, { height: 7 });
+    marker('bendTicks', ticks, THUMB / 2, 0);
     for (let i = 0; i < TICKS; i++) {
       if (i) layout('gap', ticks, { layoutWidthScaleType: 1 });
       fill(layout(`tick${i}`, ticks, {}, { width: 1, height: i % 4 && i < TICKS - 1 ? 5 : 7 }), FAINT);
@@ -130,6 +137,8 @@ export const values: Values = {
       focused: (v) => [focus(v), lit(cue, v)],
       hover: (v) => [[raised, OPACITY, 'double', v === 'true' ? 0 : 1], [lifted, OPACITY, 'double', v === 'true' ? 1 : 0]],
       pressed: (v) => [lit(live, v), ...grown(v)],
+      // the host draws the run, the groove and the ticks bent; the label stays
+      bent: (v) => [run, track, ticks].map((o): Key => [o, K.opacity, 'double', v === 'true' ? 0 : 1]),
     });
   },
 };

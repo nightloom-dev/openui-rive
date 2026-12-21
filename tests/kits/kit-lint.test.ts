@@ -45,6 +45,23 @@ describe('lintManifest', () => {
     expect(lintManifest(m, contract, true, library)).toEqual(['Tokens: chart colors must be all of chart1…chart6 or none']);
   });
 
+  it('the bent Slider: Tokens slider… typed, all or none; Slider.bent a boolean where present', () => {
+    const m = fullManifest();
+    const look = { sliderTrack: 'color', sliderFill: 'color', sliderTick: 'color', sliderKnob: 'color', sliderInk: 'color',
+      sliderLine: 'number', sliderKnobW: 'number', sliderKnobH: 'number' };
+    Object.assign(m.tokens!, look);
+    m.artboards.Slider!.props!.bent = 'boolean';
+    expect(lintManifest(m, contract, true, library)).toEqual([]);
+    m.tokens!.sliderLine = 'color';
+    m.artboards.Slider!.props!.bent = 'number';
+    expect(lintManifest(m, contract, true, library)).toEqual(['artboard Slider: property bent must be boolean, found number',
+      'Tokens: sliderLine must be number, found color']);
+    m.tokens!.sliderLine = 'number';
+    m.artboards.Slider!.props!.bent = 'boolean';
+    delete m.tokens!.sliderInk;
+    expect(lintManifest(m, contract, true, library)).toEqual([`Tokens: slider fields must be all of ${Object.keys(look).join(', ')} or none`]);
+  });
+
   it('requires Stream in full mode, types the telemetry props where present', () => {
     const m = fullManifest();
     delete m.stream!.tokenRate;

@@ -46,6 +46,8 @@ function artboardNames(file: File): Set<string> {
 }
 
 const pick = <T extends string>(v: string | undefined, of: readonly T[]) => (of as readonly string[]).includes(v ?? '') ? (v as T) : undefined;
+const SLIDER_COLORS = ['track', 'fill', 'tick', 'knob', 'ink'] as const;
+const SLIDER_SIZES = ['line', 'knobW', 'knobH'] as const;
 
 // Tokens merge per field: active kit, then base kit, then defaults.
 // ponytail: values are read once at load; re-read on a token change if the host animates them.
@@ -82,6 +84,16 @@ function readTokens(...files: (File | null)[]): KitTokens {
     for (const k of ['chartLine', 'chartGlow'] as const) {
       const v = inst.number(k)?.value;
       if (out[k] === undefined && v !== undefined && v > 0) out[k] = v;
+    }
+    // KIT.md Slider.bent: the bent Slider's look comes whole from the first file that has all of its fields.
+    if (!out.slider) {
+      const look = [...SLIDER_COLORS, ...SLIDER_SIZES].map((k, i) => {
+        const name = `slider${k[0]!.toUpperCase()}${k.slice(1)}`;
+        return [k, i < SLIDER_COLORS.length ? inst.color(name)?.value : inst.number(name)?.value] as const;
+      });
+      if (look.every(([, v]) => v !== undefined)) {
+        out.slider = Object.fromEntries(look.map(([k, v], i) => [k, i < SLIDER_COLORS.length ? v! >>> 0 : v!])) as NonNullable<KitTokens['slider']>;
+      }
     }
     inst.unref();
   }

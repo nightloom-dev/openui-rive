@@ -172,7 +172,8 @@
         "disabled": "boolean",
         "enter": "trigger",
         "exit": "trigger",
-        "patched": "trigger"
+        "patched": "trigger",
+        "bent": "boolean"
       },
       "sm": "SM"
     },
@@ -300,7 +301,15 @@
     "chartArea": "string",
     "chartGrid": "string",
     "chartLine": "number",
-    "chartGlow": "number"
+    "chartGlow": "number",
+    "sliderTrack": "color",
+    "sliderFill": "color",
+    "sliderTick": "color",
+    "sliderKnob": "color",
+    "sliderInk": "color",
+    "sliderLine": "number",
+    "sliderKnobW": "number",
+    "sliderKnobH": "number"
   },
   "stream": {
     "phase": "enum",

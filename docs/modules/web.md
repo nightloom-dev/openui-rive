@@ -79,9 +79,9 @@ Draws Core scenes with Rive on one WebGL2 canvas (SPEC §6). Parts: `host/` (wit
   `pointerMove/Down/Up/Exit` in artboard px; a pressed node keeps the pointer until up. Its SM without listeners
   (`hasListeners`): the host writes the VM `hover` and `pressed`. HostEvents: `focus` on press, `blur` on a press
   off every node, `click` on press and release over the same node (not Slider, Input), `change` while a Slider is
-  dragged (pointer x / artboard width, 0..1, once per new value). VM `focused` follows `core.focusedKey()`. While a
-  Slider is pressed `touchmove` is prevented. A press on the canvas keeps DOM focus where it is when that is a scene
-  element (`data-key`: the mirror's, the text field).
+  dragged (pointer x / artboard width, 0..1, once per new value; bent meanwhile: web-details.md). VM `focused`
+  follows `core.focusedKey()`. While a Slider is pressed `touchmove` is prevented. A press on the canvas keeps DOM
+  focus on a scene element (`data-key`: mirror, text field).
 - `mirrorScope`: the mirror container; the field finds its key's element (Tab, focus back) only there.
 - Text input (hidden `<input>`, IME, password, `Input.caretX`): web-details.md.
 

@@ -1,7 +1,7 @@
 // Host (SPEC §6.1, §6.2): one WebGL2 canvas, own rAF loop, artboard instances pooled by SceneNode.key, `enter` staggered
 // (§6.3); rects spring and snap to device px, clip, viewport scroll with culling. Input: pointer hit test on the drawn
 // scene into the instance state machine and Core, slider drag, focus ring, hidden <input> for text.
-import type { Artboard, Renderer, RiveCanvas, StateMachineInstance, ViewModelInstance } from '@rive-app/webgl2-advanced';
+import type { Artboard, Renderer, RiveCanvas, StateMachineInstance, TransformComponent, ViewModelInstance } from '@rive-app/webgl2-advanced';
 import type { ChartPayload, Core, HostEvent, Rect, Scene, SceneNode } from '../../../contracts';
 import { createTextField } from '../input/text';
 import type { CustomRegistry } from '../kit/inspect';
@@ -12,6 +12,7 @@ import { diffScene, nodeMatrix, overlaps, snap, toLocal, turnedBounds } from './
 import { CARD_POWER, cardSpeed, drawWaves, reachIn, waveLife, type Impulse, type Wave } from './pulse';
 import { stepSpring } from './spring';
 import { revealWords, wordCount } from './reveal';
+import { drawBend, SAG_MAX, sliderText } from './sag';
 
 export interface HostOptions {
   /** Rive runtime (`@rive-app/webgl2-advanced`, ADR-0004) and a kit loaded with it by `loadKit`: artboards come
@@ -148,6 +149,17 @@ const LAMP_UP_S = 0.16;
 const LAMP_DOWN_S = 0.5;
 
 const REDUCED_ENTER_S = 1; // longer than any kit's enter (KIT.md: a short fade+scale)
+
+/** Slider sag (KIT.md `Slider.bent`, sag.ts): the kit's marks, in the order of `Marks`; the hand back to the kit (its
+ *  parts fade in over its switchMs while the host's drawing fades out); the drag speed's smoothing and the bubble's
+ *  turn per px/s, at most `TILT_MAX` radians; CSS px the bent drawing reaches above and below the node's rect (the
+ *  bubble; the sag and the tick fan). */
+const MARKS = ['bendFrom', 'bendTo', 'bendThumb', 'bendTicks'] as const;
+const SAG_FADE_S = 0.12;
+const TILT_TAU_S = 0.08;
+const TILT = 1 / 2500;
+const TILT_MAX = 0.2;
+const BEND_REACH = [72, 40] as const;
 
 export function createHost(
   canvas: HTMLCanvasElement,
@@ -425,9 +437,24 @@ export function createHost(
     chartRaf = chartWanted ? requestAnimationFrame(chartTick) : 0;
     if (!chartRaf) chartTs = undefined;
   };
+  // What the scene draws after something on the layer (`after(i, k)`, `k` its index in `order`) and overlaps the rect `d`
+  // is cut out of the layer: the instance's rect inside its own clip.
+  function cutOut(ctx: CanvasRenderingContext2D, d: Rect, sy: number, after: (i: Inst, k: number) => boolean) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'destination-out';
+    order.forEach((i, k) => {
+      if (i.enterAt !== null || !after(i, k)) return;
+      const o = placed(i, sy);
+      if (!overlaps(o.d, d)) return;
+      const x0 = Math.max(o.d.x, o.clip?.x ?? -Infinity), y0 = Math.max(o.d.y, o.clip?.y ?? -Infinity);
+      const x1 = Math.min(o.d.x + o.d.w, o.clip ? o.clip.x + o.clip.w : Infinity), y1 = Math.min(o.d.y + o.d.h, o.clip ? o.clip.y + o.clip.h : Infinity);
+      if (x1 > x0 && y1 > y0) ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+    });
+    ctx.restore();
+  }
   function paintCharts(w: number, h: number, sy: number, dt: number) {
     chartWanted = false;
-    if (!charts.length && !layerDirty) return;
+    if (!charts.length && !layerDirty && !bend) return;
     const ctx = chartLayer!.getContext('2d');
     if (!ctx) return;
     if (chartLayer!.width !== w || chartLayer!.height !== h) {
@@ -438,7 +465,7 @@ export function createHost(
     }
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, w, h);
-    layerDirty = charts.length > 0;
+    layerDirty = charts.length > 0 || !!bend;
     const view = { x: 0, y: 0, w, h };
     for (const c of charts) {
       if (reduced) {
@@ -475,19 +502,9 @@ export function createHost(
       }
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.restore();
-      ctx.save();
-      ctx.globalCompositeOperation = 'destination-out';
-      for (const i of order) {
-        if (i.enterAt !== null || i.node.z < c.node.z || (i.node.z === c.node.z && (sceneAt.get(i.node.key) ?? Infinity) < c.at)) continue;
-        const o = placed(i, sy);
-        if (!overlaps(o.d, d)) continue;
-        // the cut-out is the instance's rect inside its own clip
-        const x0 = Math.max(o.d.x, o.clip?.x ?? -Infinity), y0 = Math.max(o.d.y, o.clip?.y ?? -Infinity);
-        const x1 = Math.min(o.d.x + o.d.w, o.clip ? o.clip.x + o.clip.w : Infinity), y1 = Math.min(o.d.y + o.d.h, o.clip ? o.clip.y + o.clip.h : Infinity);
-        if (x1 > x0 && y1 > y0) ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
-      }
-      ctx.restore();
+      cutOut(ctx, d, sy, (i) => !(i.node.z < c.node.z || (i.node.z === c.node.z && (sceneAt.get(i.node.key) ?? Infinity) < c.at)));
     }
+    if (bend) paintBend(ctx, bend, sy);
     if (chartWanted && !chartRaf && typeof requestAnimationFrame === 'function') chartRaf = requestAnimationFrame(chartTick);
   }
 
@@ -601,6 +618,7 @@ export function createHost(
     writeStream(dt);
     entering = 0;
     syncFocus();
+    stepBend(dt);
     if (exiting.some((e) => e.until <= clock)) {
       for (const e of exiting) if (e.until <= clock) destroyInst(e.inst);
       exiting = exiting.filter((e) => e.until > clock);
@@ -755,6 +773,71 @@ export function createHost(
   };
   const thumb = (r: Rect, value: number) => ({ x: r.x + value * r.w, y: r.y + r.h / 2 });
 
+  // Slider sag (KIT.md `Slider.bent`, sag.ts): a held Slider whose kit marks its parts bends toward the pointer (`at.x`,
+  // px off the track, clamped) and lifts its tick fan and value bubble (`at.y`, 0..1), both on the kit's spring; on
+  // release they spring back to 0, then the host hands the Slider back to the kit (`fade` 1 → 0) and draws it no more.
+  // Drawn on the chart layer (sag.ts), so only with one. Not under reduced motion, not from keys (no press). One at a
+  // time: the press holds one pointer.
+  type Bending = { i: Inst; marks: TransformComponent[]; y: number; at: Rect; v: Rect; vx: number; px: number | null; fade: number };
+  let bend: Bending | null = null;
+  function startBend(i: Inst) {
+    if (reduced || !chartLayer || !tokens.slider || i.types.get('bent') !== 'boolean') return;
+    const marks = MARKS.map((name) => i.ab.transformComponent(name));
+    if (marks.some((c) => !c)) return; // the kit draws the bent state but marks nothing: no bend
+    if (bend?.i !== i) {
+      if (bend && live(bend.i)) flag(bend.i, 'bent', false);
+      const from = marks[0]!.worldTransform();
+      bend = { i, marks, y: from.ty, at: { x: 0, y: 0, w: 0, h: 0 }, v: { x: 0, y: 0, w: 0, h: 0 }, vx: 0, px: null, fade: 1 };
+      from.delete();
+    }
+    bend.fade = 1;
+    flag(i, 'bent', true);
+  }
+  function stepBend(dt: number) {
+    if (!bend) return;
+    if (!live(bend.i)) { bend = null; return; }
+    const to = { x: 0, y: 0, w: 0, h: 0 };
+    let vx = 0;
+    if (press?.i === bend.i) {
+      const p = at(bend.i, press.x, press.y);
+      Object.assign(to, { x: Math.min(Math.max(p.y - bend.y, -SAG_MAX), SAG_MAX), y: 1 });
+      if (bend.px !== null && dt > 0) vx = (p.x - bend.px) / dt;
+      bend.px = p.x;
+    } else bend.px = null;
+    if (dt > 0) bend.vx += (vx - bend.vx) * (1 - Math.exp(-dt / TILT_TAU_S));
+    stepSpring(bend.at, bend.v, to, dt, tokens);
+    if (to.y || bend.at.x || bend.at.y || bend.v.x || bend.v.y) return;
+    if (bend.fade === 1) flag(bend.i, 'bent', false); // settled: the kit fades its own parts back in
+    bend.fade = Math.max(0, bend.fade - dt / SAG_FADE_S);
+    if (bend.fade === 0) bend = null;
+  }
+  // On the layer under the instance's transform and clip, after the instances stepped (the marks are this frame's); what
+  // the scene draws after the Slider is cut out of it, as for a Chart.
+  function paintBend(ctx: CanvasRenderingContext2D, b: Bending, sy: number) {
+    if (!tokens.slider || b.i.enterAt !== null) return;
+    const [from, to, knob, ticks] = b.marks.map((c) => {
+      const w = c.worldTransform();
+      const p = { x: w.tx, y: w.ty };
+      w.delete();
+      return p;
+    });
+    b.y = from!.y;
+    const { d, clip } = placed(b.i, sy);
+    ctx.save();
+    if (clip) {
+      ctx.beginPath();
+      ctx.rect(clip.x, clip.y, clip.w, clip.h);
+      ctx.clip();
+    }
+    ctx.setTransform(...nodeMatrix(d, b.i.node.rotate ?? 0, dpr));
+    const tilt = Math.min(Math.max(-b.vx * TILT, -TILT_MAX), TILT_MAX);
+    drawBend(ctx, tokens.slider, { from: from!, to: to!, thumb: knob!, ticks: ticks! },
+      { sag: b.at.x, lift: b.at.y, tilt, alpha: b.fade, text: sliderText(b.i.node.props) });
+    ctx.restore();
+    const k = order.indexOf(b.i), [up, down] = BEND_REACH;
+    cutOut(ctx, { x: d.x, y: d.y - up * dpr, w: d.w, h: d.h + (up + down) * dpr }, sy, (_, j) => j > k);
+  }
+
   // Focus moved (Tab in the mirror) to a node not fully in the viewport: a hidden one scrolls to the middle, a
   // clipped one that fits scrolls just enough to show it whole. A press is on a drawn node.
   const reveal = (n: SceneNode) => {
@@ -824,7 +907,10 @@ export function createHost(
       h.i.sm?.pointerDown(h.x, h.y, e.pointerId);
       if (!h.i.listens) flag(h.i, 'pressed', true);
       if (role && fk !== key) core!.dispatch({ type: 'focus', key });
-      if (role === 'slider') slide(h.i, h);
+      if (role === 'slider') {
+        startBend(h.i);
+        slide(h.i, h);
+      }
     }
     syncFocus(); // inside the gesture: a mobile keyboard opens only for a focus() made in one
   };
@@ -932,6 +1018,9 @@ export function createHost(
         i.sm?.pointerDown(p.x, p.y, press.id);
         if (!i.listens) flag(i, 'pressed', true);
       }
+      // The old instance is gone; a held Slider bends again from its new one (the new kit's look, from straight).
+      bend = null;
+      if (press?.i.node.role === 'slider') startBend(press.i);
       reorder();
     },
     refreshCustom() {

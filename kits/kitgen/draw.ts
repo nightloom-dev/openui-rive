@@ -32,6 +32,9 @@ export type Theme = {
   /** Width of the Chart line and its phosphor glow, CSS px (`KitTokens.chartLine`/`chartGlow`): number fields of `Tokens`. */
   chartLine?: number;
   chartGlow?: number;
+  /** The Slider the host bends while it is dragged (KIT.md `Slider.bent`, `KitTokens.slider`): written as the Tokens
+   *  fields `slider<Key>` (colors and CSS px). Absent: not written, the host does not bend the kit's Slider. */
+  slider?: { track: number; fill: number; tick: number; knob: number; ink: number; line: number; knobW: number; knobH: number };
   /** Text.style sizes; the Tag and Fallback runs use `caption`, Number `h1`, the controls `label`. */
   type: Record<string, TextStyle>;
   /** Default values of the global `Tokens` view model. */
@@ -227,6 +230,9 @@ export function context(th: Theme, f: RivFile, ids: Ids, vms: Map<string, Vm>, k
     if (reveal) bindVm(K.opacity, 'reveal'); // a bind belongs to the object before it
     return { box, ...run(box, style, colorValue, prop, undefined, font) };
   };
+  /** An empty Shape named `name` at (`x`, `y`) in the layout `parentId`: a point the host reads from the instance
+   *  (KIT.md `Slider.bent`: `bendFrom`, `bendTo`, `bendThumb`, `bendTicks`). */
+  const marker = (name: string, parentId: number, x: number, y: number) => f.add('Shape', { name, parentId, x, y });
   /** Left and right padding of the last layout = Tokens.space. */
   const padX = () => {
     token(K.padLeft, 'space');
@@ -285,7 +291,7 @@ export function context(th: Theme, f: RivFile, ids: Ids, vms: Map<string, Vm>, k
     th, f, ids, RUN_STYLES: runStyles(th), SPACE: th.tokens.space!,
     INK: th.ink, PAPER: th.paper, LINE: th.line, MUTED: th.muted, ACCENT: mark('accent'),
     tone, mark, ink, line, scrim, surface, button, toggle, spec,
-    artboard, layout, token, bindVm, fill, stroke, run, text, padX, toned, control, veils, enabledOnly, interactive,
+    artboard, layout, token, bindVm, fill, stroke, run, text, marker, padX, toned, control, veils, enabledOnly, interactive,
     /** The primitive `artboard` started last, its artboard and view model. */
     get current() { return current; }, get ab() { return ab; }, get vm() { return vm; },
   };

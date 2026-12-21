@@ -123,6 +123,12 @@ export interface KitTokens {   // глобальная view model `Tokens` в .r
   chartLine?: number;
   /** v1 (ADR-0021): свечение линии `Chart` (фосфор), радиус размытия в CSS px; нет или 0 — без свечения. */
   chartGlow?: number;
+  /**
+   * v1 (KIT.md `Slider.bent`): облик `Slider`, который хост рисует изогнутым, пока его тянут, — поля `Tokens.slider<Key>`
+   * все сразу: цвета ARGB дорожки, её заполненной части, рисок, бегунка и чернил (риска под бегунком, баббл значения),
+   * толщина дорожки и размер бегунка в CSS px. Нет — хост не гнёт `Slider`.
+   */
+  slider?: { track: number; fill: number; tick: number; knob: number; ink: number; line: number; knobW: number; knobH: number };
 }
 
 export interface Kit {

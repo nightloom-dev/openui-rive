@@ -93,7 +93,7 @@ export const values: Values = {
   // the ring of the system (2 px, 3 px off) around the cap. The cap rides [lit, knob, rest] of the rail, so its left
   // edge is at value × (rail - knob) and its center over the ladder's lit end.
   Slider: (c) => {
-    const { artboard, layout, fill, text, interactive, th, RUN_STYLES, MUTED, ACCENT } = c;
+    const { artboard, layout, fill, text, marker, interactive, th, RUN_STYLES, MUTED, ACCENT } = c;
     const ab = artboard('Slider', ...SIZES.Slider!);
     const root = layout('slider', ab, FILL);
     // Column-reverse: the rail comes first and is drawn over the label (the earlier sibling is on top), so the cap
@@ -108,12 +108,14 @@ export const values: Values = {
     painted(c, slot, { kind: 'linear', from: [0, 0], to: [0, SLOT + 1], stops: [[0, mix(c.surface('inset').bg, SHADE, 0.9)],
       [0.4, c.surface('inset').bg], [SLOT / (SLOT + 1), c.surface('inset').bg], [SLOT / (SLOT + 1), alpha(SHEEN, 0.055)]] });
     const { rest } = split(c, slot);
+    marker('bendFrom', slot, 0, SLOT / 2); // the bend (KIT.md Slider.bent): the glass's center line
     // The knob is the cap and the room of its focus ring: the ring is the knob's stroke, 1 px in from its flex box.
     const knob = layout('knob', slot, { cornerRadiusTL: 3 + RING - 1, flexDirectionValue: 0, ...pad(1, undefined, 'margin'),
       ...pad(RING - 1) }, { width: w + 2 * (RING - 1), height: h + DROP + 2 * (RING - 1) });
     const ring = c.stroke(knob, clear(th.focus.color), th.focus.width);
     const cap = layout('cap', knob, { ...FILL, cornerRadiusTL: 3, flexDirectionValue: 0 });
     fill(cap, KEY_SIDE);
+    marker('bendThumb', cap, w / 2, (h + DROP) / 2);
     const face = layout('face', cap, { layoutWidthScaleType: 1, cornerRadiusTL: 3, layoutAlignmentType: 4 }, { height: h });
     painted(c, face, { kind: 'linear', from: [0, 0], to: [w, 0], stops: [[0, mix(KEY, SHADE, 0.35)],
       [0.22, mix(KEY, SHEEN, 0.12)], [0.5, KEY], [0.78, mix(KEY, SHEEN, 0.12)], [1, mix(KEY, SHADE, 0.35)]] });
@@ -123,9 +125,12 @@ export const values: Values = {
     const glow = fill(pipe, mix(LENS, ACCENT, PIPE[0]!));
     const pressedGlow = fill(pipe, clear(ACCENT));
     rest();
+    // The slot's right end: a 0 px item after [lit, knob, rest], centered on the slot's SLOT + 1 px.
+    marker('bendTo', layout('end', slot, {}, { width: 0, height: 0 }), 0, SLOT / 2 - (SLOT + 1) / 2);
     // The ladder: dim LEDs on the grid, the lit ones over them in `lit`, both from the cap's leftmost center.
     const ladder = layout('ladder', rail, { ...FILL, ...pad(RING + w / 2, ['Left', 'Right']) });
     const scale = layout('scale', ladder, { ...FILL }, { clip: true });
+    marker('bendTicks', scale, 1, 1); // the first LED's top middle
     const off = mix(c.surface('card').bg, c.INK, 0.16);
     const tick = (parentId: number, color: number) => [
       leds(c, parentId, color, TICK[0], [2, PITCH - 2], { y: 1 + TICK[0] / 2 }),
@@ -144,6 +149,7 @@ export const values: Values = {
       focus: (v) => [ring.color, K.color, 'color', v === 'true' ? th.focus.color : clear(th.focus.color)] }, {
       hover: (v) => awake(v === 'true'),
       pressed: (v) => [[pressedGlow, K.color, 'color', v === 'true' ? ACCENT : clear(ACCENT)]],
+      bent: (v) => [[rail, K.opacity, 'double', v === 'true' ? 0 : 1]], // the host draws the rail bent; the label stays
     });
   },
   // An LED ladder in an inset slot: dim LEDs over the whole slot, lit in accent up to `value`, the brightest at the

@@ -3,7 +3,7 @@
 // are read from the KIT.md table (parseKitMd), so names cannot drift from the contract. Each primitive is drawn by its
 // own function (primitives.ts), which a kit may replace (`Theme.draw`, kits/kitgen/kits/<kit>/).
 import { readFileSync } from 'node:fs';
-import { BACKDROPS, parseKitMd, STREAM_PHASES, TOKEN_FIELDS } from '../kit-lint.ts';
+import { BACKDROPS, parseKitMd, SLIDER_TOKENS, sliderToken, STREAM_PHASES, TOKEN_FIELDS } from '../kit-lint.ts';
 import type { KitOutput } from './button.ts';
 import { context, DEFAULTS, fail, K, PILL, PRIMITIVES, runStyles, type Cond, type Key, type Look, type Theme, type Track,
   type Vm } from './draw.ts';
@@ -80,7 +80,8 @@ export function themeKit(th: Theme, font: Uint8Array, mono?: Uint8Array): KitOut
     const types: Record<string, string> = { ...spec(name).props,
       ...(spec(name).interactive ? { hover: 'boolean', pressed: 'boolean', focused: 'boolean', disabled: 'boolean' } : {}),
       enter: 'trigger', exit: 'trigger', patched: 'trigger', ...(REVEALS.includes(name) ? { reveal: 'number' } : {}),
-      ...(name === 'Surface' ? { pulse: 'trigger' } : {}) }; // the host's impulses (KIT.md); a kit may not answer
+      ...(name === 'Surface' ? { pulse: 'trigger' } : {}), // the host's impulses (KIT.md); a kit may not answer
+      ...(name === 'Slider' ? { bent: 'boolean' } : {}) }; // the host draws the Slider bent (KIT.md); a kit may not answer
     const id = f.add('ViewModel', { name: `${name}VM` });
     const P: Record<string, number> = {};
     for (const [prop, type] of Object.entries(types)) {
@@ -97,6 +98,10 @@ export function themeKit(th: Theme, font: Uint8Array, mono?: Uint8Array): KitOut
   const backdropProp = th.backdrop && f.add('ViewModelPropertyEnumCustom', { name: 'backdrop', enumId: backdropEnum });
   const chartStyle = (['chartArea', 'chartGrid'] as const).flatMap((name) => (th[name] ? [[f.add('ViewModelPropertyString', { name }), th[name]] as const] : []));
   const chartStroke = (['chartLine', 'chartGlow'] as const).flatMap((name) => (th[name] ? [[f.add('ViewModelPropertyNumber', { name }), th[name]] as const] : []));
+  const { slider } = th;
+  const sliderProps = slider ? Object.entries(SLIDER_TOKENS).map(([k, type]) => [type,
+    f.add(type === 'color' ? 'ViewModelPropertyColor' : 'ViewModelPropertyNumber', { name: sliderToken(k) }),
+    slider[k as keyof typeof slider]] as const) : [];
   const streamVm = f.add('ViewModel', { name: 'Stream', viewModelType: 2 });
   const phase = f.add('ViewModelPropertyEnumCustom', { name: 'phase', enumId: phaseEnum });
   const rate = f.add('ViewModelPropertyNumber', { name: 'tokenRate' });
@@ -140,6 +145,9 @@ export function themeKit(th: Theme, font: Uint8Array, mono?: Uint8Array): KitOut
   if (backdropProp) f.add('ViewModelInstanceEnum', { viewModelPropertyId: backdropProp, propertyValue: BACKDROPS.indexOf(th.backdrop!) });
   for (const [viewModelPropertyId, propertyValue] of chartStyle) f.add('ViewModelInstanceString', { viewModelPropertyId, propertyValue });
   for (const [viewModelPropertyId, propertyValue] of chartStroke) f.add('ViewModelInstanceNumber', { viewModelPropertyId, propertyValue });
+  for (const [type, viewModelPropertyId, propertyValue] of sliderProps) {
+    f.add(type === 'color' ? 'ViewModelInstanceColor' : 'ViewModelInstanceNumber', { viewModelPropertyId, propertyValue });
+  }
 
   const c = context(th, f, { font: fontId, mono: monoId, icons: iconFontId, tokens: tokensVm, T, percent, clamped,
     flipped, holeSize, countUp }, vms, kit);

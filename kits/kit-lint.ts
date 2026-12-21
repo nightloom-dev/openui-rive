@@ -22,8 +22,13 @@ export const STREAM_FIELDS: Record<string, string> = { phase: 'enum', tokenRate:
 export const STREAM_PHASES = ['idle', 'streaming', 'stalled', 'settled', 'error'];
 /** Values of the optional `Tokens.backdrop` (`KitTokens.backdrop`, ADR-0021), in the order kitgen writes them. */
 export const BACKDROPS = ['dots', 'grid', 'metal'] as const;
-/** Stream telemetry props of artboards and Surface's `pulse`: optional (a kit without them is valid), but typed when present. */
-const TELEMETRY: Record<string, string> = { patched: 'trigger', reveal: 'number', pulse: 'trigger' };
+/** Stream telemetry props of artboards, Surface's `pulse` and Slider's `bent`: optional (a kit without them is valid), but
+ *  typed when present. */
+const TELEMETRY: Record<string, string> = { patched: 'trigger', reveal: 'number', pulse: 'trigger', bent: 'boolean' };
+/** The bent Slider's look (KIT.md `Slider.bent`, `KitTokens.slider`): optional Tokens fields `slider<Key>`, all or none. */
+export const SLIDER_TOKENS = { track: 'color', fill: 'color', tick: 'color', knob: 'color', ink: 'color', line: 'number',
+  knobW: 'number', knobH: 'number' } as const;
+export const sliderToken = (key: string) => `slider${key[0]!.toUpperCase()}${key.slice(1)}`;
 export const TOKEN_FIELDS = ['space', 'radius', 'textScale', 'springStiffness', 'springDamping', 'enterStagger'];
 const OPTIONAL_ARTBOARDS = ['Backdrop', 'Overlay'];
 
@@ -105,6 +110,12 @@ export function lintManifest(m: Manifest, contract: Contract, full: boolean, lib
   for (const f of chartFields) if (m.tokens?.[f] !== 'color') errors.push(`Tokens: ${f} must be color, found ${m.tokens?.[f]}`);
   if (chartFields.length > 0 && !([1, 2, 3, 4, 5, 6].every((i) => `chart${i}` in (m.tokens ?? {})) && chartFields.length === 6)) {
     errors.push('Tokens: chart colors must be all of chart1…chart6 or none');
+  }
+  const slider = Object.entries(SLIDER_TOKENS).map(([k, type]) => [sliderToken(k), type] as const);
+  const sliderFields = slider.filter(([f]) => f in (m.tokens ?? {}));
+  for (const [f, type] of sliderFields) if (m.tokens?.[f] !== type) errors.push(`Tokens: ${f} must be ${type}, found ${m.tokens?.[f]}`);
+  if (sliderFields.length > 0 && sliderFields.length < slider.length) {
+    errors.push(`Tokens: slider fields must be all of ${slider.map(([f]) => f).join(', ')} or none`);
   }
   for (const [f, found] of Object.entries(m.stream ?? {})) {
     if (STREAM_FIELDS[f] && STREAM_FIELDS[f] !== found) errors.push(`Stream: field ${f} must be ${STREAM_FIELDS[f]}, found ${found}`);

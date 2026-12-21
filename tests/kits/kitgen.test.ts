@@ -15,6 +15,9 @@ import { CLOCKWISE, defs, encodeRiv, manifest, path, RivFile } from '../../kits/
 
 /** The page fields kitgen adds to Tokens when the theme has `bg` (ADR-0021 п.4). */
 const PAGE = { bg: 'color', backdropInk: 'color', backdrop: 'enum' };
+/** The bent Slider's look kitgen adds to Tokens when the theme has `slider` (KIT.md Slider.bent). */
+const SLIDER = { sliderTrack: 'color', sliderFill: 'color', sliderTick: 'color', sliderKnob: 'color', sliderInk: 'color',
+  sliderLine: 'number', sliderKnobW: 'number', sliderKnobH: 'number' };
 
 // Byte layout of the runtime .riv format (rive-runtime runtime_header.hpp, runtime_object_reader.cpp).
 describe('kitgen riv writer', () => {
@@ -447,7 +450,9 @@ describe('kitgen output', () => {
     // Full mode: every artboard, hover/pressed/focused/disabled on the interactive ones, Image.src an image, Tokens.
     expect(lintManifest(kit.manifest, contract, true)).toEqual([]);
     expect(interactive.filter((name) => contract[name]?.interactive)).toEqual(interactive);
-    expect(Object.keys(kit.manifest.tokens ?? {}).filter((k) => !/^chart(\d+|Area|Grid|Line|Glow)$/.test(k) && !(k in PAGE))).toEqual(TOKEN_FIELDS); // chart1…chartN: ADR-0019
+    // chart1…chartN: ADR-0019; slider…: the bent Slider (KIT.md Slider.bent)
+    expect(Object.keys(kit.manifest.tokens ?? {}).filter((k) => !/^(chart(\d+|Area|Grid|Line|Glow)|slider\w+)$/.test(k) && !(k in PAGE))).toEqual(TOKEN_FIELDS);
+    expect(kit.manifest.tokens).toMatchObject(SLIDER);
     expect(kit.manifest.tokens).toMatchObject(PAGE); // the page under the canvas: ADR-0021 п.4
     expect(Object.keys(kit.metrics.styles)).toEqual(['h1', 'h2', 'h3', 'body', 'caption', 'label', 'code', 'Tag',
       'Fallback', 'Number', ...interactive]);
@@ -457,7 +462,7 @@ describe('kitgen output', () => {
     const contract = parseKitMd(readFileSync(new URL('../../kits/KIT.md', import.meta.url), 'utf8'));
     const font = readFileSync(FONT);
     // the base kit without chart colors and without its page
-    const base = themeKit({ ...BLUEPRINT, chart: undefined, bg: undefined, backdrop: undefined, backdropInk: undefined, chartArea: undefined, chartGrid: undefined, chartLine: undefined }, font);
+    const base = themeKit({ ...BLUEPRINT, chart: undefined, bg: undefined, backdrop: undefined, backdropInk: undefined, chartArea: undefined, chartGrid: undefined, chartLine: undefined, slider: undefined }, font);
     expect(Object.keys(base.manifest.tokens ?? {})).toEqual(TOKEN_FIELDS);
     expect(Object.keys(THEMES)).toEqual(['blueprint', 'atelier', 'hardware']);
     expect(Object.values(THEMES).map((t) => t.backdrop)).toEqual(['grid', 'dots', 'metal']);
@@ -470,8 +475,10 @@ describe('kitgen output', () => {
       const chart = Object.fromEntries((theme.chart ?? []).map((_, i) => [`chart${i + 1}`, 'color']));
       const style = Object.fromEntries([...(['chartArea', 'chartGrid'] as const).filter((k) => theme[k]).map((k) => [k, 'string']),
         ...(['chartLine', 'chartGlow'] as const).filter((k) => theme[k]).map((k) => [k, 'number'])]); // and the numbers chartLine/chartGlow (x6j)
-      // and one with `bg` adds the page: bg, backdropInk and the enum backdrop (ADR-0021 п.4)
-      expect(kit.manifest, name).toEqual({ ...base.manifest, tokens: { ...base.manifest.tokens, ...chart, ...(theme.bg === undefined ? {} : PAGE), ...style } });
+      // and one with `bg` adds the page: bg, backdropInk and the enum backdrop (ADR-0021 п.4), one with `slider` the look
+      // of the bent Slider (KIT.md Slider.bent)
+      expect(kit.manifest, name).toEqual({ ...base.manifest, tokens: { ...base.manifest.tokens, ...chart,
+        ...(theme.bg === undefined ? {} : PAGE), ...style, ...(theme.slider ? SLIDER : {}) } });
       expect(Object.keys(theme.tokens), name).toEqual(TOKEN_FIELDS);
       expect(Object.keys(kit.metrics.styles), name).toEqual(Object.keys(base.metrics.styles));
       // measure() reads the theme's own type scale: same styles, other sizes.
