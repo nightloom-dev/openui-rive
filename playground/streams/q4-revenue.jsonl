@@ -161,8 +161,8 @@
 {"t":17861,"chunk":"Price change: \" + $price["}
 {"t":17912,"chunk":"0] + \"%\", \"small"}
 {"t":17962,"chunk":"-heavy\"), price"}
-{"t":18007,"chunk":"Slider], \"row\", \""}
-{"t":18062,"chunk":"m\", \"center\")\nprice"}
+{"t":18007,"chunk":"Slider], \"column\", \""}
+{"t":18062,"chunk":"xs\", \"stretch\")\nprice"}
 {"t":18108,"chunk":"Slider = Slider(\""}
 {"t":18162,"chunk":"price\", \"continuous\", -"}
 {"t":18209,"chunk":"20, 20, 1,"}
@@ -173,8 +173,8 @@
 {"t":18458,"chunk":" + $growth[0] +"}
 {"t":18508,"chunk":" \"%\", \"small-heav"}
 {"t":18558,"chunk":"y\"), growthSlider"}
-{"t":18610,"chunk":"], \"row\", \"m\", \""}
-{"t":18662,"chunk":"center\")\ngrowthSlider"}
+{"t":18610,"chunk":"], \"column\", \"xs\", \""}
+{"t":18662,"chunk":"stretch\")\ngrowthSlider"}
 {"t":18708,"chunk":" = Slider(\"growth\","}
 {"t":18758,"chunk":" \"continuous\", -10,"}
 {"t":18815,"chunk":" 30, 1, [0"}
