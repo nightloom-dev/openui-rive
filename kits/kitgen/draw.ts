@@ -141,9 +141,11 @@ export type Cond = { prop: string; is: number | boolean | string; not?: boolean 
 /** What the SM drives on one artboard: `root` fades on enter/exit, `switches` map an enum or boolean prop's value to
  * keys, `layers` are switch layers with their own [state name, conditions, keys], `enter` replaces the plain fade-in
  * with variants picked by conditions (Bar grows along its axis). Pointer listeners on `listen` write hover and
- * pressed to the VM (KIT.md interactive artboards). `loop` tracks play for ever in a layer of their own. */
+ * pressed to the VM (KIT.md interactive artboards). `loop` tracks play for ever in a layer of their own. `patched`
+ * tracks play with the `patched` flash. An enter variant or `patched` lasts until its last key. */
 export type Look = { root: number; switches?: Record<string, (value: string) => Key[]>;
-  layers?: Record<string, [string, Cond[], Key[]][]>; enter?: [Cond[], Track[]][]; listen?: number; loop?: Track[] };
+  layers?: Record<string, [string, Cond[], Key[]][]>; enter?: [Cond[], Track[]][]; listen?: number; loop?: Track[];
+  patched?: Track[] };
 /** A primitive's view model: its id, its props' ids and types. */
 export type Vm = { id: number; P: Record<string, number>; types: Record<string, string> };
 /** Ids themeKit wrote before the artboards: font assets, the global `Tokens` and its props, the converters. */

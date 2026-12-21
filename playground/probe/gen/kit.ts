@@ -13,8 +13,9 @@ const runtime = RiveCanvas({ locateFile: () => wasmUrl });
 const canvas = document.querySelector<HTMLCanvasElement>('#stage')!;
 const frame = ({ painted, box, hash }: Frame) => ({ painted, box, hash });
 // Frames to settle: longer than every kit animation but the Ghost pulse (switches up to 15; enter up to 30, after the 6
-// frames the tests draw with the trigger); Number's count-up (up to 36) gets more.
-const settleFrames = (artboard: string) => (artboard === 'Number' ? 45 : 30);
+// frames the tests draw with the trigger); Number gets more: its count-up (up to 36), and Atelier's enter (the digits
+// land with the count-up and cool to ink 0.7 s later: 78).
+const settleFrames = (artboard: string) => (artboard === 'Number' ? 90 : 30);
 
 async function load(kit: string) {
   const rive = await runtime;

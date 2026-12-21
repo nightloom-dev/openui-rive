@@ -172,10 +172,12 @@ function stateMachine(f: RivFile, ab: number, vm: Vm,
   type State = { anim: number; when?: Cond[]; then?: number; duration?: number };
   const layers: [string, State[]][] = [];
 
+  // Frames until the last key of `tracks`, at least `min`.
+  const until = (min: number, tracks: Track[]) => Math.max(min, ...tracks.flatMap((t) => t.frames.map(([frame]) => frame)));
   const enters = look.enter ?? [[[], []]];
   const life: State[] = [{ anim: animation('shown', 1, [opacity([0, 1])]) }];
   enters.forEach(([when, tracks], i) => life.push({
-    anim: animation(`enter${i}`, m.enter, [opacity(...m.fade), ...tracks]),
+    anim: animation(`enter${i}`, until(m.enter, tracks), [opacity(...m.fade), ...tracks]),
     when: [{ prop: 'enter', is: 'fired' }, ...when], then: 0 }));
   life.push({ anim: animation('exit', m.exit, [opacity(...m.fadeOut)]), when: [{ prop: 'exit', is: 'fired' }] });
   layers.push(['life', life]);
@@ -184,7 +186,7 @@ function stateMachine(f: RivFile, ab: number, vm: Vm,
   const dip: Track = { object: ab, key: K.opacity, field: 'double',
     frames: [[0, 1], [FLASH / 2, FLASH_DIP], [FLASH, 1]] };
   layers.push(['patch', [{ anim: animation('idle', 1, []) },
-    { anim: animation('patched', FLASH, [dip]),
+    { anim: animation('patched', until(FLASH, look.patched ?? []), [dip, ...(look.patched ?? [])]),
       when: [{ prop: 'patched', is: 'fired' }], then: 0 }]]);
   if (look.loop) {
     const frames = Math.max(...look.loop.flatMap((t) => t.frames.map(([frame]) => frame)));

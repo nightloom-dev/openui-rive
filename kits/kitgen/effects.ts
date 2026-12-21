@@ -37,14 +37,22 @@ export type Blur = { strength: number; x?: number; y?: number; inner?: boolean }
 const feather = (f: RivFile, parentId: number, { strength, x = 0, y = 0, inner = false }: Blur) =>
   f.add('Feather', { parentId, strength, offsetX: x, offsetY: y, inner });
 
+/** A Fill of `parentId` with `paint`, blurred when `blur` is set. On a LayoutComponent it paints the layout's own
+ * rounded rect at whatever size the layout gets: a shadow or inner shadow that follows the layout. Paints draw in the
+ * order they are added. */
+export function paintFill(f: RivFile, parentId: number, paint: Paint, blur?: Blur): number {
+  const fill = f.add('Fill', { parentId });
+  paintInto(f, fill, paint);
+  if (blur) feather(f, fill, blur);
+  return fill;
+}
+
 /** A Shape of `geometry` at (x, y) in `parentId`, filled with `paint`, blurred when `blur` is set. */
 export function filled(f: RivFile, parentId: number, geometry: Geometry, paint: Paint,
   at: { x?: number; y?: number } = {}, blur?: Blur): number {
   const shape = f.add('Shape', { parentId, x: at.x ?? 0, y: at.y ?? 0 });
   geometry(f, shape);
-  const fill = f.add('Fill', { parentId: shape });
-  paintInto(f, fill, paint);
-  if (blur) feather(f, fill, blur);
+  paintFill(f, shape, paint, blur);
   return shape;
 }
 
